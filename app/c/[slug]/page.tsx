@@ -191,6 +191,9 @@ export default async function VCardPublicPage({
         appleMusic: spec.appleMusic || '',
       }}
       customLinks={Array.isArray(spec.customLinks) ? spec.customLinks : []}
+      showcaseEnabled={Boolean(spec.showcaseEnabled)}
+      showcaseTitle={spec.showcaseTitle || 'Featured Showcase'}
+      showcaseItems={Array.isArray(spec.showcaseItems) ? spec.showcaseItems : []}
       rawSpec={spec}
     />
     </>

@@ -31,6 +31,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
+import ShowcaseCardGrid, { ShowcaseItem } from './ShowcaseCardGrid';
 
 // --- Brand SVG Glyphs (Linktree Style Circular Icons) ---
 function FacebookGlyph({ className = 'w-5 h-5' }: { className?: string }) {
@@ -144,6 +145,9 @@ export interface VCardProps {
     appleMusic?: string;
   };
   customLinks?: CustomLink[];
+  showcaseEnabled?: boolean;
+  showcaseTitle?: string;
+  showcaseItems?: ShowcaseItem[];
   rawSpec?: any;
 }
 
@@ -198,6 +202,9 @@ export default function VCardInteractiveView({
   bannerUrl,
   socials,
   customLinks = [],
+  showcaseEnabled = false,
+  showcaseTitle = 'Featured Showcase',
+  showcaseItems = [],
   rawSpec,
 }: VCardProps) {
   const [showShareModal, setShowShareModal] = useState(false);
@@ -232,6 +239,9 @@ export default function VCardInteractiveView({
   const [activeFacebook, setActiveFacebook] = useState(socials?.facebook || '');
   const [activeAppleMusic, setActiveAppleMusic] = useState(socials?.appleMusic || '');
   const [activeCustomLinks, setActiveCustomLinks] = useState<CustomLink[]>(customLinks || []);
+  const [activeShowcaseEnabled, setActiveShowcaseEnabled] = useState<boolean>(Boolean(showcaseEnabled));
+  const [activeShowcaseTitle, setActiveShowcaseTitle] = useState<string>(showcaseTitle || 'Featured Showcase');
+  const [activeShowcaseItems, setActiveShowcaseItems] = useState<ShowcaseItem[]>(showcaseItems || []);
 
   // Settings Edit State
   const [editForm, setEditForm] = useState({
@@ -254,6 +264,9 @@ export default function VCardInteractiveView({
     facebook: socials?.facebook || '',
     appleMusic: socials?.appleMusic || '',
     customLinks: customLinks || [] as CustomLink[],
+    showcaseEnabled: Boolean(showcaseEnabled),
+    showcaseTitle: showcaseTitle || 'Featured Showcase',
+    showcaseItems: (showcaseItems || []) as ShowcaseItem[],
   });
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSuccess, setSettingsSuccess] = useState(false);
@@ -280,7 +293,10 @@ export default function VCardInteractiveView({
     setActiveFacebook(socials?.facebook || '');
     setActiveAppleMusic(socials?.appleMusic || '');
     setActiveCustomLinks(customLinks || []);
-  }, [phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks]);
+    setActiveShowcaseEnabled(Boolean(showcaseEnabled));
+    setActiveShowcaseTitle(showcaseTitle || 'Featured Showcase');
+    setActiveShowcaseItems(showcaseItems || []);
+  }, [phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems]);
 
   // Exchange contact state
   const [exchangeName, setExchangeName] = useState('');
@@ -327,6 +343,9 @@ export default function VCardInteractiveView({
       facebook: activeFacebook,
       appleMusic: activeAppleMusic,
       customLinks: [...activeCustomLinks],
+      showcaseEnabled: activeShowcaseEnabled,
+      showcaseTitle: activeShowcaseTitle,
+      showcaseItems: [...activeShowcaseItems],
     });
     setSettingsError(null);
     setSettingsSuccess(false);
@@ -343,6 +362,7 @@ export default function VCardInteractiveView({
     setSettingsError(null);
     try {
       const cleanCustomLinks = editForm.customLinks.filter((l) => l.title.trim() && l.url.trim());
+      const cleanShowcaseItems = (editForm.showcaseItems || []).filter((it) => it.title.trim());
       const updatedSpec = {
         ...(rawSpec || {}),
         title: editForm.title,
@@ -364,6 +384,9 @@ export default function VCardInteractiveView({
         facebook: editForm.facebook,
         appleMusic: editForm.appleMusic,
         customLinks: cleanCustomLinks,
+        showcaseEnabled: Boolean(editForm.showcaseEnabled),
+        showcaseTitle: editForm.showcaseTitle || 'Featured Showcase',
+        showcaseItems: cleanShowcaseItems,
       };
 
       const res = await fetch(`/api/microsaas/${itemId}`, {
@@ -398,6 +421,9 @@ export default function VCardInteractiveView({
       setActiveFacebook(editForm.facebook);
       setActiveAppleMusic(editForm.appleMusic);
       setActiveCustomLinks(cleanCustomLinks);
+      setActiveShowcaseEnabled(Boolean(editForm.showcaseEnabled));
+      setActiveShowcaseTitle(editForm.showcaseTitle || 'Featured Showcase');
+      setActiveShowcaseItems(cleanShowcaseItems);
 
       setSettingsSuccess(true);
       setTimeout(() => {
@@ -952,6 +978,26 @@ export default function VCardInteractiveView({
                   </a>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Optional General-Purpose Showcase Cards (Products / Links / Services / Pop Cards) */}
+          {activeShowcaseEnabled && activeShowcaseItems && activeShowcaseItems.length > 0 && (
+            <div className="space-y-2.5 pt-2 border-t border-white/10">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-white/75">
+                  <Sparkles className="w-3 h-3 text-[#34D399]" />
+                  {activeShowcaseTitle || 'Featured Showcase'}
+                </span>
+                <span className="text-[10px] font-mono text-white/40">
+                  {activeShowcaseItems.length} {activeShowcaseItems.length === 1 ? 'Item' : 'Items'}
+                </span>
+              </div>
+              <ShowcaseCardGrid
+                items={activeShowcaseItems}
+                theme="dark"
+                accentColor={accentColor}
+              />
             </div>
           )}
 
@@ -1734,6 +1780,178 @@ export default function VCardInteractiveView({
                       ))}
                     </div>
                   )}
+
+                  {/* Optional Visual Showcase Pop Cards Manager */}
+                  <div className="pt-3 border-t border-white/10 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-semibold text-white block">Optional Showcase Cards</span>
+                        <p className="text-[10px] text-white/50">
+                          Visual grid with pop-up cards for products, services, or featured links
+                        </p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={editForm.showcaseEnabled}
+                          onChange={(e) => setEditForm({ ...editForm, showcaseEnabled: e.target.checked })}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-white/15 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500" />
+                      </label>
+                    </div>
+
+                    {editForm.showcaseEnabled && (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={editForm.showcaseTitle}
+                            onChange={(e) => setEditForm({ ...editForm, showcaseTitle: e.target.value })}
+                            placeholder="Section Title (e.g. Shop & Links, Offerings)"
+                            className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white placeholder-white/25"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditForm({
+                                ...editForm,
+                                showcaseItems: [
+                                  ...editForm.showcaseItems,
+                                  {
+                                    id: Date.now().toString(),
+                                    title: '',
+                                    subtitle: '',
+                                    price: '',
+                                    badge: '',
+                                    imageUrl: '',
+                                    description: '',
+                                    actionLabel: 'View Details',
+                                    actionUrl: '',
+                                  },
+                                ],
+                              })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add Card</span>
+                          </button>
+                        </div>
+
+                        {editForm.showcaseItems.map((item, idx) => (
+                          <div key={item.id || idx} className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-mono text-white/40">Showcase Card {idx + 1}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...editForm.showcaseItems];
+                                  next.splice(idx, 1);
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                className="text-white/40 hover:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              <input
+                                type="text"
+                                value={item.title}
+                                onChange={(e) => {
+                                  const next = [...editForm.showcaseItems];
+                                  next[idx] = { ...next[idx], title: e.target.value };
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                placeholder="Card Title (e.g. Brand Kit)"
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
+                              />
+                              <input
+                                type="text"
+                                value={item.price || ''}
+                                onChange={(e) => {
+                                  const next = [...editForm.showcaseItems];
+                                  next[idx] = { ...next[idx], price: e.target.value };
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                placeholder="Price or Tag (e.g. $49 or Free)"
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
+                              />
+                              <input
+                                type="text"
+                                value={item.subtitle || ''}
+                                onChange={(e) => {
+                                  const next = [...editForm.showcaseItems];
+                                  next[idx] = { ...next[idx], subtitle: e.target.value };
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                placeholder="Short note (e.g. Ships in 24h)"
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
+                              />
+                              <input
+                                type="text"
+                                value={item.badge || ''}
+                                onChange={(e) => {
+                                  const next = [...editForm.showcaseItems];
+                                  next[idx] = { ...next[idx], badge: e.target.value };
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                placeholder="Badge (e.g. ★ 4.9 or NEW)"
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={item.imageUrl || ''}
+                              onChange={(e) => {
+                                const next = [...editForm.showcaseItems];
+                                next[idx] = { ...next[idx], imageUrl: e.target.value };
+                                setEditForm({ ...editForm, showcaseItems: next });
+                              }}
+                              placeholder="Image URL (or upload inside Workspace Hub)"
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white font-mono"
+                            />
+                            <input
+                              type="text"
+                              value={item.description || ''}
+                              onChange={(e) => {
+                                const next = [...editForm.showcaseItems];
+                                next[idx] = { ...next[idx], description: e.target.value };
+                                setEditForm({ ...editForm, showcaseItems: next });
+                              }}
+                              placeholder="Pop-up details description..."
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
+                            />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              <input
+                                type="text"
+                                value={item.actionLabel || ''}
+                                onChange={(e) => {
+                                  const next = [...editForm.showcaseItems];
+                                  next[idx] = { ...next[idx], actionLabel: e.target.value };
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                placeholder="CTA Label (e.g. Buy / Open)"
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
+                              />
+                              <input
+                                type="url"
+                                value={item.actionUrl || ''}
+                                onChange={(e) => {
+                                  const next = [...editForm.showcaseItems];
+                                  next[idx] = { ...next[idx], actionUrl: e.target.value };
+                                  setEditForm({ ...editForm, showcaseItems: next });
+                                }}
+                                placeholder="Action Link https://..."
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white font-mono"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

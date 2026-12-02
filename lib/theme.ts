@@ -53,7 +53,7 @@ export function applyTheme(theme: ThemeMode) {
 
 let sharedAudioCtx: AudioContext | null = null;
 
-export function playAudioClick(force = false) {
+export async function playAudioClick(force = false) {
   if (typeof window === 'undefined') return;
   try {
     const prefs = getStoredPreferences();
@@ -65,20 +65,45 @@ export function playAudioClick(force = false) {
       sharedAudioCtx = new AudioContextClass();
     }
     if (sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume();
+      await sharedAudioCtx.resume();
     }
 
-    const osc = sharedAudioCtx.createOscillator();
-    const gain = sharedAudioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, sharedAudioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(440, sharedAudioCtx.currentTime + 0.05);
-    gain.gain.setValueAtTime(0.08, sharedAudioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + 0.05);
-    osc.connect(gain);
-    gain.connect(sharedAudioCtx.destination);
-    osc.start();
-    osc.stop(sharedAudioCtx.currentTime + 0.05);
+    const now = sharedAudioCtx.currentTime;
+
+    if (force) {
+      // Pleasant unmistakable 2-note crystalline confirmation chime for Test / Toggle-On
+      const notes = [
+        { freq: 587.33, start: 0, dur: 0.14 }, // D5
+        { freq: 880, start: 0.09, dur: 0.22 },   // A5
+      ];
+      for (const n of notes) {
+        const osc = sharedAudioCtx.createOscillator();
+        const gain = sharedAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        gain.gain.setValueAtTime(0.001, now + n.start);
+        gain.gain.linearRampToValueAtTime(0.24, now + n.start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(sharedAudioCtx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      }
+    } else {
+      // Crisp tactile click for copy & generate actions
+      const osc = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(760, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.075);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(sharedAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    }
   } catch (e) {}
 }
 

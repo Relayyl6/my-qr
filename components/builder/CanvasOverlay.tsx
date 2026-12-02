@@ -18,6 +18,12 @@ interface CanvasOverlayProps {
   onResetDimensionToHug?: (nodeId: string, dims: { width?: boolean; height?: boolean }) => void;
   onReorderNode?: (id: string, parentId: string, targetIndex: number) => void;
   onMoveFreeNode?: (id: string, x: number, y: number) => void;
+  activePaletteDragType?: NodeType | null;
+  palettePlacementMode?: 'flow' | 'free';
+  onDropPaletteNode?: (
+    type: NodeType,
+    target: { containerId?: string; index?: number; freeX?: number; freeY?: number; isFree: boolean }
+  ) => void;
 }
 
 interface NodeRect {
@@ -71,10 +77,20 @@ export function CanvasOverlay({
   onResetDimensionToHug,
   onReorderNode,
   onMoveFreeNode,
+  activePaletteDragType = null,
+  palettePlacementMode = 'flow',
+  onDropPaletteNode,
 }: CanvasOverlayProps) {
   const [rects, setRects] = useState<Record<string, NodeRect>>({});
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
   const [dragMoveState, setDragMoveState] = useState<DragMoveState | null>(null);
+  const [paletteDropState, setPaletteDropState] = useState<{
+    nodeType: NodeType;
+    relX: number;
+    relY: number;
+    dropTarget: DropTarget | null;
+    isFree: boolean;
+  } | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragCandidateRef = useRef<{
     startX: number;
@@ -530,6 +546,99 @@ export function CanvasOverlay({
     });
   };
 
+  // HTML5 Drag & Drop handlers for inserting elements directly from LeftPanel onto any canvas position
+  const handleCanvasDragOver = (e: React.DragEvent) => {
+    if (mode === 'preview') return;
+    const hasCustomMime = e.dataTransfer.types.includes('application/x-builder-node-type');
+    const nodeType = activePaletteDragType || (hasCustomMime ? 'heading' : null);
+    if (!nodeType) return;
+
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+
+    const iframe = iframeRef.current;
+    if (!iframe || !iframe.contentDocument) return;
+
+    const iframeRect = iframe.getBoundingClientRect();
+    const relX = (e.clientX - iframeRect.left) / zoom;
+    const relY = (e.clientY - iframeRect.top) / zoom;
+
+    const elementsAtPoint = Array.from(iframe.contentDocument.elementsFromPoint(relX, relY));
+    const drop = calculateDropTarget({
+      doc,
+      source: { type: 'palette', nodeType },
+      relX,
+      relY,
+      zoom: 1,
+      elementsAtPoint,
+      nodeRects: rects,
+    });
+
+    const targetIsFreeFrame = drop?.containerId ? doc.nodes[drop.containerId]?.type === 'free' : false;
+    const isFree = (palettePlacementMode === 'free' || e.altKey || targetIsFreeFrame) && nodeType !== 'section';
+
+    setPaletteDropState({
+      nodeType,
+      relX,
+      relY,
+      dropTarget: drop,
+      isFree,
+    });
+  };
+
+  const handleCanvasDragLeave = (e: React.DragEvent) => {
+    const related = e.relatedTarget as Node | null;
+    if (!overlayRef.current || (related && overlayRef.current.contains(related))) return;
+    setPaletteDropState(null);
+  };
+
+  const handleCanvasDrop = (e: React.DragEvent) => {
+    if (mode === 'preview') return;
+    const mimeType = e.dataTransfer.getData('application/x-builder-node-type') as NodeType;
+    const nodeType = (mimeType || activePaletteDragType) as NodeType | null;
+    setPaletteDropState(null);
+    if (!nodeType) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const iframe = iframeRef.current;
+    if (!iframe || !iframe.contentDocument) {
+      onDropPaletteNode?.(nodeType, { isFree: false });
+      return;
+    }
+
+    const iframeRect = iframe.getBoundingClientRect();
+    const relX = (e.clientX - iframeRect.left) / zoom;
+    const relY = (e.clientY - iframeRect.top) / zoom;
+
+    const elementsAtPoint = Array.from(iframe.contentDocument.elementsFromPoint(relX, relY));
+    const drop = calculateDropTarget({
+      doc,
+      source: { type: 'palette', nodeType },
+      relX,
+      relY,
+      zoom: 1,
+      elementsAtPoint,
+      nodeRects: rects,
+    });
+
+    const targetIsFreeFrame = drop?.containerId ? doc.nodes[drop.containerId]?.type === 'free' : false;
+    const isFree = (palettePlacementMode === 'free' || e.altKey || targetIsFreeFrame) && nodeType !== 'section';
+
+    const containerRect = drop?.containerId ? rects[drop.containerId] : undefined;
+    const freeX = Math.max(0, Math.round(containerRect ? relX - containerRect.left : relX));
+    const freeY = Math.max(0, Math.round(containerRect ? relY - containerRect.top : relY));
+
+    onDropPaletteNode?.(nodeType, {
+      containerId: drop?.containerId,
+      index: drop?.index,
+      freeX,
+      freeY,
+      isFree,
+    });
+  };
+
   if (mode === 'preview') return null;
 
   return (
@@ -539,6 +648,9 @@ export function CanvasOverlay({
       onPointerUp={handlePointerUp}
       onPointerDown={handlePointerDown}
       onDoubleClick={handleDoubleClick}
+      onDragOver={handleCanvasDragOver}
+      onDragLeave={handleCanvasDragLeave}
+      onDrop={handleCanvasDrop}
       onWheel={(e) => {
         // Forward trackpad/mousewheel scroll into iframe
         const iframe = iframeRef.current;
@@ -560,6 +672,42 @@ export function CanvasOverlay({
       }}
       className="absolute inset-0 pointer-events-auto z-20 select-none overflow-hidden"
     >
+      {/* 0. Palette Drag-Over Preview Indicator */}
+      {paletteDropState && (
+        <>
+          {paletteDropState.dropTarget?.highlightRect && (
+            <div
+              className="absolute border-2 border-dashed border-emerald-400 bg-emerald-500/10 pointer-events-none rounded-lg z-30"
+              style={{
+                top: `${paletteDropState.dropTarget.highlightRect.top}px`,
+                left: `${paletteDropState.dropTarget.highlightRect.left}px`,
+                width: `${paletteDropState.dropTarget.highlightRect.width}px`,
+                height: `${paletteDropState.dropTarget.highlightRect.height}px`,
+              }}
+            />
+          )}
+          {!paletteDropState.isFree && paletteDropState.dropTarget?.lineRect && (
+            <div
+              className="absolute bg-emerald-400 rounded-full z-40 pointer-events-none shadow-md animate-pulse"
+              style={{
+                top: `${paletteDropState.dropTarget.lineRect.top}px`,
+                left: `${paletteDropState.dropTarget.lineRect.left}px`,
+                width: `${paletteDropState.dropTarget.lineRect.width}px`,
+                height: `${paletteDropState.dropTarget.lineRect.height}px`,
+              }}
+            />
+          )}
+          <div
+            className="absolute z-50 pointer-events-none px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10.5px] font-mono font-bold shadow-lg whitespace-nowrap"
+            style={{
+              left: `${Math.max(8, paletteDropState.relX)}px`,
+              top: `${Math.max(8, paletteDropState.relY - 26)}px`,
+            }}
+          >
+            + Drop {paletteDropState.nodeType} {paletteDropState.isFree ? '@ X/Y' : 'here'}
+          </div>
+        </>
+      )}
       {/* 1. Drop Target Container Highlight */}
       {dragMoveState?.hasMoved && dragMoveState.dropTarget?.highlightRect && (
         <div

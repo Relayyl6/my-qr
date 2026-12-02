@@ -29,6 +29,9 @@ import {
   Check,
   Copy,
   Loader2,
+  GripVertical,
+  Sparkles,
+  Minus,
 } from 'lucide-react';
 
 interface AssetItem {
@@ -51,6 +54,10 @@ interface LeftPanelProps {
   onDeleteNode: (id: string) => void;
   onAddNode: (type: NodeType) => void;
   onInsertImage?: (url: string, name?: string) => void;
+  onPaletteDragStart?: (type: NodeType) => void;
+  onPaletteDragEnd?: () => void;
+  placementMode?: 'flow' | 'free';
+  onPlacementModeChange?: (mode: 'flow' | 'free') => void;
   className?: string;
 }
 
@@ -96,6 +103,10 @@ export function LeftPanel({
   onDeleteNode,
   onAddNode,
   onInsertImage,
+  onPaletteDragStart,
+  onPaletteDragEnd,
+  placementMode = 'flow',
+  onPlacementModeChange,
   className,
 }: LeftPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -418,6 +429,36 @@ export function LeftPanel({
       {/* Tab Content: Add Elements */}
       {activePanel === 'add' && (
         <div className="flex-1 p-3 overflow-y-auto space-y-4 text-[12px]">
+          {/* Drag Placement Mode Toggle + Helper */}
+          <div className="p-2 rounded-xl bg-[#161B18] border border-white/10 space-y-2">
+            <div className="flex items-center justify-between text-[10.5px]">
+              <span className="font-semibold text-white/75 uppercase tracking-wider">Drop Placement</span>
+              <span className="text-[10px] text-emerald-400/90 font-mono">Drag or Click</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-black/30 border border-white/5">
+              <button
+                type="button"
+                onClick={() => onPlacementModeChange?.('flow')}
+                className={`py-1 px-2 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  placementMode === 'flow' ? 'bg-emerald-600 text-white' : 'text-white/60 hover:text-white'
+                }`}
+                title="Snap dropped items neatly into sections, stacks, and grids"
+              >
+                Smart Flow
+              </button>
+              <button
+                type="button"
+                onClick={() => onPlacementModeChange?.('free')}
+                className={`py-1 px-2 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  placementMode === 'free' ? 'bg-purple-600 text-white' : 'text-white/60 hover:text-white'
+                }`}
+                title="Drop elements at exact pixel X/Y coordinates anywhere on canvas"
+              >
+                Free Position
+              </button>
+            </div>
+          </div>
+
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2 block">
               Layout Containers
@@ -428,12 +469,23 @@ export function LeftPanel({
                 { type: 'grid', label: 'Grid', icon: LayoutGrid },
                 { type: 'card', label: 'Card', icon: Square },
                 { type: 'section', label: 'Section', icon: Box },
+                { type: 'free', label: 'Free Canvas', icon: GripVertical },
               ].map(({ type, label, icon: Icon }) => (
                 <button
                   key={type}
+                  type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('application/x-builder-node-type', type);
+                    e.dataTransfer.effectAllowed = 'copy';
+                    onPaletteDragStart?.(type as NodeType);
+                  }}
+                  onDragEnd={() => onPaletteDragEnd?.()}
                   onClick={() => onAddNode(type as NodeType)}
-                  className="p-2.5 rounded-xl border border-white/10 bg-[#161B18] hover:border-emerald-500 hover:bg-emerald-500/10 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center"
+                  className="p-2.5 rounded-xl border border-white/10 bg-[#161B18] hover:border-emerald-500 hover:bg-emerald-500/10 flex flex-col items-center justify-center gap-1.5 transition-all cursor-grab active:cursor-grabbing text-center relative group"
+                  title={`Drag ${label} onto canvas or click to insert`}
                 >
+                  <GripVertical className="w-3 h-3 text-white/25 group-hover:text-emerald-400/70 absolute top-1.5 right-1.5 transition-colors" />
                   <Icon className="w-4 h-4 text-emerald-400" />
                   <span className="font-semibold text-white/90 text-[11.5px]">{label}</span>
                 </button>
@@ -443,7 +495,7 @@ export function LeftPanel({
 
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2 block">
-              Basic Elements
+              Basic &amp; Showcase Elements
             </span>
             <div className="grid grid-cols-2 gap-2">
               {[
@@ -453,14 +505,28 @@ export function LeftPanel({
                 { type: 'linkRow', label: 'Link Row', icon: LinkIcon },
                 { type: 'priceItem', label: 'Price Item', icon: Square },
                 { type: 'badge', label: 'Badge', icon: Type },
+                { type: 'image', label: 'Image', icon: ImageIcon },
+                { type: 'testimonial', label: 'Testimonial', icon: Sparkles },
+                { type: 'accordion', label: 'FAQ Items', icon: HelpCircle },
                 { type: 'qr', label: 'QR Code', icon: QrCode },
                 { type: 'contact', label: 'Contact', icon: Phone },
+                { type: 'divider', label: 'Divider', icon: Minus },
               ].map(({ type, label, icon: Icon }) => (
                 <button
                   key={type}
+                  type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('application/x-builder-node-type', type);
+                    e.dataTransfer.effectAllowed = 'copy';
+                    onPaletteDragStart?.(type as NodeType);
+                  }}
+                  onDragEnd={() => onPaletteDragEnd?.()}
                   onClick={() => onAddNode(type as NodeType)}
-                  className="p-2.5 rounded-xl border border-white/10 bg-[#161B18] hover:border-emerald-500 hover:bg-emerald-500/10 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center"
+                  className="p-2.5 rounded-xl border border-white/10 bg-[#161B18] hover:border-emerald-500 hover:bg-emerald-500/10 flex flex-col items-center justify-center gap-1.5 transition-all cursor-grab active:cursor-grabbing text-center relative group"
+                  title={`Drag ${label} onto canvas or click to insert`}
                 >
+                  <GripVertical className="w-3 h-3 text-white/25 group-hover:text-emerald-400/70 absolute top-1.5 right-1.5 transition-colors" />
                   <Icon className="w-4 h-4 text-emerald-400" />
                   <span className="font-semibold text-white/90 text-[11.5px]">{label}</span>
                 </button>

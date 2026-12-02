@@ -72,6 +72,8 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [activeInspectorTab, setActiveInspectorTab] = useState<'content' | 'layout' | 'style' | 'responsive' | 'ai'>('content');
   const [mobilePane, setMobilePane] = useState<'canvas' | 'layers' | 'inspector'>('canvas');
+  const [paletteDragType, setPaletteDragType] = useState<NodeType | null>(null);
+  const [palettePlacementMode, setPalettePlacementMode] = useState<'flow' | 'free'>('flow');
   const [aiPrompt, setAiPrompt] = useState('');
   const [isPrompting, setIsPrompting] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -268,7 +270,11 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [clearSelection, deleteNode, redo, setBreakpoint, ui.selection, undo]);
 
-  const handleAddNode = (type: NodeType, initialProps?: Record<string, unknown>) => {
+  const handleAddNode = (
+    type: NodeType,
+    initialProps?: Record<string, unknown>,
+    dropOverride?: { containerId?: string; index?: number; freeX?: number; freeY?: number; isFree?: boolean }
+  ) => {
     let createdId: string | null = null;
     exec({
       label: `Add ${type} node`,
@@ -284,11 +290,38 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
           linkRow: { label: 'New Link', href: 'https://' },
           priceItem: { name: 'Item Name', price: '₦5,000', desc: 'Item description' },
           image: { mediaId: 'img_' + Math.random().toString(36).substring(2, 8), alt: 'Image', fit: 'cover', urlFallback: '' },
+          testimonial: { quote: 'Seamless mobile experience that turned scans into paying customers.', name: 'Alex Morgan', role: 'Founder' },
+          accordion: { items: [{ question: 'How does this work?', answer: 'Scan the code anytime for instant updates.' }] },
+          spacer: { height: 24 },
+          divider: {},
         };
         const defaultProps: Record<string, unknown> = {
           ...(defaultPropsMap[type] || {}),
           ...(initialProps || {}),
         };
+
+        const isFreeDrop = Boolean(dropOverride?.isFree && type !== 'section');
+        const mobileStyle: Record<string, any> = isFreeDrop
+          ? {
+              position: 'absolute',
+              x: dropOverride?.freeX ?? 24,
+              y: dropOverride?.freeY ?? 24,
+              width: ['card', 'stack', 'grid'].includes(type) ? { u: 'px', v: 220 } : 'hug',
+              padding: [8, 12, 8, 12] as [number, number, number, number],
+              zIndex: 15,
+            }
+          : {
+              width: 'fill' as const,
+              padding: [8, 8, 8, 8] as [number, number, number, number],
+            };
+
+        if (type === 'free') {
+          mobileStyle.display = 'block';
+          mobileStyle.minHeight = { u: 'px', v: 220 };
+          mobileStyle.bg = 'surface';
+          mobileStyle.radius = 16;
+          mobileStyle.border = { w: 1, color: 'border' };
+        }
 
         const newNode = {
           id: newId,
@@ -297,10 +330,7 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
           parent: '',
           children: [] as string[],
           style: {
-            mobile: {
-              width: 'fill' as const,
-              padding: [8, 8, 8, 8] as [number, number, number, number],
-            },
+            mobile: mobileStyle,
           },
           props: defaultProps,
         };
@@ -312,7 +342,10 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
         let targetParentId = draft.root;
         let insertIndex = -1; // -1 means append
 
-        if (type === 'section') {
+        if (dropOverride?.containerId && draft.nodes[dropOverride.containerId]) {
+          targetParentId = dropOverride.containerId;
+          insertIndex = dropOverride.index ?? -1;
+        } else if (type === 'section') {
           // Sections can ONLY go into root
           targetParentId = draft.root;
           if (selectedNode && selectedNode.type === 'section') {
@@ -371,6 +404,14 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
         setMobilePane('canvas');
       }
     }
+  };
+
+  const handleDropPaletteNode = (
+    type: NodeType,
+    target: { containerId?: string; index?: number; freeX?: number; freeY?: number; isFree: boolean }
+  ) => {
+    setPaletteDragType(null);
+    handleAddNode(type, undefined, target);
   };
 
   const handleInsertImage = (url: string, name?: string) => {
@@ -638,6 +679,10 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
           onDeleteNode={deleteNode}
           onAddNode={handleAddNode}
           onInsertImage={handleInsertImage}
+          onPaletteDragStart={setPaletteDragType}
+          onPaletteDragEnd={() => setPaletteDragType(null)}
+          placementMode={palettePlacementMode}
+          onPlacementModeChange={setPalettePlacementMode}
           className={`${
             mobilePane === 'layers' ? 'flex w-full' : 'hidden'
           } lg:flex lg:w-[275px] h-full bg-[#11140F] lg:border-r border-white/10 flex-col text-white select-none flex-shrink-0 min-h-0`}
@@ -677,6 +722,9 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
                 onResetDimensionToHug={handleResetDimensionToHug}
                 onReorderNode={reorderNode}
                 onMoveFreeNode={handleMoveFreeNode}
+                activePaletteDragType={paletteDragType}
+                palettePlacementMode={palettePlacementMode}
+                onDropPaletteNode={handleDropPaletteNode}
               />
             </CanvasFrame>
           </div>

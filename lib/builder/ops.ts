@@ -1,6 +1,66 @@
 import { z } from 'zod';
 import { Doc, Node, Style, StyleSchema, canContain, NodeSchema, PALETTE_KEYS } from './schema';
+import { PALETTES, PaletteKey } from '@/lib/page/config';
 import { runDocumentLinter } from './linter';
+
+const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+const PaletteDerivedColors: Record<string, Doc['tokens']['colors']> = {
+  ink: {
+    bg: PALETTES.ink.bg,
+    fg: PALETTES.ink.fg,
+    accent: PALETTES.ink.accent,
+    muted: '#94A3B8',
+    surface: PALETTES.ink.cardBg,
+    border: PALETTES.ink.border,
+    onAccent: '#0F172A',
+  },
+  sand: {
+    bg: PALETTES.sand.bg,
+    fg: PALETTES.sand.fg,
+    accent: PALETTES.sand.accent,
+    muted: '#78716C',
+    surface: PALETTES.sand.cardBg,
+    border: PALETTES.sand.border,
+    onAccent: '#FFFFFF',
+  },
+  forest: {
+    bg: PALETTES.forest.bg,
+    fg: PALETTES.forest.fg,
+    accent: PALETTES.forest.accent,
+    muted: '#4D7C5F',
+    surface: PALETTES.forest.cardBg,
+    border: PALETTES.forest.border,
+    onAccent: '#FFFFFF',
+  },
+  clay: {
+    bg: PALETTES.clay.bg,
+    fg: PALETTES.clay.fg,
+    accent: PALETTES.clay.accent,
+    muted: '#9A3412',
+    surface: PALETTES.clay.cardBg,
+    border: PALETTES.clay.border,
+    onAccent: '#FFFFFF',
+  },
+  sky: {
+    bg: PALETTES.sky.bg,
+    fg: PALETTES.sky.fg,
+    accent: PALETTES.sky.accent,
+    muted: '#0369A1',
+    surface: PALETTES.sky.cardBg,
+    border: PALETTES.sky.border,
+    onAccent: '#FFFFFF',
+  },
+  mono: {
+    bg: PALETTES.mono.bg,
+    fg: PALETTES.mono.fg,
+    accent: PALETTES.mono.accent,
+    muted: '#6B7280',
+    surface: PALETTES.mono.cardBg,
+    border: PALETTES.mono.border,
+    onAccent: '#FFFFFF',
+  },
+};
 
 // 9.2 The AI returns operations, never raw markup
 export const OpSchema = z.discriminatedUnion('op', [
@@ -12,8 +72,8 @@ export const OpSchema = z.discriminatedUnion('op', [
       id: z.string().optional(),
       type: NodeSchema.shape.type,
       name: z.string().max(60).optional(),
-      style: NodeSchema.shape.style,
-      props: z.record(z.unknown()),
+      style: NodeSchema.shape.style.optional().default({ mobile: {} }),
+      props: z.record(z.unknown()).optional().default({}),
     }),
   }),
   z.object({
@@ -48,6 +108,30 @@ export const OpSchema = z.discriminatedUnion('op', [
     palette: z.enum(PALETTE_KEYS),
   }),
   z.object({
+    op: z.literal('setTheme'),
+    palette: z.enum(PALETTE_KEYS).optional(),
+    colors: z
+      .object({
+        bg: HexColor.optional(),
+        fg: HexColor.optional(),
+        accent: HexColor.optional(),
+        muted: HexColor.optional(),
+        surface: HexColor.optional(),
+        border: HexColor.optional(),
+        onAccent: HexColor.optional(),
+      })
+      .optional(),
+    fonts: z
+      .object({
+        body: z.string().max(80).optional(),
+        display: z.string().max(80).optional(),
+        mono: z.string().max(80).optional(),
+      })
+      .optional(),
+    radius: z.number().min(0).max(64).optional(),
+    spacingUnit: z.number().min(2).max(24).optional(),
+  }),
+  z.object({
     op: z.literal('setToken'),
     key: z.enum(['radius', 'spacingUnit']),
     value: z.number(),
@@ -57,8 +141,8 @@ export const OpSchema = z.discriminatedUnion('op', [
 export type Op = z.infer<typeof OpSchema>;
 
 export const AiResponseSchema = z.object({
-  summary: z.string().max(200),
-  ops: z.array(OpSchema).max(30),
+  summary: z.string().max(240),
+  ops: z.array(OpSchema).max(120),
 });
 
 export type AiResponse = z.infer<typeof AiResponseSchema>;
@@ -219,6 +303,29 @@ export function applyAiOperations(doc: Doc, rawResponse: unknown): ApplyResult {
 
       case 'applyPalette': {
         ghostDoc.tokens.palette = op.palette;
+        if (PaletteDerivedColors[op.palette]) {
+          ghostDoc.tokens.colors = { ...PaletteDerivedColors[op.palette] };
+        }
+        appliedCount++;
+        break;
+      }
+
+      case 'setTheme': {
+        if (op.palette) {
+          ghostDoc.tokens.palette = op.palette;
+          if (PaletteDerivedColors[op.palette]) {
+            ghostDoc.tokens.colors = { ...PaletteDerivedColors[op.palette] };
+          }
+        }
+        if (op.colors) {
+          ghostDoc.tokens.colors = { ...ghostDoc.tokens.colors, ...op.colors };
+          if (!op.palette) ghostDoc.tokens.palette = 'custom';
+        }
+        if (op.fonts) {
+          ghostDoc.tokens.fonts = { ...ghostDoc.tokens.fonts, ...op.fonts };
+        }
+        if (op.radius !== undefined) ghostDoc.tokens.radius = op.radius;
+        if (op.spacingUnit !== undefined) ghostDoc.tokens.spacingUnit = op.spacingUnit;
         appliedCount++;
         break;
       }

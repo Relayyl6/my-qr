@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Search, UtensilsCrossed, Sparkles } from 'lucide-react';
+import { Search, UtensilsCrossed, Sparkles, LayoutGrid, List } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
+import ShowcaseCardGrid, { ShowcaseItem, ShowcaseTag } from './ShowcaseCardGrid';
 
 export interface MenuItem {
   id: string;
@@ -12,6 +13,10 @@ export interface MenuItem {
   description: string;
   price: string;
   imageUrl?: string;
+  badge?: string;
+  metaText?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
   isSoldOut?: boolean;
   isVegetarian?: boolean;
   isGlutenFree?: boolean;
@@ -30,6 +35,7 @@ export interface MenuProps {
   bannerUrl?: string;
   logoUrl?: string;
   showBranding: boolean;
+  displayMode?: 'cards' | 'list';
 }
 
 export default function MenuInteractiveView({
@@ -39,10 +45,12 @@ export default function MenuInteractiveView({
   bannerUrl,
   logoUrl,
   showBranding = true,
+  displayMode = 'cards',
 }: MenuProps) {
   const [activeSection, setActiveSection] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [dietaryFilter, setDietaryFilter] = useState<'all' | 'veg' | 'gf' | 'spicy'>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'list'>(displayMode === 'list' ? 'list' : 'cards');
 
   const allItems = sections.flatMap((s) => s.items.map((i) => ({ ...i, sectionName: s.name })));
 
@@ -153,39 +161,64 @@ export default function MenuInteractiveView({
             ))}
           </div>
 
-          {/* Dietary Filter Pills */}
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#11140F]/40 font-mono text-[11px] uppercase mr-1">Filter:</span>
-            <button
-              onClick={() => setDietaryFilter(dietaryFilter === 'veg' ? 'all' : 'veg')}
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
-                dietaryFilter === 'veg'
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              🌱 Vegetarian
-            </button>
-            <button
-              onClick={() => setDietaryFilter(dietaryFilter === 'gf' ? 'all' : 'gf')}
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
-                dietaryFilter === 'gf'
-                  ? 'bg-amber-600 text-white border-amber-600'
-                  : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              🌾 Gluten-Free
-            </button>
-            <button
-              onClick={() => setDietaryFilter(dietaryFilter === 'spicy' ? 'all' : 'spicy')}
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
-                dietaryFilter === 'spicy'
-                  ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              🌶️ Spicy
-            </button>
+          {/* Dietary Filter Pills + View Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="text-[#11140F]/40 font-mono text-[11px] uppercase mr-0.5">Filter:</span>
+              <button
+                onClick={() => setDietaryFilter(dietaryFilter === 'veg' ? 'all' : 'veg')}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dietaryFilter === 'veg'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                🌱 Vegetarian
+              </button>
+              <button
+                onClick={() => setDietaryFilter(dietaryFilter === 'gf' ? 'all' : 'gf')}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dietaryFilter === 'gf'
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                🌾 Gluten-Free
+              </button>
+              <button
+                onClick={() => setDietaryFilter(dietaryFilter === 'spicy' ? 'all' : 'spicy')}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dietaryFilter === 'spicy'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                🌶️ Spicy
+              </button>
+            </div>
+
+            <div className="flex items-center p-0.5 rounded-xl bg-white border border-[#11140F]/10 shadow-2xs shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                  viewMode === 'cards' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/60 hover:text-[#11140F]'
+                }`}
+              >
+                <LayoutGrid className="w-3 h-3" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                  viewMode === 'list' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/60 hover:text-[#11140F]'
+                }`}
+              >
+                <List className="w-3 h-3" />
+                <span>List</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -196,82 +229,116 @@ export default function MenuInteractiveView({
             <p className="text-xs text-[#11140F]/50">Try clearing your search query or dietary filters.</p>
           </div>
         ) : (
-          filteredSections.map((section) => (
-            <div key={section.name} className="space-y-3">
-              <h2 className="text-lg font-extrabold text-[#11140F] tracking-tight pb-1 border-b border-[#11140F]/10 flex items-center justify-between">
-                <span>{section.name}</span>
-                <span className="text-xs font-mono text-[#11140F]/40 font-normal">
-                  {section.items.length} items
-                </span>
-              </h2>
+          filteredSections.map((section) => {
+            const showcaseItems: ShowcaseItem[] = section.items.map((item) => {
+              const tags: ShowcaseTag[] = [];
+              if (item.isVegetarian) tags.push({ label: '🌱 Vegetarian', tone: 'emerald' });
+              if (item.isGlutenFree) tags.push({ label: '🌾 Gluten-Free', tone: 'amber' });
+              if (item.isSpicy) tags.push({ label: '🌶️ Spicy', tone: 'rose' });
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {section.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`bg-white rounded-2xl border p-4 shadow-xs flex items-start gap-3.5 transition-all ${
-                      item.isSoldOut
-                        ? 'border-gray-200 opacity-60 bg-gray-50'
-                        : 'border-[#11140F]/8 hover:border-[#11140F]/20'
-                    }`}
-                  >
-                    {item.imageUrl && (
-                      <img
-                        src={getOptimizedStorageUrl(item.imageUrl)}
-                        alt={item.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shrink-0 border border-[#11140F]/8 shadow-xs bg-black/5"
-                      />
-                    )}
+              return {
+                id: item.id,
+                title: item.title,
+                subtitle: item.metaText || item.description,
+                description: item.description,
+                price: item.price,
+                badge: item.badge,
+                imageUrl: item.imageUrl,
+                actionLabel: item.ctaLabel,
+                actionUrl: item.ctaUrl,
+                isSoldOut: item.isSoldOut,
+                tags,
+              };
+            });
 
-                    <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch">
-                      <div className="space-y-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-bold text-sm text-[#11140F] leading-snug">
-                            {item.title}
-                          </h3>
-                          <span className="font-mono font-bold text-sm text-[#2F6B4F] shrink-0">
-                            {currency}{item.price}
-                          </span>
-                        </div>
+            return (
+              <div key={section.name} className="space-y-3">
+                <h2 className="text-lg font-extrabold text-[#11140F] tracking-tight pb-1 border-b border-[#11140F]/10 flex items-center justify-between">
+                  <span>{section.name}</span>
+                  <span className="text-xs font-mono text-[#11140F]/40 font-normal">
+                    {section.items.length} items
+                  </span>
+                </h2>
 
-                        <p className="text-xs text-[#11140F]/65 leading-relaxed line-clamp-2">
-                          {item.description}
-                        </p>
-                      </div>
-
-                      <div className="pt-2 flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {item.isVegetarian && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                              🌱 Veg
-                            </span>
-                          )}
-                          {item.isGlutenFree && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 font-semibold border border-amber-200">
-                              🌾 GF
-                            </span>
-                          )}
-                          {item.isSpicy && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 font-semibold border border-rose-200">
-                              🌶️ Spicy
-                            </span>
-                          )}
-                        </div>
-
-                        {item.isSoldOut && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-mono font-bold uppercase tracking-wider">
-                            Sold Out
-                          </span>
+                {viewMode === 'cards' ? (
+                  <ShowcaseCardGrid items={showcaseItems} currency={currency} theme="light" />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {section.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`bg-white rounded-2xl border p-4 shadow-xs flex items-start gap-3.5 transition-all ${
+                          item.isSoldOut
+                            ? 'border-gray-200 opacity-60 bg-gray-50'
+                            : 'border-[#11140F]/8 hover:border-[#11140F]/20'
+                        }`}
+                      >
+                        {item.imageUrl && (
+                          <img
+                            src={getOptimizedStorageUrl(item.imageUrl)}
+                            alt={item.title}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shrink-0 border border-[#11140F]/8 shadow-xs bg-black/5"
+                          />
                         )}
+
+                        <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch">
+                          <div className="space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="font-bold text-sm text-[#11140F] leading-snug">
+                                {item.title}
+                              </h3>
+                              <span className="font-mono font-bold text-sm text-[#2F6B4F] shrink-0">
+                                {currency}{item.price}
+                              </span>
+                            </div>
+                            {item.metaText && (
+                              <p className="text-[11px] font-medium text-[#2F6B4F]">{item.metaText}</p>
+                            )}
+                            <p className="text-xs text-[#11140F]/65 leading-relaxed line-clamp-2">
+                              {item.description}
+                            </p>
+                          </div>
+
+                          <div className="pt-2 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {item.badge && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 font-semibold border border-amber-200">
+                                  {item.badge}
+                                </span>
+                              )}
+                              {item.isVegetarian && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
+                                  🌱 Veg
+                                </span>
+                              )}
+                              {item.isGlutenFree && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 font-semibold border border-amber-200">
+                                  🌾 GF
+                                </span>
+                              )}
+                              {item.isSpicy && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 font-semibold border border-rose-200">
+                                  🌶️ Spicy
+                                </span>
+                              )}
+                            </div>
+
+                            {item.isSoldOut && (
+                              <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-mono font-bold uppercase tracking-wider">
+                                Sold Out
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
 
       </main>

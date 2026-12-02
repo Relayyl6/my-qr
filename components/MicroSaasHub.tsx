@@ -44,6 +44,7 @@ import { PlanTier, PLANS } from '@/lib/plans';
 import PrintTemplateModal from '@/components/PrintTemplateModal';
 import ConfirmModal from '@/components/ConfirmModal';
 import ImageUploadField from '@/components/ImageUploadField';
+import type { ShowcaseItem } from '@/components/ShowcaseCardGrid';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 
@@ -139,6 +140,9 @@ export default function MicroSaasHub({
     github: '',
     youtube: '',
     customLinks: [] as Array<{ id: string; title: string; url: string }>,
+    showcaseEnabled: false,
+    showcaseTitle: 'Featured Showcase',
+    showcaseItems: [] as ShowcaseItem[],
     avatarUrl: '',
     logoUrl: '',
     bannerUrl: '',
@@ -163,6 +167,7 @@ export default function MicroSaasHub({
   const [editMenuForm, setEditMenuForm] = useState<{
     title: string;
     currency: string;
+    displayMode?: 'cards' | 'list';
     bannerUrl?: string;
     logoUrl?: string;
     sections: {
@@ -174,11 +179,19 @@ export default function MicroSaasHub({
         price: string;
         isSoldOut: boolean;
         imageUrl?: string;
+        badge?: string;
+        metaText?: string;
+        ctaLabel?: string;
+        ctaUrl?: string;
+        isVegetarian?: boolean;
+        isGlutenFree?: boolean;
+        isSpicy?: boolean;
       }[];
     }[];
   }>({
     title: '',
     currency: '$',
+    displayMode: 'cards',
     bannerUrl: '',
     logoUrl: '',
     sections: [],
@@ -215,6 +228,9 @@ export default function MicroSaasHub({
     github: '',
     youtube: '',
     customLinks: [] as Array<{ id: string; title: string; url: string }>,
+    showcaseEnabled: false,
+    showcaseTitle: 'Featured Showcase',
+    showcaseItems: [] as ShowcaseItem[],
     avatarUrl: '',
     logoUrl: '',
     bannerUrl: '',
@@ -272,6 +288,7 @@ export default function MicroSaasHub({
   const [menuForm, setMenuForm] = useState({
     title: '',
     currency: '$',
+    displayMode: 'cards' as 'cards' | 'list',
     slug: '',
     bannerUrl: '',
     logoUrl: '',
@@ -425,6 +442,196 @@ export default function MicroSaasHub({
     }
   };
 
+  const renderVCardShowcaseSection = (
+    formState: {
+      showcaseEnabled: boolean;
+      showcaseTitle: string;
+      showcaseItems: ShowcaseItem[];
+    },
+    onUpdate: (patch: Partial<{ showcaseEnabled: boolean; showcaseTitle: string; showcaseItems: ShowcaseItem[] }>) => void
+  ) => (
+    <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider block">
+            Optional Showcase Pop Cards ({formState.showcaseItems.length})
+          </span>
+          <span className="text-[10px] text-[#11140F]/55 dark:text-white/50 block">
+            Highlight products, digital kits, services, or featured links as pop-up cards.
+          </span>
+        </div>
+        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+          <input
+            type="checkbox"
+            checked={formState.showcaseEnabled}
+            onChange={(e) => onUpdate({ showcaseEnabled: e.target.checked })}
+            className="sr-only peer"
+          />
+          <div className="w-9 h-5 bg-black/15 dark:bg-white/15 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#34D399]" />
+        </label>
+      </div>
+
+      {formState.showcaseEnabled && (
+        <div className="space-y-3 p-3 rounded-2xl bg-[#F7F8F5] dark:bg-white/[0.02] border border-[#11140F]/10 dark:border-white/10">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <input
+              type="text"
+              value={formState.showcaseTitle}
+              onChange={(e) => onUpdate({ showcaseTitle: e.target.value })}
+              placeholder="Section Heading (e.g. Featured Store, Offerings)"
+              className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                onUpdate({
+                  showcaseItems: [
+                    ...formState.showcaseItems,
+                    {
+                      id: Date.now().toString(),
+                      title: '',
+                      subtitle: '',
+                      price: '',
+                      badge: '',
+                      imageUrl: '',
+                      description: '',
+                      actionLabel: 'View Details',
+                      actionUrl: '',
+                    },
+                  ],
+                })
+              }
+              className="py-1.5 px-3 rounded-lg bg-emerald-600/10 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 text-xs font-semibold hover:bg-emerald-600/20 transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Card</span>
+            </button>
+          </div>
+
+          {formState.showcaseItems.map((item, idx) => (
+            <div
+              key={item.id || idx}
+              className="p-3 rounded-xl bg-white dark:bg-[#14161F] border border-[#11140F]/10 dark:border-white/10 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-mono font-bold text-[#11140F]/50 dark:text-white/50">
+                  Showcase Card {idx + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = [...formState.showcaseItems];
+                    next.splice(idx, 1);
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  className="text-[#11140F]/40 dark:text-white/40 hover:text-red-500 p-1 cursor-pointer"
+                  title="Remove Card"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={item.title}
+                  onChange={(e) => {
+                    const next = [...formState.showcaseItems];
+                    next[idx] = { ...next[idx], title: e.target.value };
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  placeholder="Card Title (e.g. Brand Strategy Kit)"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white font-semibold"
+                />
+                <input
+                  type="text"
+                  value={item.price || ''}
+                  onChange={(e) => {
+                    const next = [...formState.showcaseItems];
+                    next[idx] = { ...next[idx], price: e.target.value };
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  placeholder="Price / Label (e.g. $49, Free, Inquiry)"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white font-mono"
+                />
+                <input
+                  type="text"
+                  value={item.subtitle || ''}
+                  onChange={(e) => {
+                    const next = [...formState.showcaseItems];
+                    next[idx] = { ...next[idx], subtitle: e.target.value };
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  placeholder="Short Tagline (e.g. Instant PDF + Figma)"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={item.badge || ''}
+                  onChange={(e) => {
+                    const next = [...formState.showcaseItems];
+                    next[idx] = { ...next[idx], badge: e.target.value };
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  placeholder="Top Badge (e.g. 4.9 or NEW)"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+                />
+              </div>
+
+              <input
+                type="text"
+                value={item.description || ''}
+                onChange={(e) => {
+                  const next = [...formState.showcaseItems];
+                  next[idx] = { ...next[idx], description: e.target.value };
+                  onUpdate({ showcaseItems: next });
+                }}
+                placeholder="Pop-up card full description..."
+                className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={item.actionLabel || ''}
+                  onChange={(e) => {
+                    const next = [...formState.showcaseItems];
+                    next[idx] = { ...next[idx], actionLabel: e.target.value };
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  placeholder="Pop-Up Button (e.g. Buy Now / Open Link)"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+                />
+                <input
+                  type="url"
+                  value={item.actionUrl || ''}
+                  onChange={(e) => {
+                    const next = [...formState.showcaseItems];
+                    next[idx] = { ...next[idx], actionUrl: e.target.value };
+                    onUpdate({ showcaseItems: next });
+                  }}
+                  placeholder="Destination URL (https://...)"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white font-mono"
+                />
+              </div>
+
+              <ImageUploadField
+                label={`Card Cover Image (${item.title || `Item ${idx + 1}`})`}
+                value={item.imageUrl || ''}
+                onChange={(url) => {
+                  const next = [...formState.showcaseItems];
+                  next[idx] = { ...next[idx], imageUrl: url };
+                  onUpdate({ showcaseItems: next });
+                }}
+                variant="dish"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   // Submit Handlers
   const handleCreateVCard = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -434,12 +641,16 @@ export default function MicroSaasHub({
       const cleanCustomLinks = vcardForm.customLinks.filter(
         (l) => l.title.trim() && l.url.trim()
       );
+      const cleanShowcaseItems = vcardForm.showcaseItems.filter((it) => it.title.trim());
       const res = await fetch('/api/vcard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...vcardForm,
           customLinks: cleanCustomLinks,
+          showcaseEnabled: vcardForm.showcaseEnabled,
+          showcaseTitle: vcardForm.showcaseTitle || 'Featured Showcase',
+          showcaseItems: cleanShowcaseItems,
         }),
       });
       const data = await res.json();
@@ -464,6 +675,9 @@ export default function MicroSaasHub({
         github: '',
         youtube: '',
         customLinks: [],
+        showcaseEnabled: false,
+        showcaseTitle: 'Featured Showcase',
+        showcaseItems: [],
         avatarUrl: '',
         logoUrl: '',
         bannerUrl: '',
@@ -530,7 +744,7 @@ export default function MicroSaasHub({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create digital menu');
       setShowMenuModal(false);
-      setMenuForm({ title: '', currency: '$', slug: '', bannerUrl: '', logoUrl: '' });
+      setMenuForm({ title: '', currency: '$', displayMode: 'cards', slug: '', bannerUrl: '', logoUrl: '' });
       setSuccessMsg('Contactless restaurant menu created successfully!');
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchItems();
@@ -589,6 +803,9 @@ export default function MicroSaasHub({
       github: spec.github || '',
       youtube: spec.youtube || '',
       customLinks: Array.isArray(spec.customLinks) ? spec.customLinks : [],
+      showcaseEnabled: Boolean(spec.showcaseEnabled),
+      showcaseTitle: spec.showcaseTitle || 'Featured Showcase',
+      showcaseItems: Array.isArray(spec.showcaseItems) ? spec.showcaseItems : [],
       avatarUrl: spec.avatarUrl || '',
       logoUrl: spec.logoUrl || '',
       bannerUrl: spec.bannerUrl || '',
@@ -605,6 +822,7 @@ export default function MicroSaasHub({
       const cleanCustomLinks = editVcardForm.customLinks.filter(
         (l) => l.title.trim() && l.url.trim()
       );
+      const cleanShowcaseItems = (editVcardForm.showcaseItems || []).filter((it) => it.title.trim());
       const res = await fetch(`/api/microsaas/${editingItem.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -614,6 +832,9 @@ export default function MicroSaasHub({
             ...editingItem.spec,
             ...editVcardForm,
             customLinks: cleanCustomLinks,
+            showcaseEnabled: Boolean(editVcardForm.showcaseEnabled),
+            showcaseTitle: editVcardForm.showcaseTitle || 'Featured Showcase',
+            showcaseItems: cleanShowcaseItems,
           },
         }),
       });
@@ -689,6 +910,7 @@ export default function MicroSaasHub({
     setEditMenuForm({
       title: item.title || '',
       currency: spec.currency || '$',
+      displayMode: spec.displayMode === 'list' ? 'list' : 'cards',
       bannerUrl: spec.bannerUrl || '',
       logoUrl: spec.logoUrl || '',
       sections: spec.sections ? JSON.parse(JSON.stringify(spec.sections)) : [],
@@ -754,6 +976,7 @@ export default function MicroSaasHub({
           spec: {
             ...editingItem.spec,
             currency: editMenuForm.currency,
+            displayMode: editMenuForm.displayMode || 'cards',
             bannerUrl: editMenuForm.bannerUrl,
             logoUrl: editMenuForm.logoUrl,
             sections: editMenuForm.sections,
@@ -1922,6 +2145,11 @@ export default function MicroSaasHub({
                 )}
               </div>
 
+              {/* Optional General-Purpose Showcase Pop Cards */}
+              {renderVCardShowcaseSection(vcardForm, (patch) =>
+                setVcardForm((prev) => ({ ...prev, ...patch }))
+              )}
+
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Custom Slug (Optional)</label>
                 <div className="flex items-center gap-1.5">
@@ -2339,6 +2567,35 @@ export default function MicroSaasHub({
                       className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
                     />
                   </div>
+                </div>
+              </div>
+
+              {/* Default Display Style Selector */}
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Default Display Style</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMenuForm({ ...menuForm, displayMode: 'cards' })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      menuForm.displayMode === 'cards'
+                        ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent'
+                        : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
+                    }`}
+                  >
+                    🖼️ Visual Cards + Pop-Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuForm({ ...menuForm, displayMode: 'list' })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      menuForm.displayMode === 'list'
+                        ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent'
+                        : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
+                    }`}
+                  >
+                    📋 Classic Menu List
+                  </button>
                 </div>
               </div>
 
@@ -2799,6 +3056,11 @@ export default function MicroSaasHub({
                 )}
               </div>
 
+              {/* Optional General-Purpose Showcase Pop Cards */}
+              {renderVCardShowcaseSection(editVcardForm, (patch) =>
+                setEditVcardForm((prev) => ({ ...prev, ...patch }))
+              )}
+
               {/* Media & Image Uploads */}
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10 space-y-3">
                 <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider block">
@@ -3109,6 +3371,32 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
+              {/* Display Mode Selector */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditMenuForm({ ...editMenuForm, displayMode: 'cards' })}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    (editMenuForm.displayMode || 'cards') === 'cards'
+                      ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent'
+                      : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
+                  }`}
+                >
+                  🖼️ Visual Showcase Cards
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditMenuForm({ ...editMenuForm, displayMode: 'list' })}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    editMenuForm.displayMode === 'list'
+                      ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent'
+                      : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
+                  }`}
+                >
+                  📋 Classic List View
+                </button>
+              </div>
+
               {/* Restaurant Branding Images */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <ImageUploadField
@@ -3241,10 +3529,58 @@ export default function MicroSaasHub({
                             </div>
                           </div>
 
+                          {/* Optional Card Badge, Meta Note & Pop-Up Link */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <input
+                              type="text"
+                              value={dish.metaText || ''}
+                              onChange={(e) => {
+                                const updated = [...editMenuForm.sections];
+                                updated[sIdx].items[dIdx].metaText = e.target.value;
+                                setEditMenuForm({ ...editMenuForm, sections: updated });
+                              }}
+                              placeholder="Card Meta (e.g. Cooking Time: 30 mins)"
+                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              value={dish.badge || ''}
+                              onChange={(e) => {
+                                const updated = [...editMenuForm.sections];
+                                updated[sIdx].items[dIdx].badge = e.target.value;
+                                setEditMenuForm({ ...editMenuForm, sections: updated });
+                              }}
+                              placeholder="Corner Badge (e.g. 4.5 or Popular)"
+                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              value={dish.ctaLabel || ''}
+                              onChange={(e) => {
+                                const updated = [...editMenuForm.sections];
+                                updated[sIdx].items[dIdx].ctaLabel = e.target.value;
+                                setEditMenuForm({ ...editMenuForm, sections: updated });
+                              }}
+                              placeholder="Pop-Up Button Label (optional)"
+                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
+                            />
+                            <input
+                              type="url"
+                              value={dish.ctaUrl || ''}
+                              onChange={(e) => {
+                                const updated = [...editMenuForm.sections];
+                                updated[sIdx].items[dIdx].ctaUrl = e.target.value;
+                                setEditMenuForm({ ...editMenuForm, sections: updated });
+                              }}
+                              placeholder="Order / Action Link https://..."
+                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white font-mono"
+                            />
+                          </div>
+
                           {/* Dish Photo Uploader */}
-                          <div className="pt-2 border-t border-gray-100">
+                          <div className="pt-2 border-t border-gray-100 dark:border-white/10">
                             <ImageUploadField
-                              label={`Dish Photo (${dish.title || 'Item'})`}
+                              label={`Item Photo (${dish.title || 'Item'})`}
                               value={dish.imageUrl || ''}
                               onChange={(url) => {
                                 const updated = [...editMenuForm.sections];

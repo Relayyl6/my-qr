@@ -205,10 +205,114 @@ export function RenderDoc({
       }
 
       case 'divider':
-        return <hr key={node.id} className={className} />;
+        return <hr key={node.id} className={className} style={{ borderColor: 'var(--c-border)', borderTopWidth: '1px', width: '100%' }} />;
 
-      case 'spacer':
-        return <div key={node.id} className={className} />;
+      case 'spacer': {
+        const h = typeof props.height === 'number' ? props.height : 24;
+        return <div key={node.id} className={className} style={{ height: `${h}px`, width: '100%', flexShrink: 0 }} />;
+      }
+
+      case 'testimonial': {
+        const quote = (props.quote as string) || '';
+        const name = (props.name as string) || '';
+        const role = (props.role as string) || '';
+        return (
+          <div key={node.id} className={className} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ color: 'var(--c-accent)', fontSize: '14px', letterSpacing: '2px' }}>★★★★★</div>
+            <p style={{ fontSize: '14px', lineHeight: 1.6, margin: 0, fontStyle: 'italic' }}>
+              &ldquo;{quote}&rdquo;
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 700 }}>{name}</span>
+              {role && <span style={{ fontSize: '11.5px', opacity: 0.65 }}>{role}</span>}
+            </div>
+          </div>
+        );
+      }
+
+      case 'accordion': {
+        const items = Array.isArray(props.items)
+          ? (props.items as Array<{ question: string; answer: string }>)
+          : [];
+        return (
+          <div key={node.id} className={className} style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+            {items.map((item, idx) => (
+              <details
+                key={idx}
+                open={idx === 0}
+                style={{
+                  border: '1px solid var(--c-border)',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  background: 'var(--c-surface)',
+                }}
+              >
+                <summary style={{ fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', listStyle: 'none' }}>
+                  {item.question}
+                </summary>
+                <p style={{ fontSize: '12.5px', opacity: 0.78, marginTop: '8px', marginBottom: 0, lineHeight: 1.5 }}>
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        );
+      }
+
+      case 'social': {
+        const links = Array.isArray(props.links)
+          ? (props.links as Array<{ network: string; handle: string }>)
+          : [];
+        return (
+          <div key={node.id} className={className} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
+            {links.map((s, idx) => (
+              <span
+                key={idx}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--c-border)',
+                  background: 'var(--c-surface)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  textTransform: 'capitalize',
+                }}
+              >
+                <span>{s.network}:</span>
+                <span style={{ opacity: 0.8 }}>{s.handle}</span>
+              </span>
+            ))}
+          </div>
+        );
+      }
+
+      case 'qr':
+        return (
+          <div
+            key={node.id}
+            className={className}
+            style={{
+              display: 'inline-flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '14px',
+              borderRadius: '14px',
+              border: '1px solid var(--c-border)',
+              background: '#ffffff',
+              color: '#11140F',
+              gap: '6px',
+            }}
+          >
+            <div style={{ width: '96px', height: '96px', borderRadius: '8px', border: '2px dashed #11140F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>
+              QR CODE
+            </div>
+            <span style={{ fontSize: '10px', opacity: 0.65, fontFamily: 'monospace' }}>Scan Destination</span>
+          </div>
+        );
 
       case 'footer':
         return (

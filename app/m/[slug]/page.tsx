@@ -166,6 +166,7 @@ export default async function MenuPublicPage({
         bannerUrl={spec.bannerUrl || ''}
         logoUrl={spec.logoUrl || ''}
         showBranding={spec.showBranding !== false}
+        displayMode={spec.displayMode || 'cards'}
       />
     </>
   );

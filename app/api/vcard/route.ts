@@ -69,6 +69,9 @@ export async function POST(req: NextRequest) {
       github,
       youtube,
       customLinks,
+      showcaseEnabled,
+      showcaseTitle,
+      showcaseItems,
     } = body;
 
     if (!firstName || !email) {
@@ -100,6 +103,9 @@ export async function POST(req: NextRequest) {
       github: github || "",
       youtube: youtube || "",
       customLinks: Array.isArray(customLinks) ? customLinks : [],
+      showcaseEnabled: Boolean(showcaseEnabled),
+      showcaseTitle: typeof showcaseTitle === "string" ? showcaseTitle.trim() : "Featured Showcase",
+      showcaseItems: Array.isArray(showcaseItems) ? showcaseItems : [],
       avatarUrl: body.avatarUrl || null,
       logoUrl: body.logoUrl || null,
       bannerUrl: body.bannerUrl || null,

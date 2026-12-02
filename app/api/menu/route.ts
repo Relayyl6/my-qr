@@ -64,8 +64,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Slug '${finalSlug}' already exists` }, { status: 409 });
     }
 
+    const displayMode = body.displayMode === 'list' ? 'list' : 'cards';
     const specPayload = {
       currency,
+      displayMode,
       bannerUrl: body.bannerUrl || null,
       logoUrl: body.logoUrl || null,
       sections: sections.length > 0 ? sections : [
