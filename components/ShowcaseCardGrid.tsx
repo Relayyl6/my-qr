@@ -212,11 +212,12 @@ export default function ShowcaseCardGrid({
             onClick={() => setSelectedItem(null)}
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6 animate-in fade-in duration-150"
+            style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0 }}
+            className="z-[9999] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`w-full max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border max-h-[88dvh] sm:max-h-[85vh] flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${
+              className={`w-full max-w-lg sm:my-auto rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border max-h-[88dvh] sm:max-h-[90vh] flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${
                 isDark
                   ? 'bg-[#12151C] border-white/15 text-white'
                   : 'bg-white border-[#11140F]/10 text-[#11140F]'
