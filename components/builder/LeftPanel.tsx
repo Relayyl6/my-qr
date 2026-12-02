@@ -51,6 +51,7 @@ interface LeftPanelProps {
   onDeleteNode: (id: string) => void;
   onAddNode: (type: NodeType) => void;
   onInsertImage?: (url: string, name?: string) => void;
+  className?: string;
 }
 
 function getDisplayNodeName(node: Node): string {
@@ -95,6 +96,7 @@ export function LeftPanel({
   onDeleteNode,
   onAddNode,
   onInsertImage,
+  className,
 }: LeftPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -368,7 +370,7 @@ export function LeftPanel({
   };
 
   return (
-    <div className="w-[275px] h-full bg-[#11140F] border-r border-white/10 flex flex-col text-white select-none flex-shrink-0">
+    <div className={className || 'w-full lg:w-[275px] h-full bg-[#11140F] lg:border-r border-white/10 flex flex-col text-white select-none flex-shrink-0'}>
       {/* Tab Switcher */}
       <div className="flex items-center border-b border-white/10 p-1.5 gap-1 bg-[#151916]">
         {[

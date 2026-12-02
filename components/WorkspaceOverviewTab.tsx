@@ -706,9 +706,9 @@ export default function WorkspaceOverviewTab({
     <div className="w-full lg:h-full flex flex-col justify-between gap-3 sm:gap-3.5 text-white font-sans select-none overflow-y-auto lg:overflow-hidden max-w-[1680px] mx-auto bg-[#090A0E] px-1 sm:px-2 py-1">
       
       {/* 1. TOP HEADER ISLAND: TITLE + OPERATIONAL SEARCH + USER PROFILE */}
-      <div className="flex items-center justify-between gap-4 shrink-0 px-1 pt-1">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white font-heading truncate">
             Overview
           </h1>
           <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-white/50">
@@ -716,16 +716,16 @@ export default function WorkspaceOverviewTab({
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* Operational Pill Search (Filters live feed, leads, and services) */}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search links, leads, cities..."
-              className="w-36 sm:w-56 pl-8 pr-3.5 py-1.5 text-xs rounded-full bg-[#14161F] border border-white/[0.08] text-white placeholder:text-[#717482] focus:outline-none focus:border-white/20 transition-all shadow-inner"
+              placeholder="Search links, leads..."
+              className="w-32 sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-full bg-[#14161F] border border-white/[0.08] text-white placeholder:text-[#717482] focus:outline-none focus:border-white/20 transition-all shadow-inner"
             />
           </div>
 

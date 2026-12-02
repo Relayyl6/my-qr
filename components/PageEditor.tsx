@@ -881,7 +881,7 @@ export default function PageEditor({
           </div>
 
           {/* Smartphone Frame Wrapper */}
-          <div className="w-[330px] sm:w-[350px] h-[680px] rounded-[44px] bg-[#11140F] p-3 shadow-2xl ring-1 ring-white/10 flex flex-col relative overflow-hidden">
+          <div className="w-full max-w-[330px] sm:max-w-[350px] h-[580px] sm:h-[680px] rounded-[40px] sm:rounded-[44px] bg-[#11140F] p-2.5 sm:p-3 shadow-2xl ring-1 ring-white/10 flex flex-col relative overflow-hidden">
             {/* Phone Speaker Pill Notch */}
             <div className="absolute top-4 left-1/2 -translate-x-1/2 w-24 h-4 bg-black rounded-full z-20 flex items-center justify-end px-2">
               <div className="w-2.5 h-2.5 rounded-full bg-blue-900/40" />

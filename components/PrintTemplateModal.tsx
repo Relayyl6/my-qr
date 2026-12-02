@@ -943,15 +943,15 @@ export default function PrintTemplateModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150"
     >
       {/* Container Card */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-[#0E1017] rounded-3xl max-w-6xl xl:max-w-7xl w-full border border-[#11140F]/15 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col h-[96vh] sm:h-[92vh] max-h-[960px] text-[#11140F] dark:text-white"
+        className="bg-white dark:bg-[#0E1017] rounded-none sm:rounded-3xl max-w-6xl xl:max-w-7xl w-full border-0 sm:border border-[#11140F]/15 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col h-[100dvh] sm:h-[92vh] sm:max-h-[960px] text-[#11140F] dark:text-white"
       >
         {/* Top Header Bar */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#11140F]/10 dark:border-white/10 flex items-center justify-between shrink-0 bg-white dark:bg-[#0E1017] z-10">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#11140F]/10 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#0E1017] z-10">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
               <Printer className="w-4 h-4" />
@@ -963,48 +963,48 @@ export default function PrintTemplateModal({
               <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] text-emerald-700 dark:text-[#34D399] font-medium truncate">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Drag &amp; Drop Printable Sheet</span>
-                <span className="ml-1 px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[9.5px] font-mono font-bold shrink-0">
+                <span className="hidden xs:inline-block ml-1 px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[9.5px] font-mono font-bold shrink-0">
                   Open Studio
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Mobile / Tablet Segmented Tab Toggle */}
-            <div className="md:hidden flex items-center p-0.5 bg-[#EEF0EA] dark:bg-white/[0.08] rounded-xl text-[11px] font-medium">
-              <button
-                type="button"
-                onClick={() => setMobileTab('editor')}
-                className={`py-1.5 px-2.5 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                  mobileTab === 'editor'
-                    ? 'bg-white dark:bg-[#1E2330] text-[#11140F] dark:text-white shadow-xs font-semibold'
-                    : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
-                }`}
-              >
-                <SlidersHorizontal className="w-3 h-3" />
-                <span>Customize</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileTab('preview')}
-                className={`py-1.5 px-2.5 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                  mobileTab === 'preview'
-                    ? 'bg-white dark:bg-[#1E2330] text-[#11140F] dark:text-white shadow-xs font-semibold'
-                    : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
-                }`}
-              >
-                <Eye className="w-3 h-3" />
-                <span>🖐️ Drag QR Sheet</span>
-              </button>
-            </div>
+          <button
+            onClick={onClose}
+            className="text-[#11140F]/40 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white p-1.5 rounded-xl hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            title="Close Print Studio"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
+        {/* Dedicated Mobile View Switcher Bar */}
+        <div className="md:hidden px-3 py-2 border-b border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] shrink-0">
+          <div className="grid grid-cols-2 p-0.5 bg-[#EEF0EA] dark:bg-white/[0.08] rounded-xl text-[12px] font-medium">
             <button
-              onClick={onClose}
-              className="text-[#11140F]/40 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white p-1.5 rounded-xl hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors cursor-pointer"
-              title="Close Print Studio"
+              type="button"
+              onClick={() => setMobileTab('editor')}
+              className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                mobileTab === 'editor'
+                  ? 'bg-white dark:bg-[#1E2330] text-[#11140F] dark:text-white shadow-xs font-semibold'
+                  : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
+              }`}
             >
-              <X className="w-5 h-5" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Customize Design</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('preview')}
+              className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                mobileTab === 'preview'
+                  ? 'bg-white dark:bg-[#1E2330] text-[#11140F] dark:text-white shadow-xs font-semibold'
+                  : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Live A4 Sheet</span>
             </button>
           </div>
         </div>

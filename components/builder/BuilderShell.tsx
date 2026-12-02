@@ -23,6 +23,8 @@ import {
   Maximize2,
   RotateCcw,
   Loader2,
+  Layers,
+  SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -69,10 +71,34 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [activeInspectorTab, setActiveInspectorTab] = useState<'content' | 'layout' | 'style' | 'responsive' | 'ai'>('content');
+  const [mobilePane, setMobilePane] = useState<'canvas' | 'layers' | 'inspector'>('canvas');
   const [aiPrompt, setAiPrompt] = useState('');
   const [isPrompting, setIsPrompting] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
+
+  // Auto-fit zoom cleanly when viewport is smaller than device frame + bezel
+  const fitCanvasToViewport = React.useCallback(
+    (targetWidth?: number) => {
+      if (typeof window === 'undefined') return;
+      const w = targetWidth ?? useStore.getState().ui.frameWidth;
+      const totalBezel = w + 32;
+      const containerW = workspaceRef.current?.clientWidth || window.innerWidth;
+      const availW = Math.max(240, containerW - 24);
+      const nextZoom = Math.min(1.0, Math.max(0.24, +(availW / totalBezel).toFixed(2)));
+      setZoom(nextZoom);
+    },
+    [setZoom, useStore]
+  );
+
+  // Automatically fit canvas on narrow screens (< 1024px) when mounting or switching breakpoints
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.innerWidth < 1024 && mobilePane === 'canvas') {
+      const raf = requestAnimationFrame(() => fitCanvasToViewport(ui.frameWidth));
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [ui.bp, ui.frameWidth, mobilePane, fitCanvasToViewport]);
 
   const handleRunPrompt = async (promptToRun?: string) => {
     const query = (promptToRun || aiPrompt).trim();
@@ -98,6 +124,9 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
         });
         setSaveBanner(`✨ ${res.summary}`);
         setAiPrompt('');
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobilePane('canvas');
+        }
         setTimeout(() => setSaveBanner(null), 5000);
       }
     } catch (err: any) {
@@ -338,6 +367,9 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
 
     if (createdId) {
       selectNode(createdId);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobilePane('canvas');
+      }
     }
   };
 
@@ -351,6 +383,9 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
         alt: name || (selectedNode.props.alt as string) || 'Image',
       });
       setSaveBanner('✨ Updated selected image element!');
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobilePane('canvas');
+      }
       setTimeout(() => setSaveBanner(null), 3000);
     } else {
       handleAddNode('image', {
@@ -379,28 +414,31 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-[#0E110F] text-white overflow-hidden select-none">
-      {/* 1. TOP NAVIGATION BAR */}
-      <header className="h-14 bg-[#141815] border-b border-white/10 px-4 flex items-center justify-between z-30 flex-shrink-0">
+    <div className="flex flex-col h-[100dvh] w-full bg-[#0E110F] text-white overflow-hidden select-none">
+      {/* 1. TOP NAVIGATION BAR (Responsive on mobile, tablet & desktop) */}
+      <header className="h-13 sm:h-14 bg-[#141815] border-b border-white/10 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30 flex-shrink-0">
         {/* Left: Brand & Return */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link
             href="/#workspace"
-            className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-colors"
+            className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-colors shrink-0"
             title="Return to Dashboard"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-[14.5px] text-emerald-400">DynamicQR Visual Builder</span>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold uppercase">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-bold text-[13.5px] sm:text-[14.5px] text-emerald-400 truncate">
+              <span className="sm:hidden">Visual Builder</span>
+              <span className="hidden sm:inline">DynamicQR Visual Builder</span>
+            </span>
+            <span className="hidden xl:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold uppercase shrink-0">
               Framer Engine v3
             </span>
           </div>
         </div>
 
-        {/* Center: Breakpoint Switcher & Frame Controls */}
-        <div className="flex items-center gap-3">
+        {/* Center: Breakpoint Switcher & Frame Controls (Desktop >= 1024px) */}
+        <div className="hidden lg:flex items-center gap-2 xl:gap-3">
           {/* Breakpoint Switcher Buttons */}
           <div className="flex items-center bg-[#1D221F] border border-white/10 rounded-xl p-1 gap-1 shadow-inner">
             {[
@@ -411,7 +449,7 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
               <button
                 key={bp}
                 onClick={() => setBreakpoint(bp as Bp)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${
                   ui.bp === bp
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-white/60 hover:text-white hover:bg-white/5'
@@ -420,7 +458,7 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{label}</span>
-                <span className="text-[10px] opacity-40 font-mono">[{hotkey}]</span>
+                <span className="hidden xl:inline text-[10px] opacity-40 font-mono">[{hotkey}]</span>
               </button>
             ))}
           </div>
@@ -438,7 +476,7 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
               title="Rotate tablet orientation"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>{ui.isRotated ? '1180px: desktop styles apply' : 'Rotate to 1180px'}</span>
+              <span className="hidden xl:inline">{ui.isRotated ? '1180px: desktop styles apply' : 'Rotate to 1180px'}</span>
             </button>
           )}
 
@@ -460,8 +498,9 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
             <button
-              onClick={() => setZoom(1.0)}
+              onClick={() => fitCanvasToViewport()}
               className="px-1.5 py-0.5 hover:bg-white/10 rounded font-semibold text-[10px] cursor-pointer"
+              title="Fit viewport to screen"
             >
               Fit
             </button>
@@ -469,7 +508,7 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
         </div>
 
         {/* Right: Undo/Redo, Mode & Save/Publish */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Undo / Redo */}
           <div className="flex items-center bg-[#1D221F] border border-white/10 rounded-xl p-0.5">
             <button
@@ -493,37 +532,98 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
           {/* Preview Mode Toggle */}
           <button
             onClick={() => setMode(ui.mode === 'edit' ? 'preview' : 'edit')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[12px] font-semibold transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border text-[11.5px] sm:text-[12px] font-semibold transition-colors cursor-pointer ${
               ui.mode === 'preview'
                 ? 'bg-blue-600 border-blue-500 text-white'
                 : 'border-white/10 bg-[#1D221F] text-white/70 hover:text-white'
             }`}
+            title={ui.mode === 'preview' ? 'Return to edit mode' : 'Preview interactive page'}
           >
-            <Eye className="w-3.5 h-3.5" />
-            <span>{ui.mode === 'preview' ? 'Editing' : 'Preview'}</span>
+            <Eye className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xs:inline">{ui.mode === 'preview' ? 'Edit' : 'Preview'}</span>
           </button>
 
           {/* Save & Publish Button */}
           <button
             onClick={handleSavePublish}
             disabled={isPublishing}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[12.5px] transition-all shadow-md cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11.5px] sm:text-[12.5px] transition-all shadow-md cursor-pointer disabled:opacity-50"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{isPublishing ? 'Publishing...' : 'Save & Publish'}</span>
+            {isPublishing ? (
+              <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            )}
+            <span className="sm:hidden">{isPublishing ? '...' : 'Publish'}</span>
+            <span className="hidden sm:inline">{isPublishing ? 'Publishing...' : 'Save & Publish'}</span>
           </button>
         </div>
       </header>
 
+      {/* 1B. MOBILE / TABLET VIEWPORT & ZOOM TOOLBAR (< 1024px) */}
+      <div className="lg:hidden bg-[#101411] border-b border-white/10 px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto scrollbar-none z-20">
+        <div className="flex items-center bg-[#1D221F] border border-white/10 rounded-lg p-0.5 gap-0.5 shrink-0">
+          {[
+            { bp: 'mobile', label: 'Mobile', icon: Smartphone },
+            { bp: 'tablet', label: 'Tablet', icon: Tablet },
+            { bp: 'desktop', label: 'Desktop', icon: Monitor },
+          ].map(({ bp, label, icon: Icon }) => (
+            <button
+              key={bp}
+              type="button"
+              onClick={() => {
+                setBreakpoint(bp as Bp);
+                setMobilePane('canvas');
+              }}
+              className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                ui.bp === bp ? 'bg-emerald-600 text-white shadow-xs' : 'text-white/60 hover:text-white'
+              }`}
+            >
+              <Icon className="w-3 h-3" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {ui.bp === 'tablet' && (
+            <button
+              type="button"
+              onClick={toggleRotateTablet}
+              className="px-2 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 font-mono text-[10.5px] flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>{ui.isRotated ? 'Land.' : 'Port.'}</span>
+            </button>
+          )}
+          <div className="flex items-center bg-[#1D221F] border border-white/10 rounded-lg p-0.5 gap-0.5 text-[10.5px] font-mono">
+            <button type="button" onClick={() => setZoom(ui.zoom - 0.1)} className="p-1 hover:bg-white/10 rounded cursor-pointer">
+              <ZoomOut className="w-3 h-3" />
+            </button>
+            <span className="px-1">{Math.round(ui.zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom(ui.zoom + 0.1)} className="p-1 hover:bg-white/10 rounded cursor-pointer">
+              <ZoomIn className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => fitCanvasToViewport()}
+              className="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 rounded text-[10px] font-semibold cursor-pointer"
+            >
+              Fit
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Save Status Banner */}
       {saveBanner && (
-        <div className="bg-emerald-600 text-white px-4 py-1.5 text-[12px] font-semibold text-center z-40">
+        <div className="bg-emerald-600 text-white px-3 sm:px-4 py-1.5 text-[11.5px] sm:text-[12px] font-semibold text-center z-40 shrink-0 truncate">
           {saveBanner}
         </div>
       )}
 
-      {/* 2. THREE-PANE MAIN STUDIO BODY */}
-      <div className="flex-1 flex overflow-hidden relative">
+      {/* 2. ADAPTIVE THREE-PANE MAIN STUDIO BODY */}
+      <div className="flex-1 flex overflow-hidden relative min-h-0">
         {/* Left Panel: Layers / Add / Assets */}
         <LeftPanel
           doc={doc}
@@ -538,14 +638,19 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
           onDeleteNode={deleteNode}
           onAddNode={handleAddNode}
           onInsertImage={handleInsertImage}
+          className={`${
+            mobilePane === 'layers' ? 'flex w-full' : 'hidden'
+          } lg:flex lg:w-[275px] h-full bg-[#11140F] lg:border-r border-white/10 flex-col text-white select-none flex-shrink-0 min-h-0`}
         />
 
-        {/* Center Canvas Workspace - Clean vertical scroll ensures top header/notch is always reachable */}
+        {/* Center Canvas Workspace */}
         <div
           ref={workspaceRef}
-          className="flex-1 bg-[#171B18] overflow-y-auto overflow-x-auto relative flex flex-col items-center min-h-0 pt-6 pb-28 px-6 scroll-smooth"
+          className={`${
+            mobilePane === 'canvas' ? 'flex' : 'hidden'
+          } lg:flex flex-1 bg-[#171B18] overflow-y-auto overflow-x-auto relative flex-col min-h-0 pt-4 sm:pt-6 pb-24 lg:pb-28 px-3 sm:px-6 scroll-smooth`}
         >
-          <div className="relative shrink-0">
+          <div className="relative shrink-0 mx-auto my-auto">
             <CanvasFrame
               doc={doc}
               bp={ui.bp}
@@ -576,9 +681,9 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
             </CanvasFrame>
           </div>
 
-          {/* Floating AI Command Bar (Always visible at bottom of Canvas) */}
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4 pointer-events-auto">
-            <div className="bg-[#11140F]/95 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-2 shadow-2xl flex items-center gap-2">
+          {/* Floating AI Command Bar (Docked cleanly above bottom nav on mobile, floating center on desktop) */}
+          <div className="fixed bottom-[64px] lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-lg pointer-events-auto">
+            <div className="bg-[#11140F]/95 backdrop-blur-md border border-emerald-500/35 rounded-2xl p-1.5 sm:p-2 shadow-2xl flex items-center gap-1.5 sm:gap-2">
               <Sparkles className="w-4 h-4 text-emerald-400 ml-2 flex-shrink-0 animate-pulse" />
               <input
                 type="text"
@@ -591,19 +696,19 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
                   }
                 }}
                 disabled={isPrompting}
-                placeholder="Ask AI to edit layout, theme, or copy... (e.g. Italian Pizza Menu)"
-                className="flex-1 bg-transparent border-0 text-[12.5px] text-white placeholder:text-white/40 focus:outline-hidden disabled:opacity-50"
+                placeholder="Ask AI to edit layout, theme, or copy..."
+                className="flex-1 min-w-0 bg-transparent border-0 text-[12px] sm:text-[12.5px] text-white placeholder:text-white/40 focus:outline-hidden disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={() => handleRunPrompt()}
                 disabled={isPrompting || !aiPrompt.trim()}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11.5px] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                className="px-3 sm:px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] sm:text-[11.5px] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs shrink-0"
               >
                 {isPrompting ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Thinking...</span>
+                    <span className="hidden xs:inline">Thinking...</span>
                   </>
                 ) : (
                   <span>Prompt</span>
@@ -614,22 +719,69 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
         </div>
 
         {/* Right Inspector Panel */}
-        <RightInspector
-          doc={doc}
-          selectedId={ui.selection[0]}
-          bp={ui.bp}
-          activeTab={activeInspectorTab}
-          onSelectTab={setActiveInspectorTab}
-          onUpdateProps={updateNodeProps}
-          onUpdateStyle={updateNodeStyle}
-          onResetOverride={resetNodeOverride}
-          onCopyStyles={copyStylesToBreakpoint}
-          onSelectNode={(id) => (id ? selectNode(id) : clearSelection())}
-          onUpdateTokens={handleUpdateDocTokens}
-          onRunPrompt={handleRunPrompt}
-          isPrompting={isPrompting}
-        />
+        <div
+          className={`${
+            mobilePane === 'inspector' ? 'flex w-full' : 'hidden'
+          } lg:flex lg:w-[280px] h-full shrink-0 min-h-0`}
+        >
+          <RightInspector
+            doc={doc}
+            selectedId={ui.selection[0]}
+            bp={ui.bp}
+            activeTab={activeInspectorTab}
+            onSelectTab={setActiveInspectorTab}
+            onUpdateProps={updateNodeProps}
+            onUpdateStyle={updateNodeStyle}
+            onResetOverride={resetNodeOverride}
+            onCopyStyles={copyStylesToBreakpoint}
+            onSelectNode={(id) => (id ? selectNode(id) : clearSelection())}
+            onUpdateTokens={handleUpdateDocTokens}
+            onRunPrompt={handleRunPrompt}
+            isPrompting={isPrompting}
+          />
+        </div>
       </div>
+
+      {/* 3. MOBILE / TABLET BOTTOM STUDIO DOCK (< 1024px) */}
+      <nav className="lg:hidden h-14 bg-[#141815] border-t border-white/10 grid grid-cols-3 shrink-0 z-40">
+        <button
+          type="button"
+          onClick={() => setMobilePane('layers')}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+            mobilePane === 'layers' ? 'text-emerald-400 bg-white/[0.04]' : 'text-white/60 hover:text-white'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>Layers &amp; Add</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMobilePane('canvas')}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+            mobilePane === 'canvas' ? 'text-emerald-400 bg-white/[0.04]' : 'text-white/60 hover:text-white'
+          }`}
+        >
+          <Smartphone className="w-4 h-4" />
+          <span>Canvas</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMobilePane('inspector')}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer relative ${
+            mobilePane === 'inspector' ? 'text-emerald-400 bg-white/[0.04]' : 'text-white/60 hover:text-white'
+          }`}
+        >
+          <div className="relative">
+            <SlidersHorizontal className="w-4 h-4" />
+            {ui.selection.length > 0 && (
+              <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-emerald-400" />
+            )}
+          </div>
+          <span>Inspect &amp; AI</span>
+        </button>
+      </nav>
     </div>
   );
 }

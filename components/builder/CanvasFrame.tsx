@@ -154,27 +154,40 @@ export function CanvasFrame({
   const isTablet = bp === 'tablet';
   const isDesktop = bp === 'desktop';
 
+  const totalBezelWidth = frameWidth + (isMobile ? 24 : isTablet ? 20 : 12);
+  const contentHeight = isMobile ? 844 : isTablet ? (isRotated ? 820 : 1180) : 800;
+  const extraBezelHeight = isMobile ? 68 : isTablet ? 48 : 42;
+  const totalBezelHeight = contentHeight + extraBezelHeight;
+
   return (
     <div
-      className="relative flex items-center justify-center transition-transform duration-100 ease-out"
+      className="relative mx-auto shrink-0"
       style={{
-        transform: `scale(${zoom})`,
-        transformOrigin: 'top center',
+        width: `${Math.round(totalBezelWidth * zoom)}px`,
+        height: `${Math.round(totalBezelHeight * zoom)}px`,
       }}
     >
-      {/* Device Bezel Shell */}
       <div
-        className={`relative flex flex-col bg-[#11140F] shadow-2xl transition-all duration-150 ${
-          isMobile
-            ? 'rounded-[48px] p-3 ring-1 ring-white/15'
-            : isTablet
-            ? 'rounded-[32px] p-2.5 ring-1 ring-white/15'
-            : 'rounded-xl p-1.5 ring-1 ring-white/10'
-        }`}
+        className="relative flex items-center justify-center transition-transform duration-100 ease-out"
         style={{
-          width: `${frameWidth + (isMobile ? 24 : isTablet ? 20 : 12)}px`,
+          width: `${totalBezelWidth}px`,
+          transform: `scale(${zoom})`,
+          transformOrigin: 'top left',
         }}
       >
+        {/* Device Bezel Shell */}
+        <div
+          className={`relative flex flex-col bg-[#11140F] shadow-2xl transition-all duration-150 ${
+            isMobile
+              ? 'rounded-[48px] p-3 ring-1 ring-white/15'
+              : isTablet
+              ? 'rounded-[32px] p-2.5 ring-1 ring-white/15'
+              : 'rounded-xl p-1.5 ring-1 ring-white/10'
+          }`}
+          style={{
+            width: `${totalBezelWidth}px`,
+          }}
+        >
         {/* Device Top Bar / Notch */}
         {isMobile && (
           <div className="w-full flex items-center justify-center pb-2 pt-1 relative select-none">
@@ -254,19 +267,20 @@ export function CanvasFrame({
         )}
       </div>
 
-      {/* Custom Width Drag Handle on Frame's Right Edge - Docked cleanly without overlapping inspector */}
-      <div
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        className="absolute top-1/2 -right-3 -translate-y-1/2 w-3 h-12 bg-[#11140F]/90 hover:bg-emerald-600 border border-white/20 rounded-full cursor-ew-resize flex items-center justify-center transition-colors group z-20 select-none shadow-md"
-        title="Drag to resize custom viewport width"
-      >
-        <div className="w-0.5 h-5 bg-white/40 group-hover:bg-white rounded-full" />
+        {/* Custom Width Drag Handle on Frame's Right Edge - Docked cleanly on desktop without overlapping inspector */}
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          className="hidden lg:flex absolute top-1/2 -right-3 -translate-y-1/2 w-3 h-12 bg-[#11140F]/90 hover:bg-emerald-600 border border-white/20 rounded-full cursor-ew-resize items-center justify-center transition-colors group z-20 select-none shadow-md"
+          title="Drag to resize custom viewport width"
+        >
+          <div className="w-0.5 h-5 bg-white/40 group-hover:bg-white rounded-full" />
 
-        {/* Tooltip Badge placed to the left so it never covers the inspector */}
-        <div className="absolute right-5 whitespace-nowrap bg-black/90 text-white text-[10.5px] font-mono px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-md">
-          {frameWidth}px ({bp})
+          {/* Tooltip Badge placed to the left so it never covers the inspector */}
+          <div className="absolute right-5 whitespace-nowrap bg-black/90 text-white text-[10.5px] font-mono px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-md">
+            {frameWidth}px ({bp})
+          </div>
         </div>
       </div>
     </div>

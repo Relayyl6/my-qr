@@ -310,7 +310,7 @@ export function RightInspector({
   // Render Page Inspector when no element is selected
   if (!node) {
     return (
-      <div className="w-[280px] h-full bg-[#11140F] border-l border-white/10 flex flex-col text-white text-[12px] select-none flex-shrink-0 overflow-y-auto">
+      <div className="w-full lg:w-[280px] h-full bg-[#11140F] lg:border-l border-white/10 flex flex-col text-white text-[12px] select-none flex-shrink-0 overflow-y-auto">
         {/* Page Inspector Header */}
         <div className="p-2.5 border-b border-white/10 flex items-center justify-between bg-[#151916]">
           <div className="flex items-center gap-1 bg-[#1A1F1C] p-0.5 rounded-lg border border-white/10 w-full">
@@ -473,7 +473,7 @@ export function RightInspector({
   };
 
   return (
-    <div className="w-[280px] h-full bg-[#11140F] border-l border-white/10 flex flex-col text-white text-[12px] select-none flex-shrink-0">
+    <div className="w-full lg:w-[280px] h-full bg-[#11140F] lg:border-l border-white/10 flex flex-col text-white text-[12px] select-none flex-shrink-0">
       {/* Header: Node Title & Active Breakpoint Badge */}
       <div className="p-3 border-b border-white/10 flex items-center justify-between bg-[#151916]">
         <div className="truncate pr-2">

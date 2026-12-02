@@ -713,7 +713,7 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
                 /* Authentic MacBook Physical Hardware Body Mockup */
                 <div className="w-full flex flex-col items-center transition-all duration-300 animate-fade-in select-none">
                   {/* MacBook Aluminum Display Lid */}
-                  <div className="w-[305px] sm:w-[340px] rounded-t-2xl bg-gradient-to-b from-[#2B2F37] via-[#1E2128] to-[#14161B] p-2.5 sm:p-3 pb-1.5 border-t border-x border-white/20 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9)] relative">
+                  <div className="w-full max-w-[305px] sm:max-w-[340px] rounded-t-2xl bg-gradient-to-b from-[#2B2F37] via-[#1E2128] to-[#14161B] p-2.5 sm:p-3 pb-1.5 border-t border-x border-white/20 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9)] relative">
                     {/* FaceTime HD Camera Dot */}
                     <div className="w-2 h-2 rounded-full bg-black border border-white/20 mx-auto mb-1.5 flex items-center justify-center shadow-xs">
                       <div className="w-0.5 h-0.5 rounded-full bg-teal-400/60" />
@@ -791,7 +791,7 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
                   </div>
 
                   {/* MacBook Aluminum Base / Deck with Iconic Center Thumb Recess */}
-                  <div className="w-[330px] sm:w-[368px] h-3.5 bg-gradient-to-b from-[#2A2D35] via-[#22252B] to-[#181A1F] rounded-b-xl border-b border-x border-white/20 shadow-2xl relative flex items-start justify-center">
+                  <div className="w-full max-w-[330px] sm:max-w-[368px] h-3.5 bg-gradient-to-b from-[#2A2D35] via-[#22252B] to-[#181A1F] rounded-b-xl border-b border-x border-white/20 shadow-2xl relative flex items-start justify-center">
                     <div className="w-14 sm:w-16 h-1 bg-[#0E1014] rounded-b mx-auto shadow-inner border-b border-white/10" />
                   </div>
                   {/* Under-MacBook Desk Shadow */}
