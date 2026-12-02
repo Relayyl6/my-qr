@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, ExternalLink, Star, Sparkles, Tag } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
 
@@ -49,6 +50,26 @@ export default function ShowcaseCardGrid({
   columns = 2,
 }: ShowcaseCardGridProps) {
   const [selectedItem, setSelectedItem] = useState<ShowcaseItem | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedItem) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedItem(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [selectedItem]);
 
   if (!items || items.length === 0) return null;
 
@@ -183,154 +204,169 @@ export default function ShowcaseCardGrid({
         })}
       </div>
 
-      {/* Pop-Up Detail Card Modal */}
-      {selectedItem && (
-        <div
-          onClick={() => setSelectedItem(null)}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
-        >
+      {/* Pop-Up Detail Card Modal (Portaled to document.body so parent transforms/backdrop-blur never trap fixed positioning) */}
+      {mounted &&
+        selectedItem &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${
-              isDark
-                ? 'bg-[#12151C] border-white/15 text-white'
-                : 'bg-white border-[#11140F]/10 text-[#11140F]'
-            }`}
+            onClick={() => setSelectedItem(null)}
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6 animate-in fade-in duration-150"
           >
-            {/* Hero Image in Pop Card */}
-            {selectedItem.imageUrl ? (
-              <div className="relative w-full aspect-[4/3] bg-black/10 shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getOptimizedStorageUrl(selectedItem.imageUrl) || selectedItem.imageUrl}
-                  alt={selectedItem.title}
-                  className="w-full h-full object-cover"
-                />
-                {selectedItem.badge && (
-                  <div className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-white/95 text-[#11140F] text-xs font-bold shadow-md flex items-center gap-1">
-                    {/^\d(\.\d)?$/.test(selectedItem.badge.trim()) && (
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    )}
-                    <span>{selectedItem.badge}</span>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSelectedItem(null)}
-                  className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
-                  aria-label="Close popup"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between px-5 pt-5 pb-2">
-                {selectedItem.badge ? (
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold inline-flex items-center gap-1">
-                    <Tag className="w-3 h-3" />
-                    {selectedItem.badge}
-                  </span>
-                ) : (
-                  <span />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSelectedItem(null)}
-                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/10 text-white/70' : 'hover:bg-black/5 text-black/60'
-                  }`}
-                  aria-label="Close popup"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border max-h-[88dvh] sm:max-h-[85vh] flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${
+                isDark
+                  ? 'bg-[#12151C] border-white/15 text-white'
+                  : 'bg-white border-[#11140F]/10 text-[#11140F]'
+              }`}
+            >
+              {/* Mobile Drag Handle Bar */}
+              {!selectedItem.imageUrl && (
+                <div className="sm:hidden w-full flex justify-center pt-2.5 pb-0.5 shrink-0">
+                  <div className={`w-10 h-1 rounded-full ${isDark ? 'bg-white/20' : 'bg-black/15'}`} />
+                </div>
+              )}
 
-            {/* Pop Card Details */}
-            <div className="p-5 sm:p-6 space-y-3 overflow-y-auto">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <h3 className="text-lg sm:text-xl font-extrabold leading-tight">
-                    {selectedItem.title}
-                  </h3>
-                  {selectedItem.subtitle && (
-                    <p className={`text-xs font-medium ${isDark ? 'text-white/60' : 'text-[#11140F]/60'}`}>
-                      {selectedItem.subtitle}
-                    </p>
+              {/* Hero Image in Pop Card */}
+              {selectedItem.imageUrl ? (
+                <div className="relative w-full h-52 sm:h-64 md:h-72 bg-black/15 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getOptimizedStorageUrl(selectedItem.imageUrl) || selectedItem.imageUrl}
+                    alt={selectedItem.title}
+                    className="w-full h-full object-cover"
+                  />
+                  {/* Mobile pill handle overlaid cleanly */}
+                  <div className="sm:hidden absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 shadow-xs" />
+
+                  {selectedItem.badge && (
+                    <div className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-white/95 text-[#11140F] text-xs font-bold shadow-md flex items-center gap-1">
+                      {/^\d(\.\d)?$/.test(selectedItem.badge.trim()) && (
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      )}
+                      <span>{selectedItem.badge}</span>
+                    </div>
                   )}
-                </div>
-                {formatPriceDisplay(selectedItem.price, currency) && (
-                  <span
-                    className="px-3 py-1 rounded-xl font-extrabold text-base shrink-0"
-                    style={{
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3EEEA',
-                      color: isDark ? accentColor || '#34D399' : '#2F6B4F',
-                    }}
-                  >
-                    {formatPriceDisplay(selectedItem.price, currency)}
-                  </span>
-                )}
-              </div>
-
-              {selectedItem.tags && selectedItem.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedItem.tags.map((tag, i) => (
-                    <span
-                      key={i}
-                      className={`text-[11px] px-2 py-0.5 rounded-md border font-semibold ${getTagStyle(tag.tone)}`}
-                    >
-                      {tag.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {selectedItem.description && (
-                <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-white/75' : 'text-[#11140F]/75'}`}>
-                  {selectedItem.description}
-                </p>
-              )}
-
-              {/* Bottom CTA or Close Bar */}
-              <div className="pt-3 flex items-center gap-2.5">
-                {selectedItem.actionUrl && !selectedItem.isSoldOut ? (
-                  <a
-                    href={
-                      /^https?:\/\//i.test(selectedItem.actionUrl)
-                        ? selectedItem.actionUrl
-                        : `https://${selectedItem.actionUrl}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-opacity hover:opacity-90"
-                    style={{
-                      backgroundColor: accentColor || (isDark ? '#10B981' : '#11140F'),
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    <span>{selectedItem.actionLabel || 'View / Get Now'}</span>
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                ) : (
                   <button
                     type="button"
                     onClick={() => setSelectedItem(null)}
-                    className={`flex-1 py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer transition-colors ${
-                      selectedItem.isSoldOut
-                        ? 'bg-red-500/15 text-red-500 border border-red-500/20'
-                        : isDark
-                        ? 'bg-white text-[#11140F] hover:bg-white/90'
-                        : 'bg-[#11140F] text-white hover:bg-[#2A2E25]'
-                    }`}
+                    className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer shadow-md"
+                    aria-label="Close popup"
                   >
-                    {selectedItem.isSoldOut ? 'Currently Sold Out' : 'Done'}
+                    <X className="w-4 h-4" />
                   </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between px-5 pt-4 sm:pt-5 pb-2">
+                  {selectedItem.badge ? (
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold inline-flex items-center gap-1">
+                      <Tag className="w-3 h-3" />
+                      {selectedItem.badge}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedItem(null)}
+                    className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                      isDark ? 'hover:bg-white/10 text-white/70' : 'hover:bg-black/5 text-black/60'
+                    }`}
+                    aria-label="Close popup"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Pop Card Details */}
+              <div className="p-5 sm:p-6 pb-6 sm:pb-6 space-y-3 overflow-y-auto">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <h3 className="text-lg sm:text-xl font-extrabold leading-tight">
+                      {selectedItem.title}
+                    </h3>
+                    {selectedItem.subtitle && (
+                      <p className={`text-xs sm:text-[13px] font-medium ${isDark ? 'text-white/60' : 'text-[#11140F]/60'}`}>
+                        {selectedItem.subtitle}
+                      </p>
+                    )}
+                  </div>
+                  {formatPriceDisplay(selectedItem.price, currency) && (
+                    <span
+                      className="px-3 py-1 rounded-xl font-extrabold text-sm sm:text-base shrink-0"
+                      style={{
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3EEEA',
+                        color: isDark ? accentColor || '#34D399' : '#2F6B4F',
+                      }}
+                    >
+                      {formatPriceDisplay(selectedItem.price, currency)}
+                    </span>
+                  )}
+                </div>
+
+                {selectedItem.tags && selectedItem.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedItem.tags.map((tag, i) => (
+                      <span
+                        key={i}
+                        className={`text-[11px] px-2 py-0.5 rounded-md border font-semibold ${getTagStyle(tag.tone)}`}
+                      >
+                        {tag.label}
+                      </span>
+                    ))}
+                  </div>
                 )}
+
+                {selectedItem.description && (
+                  <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-white/75' : 'text-[#11140F]/75'}`}>
+                    {selectedItem.description}
+                  </p>
+                )}
+
+                {/* Bottom CTA or Close Bar */}
+                <div className="pt-3 flex items-center gap-2.5">
+                  {selectedItem.actionUrl && !selectedItem.isSoldOut ? (
+                    <a
+                      href={
+                        /^https?:\/\//i.test(selectedItem.actionUrl)
+                          ? selectedItem.actionUrl
+                          : `https://${selectedItem.actionUrl}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-opacity hover:opacity-90"
+                      style={{
+                        backgroundColor: accentColor || (isDark ? '#10B981' : '#11140F'),
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      <span>{selectedItem.actionLabel || 'View / Get Now'}</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedItem(null)}
+                      className={`flex-1 py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer transition-colors ${
+                        selectedItem.isSoldOut
+                          ? 'bg-red-500/15 text-red-500 border border-red-500/20'
+                          : isDark
+                          ? 'bg-white text-[#11140F] hover:bg-white/90'
+                          : 'bg-[#11140F] text-white hover:bg-[#2A2E25]'
+                      }`}
+                    >
+                      {selectedItem.isSoldOut ? 'Currently Sold Out' : 'Done'}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }
