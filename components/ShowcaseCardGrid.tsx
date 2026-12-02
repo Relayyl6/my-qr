@@ -213,34 +213,25 @@ export default function ShowcaseCardGrid({
             role="dialog"
             aria-modal="true"
             style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0 }}
-            className="z-[9999] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto overscroll-contain"
+            className="z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`w-full max-w-lg sm:my-auto rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border max-h-[88dvh] sm:max-h-[90vh] flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${
+              className={`w-full max-w-[400px] sm:max-w-md md:max-w-lg my-auto rounded-3xl overflow-hidden shadow-2xl border max-h-[86dvh] sm:max-h-[88vh] flex flex-col animate-in zoom-in-95 fade-in duration-150 ${
                 isDark
                   ? 'bg-[#12151C] border-white/15 text-white'
                   : 'bg-white border-[#11140F]/10 text-[#11140F]'
               }`}
             >
-              {/* Mobile Drag Handle Bar */}
-              {!selectedItem.imageUrl && (
-                <div className="sm:hidden w-full flex justify-center pt-2.5 pb-0.5 shrink-0">
-                  <div className={`w-10 h-1 rounded-full ${isDark ? 'bg-white/20' : 'bg-black/15'}`} />
-                </div>
-              )}
-
               {/* Hero Image in Pop Card */}
               {selectedItem.imageUrl ? (
-                <div className="relative w-full h-52 sm:h-64 md:h-72 bg-black/15 shrink-0">
+                <div className="relative w-full h-48 sm:h-60 md:h-64 bg-black/15 shrink-0">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={getOptimizedStorageUrl(selectedItem.imageUrl) || selectedItem.imageUrl}
                     alt={selectedItem.title}
                     className="w-full h-full object-cover"
                   />
-                  {/* Mobile pill handle overlaid cleanly */}
-                  <div className="sm:hidden absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 shadow-xs" />
 
                   {selectedItem.badge && (
                     <div className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-white/95 text-[#11140F] text-xs font-bold shadow-md flex items-center gap-1">
