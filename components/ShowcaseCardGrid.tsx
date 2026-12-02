@@ -28,6 +28,7 @@ interface ShowcaseCardGridProps {
   currency?: string;
   theme?: 'light' | 'dark';
   accentColor?: string;
+  columns?: 2 | 3;
   onActionClick?: (item: ShowcaseItem) => void;
 }
 
@@ -45,6 +46,7 @@ export default function ShowcaseCardGrid({
   currency = '$',
   theme = 'light',
   accentColor,
+  columns = 2,
 }: ShowcaseCardGridProps) {
   const [selectedItem, setSelectedItem] = useState<ShowcaseItem | null>(null);
 
@@ -75,7 +77,11 @@ export default function ShowcaseCardGrid({
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div
+        className={`grid gap-3.5 ${
+          columns === 3 ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2'
+        }`}
+      >
         {items.map((item) => {
           const formattedPrice = formatPriceDisplay(item.price, currency);
           const isNumericRating = Boolean(item.badge && /^\d(\.\d)?$/.test(item.badge.trim()));
@@ -143,7 +149,7 @@ export default function ShowcaseCardGrid({
 
               {/* Body Text */}
               <div className="space-y-0.5 min-w-0">
-                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] leading-snug line-clamp-1">
+                <h3 className="font-bold text-[13.5px] sm:text-[14.5px] leading-snug line-clamp-2">
                   {item.title}
                 </h3>
                 {(item.subtitle || item.description) && (

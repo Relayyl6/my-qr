@@ -997,6 +997,7 @@ export default function VCardInteractiveView({
                 items={activeShowcaseItems}
                 theme="dark"
                 accentColor={accentColor}
+                columns={2}
               />
             </div>
           )}
