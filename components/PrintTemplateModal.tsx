@@ -70,6 +70,111 @@ interface Props {
 
 type TemplateType = 'table-tent' | 'window-sign' | 'card-badge' | 'full-poster';
 
+interface FormatSpec {
+  cardWidthPx: number;
+  cardHeightPx: number;
+  printWidth: string;
+  printHeight: string;
+  padding: string;
+  borderRadius: number;
+  tagSize: number;
+  headlineSize: number;
+  sublineSize: number;
+  shortCodeSize: number;
+  footerSize: number;
+  qrPadding: number;
+  qrRadius: number;
+  iconOuterPx: number;
+  iconInnerPx: number;
+  defaultQr: number;
+  minQr: number;
+  maxQr: number;
+}
+
+// Canonical 96-DPI specs mapped 1:1 to physical inches on A4 (8.27" x 11.69" = 794px x 1123px)
+const FORMAT_SPECS: Record<TemplateType, FormatSpec> = {
+  'table-tent': {
+    cardWidthPx: 384, // 4in * 96
+    cardHeightPx: 576, // 6in * 96
+    printWidth: '4in',
+    printHeight: '6in',
+    padding: '32px 26px',
+    borderRadius: 20,
+    tagSize: 12,
+    headlineSize: 24,
+    sublineSize: 14,
+    shortCodeSize: 13,
+    footerSize: 12,
+    qrPadding: 14,
+    qrRadius: 18,
+    iconOuterPx: 32,
+    iconInnerPx: 18,
+    defaultQr: 190,
+    minQr: 100,
+    maxQr: 260,
+  },
+  'window-sign': {
+    cardWidthPx: 749, // 7.8in * 96
+    cardHeightPx: 749, // 7.8in * 96
+    printWidth: '7.8in',
+    printHeight: '7.8in',
+    padding: '44px 40px',
+    borderRadius: 24,
+    tagSize: 15,
+    headlineSize: 36,
+    sublineSize: 18,
+    shortCodeSize: 16,
+    footerSize: 14,
+    qrPadding: 20,
+    qrRadius: 22,
+    iconOuterPx: 42,
+    iconInnerPx: 24,
+    defaultQr: 290,
+    minQr: 140,
+    maxQr: 390,
+  },
+  'card-badge': {
+    cardWidthPx: 336, // 3.5in * 96
+    cardHeightPx: 192, // 2in * 96
+    printWidth: '3.5in',
+    printHeight: '2in',
+    padding: '16px 20px',
+    borderRadius: 14,
+    tagSize: 10,
+    headlineSize: 18,
+    sublineSize: 11,
+    shortCodeSize: 10,
+    footerSize: 10,
+    qrPadding: 8,
+    qrRadius: 12,
+    iconOuterPx: 22,
+    iconInnerPx: 13,
+    defaultQr: 112,
+    minQr: 70,
+    maxQr: 136,
+  },
+  'full-poster': {
+    cardWidthPx: 749, // 7.8in * 96
+    cardHeightPx: 1075, // 11.2in * 96
+    printWidth: '7.8in',
+    printHeight: '11.2in',
+    padding: '56px 48px',
+    borderRadius: 26,
+    tagSize: 16,
+    headlineSize: 42,
+    sublineSize: 20,
+    shortCodeSize: 18,
+    footerSize: 15,
+    qrPadding: 24,
+    qrRadius: 24,
+    iconOuterPx: 48,
+    iconInnerPx: 28,
+    defaultQr: 360,
+    minQr: 160,
+    maxQr: 480,
+  },
+};
+
 export interface IconItem {
   id: string;
   label: string;
@@ -338,9 +443,11 @@ export default function PrintTemplateModal({
   const [paperX, setPaperX] = useState<number>(50); // percentage 12% - 88%
   const [paperY, setPaperY] = useState<number>(50); // percentage 12% - 88%
   const [cardScale, setCardScale] = useState<number>(100); // 50% - 160% (shrink / enlarge on paper)
-  const [qrSize, setQrSize] = useState<number>(85);
+  const [qrSize, setQrSize] = useState<number>(190);
   const [isDraggingCard, setIsDraggingCard] = useState(false);
   const paperSheetRef = useRef<HTMLDivElement>(null);
+  const previewViewportRef = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState<number>(0.46);
   const isDraggingPaperRef = useRef(false);
 
   // Element visibility toggles
@@ -371,11 +478,35 @@ export default function PrintTemplateModal({
 
   // Adjust default QR size when template changes
   useEffect(() => {
-    if (template === 'card-badge') setQrSize(85);
-    else if (template === 'window-sign') setQrSize(120);
-    else if (template === 'full-poster') setQrSize(135);
-    else setQrSize(105);
+    setQrSize(FORMAT_SPECS[template].defaultQr);
   }, [template]);
+
+  // Responsive scale observer: fits 794x1123 canonical A4 canvas perfectly inside preview viewport
+  useEffect(() => {
+    const updateScale = () => {
+      if (!previewViewportRef.current) return;
+      const { clientWidth, clientHeight } = previewViewportRef.current;
+      if (clientWidth <= 0 || clientHeight <= 0) return;
+      const paddingX = 24;
+      const paddingY = 16;
+      const availW = Math.max(100, clientWidth - paddingX);
+      const availH = Math.max(100, clientHeight - paddingY);
+      const scale = Math.min(availW / 794, availH / 1123);
+      setPreviewScale(Math.max(0.2, Math.min(1.0, scale)));
+    };
+
+    updateScale();
+    const timer = setTimeout(updateScale, 60);
+    window.addEventListener('resize', updateScale);
+    const ro = new ResizeObserver(updateScale);
+    if (previewViewportRef.current) ro.observe(previewViewportRef.current);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateScale);
+      ro.disconnect();
+    };
+  }, [isOpen, mobileTab]);
 
   // Pointer drag events for QR positioning (inside card)
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -394,11 +525,12 @@ export default function PrintTemplateModal({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
     e.stopPropagation();
-    const dx = e.clientX - dragStartRef.current.startX;
-    const dy = e.clientY - dragStartRef.current.startY;
+    const effectiveScale = (previewScale || 1) * (cardScale / 100);
+    const dx = (e.clientX - dragStartRef.current.startX) / effectiveScale;
+    const dy = (e.clientY - dragStartRef.current.startY) / effectiveScale;
     setQrOffset({
-      x: dragStartRef.current.initialX + dx,
-      y: dragStartRef.current.initialY + dy,
+      x: Math.round(dragStartRef.current.initialX + dx),
+      y: Math.round(dragStartRef.current.initialY + dy),
     });
   };
 
@@ -503,7 +635,9 @@ export default function PrintTemplateModal({
     );
   });
 
-  // Single-page isolated print routine: guarantees exactly 1 sheet of paper with placed QR
+  const spec = FORMAT_SPECS[template];
+
+  // Single-page isolated print routine: guarantees 1:1 WYSIWYG parity with preview
   const handlePrint = () => {
     const printSheet = document.getElementById('print-sheet');
     if (!printSheet) {
@@ -538,14 +672,6 @@ export default function PrintTemplateModal({
     });
     const sheetHtml = cloned.innerHTML;
     const isBadge = template === 'card-badge';
-    const isSign = template === 'window-sign';
-    const isFullPoster = template === 'full-poster';
-    const isTent = template === 'table-tent';
-
-    // Exact physical dimensions on A4 paper (8.27" × 11.69" / 210mm × 297mm)
-    // Table Tent: 4" × 6" | Window Sign: 7.8" × 7.8" (8"×8" with margin) | Badge Card: 3.5" × 2" | Full Poster: 7.8" × 11.2"
-    const printCardWidth = isTent ? '4in' : isSign ? '7.8in' : isBadge ? '3.5in' : '7.8in';
-    const printCardHeight = isTent ? '6in' : isSign ? '7.8in' : isBadge ? '2in' : '11.2in';
 
     doc.open();
     doc.write(`
@@ -594,94 +720,47 @@ export default function PrintTemplateModal({
               top: ${paperY}%;
               transform: translate(-50%, -50%) scale(${cardScale / 100});
               transform-origin: center center;
-              border: ${showBorder ? `3.5px solid ${accentColor} !important` : 'none !important'};
-              border-radius: ${isBadge ? '12px' : '20px'} !important;
-              padding: ${isBadge ? '16px 20px' : isSign ? '36px' : isFullPoster ? '48px 36px' : '32px 24px'} !important;
-              display: flex !important;
-              flex-direction: ${isBadge ? 'row' : 'column'} !important;
-              align-items: center !important;
-              justify-content: space-between !important;
-              text-align: ${isBadge ? 'left' : 'center'} !important;
+              border: ${showBorder ? `3.5px solid ${accentColor}` : 'none'};
+              border-radius: ${spec.borderRadius}px;
+              padding: ${spec.padding};
+              display: flex;
+              flex-direction: ${isBadge ? 'row' : 'column'};
+              align-items: center;
+              justify-content: space-between;
+              text-align: ${isBadge ? 'left' : 'center'};
               background-color: #ffffff !important;
-              width: ${printCardWidth} !important;
-              height: ${printCardHeight} !important;
+              width: ${spec.printWidth};
+              height: ${spec.printHeight};
+              overflow: hidden;
               page-break-inside: avoid;
               break-inside: avoid;
               box-shadow: none !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
             }
-            .print-card h4 {
-              font-size: ${isFullPoster ? '36px' : isSign ? '32px' : isBadge ? '24px' : '28px'} !important;
-              font-weight: 700 !important;
-              color: #11140F !important;
-              line-height: 1.2 !important;
-              margin: 6px 0 !important;
-            }
-            .print-card p {
-              font-size: ${isFullPoster ? '18px' : isSign ? '16px' : isBadge ? '14px' : '15px'} !important;
-              color: rgba(17, 20, 15, 0.7) !important;
-              line-height: 1.4 !important;
-              margin: 4px 0 !important;
-            }
-            .print-card [data-qr-drag="true"] {
-              margin: 16px auto !important;
-              padding: 16px !important;
-              border: 2px solid ${accentColor}30 !important;
-              border-radius: 20px !important;
-              background: #ffffff !important;
-              display: flex !important;
-              align-items: center !important;
-              justify-content: center !important;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-            }
             .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .font-bold { font-weight: 700 !important; }
-            .font-semibold { font-weight: 600 !important; }
-            .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
-            .text-\\[10px\\] { font-size: 13px !important; }
-            .text-\\[11px\\] { font-size: 14px !important; }
-            .text-\\[12px\\] { font-size: 15px !important; }
-            .text-\\[16px\\] { font-size: 22px !important; }
-            .text-\\[20px\\] { font-size: 28px !important; }
-            .uppercase { text-transform: uppercase; }
-            .tracking-widest { letter-spacing: 0.12em; }
-            .tracking-wider { letter-spacing: 0.06em; }
-            .rounded-full { border-radius: 9999px !important; }
-            .rounded-xl { border-radius: 16px !important; }
-            .rounded-2xl { border-radius: 22px !important; }
-            .text-white { color: #ffffff !important; }
-            .px-3 { padding-left: 18px !important; padding-right: 18px !important; }
-            .py-1 { padding-top: 8px !important; padding-bottom: 8px !important; }
-            .p-2 { padding: 12px !important; }
-            .p-3 { padding: 18px !important; }
-            .border-2 { border-width: 2px !important; }
-            .border { border-width: 1px !important; }
-            .flex { display: flex !important; }
-            .flex-1 { flex: 1 1 0% !important; }
-            .items-center { align-items: center !important; }
-            .justify-between { justify-content: space-between !important; }
-            .gap-4 { gap: 24px !important; }
-            .relative { position: relative !important; }
-            .absolute { position: absolute !important; }
+            .min-w-0 { min-width: 0; }
+            .shrink-0 { flex-shrink: 0; }
+            .flex { display: flex; }
+            .flex-1 { flex: 1 1 0%; }
+            .items-center { align-items: center; }
+            .justify-between { justify-content: space-between; }
+            .justify-center { justify-content: center; }
+            .relative { position: relative; }
+            .absolute { position: absolute; }
             .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
-            .pointer-events-none { pointer-events: none !important; }
-            .justify-center { justify-content: center !important; }
-            .w-7 { width: 34px !important; }
-            .h-7 { height: 34px !important; }
-            .w-5 { width: 26px !important; }
-            .h-5 { height: 26px !important; }
-            .w-4 { width: 20px !important; }
-            .h-4 { height: 20px !important; }
-            .bg-white { background-color: #ffffff !important; }
+            .w-full { width: 100%; }
+            .rounded-full { border-radius: 9999px; }
+            .font-bold { font-weight: 700; }
+            .font-semibold { font-weight: 600; }
+            .font-medium { font-weight: 500; }
+            .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+            .uppercase { text-transform: uppercase; }
             .shadow-sm, .shadow-md, .shadow-xs, .shadow-2xs { box-shadow: none !important; }
-            svg {
-              display: block !important;
-              margin: 0 auto !important;
-              width: ${isFullPoster ? '280px' : isSign ? '260px' : isBadge ? '160px' : '220px'} !important;
-              height: ${isFullPoster ? '280px' : isSign ? '260px' : isBadge ? '160px' : '220px'} !important;
-              max-width: 100% !important;
+            [data-qr-drag="true"] > svg {
+              display: block;
+              width: ${qrSize}px;
+              height: ${qrSize}px;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
             }
@@ -709,12 +788,12 @@ export default function PrintTemplateModal({
     }, 200);
   };
 
-  // High-Resolution PNG Poster Download factoring in dragged coordinates
+  // High-Resolution PNG Poster Download factoring in dragged coordinates & exact proportions
   const handleDownloadPoster = () => {
     const printSheet = document.getElementById('print-sheet');
     if (!printSheet) return;
 
-    const svg = printSheet.querySelector('svg');
+    const svg = printSheet.querySelector('[data-qr-drag="true"] > svg');
     if (!svg) return;
 
     setIsExporting(true);
@@ -730,17 +809,17 @@ export default function PrintTemplateModal({
 
       const scaleMultiplier = cardScale / 100;
       // 300 DPI high-resolution dimensions for physical formats:
-      // Badge (3.5"×2" = 1050×600) | Window Sign (8"×8" = 2400×2400) | Full Poster (A4 = 2480×3508) | Table Tent (4"×6" = 1200×1800)
-      const baseWidth = isBadge ? 1050 : isSign ? 2400 : isFullPoster ? 2480 : 1200;
-      const baseHeight = isBadge ? 600 : isSign ? 2400 : isFullPoster ? 3508 : 1800;
+      // Badge (3.5"×2" = 1050×600) | Window Sign (7.8"×7.8" = 2340×2340) | Full Poster (7.8"×11.2" = 2340×3360) | Table Tent (4"×6" = 1200×1800)
+      const baseWidth = isBadge ? 1050 : isSign ? 2340 : isFullPoster ? 2340 : 1200;
+      const baseHeight = isBadge ? 600 : isSign ? 2340 : isFullPoster ? 3360 : 1800;
       const width = Math.round(baseWidth * scaleMultiplier);
       const height = Math.round(baseHeight * scaleMultiplier);
 
-      // Scale dragged offset proportionally to canvas dimensions
-      const sheetWidth = printSheet.clientWidth || 320;
-      const scaleFactor = width / sheetWidth;
+      // Scale canonical 96-DPI dimensions proportionally to 300-DPI export dimensions
+      const scaleFactor = width / spec.cardWidthPx;
       const scaledOffsetX = qrOffset.x * scaleFactor;
       const scaledOffsetY = qrOffset.y * scaleFactor;
+      const exportQrSize = Math.round(qrSize * scaleFactor);
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -758,95 +837,92 @@ export default function PrintTemplateModal({
       // Border (if enabled)
       if (showBorder) {
         ctx.strokeStyle = accentColor;
-        ctx.lineWidth = 6;
-        ctx.strokeRect(20, 20, width - 40, height - 40);
+        ctx.lineWidth = Math.max(4, Math.round(3.5 * scaleFactor));
+        ctx.strokeRect(12, 12, width - 24, height - 24);
       }
 
       if (isBadge) {
         ctx.textAlign = 'left';
+        const padX = Math.round(20 * scaleFactor);
+        const textMaxW = width - exportQrSize - padX * 3;
         if (showHeaderTag) {
           ctx.fillStyle = accentColor;
-          ctx.font = 'bold 24px monospace';
-          ctx.fillText(headerTag, 64, 110);
+          ctx.font = `bold ${Math.round(spec.tagSize * scaleFactor)}px monospace`;
+          ctx.fillText(headerTag, padX, Math.round(44 * scaleFactor), textMaxW);
         }
 
         ctx.fillStyle = '#11140F';
-        ctx.font = 'bold 44px system-ui, sans-serif';
-        ctx.fillText(headline, 64, showHeaderTag ? 180 : 140, 440);
+        ctx.font = `bold ${Math.round(spec.headlineSize * scaleFactor)}px system-ui, sans-serif`;
+        ctx.fillText(headline, padX, Math.round((showHeaderTag ? 78 : 56) * scaleFactor), textMaxW);
 
         if (showSubline) {
           ctx.fillStyle = 'rgba(17, 20, 15, 0.65)';
-          ctx.font = '26px system-ui, sans-serif';
-          ctx.fillText(subline, 64, showHeaderTag ? 240 : 200, 440);
+          ctx.font = `${Math.round(spec.sublineSize * scaleFactor)}px system-ui, sans-serif`;
+          ctx.fillText(subline, padX, Math.round((showHeaderTag ? 108 : 88) * scaleFactor), textMaxW);
         }
 
         if (showShortCode) {
           ctx.fillStyle = 'rgba(17, 20, 15, 0.5)';
-          ctx.font = '24px monospace';
-          ctx.fillText(`/${shortCode}`, 64, 320);
+          ctx.font = `${Math.round(spec.shortCodeSize * scaleFactor)}px monospace`;
+          ctx.fillText(`/${shortCode}`, padX, Math.round(145 * scaleFactor), textMaxW);
         }
 
-        // QR Image with dragged placement
-        const qrSize = 260;
-        const qrX = width - 320 + scaledOffsetX;
-        const qrY = (height - qrSize) / 2 + scaledOffsetY;
-        ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
-        drawCenterQrBadge(ctx, qrX + qrSize / 2, qrY + qrSize / 2, qrSize, activeIconDef);
+        // QR Image with dragged placement matching preview
+        const qrX = width - exportQrSize - padX - Math.round(spec.qrPadding * scaleFactor) + scaledOffsetX;
+        const qrY = (height - exportQrSize) / 2 + scaledOffsetY;
+        ctx.drawImage(img, qrX, qrY, exportQrSize, exportQrSize);
+        drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
       } else {
         ctx.textAlign = 'center';
-        let currentY = 80;
+        let currentY = Math.round(48 * scaleFactor);
 
         if (showHeaderTag) {
           ctx.fillStyle = accentColor;
-          ctx.font = 'bold 26px monospace';
-          ctx.fillText(headerTag, width / 2, currentY);
-          currentY += 70;
-        } else {
-          currentY += 30;
+          ctx.font = `bold ${Math.round(spec.tagSize * scaleFactor)}px monospace`;
+          ctx.fillText(headerTag, width / 2, currentY, width - Math.round(64 * scaleFactor));
+          currentY += Math.round(spec.headlineSize * 1.4 * scaleFactor);
         }
 
         ctx.fillStyle = '#11140F';
-        ctx.font = 'bold 48px system-ui, sans-serif';
-        ctx.fillText(headline, width / 2, currentY, width - 120);
-        currentY += 60;
+        ctx.font = `bold ${Math.round(spec.headlineSize * scaleFactor)}px system-ui, sans-serif`;
+        ctx.fillText(headline, width / 2, currentY, width - Math.round(64 * scaleFactor));
+        currentY += Math.round(spec.sublineSize * 1.9 * scaleFactor);
 
         if (showSubline) {
           ctx.fillStyle = 'rgba(17, 20, 15, 0.65)';
-          ctx.font = '28px system-ui, sans-serif';
-          ctx.fillText(subline, width / 2, currentY, width - 120);
-          currentY += 50;
+          ctx.font = `${Math.round(spec.sublineSize * scaleFactor)}px system-ui, sans-serif`;
+          ctx.fillText(subline, width / 2, currentY, width - Math.round(64 * scaleFactor));
         }
 
-        // Drag-and-drop QR placement
-        const qrSize = isSign ? 440 : isFullPoster ? 500 : 380;
-        const qrX = (width - qrSize) / 2 + scaledOffsetX;
-        const qrY = (height - qrSize) / 2 + 20 + scaledOffsetY;
-        ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
-        drawCenterQrBadge(ctx, qrX + qrSize / 2, qrY + qrSize / 2, qrSize, activeIconDef);
+        // Drag-and-drop QR placement matching preview
+        const qrX = (width - exportQrSize) / 2 + scaledOffsetX;
+        const qrY = (height - exportQrSize) / 2 + Math.round(12 * scaleFactor) + scaledOffsetY;
+        ctx.drawImage(img, qrX, qrY, exportQrSize, exportQrSize);
+        drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
 
         if (showShortCode) {
           ctx.fillStyle = accentColor;
-          const badgeW = 280;
-          const badgeH = 56;
+          const badgeW = Math.round(140 * scaleFactor);
+          const badgeH = Math.round(30 * scaleFactor);
           const badgeX = (width - badgeW) / 2;
-          const badgeY = height - 160;
+          const badgeY = height - Math.round(68 * scaleFactor);
           ctx.beginPath();
           if ((ctx as any).roundRect) {
-            (ctx as any).roundRect(badgeX, badgeY, badgeW, badgeH, 28);
+            (ctx as any).roundRect(badgeX, badgeY, badgeW, badgeH, badgeH / 2);
           } else {
             ctx.rect(badgeX, badgeY, badgeW, badgeH);
           }
           ctx.fill();
 
           ctx.fillStyle = '#FFFFFF';
-          ctx.font = 'bold 26px monospace';
-          ctx.fillText(`/${shortCode}`, width / 2, badgeY + 38);
+          ctx.font = `bold ${Math.round(spec.shortCodeSize * scaleFactor)}px monospace`;
+          ctx.fillText(`/${shortCode}`, width / 2, badgeY + Math.round(20 * scaleFactor));
         }
 
         if (showFooterNote) {
           ctx.fillStyle = 'rgba(17, 20, 15, 0.5)';
-          ctx.font = '22px system-ui, sans-serif';
-          ctx.fillText(footerNote, width / 2, height - 55);
+          ctx.font = `${Math.round(spec.footerSize * scaleFactor)}px system-ui, sans-serif`;
+          ctx.fillText(footerNote, width / 2, height - Math.round(22 * scaleFactor));
         }
       }
 
@@ -1306,9 +1382,9 @@ export default function PrintTemplateModal({
                           </div>
                           <input
                             type="range"
-                            min="80"
-                            max="220"
-                            value={qrSize}
+                            min={spec.minQr}
+                            max={spec.maxQr}
+                            value={Math.min(spec.maxQr, Math.max(spec.minQr, qrSize))}
                             onChange={(e) => setQrSize(Number(e.target.value))}
                             className="w-full h-1.5 rounded-lg accent-emerald-600 cursor-pointer"
                           />
@@ -1811,39 +1887,55 @@ export default function PrintTemplateModal({
               </div>
             </div>
 
-            {/* Centered Preview Canvas / Scaled Paper Sheet Container (Always fits viewport so full A4 sheet is visible) */}
-            <div className="w-full flex-1 flex items-center justify-center py-2 sm:py-3 min-h-[380px] max-h-[66vh] overflow-hidden">
-              <div className="h-full flex items-center justify-center p-2">
-                {/* Physical Paper Sheet (Exact A4 210 × 297 mm aspect ratio) */}
+            {/* Centered Preview Canvas / Scaled Canonical 794×1123 A4 Paper Sheet (Exact 1:1 WYSIWYG parity with Print) */}
+            <div
+              ref={previewViewportRef}
+              className="w-full flex-1 flex items-center justify-center py-2 sm:py-3 min-h-[340px] max-h-[66vh] overflow-hidden"
+            >
+              <div
+                style={{
+                  width: `${Math.round(794 * previewScale)}px`,
+                  height: `${Math.round(1123 * previewScale)}px`,
+                  position: 'relative',
+                  flexShrink: 0,
+                }}
+              >
+                {/* Canonical 794 × 1123 px A4 Sheet (exact 96 DPI equivalent of 8.27" × 11.69") */}
                 <div
                   ref={paperSheetRef}
                   onPointerDown={handlePaperPointerDown}
                   onPointerMove={handlePaperPointerMove}
                   onPointerUp={handlePaperPointerUp}
-                  className="h-[480px] max-h-[58vh] sm:max-h-[62vh] aspect-[210/297] bg-white rounded-xl shadow-2xl border-2 border-[#11140F]/20 relative overflow-hidden transition-all select-none cursor-crosshair"
+                  style={{
+                    width: '794px',
+                    height: '1123px',
+                    transform: `scale(${previewScale})`,
+                    transformOrigin: 'top left',
+                  }}
+                  className="bg-white rounded-2xl shadow-2xl border-2 border-[#11140F]/20 relative overflow-hidden select-none cursor-crosshair"
                 >
                   {/* Subtle Sheet Watermark */}
                   <div
                     data-no-print="true"
-                    className="no-print absolute top-2 right-3 text-[9px] font-mono text-black/35 uppercase tracking-wider pointer-events-none select-none"
+                    className="no-print absolute top-4 right-5 text-[14px] font-mono text-black/35 uppercase tracking-wider pointer-events-none select-none z-10"
                   >
                     Sheet: A4 (210 × 297 mm)
                   </div>
 
                   {/* Subtle Grid / Center Alignment Crosshairs */}
-                  <div data-no-print="true" className="no-print absolute inset-0 pointer-events-none opacity-20">
+                  <div data-no-print="true" className="no-print absolute inset-0 pointer-events-none opacity-20 z-0">
                     <div className="absolute left-1/2 top-0 bottom-0 border-r border-dashed border-black/40" />
                     <div className="absolute top-1/2 left-0 right-0 border-b border-dashed border-black/40" />
                   </div>
 
-                  {/* Table Tent Center Fold Line */}
+                  {/* Table Tent Center Fold Line (underneath card so it guides paper placement without covering headline) */}
                   {template === 'table-tent' && (
                     <div
                       data-no-print="true"
-                      className="no-print absolute top-1/2 left-0 right-0 border-b border-dashed border-black/30 pointer-events-none z-10 flex items-center justify-center"
+                      className="no-print absolute top-1/2 left-0 right-0 border-b-2 border-dashed border-black/25 pointer-events-none z-0 flex items-center justify-end pr-6"
                     >
-                      <span className="px-2 py-0.5 rounded bg-black/5 text-[8.5px] font-mono text-black/40 -translate-y-1/2 select-none">
-                        Fold Line (for standing tent)
+                      <span className="px-2.5 py-0.5 rounded bg-black/5 text-[12px] font-mono text-black/45 -translate-y-1/2 select-none">
+                        Fold Line (standing tent)
                       </span>
                     </div>
                   )}
@@ -1851,56 +1943,89 @@ export default function PrintTemplateModal({
                   {/* Live Placement Tag pinned to sheet corner */}
                   <div
                     data-no-print="true"
-                    className="no-print absolute bottom-2 left-3 px-2 py-0.5 rounded bg-black/70 text-white text-[9px] font-mono pointer-events-none z-10 select-none"
+                    className="no-print absolute bottom-4 left-5 px-3 py-1 rounded bg-black/75 text-white text-[13px] font-mono pointer-events-none z-30 select-none"
                   >
                     Position: X: {paperX}% · Y: {paperY}% · Scale: {cardScale}%
                   </div>
 
-                  {/* The Draggable Printable Card (#print-sheet) - Exact physical dimensions on A4 paper */}
+                  {/* The Draggable Printable Card (#print-sheet) - Canonical 96-DPI pixel match to physical print */}
                   <div
                     id="print-sheet"
-                    className={`bg-white shadow-md transition-shadow flex flex-col items-center justify-between text-center relative overflow-hidden group/card ${
-                      isDraggingCard ? 'cursor-grabbing ring-2 ring-emerald-500 shadow-xl' : 'cursor-grab hover:shadow-lg'
+                    className={`bg-white shadow-md transition-shadow flex items-center justify-between relative overflow-hidden group/card ${
+                      template === 'card-badge' ? 'flex-row text-left' : 'flex-col text-center'
                     } ${
-                      showBorder ? 'border-2' : ''
-                    } ${
-                      template === 'table-tent'
-                        ? 'w-[48.4%] h-[51.3%] p-3 sm:p-4 rounded-2xl'
-                        : template === 'window-sign'
-                        ? 'w-[94.3%] h-[66.7%] p-4 sm:p-6 rounded-2xl'
-                        : template === 'full-poster'
-                        ? 'w-[94.3%] h-[95.8%] p-5 sm:p-8 rounded-2xl'
-                        : 'w-[42.3%] h-[17.1%] p-2 sm:p-3 rounded-xl flex-row text-left'
+                      isDraggingCard ? 'cursor-grabbing ring-4 ring-emerald-500 shadow-xl' : 'cursor-grab hover:shadow-lg'
                     }`}
                     style={{
                       position: 'absolute',
                       left: `${paperX}%`,
                       top: `${paperY}%`,
+                      width: `${spec.cardWidthPx}px`,
+                      height: `${spec.cardHeightPx}px`,
+                      padding: spec.padding,
+                      borderRadius: `${spec.borderRadius}px`,
+                      border: showBorder ? `3.5px solid ${accentColor}` : 'none',
                       transform: `translate(-50%, -50%) scale(${cardScale / 100})`,
                       transformOrigin: 'center center',
-                      borderColor: accentColor,
                       touchAction: 'none',
+                      zIndex: 20,
                     }}
                     title="Click and drag to position this card anywhere on the sheet of paper"
                   >
                     {template === 'card-badge' ? (
-                      // Horizontal Card Layout
-                      <div className="flex items-center justify-between w-full gap-4">
-                        <div className="space-y-1 flex-1 min-w-0">
+                      // Horizontal Card Layout (3.5" × 2" = 336px × 192px)
+                      <div className="flex items-center justify-between w-full" style={{ gap: '14px' }}>
+                        <div className="flex-1 min-w-0" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           {showHeaderTag && (
                             <div
-                              className="text-[10px] uppercase font-mono tracking-wider font-bold"
-                              style={{ color: accentColor }}
+                              className="uppercase font-mono font-bold truncate"
+                              style={{
+                                color: accentColor,
+                                fontSize: `${spec.tagSize}px`,
+                                letterSpacing: '0.08em',
+                                lineHeight: 1.2,
+                              }}
                             >
                               {headerTag}
                             </div>
                           )}
-                          <h4 className="font-bold text-[16px] text-[#11140F] leading-tight truncate">
+                          <h4
+                            className="font-bold text-[#11140F]"
+                            style={{
+                              fontSize: `${spec.headlineSize}px`,
+                              lineHeight: 1.15,
+                              color: '#11140F',
+                              margin: 0,
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
                             {headline}
                           </h4>
-                          {showSubline && <p className="text-[11px] text-[#11140F]/65">{subline}</p>}
+                          {showSubline && (
+                            <p
+                              className="truncate"
+                              style={{
+                                fontSize: `${spec.sublineSize}px`,
+                                lineHeight: 1.3,
+                                color: 'rgba(17, 20, 15, 0.65)',
+                                margin: 0,
+                              }}
+                            >
+                              {subline}
+                            </p>
+                          )}
                           {showShortCode && (
-                            <div className="pt-1 font-mono text-[10px] text-[#11140F]/50 truncate">
+                            <div
+                              className="font-mono truncate"
+                              style={{
+                                paddingTop: '2px',
+                                fontSize: `${spec.shortCodeSize}px`,
+                                color: 'rgba(17, 20, 15, 0.5)',
+                              }}
+                            >
                               /{shortCode}
                             </div>
                           )}
@@ -1912,23 +2037,37 @@ export default function PrintTemplateModal({
                           onPointerDown={handlePointerDown}
                           onPointerMove={handlePointerMove}
                           onPointerUp={handlePointerUp}
-                          className={`p-2 border rounded-xl bg-white shadow-xs shrink-0 relative transition-shadow ${
+                          className={`bg-white shrink-0 relative transition-shadow ${
                             isDragging ? 'ring-2 ring-emerald-500 shadow-md cursor-grabbing' : 'cursor-grab hover:shadow-md'
                           }`}
                           style={{
-                            borderColor: `${accentColor}30`,
+                            padding: `${spec.qrPadding}px`,
+                            borderRadius: `${spec.qrRadius}px`,
+                            border: `1.5px solid ${accentColor}35`,
+                            backgroundColor: '#ffffff',
                             transform: `translate(${qrOffset.x}px, ${qrOffset.y}px)`,
                             touchAction: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                           }}
                           title="Click and drag to place QR inside card"
                         >
                           <QRCodeSVG value={url} size={qrSize} level="H" fgColor={accentColor} />
                           {activeIconDef && activeIconDef.path && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                              <div className="w-5 h-5 rounded-full bg-white shadow-xs border border-[#11140F]/20 flex items-center justify-center">
+                              <div
+                                className="rounded-full bg-white flex items-center justify-center"
+                                style={{
+                                  width: `${spec.iconOuterPx}px`,
+                                  height: `${spec.iconOuterPx}px`,
+                                  border: '1px solid rgba(17, 20, 15, 0.2)',
+                                }}
+                              >
                                 <svg
+                                  data-qr-icon="true"
                                   viewBox="0 0 24 24"
-                                  className="w-3 h-3"
+                                  style={{ width: `${spec.iconInnerPx}px`, height: `${spec.iconInnerPx}px` }}
                                   fill={activeIconDef.fill ? activeIconDef.color || '#F59E0B' : 'none'}
                                   stroke={activeIconDef.fill ? 'none' : activeIconDef.color || '#11140F'}
                                   strokeWidth="2"
@@ -1943,21 +2082,46 @@ export default function PrintTemplateModal({
                         </div>
                       </div>
                     ) : (
-                      // Vertical / Square Posters
+                      // Vertical / Square Posters (Table Tent 4"×6", Window Sign 7.8"×7.8", Full Poster 7.8"×11.2")
                       <>
-                        <div className="space-y-1">
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
                           {showHeaderTag && (
                             <div
-                              className="text-[10px] sm:text-[11px] uppercase font-mono tracking-widest font-bold"
-                              style={{ color: accentColor }}
+                              className="uppercase font-mono font-bold"
+                              style={{
+                                color: accentColor,
+                                fontSize: `${spec.tagSize}px`,
+                                letterSpacing: '0.14em',
+                                lineHeight: 1.3,
+                              }}
                             >
                               {headerTag}
                             </div>
                           )}
-                          <h4 className="font-bold text-[18px] sm:text-[21px] md:text-[23px] text-[#11140F] leading-tight tracking-tight">
+                          <h4
+                            className="font-bold text-[#11140F]"
+                            style={{
+                              fontSize: `${spec.headlineSize}px`,
+                              lineHeight: 1.2,
+                              letterSpacing: '-0.015em',
+                              color: '#11140F',
+                              margin: 0,
+                            }}
+                          >
                             {headline}
                           </h4>
-                          {showSubline && <p className="text-[11.5px] sm:text-[12.5px] text-[#11140F]/65">{subline}</p>}
+                          {showSubline && (
+                            <p
+                              style={{
+                                fontSize: `${spec.sublineSize}px`,
+                                lineHeight: 1.35,
+                                color: 'rgba(17, 20, 15, 0.65)',
+                                margin: 0,
+                              }}
+                            >
+                              {subline}
+                            </p>
+                          )}
                         </div>
 
                         {/* Interactive Drag-and-Drop QR Container */}
@@ -1966,13 +2130,19 @@ export default function PrintTemplateModal({
                           onPointerDown={handlePointerDown}
                           onPointerMove={handlePointerMove}
                           onPointerUp={handlePointerUp}
-                          className={`p-3 border-2 rounded-2xl bg-white shadow-sm my-2 relative transition-shadow group ${
+                          className={`bg-white relative transition-shadow group ${
                             isDragging ? 'ring-2 ring-emerald-500 shadow-lg cursor-grabbing' : 'cursor-grab hover:shadow-md'
                           }`}
                           style={{
-                            borderColor: accentColor,
+                            padding: `${spec.qrPadding}px`,
+                            borderRadius: `${spec.qrRadius}px`,
+                            border: `2px solid ${accentColor}30`,
+                            backgroundColor: '#ffffff',
                             transform: `translate(${qrOffset.x}px, ${qrOffset.y}px)`,
                             touchAction: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                           }}
                           title="Click and drag to reposition QR inside card"
                         >
@@ -1984,10 +2154,18 @@ export default function PrintTemplateModal({
                           />
                           {activeIconDef && activeIconDef.path && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                              <div className="w-7 h-7 rounded-full bg-white shadow-sm border border-[#11140F]/20 flex items-center justify-center">
+                              <div
+                                className="rounded-full bg-white flex items-center justify-center"
+                                style={{
+                                  width: `${spec.iconOuterPx}px`,
+                                  height: `${spec.iconOuterPx}px`,
+                                  border: '1.5px solid rgba(17, 20, 15, 0.2)',
+                                }}
+                              >
                                 <svg
+                                  data-qr-icon="true"
                                   viewBox="0 0 24 24"
-                                  className="w-4 h-4"
+                                  style={{ width: `${spec.iconInnerPx}px`, height: `${spec.iconInnerPx}px` }}
                                   fill={activeIconDef.fill ? activeIconDef.color || '#F59E0B' : 'none'}
                                   stroke={activeIconDef.fill ? 'none' : activeIconDef.color || '#11140F'}
                                   strokeWidth="2"
@@ -2001,16 +2179,35 @@ export default function PrintTemplateModal({
                           )}
                         </div>
 
-                        <div className="space-y-1">
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', width: '100%' }}>
                           {showShortCode && (
                             <div
-                              className="inline-block px-3 py-1 rounded-full text-white text-[11px] sm:text-[12px] font-mono shadow-2xs"
-                              style={{ backgroundColor: accentColor }}
+                              className="inline-block rounded-full text-white font-mono"
+                              style={{
+                                backgroundColor: accentColor,
+                                color: '#ffffff',
+                                fontSize: `${spec.shortCodeSize}px`,
+                                fontWeight: 600,
+                                padding: `${Math.round(spec.shortCodeSize * 0.45)}px ${Math.round(spec.shortCodeSize * 1.15)}px`,
+                                lineHeight: 1.2,
+                              }}
                             >
                               /{shortCode}
                             </div>
                           )}
-                          {showFooterNote && <p className="text-[10px] sm:text-[11px] text-[#11140F]/50 font-medium">{footerNote}</p>}
+                          {showFooterNote && (
+                            <p
+                              className="font-medium"
+                              style={{
+                                fontSize: `${spec.footerSize}px`,
+                                color: 'rgba(17, 20, 15, 0.5)',
+                                margin: 0,
+                                lineHeight: 1.3,
+                              }}
+                            >
+                              {footerNote}
+                            </p>
+                          )}
                         </div>
                       </>
                     )}
