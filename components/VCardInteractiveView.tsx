@@ -778,7 +778,7 @@ export default function VCardInteractiveView({
         {/* Main Card - Clean, Calm, Uncluttered Container */}
         <div className={`${activeTheme.cardBg} rounded-3xl border ${activeTheme.border} p-5 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden backdrop-blur-md`}>
           {/* Header Cover Banner */}
-          <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7 relative h-36 sm:h-40 overflow-hidden rounded-t-3xl bg-[#090A09]">
+          <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7 relative h-52 sm:h-60 overflow-hidden rounded-t-3xl bg-[#090A09]">
             {bannerUrl ? (
               <img
                 src={bannerSrc || bannerUrl}

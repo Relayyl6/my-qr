@@ -5,6 +5,7 @@ import {
   compileRulesAction,
   saveRoutingRulesAction,
   getRoutingRulesAction,
+  revertLinkToDirectDestinationAction,
 } from '@/lib/ai/features/route-resolver';
 import { CompiledRule } from '@/lib/routing/types';
 import {
@@ -31,6 +32,7 @@ import {
   Check,
   ChevronDown,
   Layers,
+  RotateCcw,
 } from 'lucide-react';
 import AiProgressTracker from '@/components/AiProgressTracker';
 import Link from 'next/link';
@@ -470,6 +472,24 @@ export default function AiRoutingComposer({
     }
   };
 
+  const handleRevertToDirect = async () => {
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      await revertLinkToDirectDestinationAction(linkId);
+      setCompiledRules([]);
+      setStatusMessage(`Reverted! Scans for /id/${shortCode} now route directly to ${defaultDestination}.`);
+      onRulesUpdated?.();
+      setTimeout(() => {
+        onClose?.();
+      }, 1200);
+    } catch (err: any) {
+      setStatusMessage(err.message || 'Failed to revert to direct URL.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeployRules = async () => {
     if (isFreeTier) {
       setStatusMessage('Conditional routing rules are a Pro feature. Please upgrade your plan to deploy routing rules.');
@@ -712,26 +732,38 @@ export default function AiRoutingComposer({
           </button>
         </div>
 
-        {compiledRules.length > 0 && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={handleDeployRules}
-            disabled={saving || isFreeTier}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer shrink-0"
+            onClick={handleRevertToDirect}
+            disabled={saving}
+            title={`Clear all routing rules and route straight to ${defaultDestination}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11.5px] font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
           >
-            {saving ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Deploying…
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Deploy Matrix
-              </>
-            )}
+            <RotateCcw className="w-3 h-3" />
+            <span>Revert to Direct URL</span>
           </button>
-        )}
+          {compiledRules.length > 0 && (
+            <button
+              type="button"
+              onClick={handleDeployRules}
+              disabled={saving || isFreeTier}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Deploying…
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Deploy Matrix
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main Body */}

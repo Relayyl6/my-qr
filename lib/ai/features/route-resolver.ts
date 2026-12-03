@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { runAI } from "@/lib/ai/run";
@@ -173,7 +174,49 @@ export async function saveRoutingRulesAction(
     }),
   ]);
 
+  revalidatePath("/");
+  revalidatePath(`/id/${link.shortCode}`);
+
   return { success: true, count: rules.length };
+}
+
+/**
+ * Clears all active Smart Routing Rules and unpublishes any mobile landing page override
+ * so the QR code strictly redirects straight to its configured destinationUrl.
+ */
+export async function revertLinkToDirectDestinationAction(linkId: string) {
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new Error("Unauthorized.");
+  }
+
+  const link = await prisma.qrLink.findFirst({
+    where: { id: linkId, userId: user.id },
+  });
+
+  if (!link) {
+    throw new Error("Link not found or access denied.");
+  }
+
+  await prisma.$transaction([
+    prisma.routingRule.deleteMany({
+      where: { qrLinkId: linkId },
+    }),
+    prisma.qrLink.update({
+      where: { id: linkId },
+      data: { type: "redirect" },
+    }),
+    prisma.landingPage.updateMany({
+      where: { qrLinkId: linkId },
+      data: { published: false },
+    }),
+  ]);
+
+  revalidatePath("/");
+  revalidatePath(`/page/${link.shortCode}`);
+  revalidatePath(`/id/${link.shortCode}`);
+
+  return { success: true, destinationUrl: link.destinationUrl };
 }
 
 export async function getRoutingRulesAction(linkId: string) {

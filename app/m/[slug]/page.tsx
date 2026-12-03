@@ -45,7 +45,7 @@ export async function generateMetadata({
       description: pageDesc,
       url: canonicalUrl,
       siteName: 'DynamicQR',
-      type: 'restaurant.menu',
+      type: 'website',
       images: [
         {
           url: ogImageUrl,
@@ -126,6 +126,7 @@ export default async function MenuPublicPage({
 
   const spec = (item.spec as any) || {};
   const rawImage = spec.bannerUrl || spec.coverUrl || spec.logoUrl;
+  const safeSections = Array.isArray(spec.sections) ? spec.sections : [];
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -136,16 +137,16 @@ export default async function MenuPublicPage({
     hasMenu: {
       '@type': 'Menu',
       name: `${item.title} Menu`,
-      hasMenuSection: (spec.sections || []).map((sec: any) => ({
+      hasMenuSection: safeSections.map((sec: any) => ({
         '@type': 'MenuSection',
-        name: sec.name || 'Category',
-        hasMenuItem: (sec.items || []).map((dish: any) => ({
+        name: sec?.name || 'Category',
+        hasMenuItem: (Array.isArray(sec?.items) ? sec.items : []).map((dish: any) => ({
           '@type': 'MenuItem',
-          name: dish.name || 'Dish',
-          description: dish.description || undefined,
+          name: dish?.name || dish?.title || 'Dish',
+          description: dish?.description || undefined,
           offers: {
             '@type': 'Offer',
-            price: dish.price || 0,
+            price: dish?.price || 0,
             priceCurrency: spec.currency || 'USD',
           },
         })),
@@ -162,7 +163,7 @@ export default async function MenuPublicPage({
       <MenuInteractiveView
         title={item.title}
         currency={spec.currency || '$'}
-        sections={spec.sections || []}
+        sections={safeSections}
         bannerUrl={spec.bannerUrl || ''}
         logoUrl={spec.logoUrl || ''}
         showBranding={spec.showBranding !== false}

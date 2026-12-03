@@ -10,8 +10,8 @@ import ConfirmModal from './ConfirmModal';
 import AiRoutingComposer from './AiRoutingComposer';
 import QrArtStudio from './QrArtStudio';
 import LandingPageEditor from './LandingPageEditor';
-import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock } from 'lucide-react';
-import { revertLandingPageAction } from '@/lib/ai/features/landing-page-builder';
+import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw } from 'lucide-react';
+import { revertLinkToDirectDestinationAction } from '@/lib/ai/features/route-resolver';
 import { APP_URL } from '@/lib/config';
 import { playAudioClick } from '@/lib/theme';
 
@@ -81,7 +81,7 @@ export default function LinkList({
     const linkId = revertTargetId;
     setRevertingId(linkId);
     try {
-      await revertLandingPageAction(linkId);
+      await revertLinkToDirectDestinationAction(linkId);
       setRevertTargetId(null);
       window.location.reload();
     } catch (err: any) {
@@ -299,33 +299,41 @@ export default function LinkList({
                           </button>
                         </div>
                       </form>
-                    ) : (link.type === 'landing-page' || Boolean(link.landingPage?.published)) ? (
-                      <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 min-w-0 w-full space-y-1.5">
+                    ) : (link.type === 'landing-page' || Boolean(link.landingPage?.published) || (link.routingRules && link.routingRules.length > 0)) ? (
+                      <div className="rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-950/30 p-3 min-w-0 w-full space-y-1.5">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-blue-900">
-                            <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse shrink-0" />
-                            <span>Mobile Page Live</span>
-                            <a
-                              href={`/page/${link.shortCode}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[10.5px] font-mono bg-blue-100 text-blue-800 hover:text-blue-950 px-1.5 py-0.5 rounded underline flex items-center gap-0.5"
-                            >
-                              /page/{link.shortCode}
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
+                          <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-blue-900 dark:text-blue-200 flex-wrap">
+                            <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse shrink-0" />
+                            {(link.type === 'landing-page' || Boolean(link.landingPage?.published)) ? (
+                              <>
+                                <span>Mobile Page Live</span>
+                                <a
+                                  href={`/page/${link.shortCode}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[10.5px] font-mono bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 hover:text-blue-950 px-1.5 py-0.5 rounded underline flex items-center gap-0.5"
+                                >
+                                  /page/{link.shortCode}
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              </>
+                            ) : (
+                              <span>Smart Routing Active ({link.routingRules?.length} {link.routingRules?.length === 1 ? 'rule' : 'rules'})</span>
+                            )}
                           </div>
                           <button
                             type="button"
                             onClick={() => handleQuickRevert(link.id)}
                             disabled={revertingId === link.id}
-                            className="text-[11px] font-semibold text-red-600 hover:text-red-700 underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 underline cursor-pointer"
+                            title="Clear active overrides and route scans directly to Target Address"
                           >
+                            <RotateCcw className="w-3 h-3" />
                             {revertingId === link.id ? 'Reverting…' : 'Revert to Direct URL'}
                           </button>
                         </div>
-                        <p className="text-[11px] text-blue-800/80 truncate">
-                          Primary destination: <span className="font-mono text-blue-950 font-medium">{link.destinationUrl}</span>
+                        <p className="text-[11px] text-blue-800/80 dark:text-blue-200/80 truncate">
+                          Target address: <span className="font-mono text-blue-950 dark:text-white font-medium">{link.destinationUrl}</span>
                         </p>
                       </div>
                     ) : (
@@ -514,6 +522,7 @@ export default function LinkList({
               userTier={userTier}
               isAdmin={isAdmin}
               initialTab={activeRouterLink.tab}
+              onRulesUpdated={() => window.location.reload()}
               onClose={() => setActiveRouterLink(null)}
             />
           </div>
@@ -595,8 +604,8 @@ export default function LinkList({
         onClose={() => setRevertTargetId(null)}
         onConfirm={executeQuickRevert}
         title="Revert Link Destination"
-        description="Revert this link back to direct URL redirection? Your mobile showcase page will be unlinked."
-        confirmLabel="Revert Link"
+        description="Revert this link back to direct URL redirection? Any active Smart Routing rules or Mobile Page overrides will be cleared so scans go straight to the target address."
+        confirmLabel="Revert to Direct URL"
         isDestructive={false}
         loading={!!revertingId}
       />

@@ -52,11 +52,11 @@ export default function MenuInteractiveView({
   const [dietaryFilter, setDietaryFilter] = useState<'all' | 'veg' | 'gf' | 'spicy'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'list'>(displayMode === 'list' ? 'list' : 'cards');
 
-  const allItems = sections.flatMap((s) => s.items.map((i) => ({ ...i, sectionName: s.name })));
+  const safeSections = Array.isArray(sections) ? sections : [];
 
-  const filteredSections = sections
+  const filteredSections = safeSections
     .map((section) => {
-      const items = section.items.filter((item) => {
+      const items = (Array.isArray(section?.items) ? section.items : []).filter((item) => {
         const matchesSection = activeSection === 'all' || activeSection === section.name;
         const matchesSearch =
           searchQuery.trim() === '' ||
@@ -146,7 +146,7 @@ export default function MenuInteractiveView({
             >
               All Categories
             </button>
-            {sections.map((s) => (
+            {safeSections.map((s) => (
               <button
                 key={s.name}
                 onClick={() => setActiveSection(s.name)}
