@@ -966,6 +966,55 @@ export function drawStyledQrOnCanvas(
   ctx.restore();
 }
 
+export type QrCenterImageCrop = 'square' | 'rounded' | 'circle';
+
+/**
+ * Draws an uploaded photo/logo centered inside the QR code with aspect-ratio cover cropping
+ * so portrait or landscape photos never stretch, and optional square/rounded/circle clipping.
+ */
+export function drawCenterImageOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  qrDestX: number,
+  qrDestY: number,
+  qrDestSize: number,
+  fraction = 0.24,
+  crop: QrCenterImageCrop = 'square'
+) {
+  const boxSize = qrDestSize * fraction;
+  const x = qrDestX + (qrDestSize - boxSize) / 2;
+  const y = qrDestY + (qrDestSize - boxSize) / 2;
+
+  const iw = img.naturalWidth || img.width || boxSize;
+  const ih = img.naturalHeight || img.height || boxSize;
+  const side = Math.min(iw, ih);
+  const sx = (iw - side) / 2;
+  const sy = (ih - side) / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  if (crop === 'circle') {
+    ctx.arc(x + boxSize / 2, y + boxSize / 2, boxSize / 2, 0, Math.PI * 2);
+  } else if (crop === 'rounded') {
+    const r = boxSize * 0.16;
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + boxSize - r, y);
+    ctx.quadraticCurveTo(x + boxSize, y, x + boxSize, y + r);
+    ctx.lineTo(x + boxSize, y + boxSize - r);
+    ctx.quadraticCurveTo(x + boxSize, y + boxSize, x + boxSize - r, y + boxSize);
+    ctx.lineTo(x + r, y + boxSize);
+    ctx.quadraticCurveTo(x, y + boxSize, x, y + boxSize - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+  } else {
+    ctx.rect(x, y, boxSize, boxSize);
+  }
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(img, sx, sy, side, side, x, y, boxSize, boxSize);
+  ctx.restore();
+}
+
 /**
  * Generates a pure, self-contained Vector SVG string matching the exact selected QR shapes.
  */
@@ -983,19 +1032,26 @@ export function generateStyledVectorSvg(
     title?: string;
     description?: string;
     excavateCenterFraction?: number;
+    centerImage?: {
+      href: string;
+      fraction?: number;
+      crop?: QrCenterImageCrop;
+    } | null;
   } = {}
 ): string {
   const paths = generateQrPaths(value, {
     shape: options.shape,
     errorCorrectionLevel: options.errorCorrectionLevel || 'H',
     margin: options.margin ?? 2,
-    excavateCenterFraction: options.excavateCenterFraction,
+    excavateCenterFraction:
+      options.excavateCenterFraction ?? options.centerImage?.fraction ?? 0,
   });
 
   const fgColor = options.fgColor || '#11140F';
   const bgColor = options.bgColor;
   const hasGradient = Boolean(options.gradientColors && options.gradientColors.length >= 2);
   const gradId = 'dqr-grad';
+  const clipId = 'dqr-img-clip';
   const bodyFill = hasGradient ? `url(#${gradId})` : fgColor;
   const frameFill = options.eyeFrameColor || bodyFill;
   const ballFill = options.eyeBallColor || bodyFill;
@@ -1003,11 +1059,33 @@ export function generateStyledVectorSvg(
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-  const defs = hasGradient
-    ? `<defs><linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${esc(
+  const centerImg = options.centerImage;
+  const imgFraction = centerImg?.fraction ?? 0.24;
+  const imgCrop = centerImg?.crop ?? 'square';
+  const imgBox = paths.numModules * imgFraction;
+  const imgX = (paths.totalSize - imgBox) / 2;
+  const imgY = (paths.totalSize - imgBox) / 2;
+
+  const gradDef = hasGradient
+    ? `<linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${esc(
         options.gradientColors![0]
-      )}"/><stop offset="100%" stop-color="${esc(options.gradientColors![1])}"/></linearGradient></defs>`
+      )}"/><stop offset="100%" stop-color="${esc(options.gradientColors![1])}"/></linearGradient>`
     : '';
+
+  let clipDef = '';
+  if (centerImg?.href && imgCrop !== 'square') {
+    if (imgCrop === 'circle') {
+      clipDef = `<clipPath id="${clipId}"><circle cx="${fmt(imgX + imgBox / 2)}" cy="${fmt(
+        imgY + imgBox / 2
+      )}" r="${fmt(imgBox / 2)}"/></clipPath>`;
+    } else {
+      clipDef = `<clipPath id="${clipId}"><rect x="${fmt(imgX)}" y="${fmt(imgY)}" width="${fmt(
+        imgBox
+      )}" height="${fmt(imgBox)}" rx="${fmt(imgBox * 0.16)}"/></clipPath>`;
+    }
+  }
+
+  const defs = gradDef || clipDef ? `<defs>${gradDef}${clipDef}</defs>` : '';
 
   const bgRect =
     bgColor && bgColor !== 'transparent' && bgColor !== '#00000000'
@@ -1016,6 +1094,14 @@ export function generateStyledVectorSvg(
 
   const titleEl = options.title ? `<title>${esc(options.title)}</title>` : '';
   const descEl = options.description ? `<desc>${esc(options.description)}</desc>` : '';
+
+  const imageEl = centerImg?.href
+    ? `<image href="${esc(centerImg.href)}" x="${fmt(imgX)}" y="${fmt(imgY)}" width="${fmt(
+        imgBox
+      )}" height="${fmt(imgBox)}" preserveAspectRatio="xMidYMid slice"${
+        imgCrop !== 'square' ? ` clip-path="url(#${clipId})"` : ''
+      }/>`
+    : '';
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${paths.totalSize} ${paths.totalSize}" shape-rendering="geometricPrecision">` +
@@ -1026,6 +1112,7 @@ export function generateStyledVectorSvg(
     (paths.bodyPath ? `<path d="${paths.bodyPath}" fill="${bodyFill}"/>` : '') +
     (paths.eyeFramePath ? `<path d="${paths.eyeFramePath}" fill="${frameFill}" fill-rule="evenodd"/>` : '') +
     (paths.eyeBallPath ? `<path d="${paths.eyeBallPath}" fill="${ballFill}" fill-rule="evenodd"/>` : '') +
+    imageEl +
     `</svg>`
   );
 }

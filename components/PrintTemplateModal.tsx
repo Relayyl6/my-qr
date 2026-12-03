@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
+import { QrCenterImageCrop } from '@/lib/qr/qrShapeEngine';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import {
   Printer,
@@ -16,6 +17,9 @@ import {
   Sparkles,
   Palette,
   Shapes,
+  QrCode,
+  ImagePlus,
+  Trash2,
   Eye,
   SlidersHorizontal,
   FileText,
@@ -71,7 +75,7 @@ interface Props {
   featureBannerText?: string;
 }
 
-type TemplateType = 'table-tent' | 'window-sign' | 'card-badge' | 'full-poster';
+type TemplateType = 'pure-qr' | 'table-tent' | 'window-sign' | 'card-badge' | 'full-poster';
 
 interface FormatSpec {
   cardWidthPx: number;
@@ -96,6 +100,26 @@ interface FormatSpec {
 
 // Canonical 96-DPI specs mapped 1:1 to physical inches on A4 (8.27" x 11.69" = 794px x 1123px)
 const FORMAT_SPECS: Record<TemplateType, FormatSpec> = {
+  'pure-qr': {
+    cardWidthPx: 480, // 5in * 96
+    cardHeightPx: 480, // 5in * 96
+    printWidth: '5in',
+    printHeight: '5in',
+    padding: '24px',
+    borderRadius: 20,
+    tagSize: 12,
+    headlineSize: 24,
+    sublineSize: 14,
+    shortCodeSize: 13,
+    footerSize: 12,
+    qrPadding: 16,
+    qrRadius: 16,
+    iconOuterPx: 38,
+    iconInnerPx: 22,
+    defaultQr: 380,
+    minQr: 180,
+    maxQr: 432,
+  },
   'table-tent': {
     cardWidthPx: 384, // 4in * 96
     cardHeightPx: 576, // 6in * 96
@@ -462,6 +486,9 @@ export default function PrintTemplateModal({
 
   const [activeTab, setActiveTab] = useState<'content' | 'toggles' | 'design' | 'shapes'>('content');
   const [qrShape, setQrShape] = useQrShapePreference(shortCode);
+  const [customCenterPhoto, setCustomCenterPhoto] = useState<string>('');
+  const [centerCrop, setCenterCrop] = useState<QrCenterImageCrop>('square');
+  const printCenterFileRef = useRef<HTMLInputElement>(null);
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor');
   const [lockedFeatureNotice, setLockedFeatureNotice] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -676,6 +703,7 @@ export default function PrintTemplateModal({
     });
     const sheetHtml = cloned.innerHTML;
     const isBadge = template === 'card-badge';
+    const isPureQr = template === 'pure-qr';
 
     doc.open();
     doc.write(`
@@ -730,7 +758,7 @@ export default function PrintTemplateModal({
               display: flex;
               flex-direction: ${isBadge ? 'row' : 'column'};
               align-items: center;
-              justify-content: space-between;
+              justify-content: ${isPureQr ? 'center' : 'space-between'};
               text-align: ${isBadge ? 'left' : 'center'};
               background-color: #ffffff !important;
               width: ${spec.printWidth};
@@ -810,12 +838,13 @@ export default function PrintTemplateModal({
       const isBadge = template === 'card-badge';
       const isSign = template === 'window-sign';
       const isFullPoster = template === 'full-poster';
+      const isPureQr = template === 'pure-qr';
 
       const scaleMultiplier = cardScale / 100;
       // 300 DPI high-resolution dimensions for physical formats:
-      // Badge (3.5"×2" = 1050×600) | Window Sign (7.8"×7.8" = 2340×2340) | Full Poster (7.8"×11.2" = 2340×3360) | Table Tent (4"×6" = 1200×1800)
-      const baseWidth = isBadge ? 1050 : isSign ? 2340 : isFullPoster ? 2340 : 1200;
-      const baseHeight = isBadge ? 600 : isSign ? 2340 : isFullPoster ? 3360 : 1800;
+      // Pure QR (5"×5" = 1500×1500) | Badge (3.5"×2" = 1050×600) | Window Sign (7.8"×7.8" = 2340×2340) | Full Poster (7.8"×11.2" = 2340×3360) | Table Tent (4"×6" = 1200×1800)
+      const baseWidth = isPureQr ? 1500 : isBadge ? 1050 : isSign ? 2340 : isFullPoster ? 2340 : 1200;
+      const baseHeight = isPureQr ? 1500 : isBadge ? 600 : isSign ? 2340 : isFullPoster ? 3360 : 1800;
       const width = Math.round(baseWidth * scaleMultiplier);
       const height = Math.round(baseHeight * scaleMultiplier);
 
@@ -845,7 +874,14 @@ export default function PrintTemplateModal({
         ctx.strokeRect(12, 12, width - 24, height - 24);
       }
 
-      if (isBadge) {
+      if (isPureQr) {
+        const qrX = (width - exportQrSize) / 2 + scaledOffsetX;
+        const qrY = (height - exportQrSize) / 2 + scaledOffsetY;
+        ctx.drawImage(img, qrX, qrY, exportQrSize, exportQrSize);
+        if (!customCenterPhoto) {
+          drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
+        }
+      } else if (isBadge) {
         ctx.textAlign = 'left';
         const padX = Math.round(20 * scaleFactor);
         const textMaxW = width - exportQrSize - padX * 3;
@@ -1114,7 +1150,30 @@ export default function PrintTemplateModal({
                     <label className="text-[11.5px] font-semibold text-[#11140F]/70 dark:text-white/70 uppercase tracking-wider block">
                       Choose Format
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTemplate('pure-qr');
+                          setShowBorder(false);
+                        }}
+                        className={`p-2.5 rounded-xl border text-left flex flex-col gap-1 transition-all cursor-pointer ${
+                          template === 'pure-qr'
+                            ? 'border-[#34D399] bg-[#34D399] text-[#09110D] shadow-xs'
+                            : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <QrCode className="w-3.5 h-3.5 shrink-0" />
+                        <div className="text-[11.5px] font-semibold">Pure QR</div>
+                        <div
+                          className={`text-[9.5px] ${
+                            template === 'pure-qr' ? 'text-[#09110D]/70' : 'text-[#11140F]/50 dark:text-white/50'
+                          }`}
+                        >
+                          5" × 5" Clean
+                        </div>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
@@ -1636,6 +1695,64 @@ export default function PrintTemplateModal({
                     </div>
                   </div>
 
+                  {/* Center Photo / Logo Upload */}
+                  <div className="p-3 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] space-y-2">
+                    <input
+                      ref={printCenterFileRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setCustomCenterPhoto(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => printCenterFileRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-dashed border-[#0284C7]/50 bg-white dark:bg-white/[0.06] text-[#0284C7] dark:text-[#38BDF8] text-[11.5px] font-semibold hover:bg-[#0284C7]/10 cursor-pointer"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>{customCenterPhoto ? 'Change Center Photo / Logo' : 'Upload Center Photo / Logo'}</span>
+                      </button>
+                      {customCenterPhoto && (
+                        <div className="flex items-center gap-1">
+                          {(['square', 'rounded', 'circle'] as const).map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setCenterCrop(c)}
+                              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-semibold capitalize cursor-pointer ${
+                                centerCrop === c
+                                  ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F]'
+                                  : 'bg-white dark:bg-white/10 text-[#11140F]/70 dark:text-white/70 border border-[#11140F]/10'
+                              }`}
+                            >
+                              {c}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setCustomCenterPhoto('')}
+                            className="p-1 rounded-lg bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 cursor-pointer"
+                            title="Remove center photo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Center QR Badge & Searchable Icons + AI Draw */}
                   <div className="space-y-2.5 pt-3 border-t border-[#11140F]/10 dark:border-white/10">
                     <div className="flex items-center justify-between">
@@ -1994,7 +2111,74 @@ export default function PrintTemplateModal({
                     }}
                     title="Click and drag to position this card anywhere on the sheet of paper"
                   >
-                    {template === 'card-badge' ? (
+                    {template === 'pure-qr' ? (
+                      // Clean Pure QR Code Only (Zero text, zero big background)
+                      <div
+                        data-qr-drag="true"
+                        onPointerDown={handlePointerDown}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={handlePointerUp}
+                        className={`bg-white relative transition-shadow ${
+                          isDragging ? 'ring-2 ring-emerald-500 shadow-lg cursor-grabbing' : 'cursor-grab hover:shadow-md'
+                        }`}
+                        style={{
+                          padding: `${spec.qrPadding}px`,
+                          borderRadius: `${spec.qrRadius}px`,
+                          backgroundColor: '#ffffff',
+                          transform: `translate(${qrOffset.x}px, ${qrOffset.y}px)`,
+                          touchAction: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          margin: 'auto',
+                        }}
+                        title="Click and drag to adjust position"
+                      >
+                        <StyledQrCode
+                          value={url}
+                          size={qrSize}
+                          level="H"
+                          fgColor={accentColor}
+                          shape={qrShape}
+                          imageSettings={
+                            customCenterPhoto
+                              ? {
+                                  src: customCenterPhoto,
+                                  width: Math.round(qrSize * 0.24),
+                                  height: Math.round(qrSize * 0.24),
+                                  excavate: true,
+                                  crop: centerCrop,
+                                }
+                              : undefined
+                          }
+                        />
+                        {!customCenterPhoto && activeIconDef && activeIconDef.path && (
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <div
+                              className="rounded-full bg-white flex items-center justify-center"
+                              style={{
+                                width: `${spec.iconOuterPx}px`,
+                                height: `${spec.iconOuterPx}px`,
+                                border: '1.5px solid rgba(17, 20, 15, 0.2)',
+                              }}
+                            >
+                              <svg
+                                data-qr-icon="true"
+                                viewBox="0 0 24 24"
+                                style={{ width: `${spec.iconInnerPx}px`, height: `${spec.iconInnerPx}px` }}
+                                fill={activeIconDef.fill ? activeIconDef.color || '#F59E0B' : 'none'}
+                                stroke={activeIconDef.fill ? 'none' : activeIconDef.color || '#11140F'}
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d={activeIconDef.path} />
+                              </svg>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : template === 'card-badge' ? (
                       // Horizontal Card Layout (3.5" × 2" = 336px × 192px)
                       <div className="flex items-center justify-between w-full" style={{ gap: '14px' }}>
                         <div className="flex-1 min-w-0" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -2075,8 +2259,25 @@ export default function PrintTemplateModal({
                           }}
                           title="Click and drag to place QR inside card"
                         >
-                          <StyledQrCode value={url} size={qrSize} level="H" fgColor={accentColor} shape={qrShape} />
-                          {activeIconDef && activeIconDef.path && (
+                          <StyledQrCode
+                            value={url}
+                            size={qrSize}
+                            level="H"
+                            fgColor={accentColor}
+                            shape={qrShape}
+                            imageSettings={
+                              customCenterPhoto
+                                ? {
+                                    src: customCenterPhoto,
+                                    width: Math.round(qrSize * 0.24),
+                                    height: Math.round(qrSize * 0.24),
+                                    excavate: true,
+                                    crop: centerCrop,
+                                  }
+                                : undefined
+                            }
+                          />
+                          {!customCenterPhoto && activeIconDef && activeIconDef.path && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                               <div
                                 className="rounded-full bg-white flex items-center justify-center"
@@ -2174,8 +2375,19 @@ export default function PrintTemplateModal({
                             level="H"
                             fgColor={accentColor}
                             shape={qrShape}
+                            imageSettings={
+                              customCenterPhoto
+                                ? {
+                                    src: customCenterPhoto,
+                                    width: Math.round(qrSize * 0.24),
+                                    height: Math.round(qrSize * 0.24),
+                                    excavate: true,
+                                    crop: centerCrop,
+                                  }
+                                : undefined
+                            }
                           />
-                          {activeIconDef && activeIconDef.path && (
+                          {!customCenterPhoto && activeIconDef && activeIconDef.path && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                               <div
                                 className="rounded-full bg-white flex items-center justify-center"

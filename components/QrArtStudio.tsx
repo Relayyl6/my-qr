@@ -13,21 +13,26 @@ import {
   X,
   Check,
   FileCode,
-  Star,
-  Shield,
-  Gem,
-  Award,
   Lock,
   ArrowRight,
   Shapes,
+  Printer,
+  ImagePlus,
+  Trash2,
 } from 'lucide-react';
 import { downloadSvgFile } from '@/lib/qr/exportVector';
 import { APP_URL } from '@/lib/config';
 import AiProgressTracker from '@/components/AiProgressTracker';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
-import { drawStyledQrOnCanvas, generateStyledVectorSvg, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
+import {
+  drawCenterImageOnCanvas,
+  drawStyledQrOnCanvas,
+  generateStyledVectorSvg,
+  QrCenterImageCrop,
+} from '@/lib/qr/qrShapeEngine';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
+import { calculateScannability } from '@/lib/qr/scannability';
 
 interface QrArtStudioProps {
   linkId: string;
@@ -39,7 +44,16 @@ interface QrArtStudioProps {
   onClose?: () => void;
 }
 
-type CenterEmblem = 'leaf' | 'star' | 'sparkles' | 'diamond' | 'shield' | 'initial' | 'none';
+type CenterEmblem = 'leaf' | 'star' | 'sparkles' | 'diamond' | 'shield' | 'initial' | 'custom' | 'none';
+
+const QUICK_COLOR_SWATCHES = [
+  { name: 'Royal Blue', hex: '#0000FF' },
+  { name: 'Classic Ink', hex: '#11140F' },
+  { name: 'Emerald', hex: '#059669' },
+  { name: 'Crimson', hex: '#BE123C' },
+  { name: 'Indigo', hex: '#4338CA' },
+  { name: 'Amber Gold', hex: '#D97706' },
+];
 
 interface ArtPreset {
   name: string;
@@ -212,8 +226,14 @@ export default function QrArtStudio({
   const [selectedPreset, setSelectedPreset] = useState<ArtPreset>(ART_PRESETS[0]);
   const [promptText, setPromptText] = useState(ART_PRESETS[0].prompt);
   const [centerEmblem, setCenterEmblem] = useState<CenterEmblem>('leaf');
+  const [customCenterImage, setCustomCenterImage] = useState<string>('');
+  const [centerCrop, setCenterCrop] = useState<QrCenterImageCrop>('square');
+  const [centerSizeFraction, setCenterSizeFraction] = useState<number>(0.24);
+  const [exportMode, setExportMode] = useState<'pure-qr' | 'poster'>('pure-qr');
+  const [transparentBg, setTransparentBg] = useState<boolean>(false);
   const [qrShape, setQrShape] = useQrShapePreference(shortCode);
   const [showShapeStudio, setShowShapeStudio] = useState(true);
+  const customImageInputRef = useRef<HTMLInputElement>(null);
   const [styleSpec, setStyleSpec] = useState<QrStyleSpec>({
     fgColor: ART_PRESETS[0].fgColor,
     bgColor: ART_PRESETS[0].bgColor,
@@ -305,159 +325,308 @@ export default function QrArtStudio({
     }
   };
 
-  const emblemUri = getEmblemSvgDataUri(centerEmblem, initialChar, styleSpec.fgColor);
+  const handleCustomColorChange = (startHex: string, endHex?: string, isGradient?: boolean) => {
+    const nextIsGradient = isGradient ?? styleSpec.gradientType !== 'none';
+    const nextStart = startHex;
+    const nextEnd = endHex ?? (nextIsGradient ? styleSpec.gradientColors[1] || startHex : startHex);
+    setStyleSpec((prev) => ({
+      ...prev,
+      fgColor: nextStart,
+      accentColor: nextStart,
+      cornerDotColor: nextEnd,
+      gradientType: nextIsGradient ? 'linear' : 'none',
+      gradientColors: nextIsGradient ? [nextStart, nextEnd] : [nextStart, nextStart],
+      artisticStyle: 'Custom Brand Palette',
+    }));
+    setScannability(calculateScannability(nextStart, transparentBg ? '#FFFFFF' : '#FFFFFF'));
+  };
 
-  // High-Resolution 300 DPI Poster Download (Direct In-Memory QR Matrix Rendering — 100% Guaranteed)
-  const handleDownloadPng = () => {
-    const canvasWidth = 1080;
-    const canvasHeight = 1350;
+  const handleUploadCenterPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomCenterImage(reader.result);
+        setCenterEmblem('custom');
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const activeCenterUri =
+    centerEmblem === 'custom' && customCenterImage
+      ? customCenterImage
+      : centerEmblem !== 'none' && centerEmblem !== 'custom'
+      ? getEmblemSvgDataUri(centerEmblem, initialChar, styleSpec.fgColor)
+      : '';
+
+  const hasCenterGraphic = Boolean(activeCenterUri);
+  const isGradientActive = styleSpec.gradientType !== 'none' && styleSpec.gradientColors[0] !== styleSpec.gradientColors[1];
+
+  const renderExportCanvas = (onReady: (dataUrl: string) => void) => {
     const canvas = document.createElement('canvas');
-    canvas.width = canvasWidth;
-    canvas.height = canvasHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // 1. Fill canvas background with subtle art palette gradient
-    const grad = ctx.createLinearGradient(0, 0, canvasWidth, canvasHeight);
-    grad.addColorStop(0, styleSpec.bgColor || '#FFFFFF');
-    grad.addColorStop(1, styleSpec.gradientColors?.[1] ? `${styleSpec.gradientColors[1]}25` : '#FFFFFF');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    let qrDrawSize = 952;
+    let qrDrawX = 64;
+    let qrDrawY = 64;
 
-    // 2. Outer designer border frame
-    ctx.strokeStyle = `${styleSpec.fgColor}30`;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(40, 40, canvasWidth - 80, canvasHeight - 80);
+    if (exportMode === 'pure-qr') {
+      const canvasSize = 1080;
+      canvas.width = canvasSize;
+      canvas.height = canvasSize;
 
-    // 3. Header Title
-    const displayName = label?.trim() || `/${shortCode}`;
-    ctx.fillStyle = styleSpec.fgColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 48px system-ui, -apple-system, sans-serif';
+      ctx.clearRect(0, 0, canvasSize, canvasSize);
+      if (!transparentBg) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+      }
 
-    const maxChars = 30;
-    const truncatedTitle = displayName.length > maxChars ? `${displayName.slice(0, maxChars)}…` : displayName;
-    ctx.fillText(truncatedTitle, canvasWidth / 2, 130);
+      const qrGrad = isGradientActive
+        ? ctx.createLinearGradient(qrDrawX, qrDrawY, qrDrawX + qrDrawSize, qrDrawY + qrDrawSize)
+        : null;
+      if (qrGrad) {
+        qrGrad.addColorStop(0, styleSpec.gradientColors[0] || styleSpec.fgColor);
+        qrGrad.addColorStop(1, styleSpec.gradientColors[1] || styleSpec.fgColor);
+      }
 
-    if (label?.trim()) {
-      ctx.fillStyle = `${styleSpec.fgColor}90`;
-      ctx.font = '500 28px monospace';
-      ctx.fillText(`/id/${shortCode}`, canvasWidth / 2, 185);
+      drawStyledQrOnCanvas(ctx, qrUrl, qrDrawX, qrDrawY, qrDrawSize, {
+        shape: qrShape,
+        errorCorrectionLevel: 'H',
+        fgColor: qrGrad || styleSpec.fgColor,
+        margin: 0,
+        excavateCenterFraction: hasCenterGraphic ? centerSizeFraction : 0,
+      });
+    } else {
+      const canvasWidth = 1080;
+      const canvasHeight = 1350;
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
+
+      // 1. Fill canvas background with subtle art palette gradient
+      const grad = ctx.createLinearGradient(0, 0, canvasWidth, canvasHeight);
+      grad.addColorStop(0, styleSpec.bgColor || '#FFFFFF');
+      grad.addColorStop(1, styleSpec.gradientColors?.[1] ? `${styleSpec.gradientColors[1]}25` : '#FFFFFF');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+      // 2. Outer designer border frame
+      ctx.strokeStyle = `${styleSpec.fgColor}30`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(40, 40, canvasWidth - 80, canvasHeight - 80);
+
+      // 3. Header Title
+      const displayName = label?.trim() || `/${shortCode}`;
+      ctx.fillStyle = styleSpec.fgColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 48px system-ui, -apple-system, sans-serif';
+
+      const maxChars = 30;
+      const truncatedTitle = displayName.length > maxChars ? `${displayName.slice(0, maxChars)}…` : displayName;
+      ctx.fillText(truncatedTitle, canvasWidth / 2, 130);
+
+      if (label?.trim()) {
+        ctx.fillStyle = `${styleSpec.fgColor}90`;
+        ctx.font = '500 28px monospace';
+        ctx.fillText(`/id/${shortCode}`, canvasWidth / 2, 185);
+      }
+
+      // 4. White QR card backing with shadow
+      const qrCardSize = 780;
+      const qrCardX = (canvasWidth - qrCardSize) / 2;
+      const qrCardY = 240;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
+      ctx.shadowBlur = 30;
+      ctx.shadowOffsetY = 10;
+      ctx.fillRect(qrCardX, qrCardY, qrCardSize, qrCardSize);
+      ctx.shadowColor = 'transparent';
+
+      // 5. QR Code Rendering with Selected Body & Eye Shapes
+      qrDrawSize = 700;
+      qrDrawX = (canvasWidth - qrDrawSize) / 2;
+      qrDrawY = qrCardY + (qrCardSize - qrDrawSize) / 2;
+
+      const qrGrad = isGradientActive
+        ? ctx.createLinearGradient(qrDrawX, qrDrawY, qrDrawX + qrDrawSize, qrDrawY + qrDrawSize)
+        : null;
+      if (qrGrad) {
+        qrGrad.addColorStop(0, styleSpec.gradientColors[0] || styleSpec.fgColor);
+        qrGrad.addColorStop(1, styleSpec.gradientColors[1] || styleSpec.fgColor);
+      }
+
+      drawStyledQrOnCanvas(ctx, qrUrl, qrDrawX, qrDrawY, qrDrawSize, {
+        shape: qrShape,
+        errorCorrectionLevel: 'H',
+        fgColor: qrGrad || styleSpec.fgColor,
+        excavateCenterFraction: hasCenterGraphic ? centerSizeFraction : 0,
+      });
+
+      // 6. Pill URL Button
+      const pillWidth = 580;
+      const pillHeight = 70;
+      const pillX = (canvasWidth - pillWidth) / 2;
+      const pillY = 1060;
+
+      ctx.fillStyle = styleSpec.fgColor;
+      const radius = 35;
+      ctx.beginPath();
+      ctx.moveTo(pillX + radius, pillY);
+      ctx.lineTo(pillX + pillWidth - radius, pillY);
+      ctx.quadraticCurveTo(pillX + pillWidth, pillY, pillX + pillWidth, pillY + radius);
+      ctx.lineTo(pillX + pillWidth, pillY + pillHeight - radius);
+      ctx.quadraticCurveTo(pillX + pillWidth, pillY + pillHeight, pillX + pillWidth - radius, pillY + pillHeight);
+      ctx.lineTo(pillX + radius, pillY + pillHeight);
+      ctx.quadraticCurveTo(pillX, pillY + pillHeight, pillX, pillY + pillHeight - radius);
+      ctx.lineTo(pillX, pillY + radius);
+      ctx.quadraticCurveTo(pillX, pillY, pillX + radius, pillY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 26px monospace';
+      const cleanUrl = qrUrl.replace(/^https?:\/\//, '');
+      ctx.fillText(cleanUrl, canvasWidth / 2, pillY + pillHeight / 2);
+
+      // 7. Footer prompts
+      ctx.fillStyle = `${styleSpec.fgColor}80`;
+      ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText('SCAN WITH CAMERA TO OPEN', canvasWidth / 2, 1190);
+
+      ctx.fillStyle = `${styleSpec.fgColor}60`;
+      ctx.font = '500 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`DynamicQR • ${styleSpec.artisticStyle} Edition`, canvasWidth / 2, 1235);
     }
 
-    // 4. White QR card backing with shadow
-    const qrCardSize = 780;
-    const qrCardX = (canvasWidth - qrCardSize) / 2;
-    const qrCardY = 240;
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
-    ctx.shadowBlur = 30;
-    ctx.shadowOffsetY = 10;
-    ctx.fillRect(qrCardX, qrCardY, qrCardSize, qrCardSize);
-    ctx.shadowColor = 'transparent';
-
-    // 5. In-Memory Mathematical QR Code Rendering with Selected Body & Eye Shapes
-    const qrDrawSize = 700;
-    const qrDrawX = (canvasWidth - qrDrawSize) / 2;
-    const qrDrawY = qrCardY + (qrCardSize - qrDrawSize) / 2;
-
-    const qrGrad = ctx.createLinearGradient(qrDrawX, qrDrawY, qrDrawX + qrDrawSize, qrDrawY + qrDrawSize);
-    qrGrad.addColorStop(0, styleSpec.gradientColors[0] || styleSpec.fgColor);
-    qrGrad.addColorStop(1, styleSpec.gradientColors[1] || styleSpec.fgColor);
-
-    drawStyledQrOnCanvas(ctx, qrUrl, qrDrawX, qrDrawY, qrDrawSize, {
-      shape: qrShape,
-      errorCorrectionLevel: 'H',
-      fgColor: qrGrad,
-      excavateCenterFraction: centerEmblem !== 'none' ? 0.24 : 0,
-    });
-
-    // 6. Pill URL Button
-    const pillWidth = 580;
-    const pillHeight = 70;
-    const pillX = (canvasWidth - pillWidth) / 2;
-    const pillY = 1060;
-
-    ctx.fillStyle = styleSpec.fgColor;
-    const radius = 35;
-    ctx.beginPath();
-    ctx.moveTo(pillX + radius, pillY);
-    ctx.lineTo(pillX + pillWidth - radius, pillY);
-    ctx.quadraticCurveTo(pillX + pillWidth, pillY, pillX + pillWidth, pillY + radius);
-    ctx.lineTo(pillX + pillWidth, pillY + pillHeight - radius);
-    ctx.quadraticCurveTo(pillX + pillWidth, pillY + pillHeight, pillX + pillWidth - radius, pillY + pillHeight);
-    ctx.lineTo(pillX + radius, pillY + pillHeight);
-    ctx.quadraticCurveTo(pillX, pillY + pillHeight, pillX, pillY + pillHeight - radius);
-    ctx.lineTo(pillX, pillY + radius);
-    ctx.quadraticCurveTo(pillX, pillY, pillX + radius, pillY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Draw URL text inside pill
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 26px monospace';
-    const cleanUrl = qrUrl.replace(/^https?:\/\//, '');
-    ctx.fillText(cleanUrl, canvasWidth / 2, pillY + pillHeight / 2);
-
-    // 7. Footer prompts
-    ctx.fillStyle = `${styleSpec.fgColor}80`;
-    ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-    ctx.fillText('SCAN WITH CAMERA TO OPEN', canvasWidth / 2, 1190);
-
-    ctx.fillStyle = `${styleSpec.fgColor}60`;
-    ctx.font = '500 16px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`DynamicQR • ${styleSpec.artisticStyle} Edition`, canvasWidth / 2, 1235);
-
-    // 8. Download helper
-    const triggerFileDownload = () => {
-      const a = document.createElement('a');
-      const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
-      a.download = `artistic-qr-${safeName}.png`;
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-    };
-
-    // 9. Center Brand Emblem drawing (if enabled)
-    if (centerEmblem !== 'none' && emblemUri) {
+    if (hasCenterGraphic && activeCenterUri) {
       const emblemImg = new Image();
       emblemImg.onload = () => {
-        const emblemSize = 166;
-        const emblemX = (canvasWidth - emblemSize) / 2;
-        const emblemY = qrCardY + (qrCardSize - emblemSize) / 2;
-        ctx.drawImage(emblemImg, emblemX, emblemY, emblemSize, emblemSize);
-        triggerFileDownload();
+        drawCenterImageOnCanvas(
+          ctx,
+          emblemImg,
+          qrDrawX,
+          qrDrawY,
+          qrDrawSize,
+          centerSizeFraction,
+          centerEmblem === 'custom' ? centerCrop : 'rounded'
+        );
+        onReady(canvas.toDataURL('image/png'));
       };
       emblemImg.onerror = () => {
-        triggerFileDownload();
+        onReady(canvas.toDataURL('image/png'));
       };
-      emblemImg.src = emblemUri;
+      emblemImg.src = activeCenterUri;
     } else {
-      triggerFileDownload();
+      onReady(canvas.toDataURL('image/png'));
     }
   };
 
-  // Pure Vector SVG Export with Self-Contained Gradient Defs & Selected Shapes
+  // High-Resolution 300 DPI PNG Download (Pure QR or Optional Poster)
+  const handleDownloadPng = () => {
+    renderExportCanvas((dataUrl) => {
+      const a = document.createElement('a');
+      const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
+      a.download = `${exportMode === 'pure-qr' ? 'pure-qr' : 'artistic-qr'}-${safeName}.png`;
+      a.href = dataUrl;
+      a.click();
+    });
+  };
+
+  // Direct Print / Tight PDF (clean centered sheet matching the selected Pure QR or Poster mode)
+  const handlePrintQr = () => {
+    renderExportCanvas((dataUrl) => {
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!doc) return;
+
+      doc.open();
+      doc.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>QR Code - ${shortCode}</title>
+            <style>
+              @page { size: auto; margin: 0; }
+              * { margin: 0; padding: 0; box-sizing: border-box; }
+              body {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 100vw;
+                height: 100vh;
+                background: #FFFFFF;
+                overflow: hidden;
+              }
+              img {
+                max-width: 82%;
+                max-height: 82%;
+                object-fit: contain;
+              }
+            </style>
+          </head>
+          <body>
+            <img src="${dataUrl}" alt="QR Code" />
+          </body>
+        </html>
+      `);
+      doc.close();
+
+      setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => {
+          try {
+            document.body.removeChild(iframe);
+          } catch {}
+        }, 2000);
+      }, 250);
+    });
+  };
+
+  // Pure Vector SVG Export with Self-Contained Gradient Defs, Center Photo & Selected Shapes
   const handleDownloadSvg = async () => {
     try {
       const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
-      const gradColors: [string, string] = [
-        styleSpec.gradientColors[0] || styleSpec.fgColor,
-        styleSpec.gradientColors[1] || styleSpec.fgColor,
-      ];
+      const gradColors: [string, string] | null = isGradientActive
+        ? [
+            styleSpec.gradientColors[0] || styleSpec.fgColor,
+            styleSpec.gradientColors[1] || styleSpec.fgColor,
+          ]
+        : null;
       const markup = generateStyledVectorSvg(qrUrl, {
         shape: qrShape,
         errorCorrectionLevel: 'H',
-        margin: 0,
+        margin: exportMode === 'pure-qr' ? 2 : 0,
         fgColor: styleSpec.fgColor,
         gradientColors: gradColors,
-        bgColor: 'transparent',
+        bgColor: transparentBg ? 'transparent' : '#FFFFFF',
         title: label || shortCode,
         description: `Generated by DynamicQR • Redirects to ${qrUrl}`,
-        excavateCenterFraction: centerEmblem !== 'none' ? 0.24 : 0,
+        excavateCenterFraction: hasCenterGraphic ? centerSizeFraction : 0,
+        centerImage:
+          hasCenterGraphic && activeCenterUri
+            ? {
+                href: activeCenterUri,
+                fraction: centerSizeFraction,
+                crop: centerEmblem === 'custom' ? centerCrop : 'rounded',
+              }
+            : null,
       });
-      downloadSvgFile(`artistic-qr-${safeName}.svg`, markup);
+      downloadSvgFile(`qr-${safeName}.svg`, markup);
     } catch (err) {
       console.error('Failed to export vector SVG:', err);
     }
@@ -565,17 +734,128 @@ export default function QrArtStudio({
         />
       )}
 
-      {/* Center Emblem Selector */}
-      <div className="p-3.5 rounded-2xl bg-[#11140F]/[0.02] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10 space-y-2">
-        <div className="flex items-center justify-between">
+      {/* Direct Custom Ink Color & Solid/Gradient Controls */}
+      <div className="p-3.5 rounded-2xl bg-[#11140F]/[0.02] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[11px] uppercase tracking-wider font-bold text-[#11140F]/65 dark:text-white/70">
-            Center Brand Emblem:
+            QR Ink Color &amp; Finish
+          </span>
+          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#11140F]/5 dark:bg-white/[0.06] text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => handleCustomColorChange(styleSpec.gradientColors[0] || styleSpec.fgColor, styleSpec.gradientColors[0] || styleSpec.fgColor, false)}
+              className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                !isGradientActive
+                  ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-2xs'
+                  : 'text-[#11140F]/60 dark:text-white/60'
+              }`}
+            >
+              Solid
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCustomColorChange(styleSpec.gradientColors[0] || styleSpec.fgColor, styleSpec.gradientColors[1] || '#059669', true)}
+              className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                isGradientActive
+                  ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-2xs'
+                  : 'text-[#11140F]/60 dark:text-white/60'
+              }`}
+            >
+              Gradient
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[#11140F]/12 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[11px] font-mono cursor-pointer">
+            <input
+              type="color"
+              value={styleSpec.gradientColors[0] || styleSpec.fgColor}
+              onChange={(e) => handleCustomColorChange(e.target.value.toUpperCase())}
+              className="w-4 h-4 rounded border-0 p-0 bg-transparent cursor-pointer"
+            />
+            <span>{styleSpec.gradientColors[0] || styleSpec.fgColor}</span>
+          </label>
+          {isGradientActive && (
+            <>
+              <span className="text-xs text-[#11140F]/40 dark:text-white/40">&rarr;</span>
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-[#11140F]/12 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[11px] font-mono cursor-pointer">
+                <input
+                  type="color"
+                  value={styleSpec.gradientColors[1] || styleSpec.fgColor}
+                  onChange={(e) => handleCustomColorChange(styleSpec.gradientColors[0] || styleSpec.fgColor, e.target.value.toUpperCase(), true)}
+                  className="w-4 h-4 rounded border-0 p-0 bg-transparent cursor-pointer"
+                />
+                <span>{styleSpec.gradientColors[1]}</span>
+              </label>
+            </>
+          )}
+          <div className="flex items-center gap-1.5 ml-auto">
+            {QUICK_COLOR_SWATCHES.map((swatch) => (
+              <button
+                key={swatch.hex}
+                type="button"
+                title={swatch.name}
+                onClick={() => handleCustomColorChange(swatch.hex, swatch.hex, false)}
+                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 cursor-pointer ${
+                  (styleSpec.gradientColors[0] || styleSpec.fgColor).toUpperCase() === swatch.hex && !isGradientActive
+                    ? 'border-emerald-500 scale-110 shadow-sm'
+                    : 'border-white dark:border-white/30'
+                }`}
+                style={{ backgroundColor: swatch.hex }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Center Emblem & Custom Photo / Logo Upload */}
+      <div className="p-3.5 rounded-2xl bg-[#11140F]/[0.02] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] uppercase tracking-wider font-bold text-[#11140F]/65 dark:text-white/70">
+            Center Photo / Brand Emblem:
           </span>
           <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-medium">
             Excavated with Level H (30%)
           </span>
         </div>
+
+        <input
+          ref={customImageInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleUploadCenterPhoto}
+          className="hidden"
+        />
+
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => customImageInputRef.current?.click()}
+            className={`px-3 py-1.5 rounded-xl text-[11.5px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+              centerEmblem === 'custom' && customCenterImage
+                ? 'bg-[#0284C7] text-white shadow-xs font-bold'
+                : 'bg-white dark:bg-white/[0.08] border border-dashed border-[#0284C7]/50 text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#0284C7]/10'
+            }`}
+          >
+            <ImagePlus className="w-3.5 h-3.5" />
+            <span>{customCenterImage ? 'Change Photo / Logo' : 'Upload Photo / Logo'}</span>
+          </button>
+
+          {customCenterImage && (
+            <button
+              type="button"
+              onClick={() => {
+                setCustomCenterImage('');
+                setCenterEmblem('none');
+              }}
+              className="p-1.5 rounded-xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 hover:bg-red-100 cursor-pointer"
+              title="Remove uploaded image"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           {(
             [
               { id: 'leaf', label: '🌿 Leaf' },
@@ -601,6 +881,51 @@ export default function QrArtStudio({
             </button>
           ))}
         </div>
+
+        {hasCenterGraphic && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#11140F]/10 dark:border-white/10 text-[11px]">
+            {centerEmblem === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#11140F]/60 dark:text-white/60 font-semibold">Crop:</span>
+                {(['square', 'rounded', 'circle'] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCenterCrop(c)}
+                    className={`px-2 py-0.5 rounded-lg capitalize cursor-pointer font-medium ${
+                      centerCrop === c
+                        ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F]'
+                        : 'bg-white dark:bg-white/10 text-[#11140F]/70 dark:text-white/70 border border-[#11140F]/10 dark:border-white/10'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-1.5 ml-auto">
+              <span className="text-[#11140F]/60 dark:text-white/60 font-semibold">Center Size:</span>
+              {[
+                { label: 'Compact', val: 0.2 },
+                { label: 'Balanced', val: 0.24 },
+                { label: 'Large', val: 0.29 },
+              ].map((s) => (
+                <button
+                  key={s.val}
+                  type="button"
+                  onClick={() => setCenterSizeFraction(s.val)}
+                  className={`px-2 py-0.5 rounded-lg cursor-pointer font-medium ${
+                    centerSizeFraction === s.val
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white dark:bg-white/10 text-[#11140F]/70 dark:text-white/70 border border-[#11140F]/10 dark:border-white/10'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* QR Geometry Selector: Body Shape, Eye Frame Shape, Eye Ball Shape */}
@@ -626,39 +951,54 @@ export default function QrArtStudio({
         )}
       </div>
 
-      {/* Canvas / Render Preview */}
+      {/* Canvas / Render Preview + Clean vs Poster Output Mode */}
       {!loading && (
         <div className="flex flex-col sm:flex-row items-center gap-6 p-5 rounded-2xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-          {/* Visual QR Container with Gradient + Custom Shapes */}
+          {/* Visual QR Container */}
           <div
             ref={qrRef}
-            className="p-5 rounded-3xl shadow-xl border shrink-0 transition-transform hover:scale-[1.02] relative"
-            style={{
-              background: `linear-gradient(135deg, ${styleSpec.gradientColors[0]}15, ${styleSpec.gradientColors[1]}25)`,
-              borderColor: `${styleSpec.accentColor}40`,
-            }}
+            className={`rounded-3xl shadow-xl border shrink-0 transition-all hover:scale-[1.02] relative ${
+              exportMode === 'pure-qr'
+                ? transparentBg
+                  ? 'p-3 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:12px_12px] bg-slate-100 border-black/10'
+                  : 'p-3 bg-white border-black/10'
+                : 'p-5'
+            }`}
+            style={
+              exportMode === 'poster'
+                ? {
+                    background: `linear-gradient(135deg, ${styleSpec.gradientColors[0]}15, ${styleSpec.gradientColors[1]}25)`,
+                    borderColor: `${styleSpec.accentColor}40`,
+                  }
+                : undefined
+            }
           >
-            <div className="bg-white p-3.5 rounded-2xl shadow-inner border border-black/5">
+            <div className={exportMode === 'poster' ? 'bg-white p-3.5 rounded-2xl shadow-inner border border-black/5' : ''}>
               <StyledQrCode
                 ref={svgRef}
                 value={qrUrl}
-                size={190}
+                size={196}
                 level="H"
                 fgColor={styleSpec.fgColor}
-                gradientColors={[
-                  styleSpec.gradientColors[0] || styleSpec.fgColor,
-                  styleSpec.gradientColors[1] || styleSpec.fgColor,
-                ]}
-                bgColor="#FFFFFF"
-                includeMargin={false}
+                gradientColors={
+                  isGradientActive
+                    ? [
+                        styleSpec.gradientColors[0] || styleSpec.fgColor,
+                        styleSpec.gradientColors[1] || styleSpec.fgColor,
+                      ]
+                    : null
+                }
+                bgColor={transparentBg && exportMode === 'pure-qr' ? 'transparent' : '#FFFFFF'}
+                includeMargin={exportMode === 'pure-qr'}
                 shape={qrShape}
                 imageSettings={
-                  centerEmblem !== 'none'
+                  hasCenterGraphic && activeCenterUri
                     ? {
-                        src: emblemUri,
-                        height: 44,
-                        width: 44,
+                        src: activeCenterUri,
+                        height: Math.round(196 * centerSizeFraction),
+                        width: Math.round(196 * centerSizeFraction),
                         excavate: true,
+                        crop: centerEmblem === 'custom' ? centerCrop : 'rounded',
                       }
                     : undefined
                 }
@@ -666,20 +1006,48 @@ export default function QrArtStudio({
             </div>
           </div>
 
-          <div className="space-y-3.5 flex-1 min-w-0">
-            <div>
-              <span className="text-[11px] uppercase tracking-wider text-[#11140F]/50 dark:text-white/50 font-bold">
-                Active Art Profile
-              </span>
-              <p className="text-[16px] font-bold text-[#11140F] dark:text-white">{styleSpec.artisticStyle}</p>
-              <div className="flex items-center gap-2 mt-1">
-                <span
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: styleSpec.gradientColors[0] }}
-                />
-                <span className="text-[11px] font-mono text-[#11140F]/60 dark:text-white/60">
-                  {styleSpec.gradientColors[0]} → {styleSpec.gradientColors[1]}
+          <div className="space-y-3.5 flex-1 min-w-0 w-full">
+            {/* Output Style Switcher: Pure Clean QR (no big background) vs Framed Poster */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] uppercase tracking-wider text-[#11140F]/55 dark:text-white/55 font-bold">
+                  Download &amp; Print Format
                 </span>
+                {exportMode === 'pure-qr' && (
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#11140F]/75 dark:text-white/75 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={transparentBg}
+                      onChange={(e) => setTransparentBg(e.target.checked)}
+                      className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+                    />
+                    <span>Transparent BG</span>
+                  </label>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#11140F]/5 dark:bg-white/[0.06] text-[11.5px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setExportMode('pure-qr')}
+                  className={`py-1.5 px-2.5 rounded-lg cursor-pointer transition-all text-center ${
+                    exportMode === 'pure-qr'
+                      ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs'
+                      : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
+                  }`}
+                >
+                  Pure QR (Clean)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportMode('poster')}
+                  className={`py-1.5 px-2.5 rounded-lg cursor-pointer transition-all text-center ${
+                    exportMode === 'poster'
+                      ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs'
+                      : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
+                  }`}
+                >
+                  Poster Card
+                </button>
               </div>
             </div>
 
@@ -716,7 +1084,16 @@ export default function QrArtStudio({
                 className="px-3.5 py-2 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[12px] font-semibold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Download className="w-3.5 h-3.5" />
-                Download Print PNG (300 DPI)
+                {exportMode === 'pure-qr' ? 'Download Pure QR PNG' : 'Download Poster PNG'}
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintQr}
+                className="px-3 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12px] font-medium hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="Print clean QR directly or save as PDF without background clutter"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+                Print / PDF
               </button>
               <button
                 type="button"

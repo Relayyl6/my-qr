@@ -1,7 +1,7 @@
 'use client';
 
 import React, { forwardRef, useId, useMemo } from 'react';
-import { generateQrPaths, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
+import { generateQrPaths, QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
 
 export interface StyledQrCodeProps {
   value: string;
@@ -19,6 +19,7 @@ export interface StyledQrCodeProps {
     width: number;
     height: number;
     excavate?: boolean;
+    crop?: QrCenterImageCrop;
   };
   id?: string;
   className?: string;
@@ -45,7 +46,9 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
   ref
 ) {
   const gradId = useId().replace(/:/g, '');
+  const clipId = `${gradId}-clip`;
   const hasGradient = Boolean(gradientColors && gradientColors.length >= 2);
+  const crop = imageSettings?.crop || 'square';
 
   const excavateFraction = useMemo(() => {
     if (!imageSettings || !imageSettings.excavate || !size) return 0;
@@ -67,8 +70,8 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
   const frameFill = eyeFrameColor || primaryFill;
   const ballFill = eyeBallColor || primaryFill;
 
-  const imgWScale = imageSettings && size ? (imageSettings.width / size) * paths.totalSize : 0;
-  const imgHScale = imageSettings && size ? (imageSettings.height / size) * paths.totalSize : 0;
+  const imgWScale = imageSettings && size ? (imageSettings.width / size) * paths.numModules : 0;
+  const imgHScale = imageSettings && size ? (imageSettings.height / size) * paths.numModules : 0;
   const imgX = (paths.totalSize - imgWScale) / 2;
   const imgY = (paths.totalSize - imgHScale) / 2;
 
@@ -86,12 +89,34 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
       role="img"
       aria-label="QR Code"
     >
-      {hasGradient && (
+      {(hasGradient || (imageSettings?.src && crop !== 'square')) && (
         <defs>
-          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={gradientColors![0]} />
-            <stop offset="100%" stopColor={gradientColors![1]} />
-          </linearGradient>
+          {hasGradient && (
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={gradientColors![0]} />
+              <stop offset="100%" stopColor={gradientColors![1]} />
+            </linearGradient>
+          )}
+          {imageSettings?.src && crop === 'circle' && imgWScale > 0 && (
+            <clipPath id={clipId}>
+              <circle
+                cx={imgX + imgWScale / 2}
+                cy={imgY + imgHScale / 2}
+                r={Math.min(imgWScale, imgHScale) / 2}
+              />
+            </clipPath>
+          )}
+          {imageSettings?.src && crop === 'rounded' && imgWScale > 0 && (
+            <clipPath id={clipId}>
+              <rect
+                x={imgX}
+                y={imgY}
+                width={imgWScale}
+                height={imgHScale}
+                rx={imgWScale * 0.16}
+              />
+            </clipPath>
+          )}
         </defs>
       )}
       {bgColor && bgColor !== 'transparent' && bgColor !== '#00000000' && (
@@ -107,7 +132,8 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
           y={imgY}
           width={imgWScale}
           height={imgHScale}
-          preserveAspectRatio="xMidYMid meet"
+          preserveAspectRatio="xMidYMid slice"
+          clipPath={crop !== 'square' ? `url(#${clipId})` : undefined}
         />
       )}
     </svg>
