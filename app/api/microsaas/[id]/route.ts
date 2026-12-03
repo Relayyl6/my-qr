@@ -61,12 +61,27 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const existingSpec =
+      item.spec && typeof item.spec === "object" ? (item.spec as Record<string, any>) : {};
+
+    let nextSpec: any = undefined;
+    if (body.spec !== undefined) {
+      const incoming = body.spec && typeof body.spec === "object" ? { ...body.spec } : {};
+      // Preserve recorded scanEvents telemetry when updating item settings
+      if (!Array.isArray(incoming.scanEvents) && Array.isArray(existingSpec.scanEvents)) {
+        incoming.scanEvents = existingSpec.scanEvents;
+      }
+      nextSpec = incoming;
+    } else if (body.scansCount === 0) {
+      nextSpec = { ...existingSpec, scanEvents: [] };
+    }
+
     const updated = await prisma.microSaasItem.update({
       where: { id },
       data: {
         active: body.active !== undefined ? Boolean(body.active) : undefined,
         title: body.title ? String(body.title).trim() : undefined,
-        spec: body.spec !== undefined ? body.spec : undefined,
+        spec: nextSpec,
         scansCount: typeof body.scansCount === 'number' ? Math.max(0, Math.floor(body.scansCount)) : undefined,
       },
     });

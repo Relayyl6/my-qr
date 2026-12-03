@@ -38,9 +38,11 @@ import {
   MessageSquare,
   Phone,
   Shapes,
+  BarChart3,
 } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
+import ScanAnalyticsModal from '@/components/ScanAnalyticsModal';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import CustomerMailingListManager from '@/components/CustomerMailingListManager';
 import { PlanTier, PLANS } from '@/lib/plans';
@@ -123,6 +125,7 @@ export default function MicroSaasHub({
   const [leadsModalCard, setLeadsModalCard] = useState<MicroItem | null>(null);
   const [copiedLeadKey, setCopiedLeadKey] = useState<string | null>(null);
   const [quickQrItem, setQuickQrItem] = useState<MicroItem | null>(null);
+  const [analyticsItem, setAnalyticsItem] = useState<MicroItem | null>(null);
   const [showQuickQrShapes, setShowQuickQrShapes] = useState(false);
   const [quickQrShape, setQuickQrShape] = useQrShapePreference(quickQrItem?.slug);
 
@@ -1210,12 +1213,15 @@ export default function MicroSaasHub({
                           </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <span
-                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
-                            title="Total visits to this digital vCard URL"
+                          <button
+                            type="button"
+                            onClick={() => setAnalyticsItem(card)}
+                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer flex items-center gap-1"
+                            title="View visits & device analytics for this vCard"
                           >
-                            {card.scansCount === 1 ? '1 visit' : `${card.scansCount} visits`}
-                          </span>
+                            <BarChart3 className="w-2.5 h-2.5" />
+                            <span>{card.scansCount === 1 ? '1 visit' : `${card.scansCount} visits`}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(card)}
@@ -1306,6 +1312,15 @@ export default function MicroSaasHub({
                         </button>
                         <button
                           type="button"
+                          onClick={() => setAnalyticsItem(card)}
+                          className="px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          title="View Scan & Visit Analytics"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                          <span>Stats</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setPrintVcard(card)}
                           className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
                           title="Print QR Card"
@@ -1341,6 +1356,10 @@ export default function MicroSaasHub({
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Branded Link Shortener (307 Engine)</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
                   {shorteners.length} / {entitlements.microsaas.shortener} used
+                </span>
+                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
+                  <BarChart3 className="w-3 h-3" />
+                  {shorteners.reduce((sum, s) => sum + (s.scansCount || 0), 0)} total clicks
                 </span>
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">
@@ -1448,7 +1467,14 @@ export default function MicroSaasHub({
                         </td>
                         <td className="py-3.5 text-right font-mono font-bold text-sm text-[#11140F] dark:text-white">
                           <div className="flex items-center justify-end gap-1.5">
-                            <span>{link.scansCount}</span>
+                            <button
+                              type="button"
+                              onClick={() => setAnalyticsItem(link)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-sky-50 dark:hover:bg-sky-950/40 text-[#11140F] dark:text-white hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                              title="View detailed click & QR scan analytics"
+                            >
+                              <span>{link.scansCount}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleResetScans(link)}
@@ -1461,6 +1487,14 @@ export default function MicroSaasHub({
                         </td>
                         <td className="py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setAnalyticsItem(link)}
+                              className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition-colors cursor-pointer border border-sky-200/70 dark:border-sky-500/20"
+                              title="View Scan & Click Analytics"
+                            >
+                              <BarChart3 className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleCopyLink(`/s/${link.slug}`, link.id)}
@@ -1628,9 +1662,15 @@ export default function MicroSaasHub({
                           <p className="text-xs text-[#2F6B4F] dark:text-emerald-400 font-medium">{sectionsCount} Menu Categories • Currency: {spec.currency || '$'}</p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                            {menu.scansCount} table scans
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAnalyticsItem(menu)}
+                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer flex items-center gap-1"
+                            title="View table scan & device analytics"
+                          >
+                            <BarChart3 className="w-2.5 h-2.5" />
+                            <span>{menu.scansCount} table scans</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(menu)}
@@ -1687,6 +1727,15 @@ export default function MicroSaasHub({
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAnalyticsItem(menu)}
+                          className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          title="View Menu Scan Analytics"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                          <span>Stats</span>
                         </button>
                         <button
                           type="button"
@@ -1794,9 +1843,15 @@ export default function MicroSaasHub({
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
-                            {wifi.scansCount || 0} scans
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAnalyticsItem(wifi)}
+                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 cursor-pointer flex items-center gap-1"
+                            title="View Wi-Fi scan analytics"
+                          >
+                            <BarChart3 className="w-2.5 h-2.5" />
+                            <span>{wifi.scansCount || 0} scans</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(wifi)}
@@ -1863,6 +1918,15 @@ export default function MicroSaasHub({
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAnalyticsItem(wifi)}
+                          className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          title="View Wi-Fi Scan Analytics"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                          <span>Stats</span>
                         </button>
                         <button
                           type="button"
@@ -4037,6 +4101,15 @@ export default function MicroSaasHub({
           </div>
         </div>
       )}
+
+      {/* UNIFIED SCAN & CLICK ANALYTICS MODAL */}
+      <ScanAnalyticsModal
+        isOpen={Boolean(analyticsItem)}
+        kind="microsaas"
+        itemId={analyticsItem?.id || ''}
+        initialTitle={analyticsItem?.title}
+        onClose={() => setAnalyticsItem(null)}
+      />
 
       {/* QUICK QR CODE PREVIEW & DOWNLOAD MODAL */}
       {quickQrItem && (

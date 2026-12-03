@@ -10,7 +10,8 @@ import ConfirmModal from './ConfirmModal';
 import AiRoutingComposer from './AiRoutingComposer';
 import QrArtStudio from './QrArtStudio';
 import LandingPageEditor from './LandingPageEditor';
-import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw } from 'lucide-react';
+import ScanAnalyticsModal from './ScanAnalyticsModal';
+import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw, BarChart3 } from 'lucide-react';
 import { revertLinkToDirectDestinationAction } from '@/lib/ai/features/route-resolver';
 import { APP_URL } from '@/lib/config';
 import { playAudioClick } from '@/lib/theme';
@@ -65,6 +66,7 @@ export default function LinkList({
   const [activeRouterLink, setActiveRouterLink] = useState<{ link: QrLink; tab: 'schedule' | 'ai' | 'rules' } | null>(null);
   const [activeArtLink, setActiveArtLink] = useState<QrLink | null>(null);
   const [activePageLink, setActivePageLink] = useState<QrLink | null>(null);
+  const [activeAnalyticsLink, setActiveAnalyticsLink] = useState<QrLink | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -380,16 +382,36 @@ export default function LinkList({
                     </div>
 
 
-                    {/* Scan count & relative time */}
-                    <div className="text-[11px] text-[#11140F]/45 dark:text-white/50 truncate">
-                      <strong className="text-[#11140F] dark:text-white font-medium">{link.scanCount}</strong> scans
-                      <span className="mx-1">&middot;</span>
-                      {timeAgo(link.lastScannedAt)}
+                    {/* Scan count & relative time (click to view full analytics) */}
+                    <div className="text-[11px] text-[#11140F]/45 dark:text-white/50 truncate flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setActiveAnalyticsLink(link)}
+                        className="inline-flex items-center gap-1 hover:text-emerald-700 dark:hover:text-[#34D399] transition-colors cursor-pointer"
+                        title="View detailed scan & device analytics"
+                      >
+                        <BarChart3 className="w-3 h-3 text-emerald-600 dark:text-[#34D399]" />
+                        <strong className="text-[#11140F] dark:text-white font-semibold underline decoration-dotted">
+                          {link.scanCount}
+                        </strong>{' '}
+                        scans
+                      </button>
+                      <span>&middot;</span>
+                      <span>{timeAgo(link.lastScannedAt)}</span>
                     </div>
 
                     {/* AI Feature Action Pills */}
                     {!link.isArchived && (
                       <div className="pt-2 flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setActiveAnalyticsLink(link)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-sky-500/25 bg-sky-50/70 dark:bg-sky-950/30 hover:bg-sky-100/90 dark:hover:bg-sky-900/40 text-sky-900 dark:text-sky-300 text-[11px] font-semibold transition-colors cursor-pointer"
+                          title="Inspect device, geo, referrer & daily scan velocity"
+                        >
+                          <BarChart3 className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span>Analytics</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => setActiveRouterLink({ link, tab: 'schedule' })}
@@ -597,6 +619,14 @@ export default function LinkList({
         onConfirmDelete={
           pendingDeleteLink ? () => deleteLink(pendingDeleteLink.id) : () => {}
         }
+      />
+
+      <ScanAnalyticsModal
+        isOpen={Boolean(activeAnalyticsLink)}
+        kind="qrlink"
+        itemId={activeAnalyticsLink?.id || ''}
+        initialTitle={activeAnalyticsLink?.label || activeAnalyticsLink?.shortCode}
+        onClose={() => setActiveAnalyticsLink(null)}
       />
 
       <ConfirmModal
