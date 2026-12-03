@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { getClientCoordinates, hasCalibratedGeoCookie } from '@/lib/telemetry/clientGeo';
 
 // Persistent session ID scoped to the browser tab
 function getOrCreateSessionId(): string {
@@ -59,30 +60,28 @@ export default function SiteVisitorTracker() {
 
   // Attempt client-side GPS/Wi-Fi triangulation and user-gesture location prompt
   const attemptPrecisionTriangulation = (sid: string) => {
-    if (geoTriangulated.current || typeof navigator === 'undefined') return;
-
-    const onGeoSuccess = (pos: GeolocationPosition) => {
-      geoTriangulated.current = true;
-      const { latitude, longitude } = pos.coords;
-      fetch('/api/telemetry/visit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'geo_update',
-          sessionId: sid,
-          clientLat: latitude,
-          clientLng: longitude,
-        }),
-      }).catch(() => {});
-    };
+    if ((geoTriangulated.current && hasCalibratedGeoCookie()) || typeof navigator === 'undefined') {
+      return;
+    }
 
     const requestPosition = () => {
-      if (!navigator.geolocation || geoTriangulated.current) return;
-      navigator.geolocation.getCurrentPosition(onGeoSuccess, () => {}, {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 120000,
-      });
+      if (!navigator.geolocation) return;
+      if (geoTriangulated.current && hasCalibratedGeoCookie()) return;
+      getClientCoordinates()
+        .then((fix) => {
+          geoTriangulated.current = true;
+          return fetch('/api/telemetry/visit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'geo_update',
+              sessionId: sid,
+              clientLat: fix.lat,
+              clientLng: fix.lng,
+            }),
+          });
+        })
+        .catch(() => {});
     };
 
     // 1. If permission is already granted, query immediately

@@ -8,7 +8,7 @@ import {
   type EdgeGeoHeaders,
 } from '@/lib/telemetry/trackVisit';
 
-export type LocationSource = 'gps_wifi' | 'ip_triangulated' | 'edge_header';
+export type LocationSource = 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin';
 
 export interface ResolvedScanContext {
   userAgent: string;
@@ -40,6 +40,7 @@ interface PrecisionGeoCookie {
   country?: string | null;
   lat?: number | null;
   lng?: number | null;
+  source?: LocationSource;
   ts?: number;
 }
 
@@ -179,7 +180,7 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
     country = cookieGeo.country ?? country;
     lat = typeof cookieGeo.lat === 'number' ? cookieGeo.lat : lat;
     lng = typeof cookieGeo.lng === 'number' ? cookieGeo.lng : lng;
-    locationSource = 'gps_wifi';
+    locationSource = cookieGeo.source === 'manual_pin' ? 'manual_pin' : 'gps_wifi';
   } else if (sessionMatch && isSessionGpsCalibrated && (sessionMatch.city || sessionMatch.region)) {
     rawCity = sessionMatch.city ?? rawCity;
     region = sessionMatch.region ?? region;

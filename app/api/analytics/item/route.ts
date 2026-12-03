@@ -16,7 +16,7 @@ interface NormalizedScanEvent {
   city: string | null;
   isp: string | null;
   timezone: string | null;
-  locationSource: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | null;
+  locationSource: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin' | null;
   ipHash: string | null;
   referrer: string | null;
   ruleLabel?: string | null;
@@ -305,6 +305,7 @@ export async function GET(req: NextRequest) {
     const peakHour = computePeakHourLabel(rangeEvents);
     const topLocationSource =
       rangeEvents.find((e) => e.locationSource === 'gps_wifi')?.locationSource ||
+      rangeEvents.find((e) => e.locationSource === 'manual_pin')?.locationSource ||
       rangeEvents.find((e) => e.locationSource)?.locationSource ||
       null;
 

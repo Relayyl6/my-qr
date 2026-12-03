@@ -18,6 +18,11 @@ import {
   CheckCircle2,
   Wifi,
 } from 'lucide-react';
+import {
+  getClientCoordinates,
+  getTelemetrySessionId,
+  hasCalibratedGeoCookie,
+} from '@/lib/telemetry/clientGeo';
 
 interface BreakdownRow {
   label: string;
@@ -35,7 +40,7 @@ interface ScanEventRow {
   city: string | null;
   isp?: string | null;
   timezone?: string | null;
-  locationSource?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | null;
+  locationSource?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin' | null;
   referrer: string | null;
   ruleLabel?: string | null;
 }
@@ -63,7 +68,7 @@ interface AnalyticsPayload {
     topDevice: string;
     topOsBrowser?: string;
     topCountry: string;
-    topLocationSource?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | null;
+    topLocationSource?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin' | null;
     topIsp?: string | null;
     topTimezone?: string | null;
     untrackedLegacyCount: number;
@@ -85,9 +90,15 @@ function formatLocationAccuracy(src?: string | null): { label: string; colorClas
       colorClass: 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25',
     };
   }
+  if (src === 'manual_pin') {
+    return {
+      label: 'Pinned Device Area',
+      colorClass: 'text-sky-700 dark:text-sky-300 bg-sky-500/12 border-sky-500/25',
+    };
+  }
   if (src === 'ip_triangulated') {
     return {
-      label: 'IP Triangulated',
+      label: 'IP / Carrier Hub',
       colorClass: 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/25',
     };
   }
@@ -152,60 +163,111 @@ export default function ScanAnalyticsModal({
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [calibratingGeo, setCalibratingGeo] = useState(false);
   const [calibratedLabel, setCalibratedLabel] = useState<string | null>(null);
-  const [geoNotice, setGeoNotice] = useState<string | null>(null);
+  const [geoNotice, setGeoNotice] = useState<{ text: string; tone: 'success' | 'warn' } | null>(null);
+  const [showManualPin, setShowManualPin] = useState(false);
+  const [manualLocality, setManualLocality] = useState('');
+  const [manualCity, setManualCity] = useState('');
+  const [manualRegion, setManualRegion] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     setCalibratedLabel(readCalibratedCookieLabel());
   }, []);
 
-  const handleCalibrateGps = () => {
+  const handleCalibrateGps = async (silent = false) => {
     if (typeof window === 'undefined' || !navigator.geolocation) {
-      setGeoNotice('Browser geolocation unavailable on this device.');
+      if (!silent) {
+        setGeoNotice({
+          text: 'Browser geolocation unavailable — pin your device area below.',
+          tone: 'warn',
+        });
+        setShowManualPin(true);
+      }
       return;
     }
-    setCalibratingGeo(true);
-    setGeoNotice(null);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const sessionId =
-            typeof window !== 'undefined'
-              ? window.localStorage.getItem('dqr_session_id')
-              : null;
-          const res = await fetch('/api/telemetry/visit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: 'geo_update',
-              sessionId,
-              clientLat: pos.coords.latitude,
-              clientLng: pos.coords.longitude,
-            }),
+    if (!silent) {
+      setCalibratingGeo(true);
+      setGeoNotice(null);
+    }
+    try {
+      const fix = await getClientCoordinates();
+      const sessionId = getTelemetrySessionId();
+      const res = await fetch('/api/telemetry/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'geo_update',
+          sessionId,
+          clientLat: fix.lat,
+          clientLng: fix.lng,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.geo) {
+        const label =
+          json.geo.formattedCity ||
+          [json.geo.locality, json.geo.city, json.geo.region].filter(Boolean).join(', ') ||
+          'GPS Calibrated';
+        setCalibratedLabel(label);
+        setShowManualPin(false);
+        if (!silent) {
+          setGeoNotice({
+            text: `Locked to ${label} (${Math.round(fix.accuracy)}m accuracy) — future scans from this device/network will log exact precision.`,
+            tone: 'success',
           });
-          const json = await res.json().catch(() => ({}));
-          if (res.ok && json.geo) {
-            const label =
-              json.geo.formattedCity ||
-              [json.geo.locality, json.geo.city, json.geo.region].filter(Boolean).join(', ') ||
-              'GPS Calibrated';
-            setCalibratedLabel(label);
-            setGeoNotice(`Locked to ${label} (${Math.round(pos.coords.accuracy)}m accuracy)`);
-          } else {
-            setGeoNotice('Could not reverse-geocode GPS position.');
-          }
-        } catch {
-          setGeoNotice('Failed to save GPS calibration.');
-        } finally {
-          setCalibratingGeo(false);
         }
-      },
-      (err) => {
-        setCalibratingGeo(false);
-        setGeoNotice(err.message || 'Location permission declined.');
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
+      } else if (!silent) {
+        setGeoNotice({
+          text: 'Could not reverse-geocode coordinates — try pinning your area manually.',
+          tone: 'warn',
+        });
+        setShowManualPin(true);
+      }
+    } catch (err: any) {
+      if (!silent) {
+        setGeoNotice({
+          text: `${err?.message || 'Location permission declined or unavailable on desktop'} — pin your area below to override ISP routing.`,
+          tone: 'warn',
+        });
+        setShowManualPin(true);
+      }
+    } finally {
+      if (!silent) setCalibratingGeo(false);
+    }
+  };
+
+  const handleSaveManualPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualLocality.trim() && !manualCity.trim() && !manualRegion.trim()) return;
+    setSavingPin(true);
+    try {
+      const res = await fetch('/api/telemetry/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'manual_pin',
+          locality: manualLocality.trim() || null,
+          city: manualCity.trim() || null,
+          region: manualRegion.trim() || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.geo?.formattedCity) {
+        setCalibratedLabel(json.geo.formattedCity);
+        setShowManualPin(false);
+        setGeoNotice({
+          text: `Browser location pinned to ${json.geo.formattedCity} — future clicks & scans from this browser will record this area instead of carrier IP hubs.`,
+          tone: 'success',
+        });
+      } else {
+        setGeoNotice({ text: json.error || 'Could not save pinned area.', tone: 'warn' });
+      }
+    } catch {
+      setGeoNotice({ text: 'Failed to save pinned location.', tone: 'warn' });
+    } finally {
+      setSavingPin(false);
+    }
   };
 
   const loadAnalytics = async (selectedDays = days) => {
@@ -230,6 +292,23 @@ export default function ScanAnalyticsModal({
   useEffect(() => {
     if (!isOpen) return;
     loadAnalytics(days);
+    setCalibratedLabel(readCalibratedCookieLabel());
+
+    if (
+      !hasCalibratedGeoCookie() &&
+      typeof navigator !== 'undefined' &&
+      navigator.permissions?.query
+    ) {
+      navigator.permissions
+        .query({ name: 'geolocation' as PermissionName })
+        .then((status) => {
+          if (status.state === 'granted') {
+            handleCalibrateGps(true);
+          }
+        })
+        .catch(() => {});
+    }
+
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -368,14 +447,14 @@ export default function ScanAnalyticsModal({
                   </span>
                   <button
                     type="button"
-                    onClick={handleCalibrateGps}
+                    onClick={() => handleCalibrateGps(false)}
                     disabled={calibratingGeo}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-semibold transition-colors cursor-pointer ${
                       calibratedLabel
                         ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-[#34D399]'
                         : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
                     }`}
-                    title="Lock this browser's exact GPS/Wi-Fi location (defeats carrier IP routing like Warri vs Egor, Benin City)"
+                    title="Lock this browser's exact GPS/Wi-Fi location (defeats carrier IP routing like Lagos or Warri)"
                   >
                     {calibratingGeo ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -388,9 +467,17 @@ export default function ScanAnalyticsModal({
                       {calibratingGeo
                         ? 'Calibrating GPS...'
                         : calibratedLabel
-                        ? `GPS Locked: ${calibratedLabel}`
+                        ? `Location Locked: ${calibratedLabel}`
                         : 'Calibrate Precise GPS'}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowManualPin((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-[#11140F]/12 dark:border-white/15 text-[10.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 cursor-pointer"
+                    title="Manually pin your browser area if Windows/Desktop geolocation is blocked"
+                  >
+                    Pin Area
                   </button>
                 </div>
                 <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#EEF0EA] dark:bg-white/[0.06] text-[11px] font-semibold">
@@ -411,11 +498,81 @@ export default function ScanAnalyticsModal({
                 </div>
               </div>
 
+              {!calibratedLabel &&
+                !geoNotice &&
+                data.summary.topCountry &&
+                data.summary.topCountry !== 'No data yet' &&
+                data.summary.topLocationSource !== 'gps_wifi' &&
+                data.summary.topLocationSource !== 'manual_pin' && (
+                  <div className="px-3 py-2 rounded-xl border border-amber-500/25 bg-amber-500/8 text-[11px] text-amber-800 dark:text-amber-300 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Seeing an ISP gateway city (like Lagos or Warri)? Telcos route IPs centrally. Lock GPS or pin your area for exact LGA accuracy.
+                    </span>
+                  </div>
+                )}
+
               {geoNotice && (
-                <div className="px-3 py-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-[#34D399] flex items-center gap-2">
+                <div
+                  className={`px-3 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
+                    geoNotice.tone === 'success'
+                      ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-[#34D399]'
+                      : 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span>{geoNotice} — Future scans &amp; clicks from this device will log exact LGA/city precision.</span>
+                  <span>{geoNotice.text}</span>
                 </div>
+              )}
+
+              {showManualPin && (
+                <form
+                  onSubmit={handleSaveManualPin}
+                  className="p-3 rounded-2xl border border-[#11140F]/12 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.03] grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"
+                >
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-[#11140F]/55 dark:text-white/55 mb-1">
+                      Area / LGA
+                    </label>
+                    <input
+                      type="text"
+                      value={manualLocality}
+                      onChange={(e) => setManualLocality(e.target.value)}
+                      placeholder="e.g. Egor"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0B0D12] text-xs outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-[#11140F]/55 dark:text-white/55 mb-1">
+                      City
+                    </label>
+                    <input
+                      type="text"
+                      value={manualCity}
+                      onChange={(e) => setManualCity(e.target.value)}
+                      placeholder="e.g. Benin City"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0B0D12] text-xs outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-[#11140F]/55 dark:text-white/55 mb-1">
+                      State / Region
+                    </label>
+                    <input
+                      type="text"
+                      value={manualRegion}
+                      onChange={(e) => setManualRegion(e.target.value)}
+                      placeholder="e.g. Edo"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0B0D12] text-xs outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingPin}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {savingPin ? 'Saving...' : 'Lock Browser Area'}
+                  </button>
+                </form>
               )}
 
               {/* KPI Strip */}
