@@ -6,8 +6,10 @@ import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { recordMicroSaasScan } from '@/lib/analytics/microSaasScan';
 import VCardInteractiveView from '@/components/VCardInteractiveView';
+import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function generateMetadata({
   params,
@@ -121,6 +123,7 @@ export default async function VCardPublicPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      <MicroSaasTelemetryBeacon itemId={item.id} />
       <VCardInteractiveView
       itemId={item.id}
       isOwner={isOwner}

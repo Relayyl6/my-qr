@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { deleteLink, updateLink, toggleArchiveLink, checkDestinationHealth } from '@/app/actions';
@@ -51,6 +52,7 @@ export default function LinkList({
   userTier?: string;
   isAdmin?: boolean;
 }) {
+  const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -72,7 +74,18 @@ export default function LinkList({
   useEffect(() => {
     setMounted(true);
     setOrigin(window.location.origin);
-  }, []);
+
+    const onFocus = () => router.refresh();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [router]);
 
   const handleQuickRevert = (linkId: string) => {
     setRevertTargetId(linkId);
@@ -626,7 +639,10 @@ export default function LinkList({
         kind="qrlink"
         itemId={activeAnalyticsLink?.id || ''}
         initialTitle={activeAnalyticsLink?.label || activeAnalyticsLink?.shortCode}
-        onClose={() => setActiveAnalyticsLink(null)}
+        onClose={() => {
+          setActiveAnalyticsLink(null);
+          router.refresh();
+        }}
       />
 
       <ConfirmModal

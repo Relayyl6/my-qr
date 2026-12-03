@@ -75,9 +75,9 @@ export default function MenuInteractiveView({
     .filter((section) => section.items.length > 0);
 
   return (
-    <div className="min-h-screen bg-[#F7F7F5] text-[#11140F] flex flex-col justify-between selection:bg-[#2F6B4F] selection:text-white pb-12">
+    <div className="min-h-screen bg-[#F7F7F5] text-[#11140F] flex flex-col selection:bg-[#2F6B4F] selection:text-white pb-12">
       {/* Top Banner / Hero */}
-      <header className="bg-[#11140F] text-white pt-8 pb-8 px-4 sm:px-6 shadow-md text-center space-y-2 sticky top-0 z-30 relative overflow-hidden">
+      <header className="bg-[#11140F] text-white pt-8 pb-8 px-4 sm:px-6 shadow-md text-center space-y-2 sticky top-0 z-30 overflow-hidden">
         {bannerUrl && (
           <div className="absolute inset-0 z-0 bg-black/40">
             <img
@@ -130,7 +130,7 @@ export default function MenuInteractiveView({
       </header>
 
       {/* Main Container */}
-      <main className="max-w-3xl mx-auto w-full px-4 sm:px-6 pt-6 space-y-6">
+      <main className="max-w-3xl mx-auto w-full px-4 sm:px-6 pt-6 space-y-6 flex-1">
         
         {/* Category Tabs & Dietary Filter Pills */}
         <div className="space-y-3">
@@ -345,7 +345,7 @@ export default function MenuInteractiveView({
 
       {/* Powered by DynamicQR Footer */}
       {showBranding && (
-        <footer className="text-center pt-8">
+        <footer className="text-center pt-10 mt-auto">
           <a
             href={APP_URL}
             target="_blank"

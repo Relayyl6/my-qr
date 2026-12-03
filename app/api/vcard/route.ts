@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PLANS, PlanTier } from "@/lib/plans";
 
+export const dynamic = "force-dynamic";
+
 // GET user's digital vCards
 export async function GET(req: NextRequest) {
   try {

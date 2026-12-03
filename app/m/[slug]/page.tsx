@@ -5,6 +5,10 @@ import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { recordMicroSaasScan } from '@/lib/analytics/microSaasScan';
 import MenuInteractiveView from '@/components/MenuInteractiveView';
+import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function generateMetadata({
   params,
@@ -26,7 +30,7 @@ export async function generateMetadata({
     ? spec.sections.reduce((acc: number, s: any) => acc + (s.items?.length || 0), 0)
     : 0;
 
-  const pageTitle = `${item.title} — Digital Contactless Menu | DynamicQR`;
+  const pageTitle = `${item.title} — Digital Contactless Menu`;
   const pageDesc = spec.description ||
     `Explore ${item.title}'s live contactless restaurant menu. Browse ${dishCount > 0 ? `${dishCount} dishes across ${sectionCount} categories` : 'chef specials and dishes'} with live pricing, photos, and dietary details.`;
   const canonicalUrl = `${APP_URL}/m/${slug}`;
@@ -124,6 +128,7 @@ export default async function MenuPublicPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      <MicroSaasTelemetryBeacon itemId={item.id} />
       <MenuInteractiveView
         title={item.title}
         currency={spec.currency || '$'}

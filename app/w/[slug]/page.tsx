@@ -4,6 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { APP_URL } from '@/lib/config';
 import { recordMicroSaasScan } from '@/lib/analytics/microSaasScan';
 import WifiInteractiveView from '@/components/WifiInteractiveView';
+import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function generateMetadata({
   params,
@@ -85,16 +89,19 @@ export default async function WifiPublicPage({
   const spec = (item.spec as any) || {};
 
   return (
-    <WifiInteractiveView
-      ssid={spec.ssid || item.title}
-      password={spec.password || ''}
-      authType={spec.authType || 'WPA'}
-      welcomeMessage={spec.welcomeMessage}
-      location={spec.location}
-      bannerUrl={spec.bannerUrl || ''}
-      logoUrl={spec.logoUrl || ''}
-      wifiQrString={spec.wifiQrString || `WIFI:T:${spec.authType || 'WPA'};S:${spec.ssid || item.title};P:${spec.password || ''};;`}
-      showBranding={spec.showBranding !== false}
-    />
+    <>
+      <MicroSaasTelemetryBeacon itemId={item.id} />
+      <WifiInteractiveView
+        ssid={spec.ssid || item.title}
+        password={spec.password || ''}
+        authType={spec.authType || 'WPA'}
+        welcomeMessage={spec.welcomeMessage}
+        location={spec.location}
+        bannerUrl={spec.bannerUrl || ''}
+        logoUrl={spec.logoUrl || ''}
+        wifiQrString={spec.wifiQrString || `WIFI:T:${spec.authType || 'WPA'};S:${spec.ssid || item.title};P:${spec.password || ''};;`}
+        showBranding={spec.showBranding !== false}
+      />
+    </>
   );
 }
