@@ -772,8 +772,8 @@ export default function VCardInteractiveView({
   };
 
   return (
-    <div className={`min-h-screen ${activeTheme.bg} flex flex-col justify-between items-center p-4 sm:p-6 selection:bg-[#2F6B4F] selection:text-white transition-colors`}>
-      <div className="w-full max-w-md my-auto space-y-5">
+    <div className={`min-h-[100dvh] ${activeTheme.bg} flex flex-col items-center pt-[20dvh] sm:pt-[12dvh] lg:pt-[8dvh] pb-8 px-4 sm:px-6 selection:bg-[#2F6B4F] selection:text-white transition-colors`}>
+      <div className="w-full max-w-md space-y-5">
         
         {/* Main Card - Clean, Calm, Uncluttered Container */}
         <div className={`${activeTheme.cardBg} rounded-3xl border ${activeTheme.border} p-5 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden backdrop-blur-md`}>
