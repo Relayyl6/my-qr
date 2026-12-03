@@ -689,26 +689,33 @@ export default function VCardInteractiveView({
   ]);
 
   // Theme styling definitions
-  const themeStyles: Record<string, { bg: string; cardBg: string; text: string; subtext: string; border: string; accent: string }> = {
+  const themeStyles: Record<
+    string,
+    { bg: string; cardBg: string; fadeColor: string; isLight?: boolean; text: string; subtext: string; border: string; accent: string }
+  > = {
     minimal_dark: {
       bg: 'bg-[#090A09]',
       cardBg: 'bg-[#121411]',
+      fadeColor: '#121411',
       text: 'text-white',
-      subtext: 'text-white/60',
+      subtext: 'text-white/70',
       border: 'border-white/10',
       accent: accentColor || '#34D399',
     },
     executive_white: {
       bg: 'bg-[#EEF0EA]',
       cardBg: 'bg-white',
+      fadeColor: '#FFFFFF',
+      isLight: true,
       text: 'text-[#11140F]',
-      subtext: 'text-[#11140F]/60',
+      subtext: 'text-[#11140F]/70',
       border: 'border-[#11140F]/10',
       accent: accentColor || '#11140F',
     },
     emerald_luxe: {
       bg: 'bg-[#0F1C15]',
       cardBg: 'bg-[#16291F]',
+      fadeColor: '#16291F',
       text: 'text-white',
       subtext: 'text-[#96A689]',
       border: 'border-[#2F6B4F]/30',
@@ -717,6 +724,7 @@ export default function VCardInteractiveView({
     sunset_glow: {
       bg: 'bg-[#1A1215]',
       cardBg: 'bg-gradient-to-b from-[#2D1B22] to-[#1E1418]',
+      fadeColor: '#2D1B22',
       text: 'text-white',
       subtext: 'text-[#E5A8B8]',
       border: 'border-[#E5A8B8]/20',
@@ -725,6 +733,7 @@ export default function VCardInteractiveView({
     oceanic_blue: {
       bg: 'bg-[#0A121E]',
       cardBg: 'bg-[#0F1C2E]',
+      fadeColor: '#0F1C2E',
       text: 'text-white',
       subtext: 'text-[#93C5FD]',
       border: 'border-[#3B82F6]/25',
@@ -733,6 +742,7 @@ export default function VCardInteractiveView({
     monochrome_slate: {
       bg: 'bg-[#18181B]',
       cardBg: 'bg-[#27272A]',
+      fadeColor: '#27272A',
       text: 'text-white',
       subtext: 'text-[#A1A1AA]',
       border: 'border-white/10',
@@ -777,8 +787,9 @@ export default function VCardInteractiveView({
         
         {/* Main Card - Clean, Calm, Uncluttered Container */}
         <div className={`${activeTheme.cardBg} rounded-3xl border ${activeTheme.border} p-5 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden backdrop-blur-md`}>
-          {/* Header Cover Banner */}
-          <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7 relative h-52 sm:h-60 overflow-hidden rounded-t-3xl bg-[#090A09]">
+          {/* Unified Hero Cover Banner: Cover artwork spans behind top pills, avatar, name, role & company */}
+          <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7 relative overflow-hidden rounded-t-3xl bg-[#090A09] min-h-[280px] sm:min-h-[320px] flex flex-col justify-between">
+            {/* Cover Artwork Layer */}
             {bannerUrl ? (
               <img
                 src={bannerSrc || bannerUrl}
@@ -788,19 +799,27 @@ export default function VCardInteractiveView({
                 onError={() => {
                   if (bannerSrc !== bannerUrl && bannerUrl) setBannerSrc(bannerUrl);
                 }}
-                className="w-full h-full object-cover"
+                className="absolute inset-0 w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-emerald-950/70 via-[#101914] to-[#0A0E0C] relative">
+              <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-emerald-950/70 via-[#101914] to-[#0A0E0C]">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-500/20 via-transparent to-transparent" />
                 <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:16px_16px]" />
               </div>
             )}
-            {/* Soft vignette to blend banner into card background */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30 pointer-events-none" />
+
+            {/* Seamless Multi-Stop Gradient Blend into Card Surface */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: activeTheme.isLight
+                  ? `linear-gradient(to bottom, rgba(0,0,0,0.22) 0%, rgba(255,255,255,0.45) 48%, rgba(255,255,255,0.92) 78%, ${activeTheme.fadeColor} 100%)`
+                  : `linear-gradient(to bottom, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.35) 38%, rgba(0,0,0,0.72) 72%, ${activeTheme.fadeColor} 100%)`,
+              }}
+            />
 
             {/* Top Action Buttons: Sleek Frosted Glass Pills */}
-            <div className="absolute top-3.5 inset-x-3.5 sm:inset-x-5 flex items-center justify-between z-20">
+            <div className="relative z-20 pt-3.5 px-3.5 sm:px-5 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => {
@@ -836,68 +855,74 @@ export default function VCardInteractiveView({
                 </button>
               </div>
             </div>
-          </div>
 
-          {/* Profile Details: Balanced avatar and clean typography */}
-          <div className="text-center space-y-2.5 !-mt-12 sm:!-mt-14 relative z-20">
-            <div
-              style={{ borderColor: activeTheme.accent }}
-              className={`w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full overflow-hidden shadow-2xl border-2 ${activeTheme.cardBg === 'bg-white' ? 'ring-white' : 'ring-black/70'} ring-4 shrink-0 relative bg-black flex items-center justify-center`}
-            >
-              {/* Fallback initials */}
-              <span className="text-xl sm:text-2xl font-bold tracking-wider text-white select-none">
-                {initials}
-              </span>
+            {/* Profile Photo, Name, Title & Company resting atop the Cover Banner */}
+            <div className="relative z-20 text-center space-y-2.5 pt-16 sm:pt-20 pb-3 px-5 sm:px-7">
+              <div
+                style={{ borderColor: activeTheme.accent }}
+                className={`w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full overflow-hidden shadow-2xl border-2 ${activeTheme.isLight ? 'ring-white/90' : 'ring-black/60'} ring-4 shrink-0 relative bg-black flex items-center justify-center`}
+              >
+                {/* Fallback initials */}
+                <span className="text-xl sm:text-2xl font-bold tracking-wider text-white select-none">
+                  {initials}
+                </span>
 
-              {/* Profile Image */}
-              {avatarUrl && !avatarError && (
-                <img
-                  src={avatarSrc || avatarUrl}
-                  alt={fullName}
-                  loading="eager"
-                  decoding="async"
-                  onError={handleAvatarError}
-                  className="absolute inset-0 w-full h-full object-cover z-10"
-                />
-              )}
-            </div>
+                {/* Profile Image */}
+                {avatarUrl && !avatarError && (
+                  <img
+                    src={avatarSrc || avatarUrl}
+                    alt={fullName}
+                    loading="eager"
+                    decoding="async"
+                    onError={handleAvatarError}
+                    className="absolute inset-0 w-full h-full object-cover z-10"
+                  />
+                )}
+              </div>
 
-            <div>
-              <h1 className={`text-xl sm:text-2xl font-black ${activeTheme.text} tracking-tight`}>
-                {fullName}
-              </h1>
-              {activeTitle && (
-                <p style={{ color: activeTheme.accent }} className="text-xs sm:text-sm font-semibold mt-0.5 tracking-wide">
-                  {activeTitle}
-                </p>
-              )}
-              {activeCompany && (
-                <div className="inline-flex items-center justify-center gap-1.5 mt-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 shadow-xs max-w-full">
-                  {logoUrl && (
-                    <img
-                      src={logoSrc}
-                      alt={activeCompany}
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => {
-                        if (logoSrc !== logoUrl && logoUrl) setLogoSrc(logoUrl);
-                      }}
-                      className="w-4 h-4 rounded-full object-contain shrink-0 bg-white/10 p-0.5"
-                    />
-                  )}
-                  <p className={`text-[11px] font-bold uppercase tracking-wider truncate ${activeTheme.subtext}`}>
-                    {activeCompany}
+              <div>
+                <h1 className={`text-xl sm:text-2xl font-black ${activeTheme.text} tracking-tight drop-shadow-sm`}>
+                  {fullName}
+                </h1>
+                {activeTitle && (
+                  <p style={{ color: activeTheme.accent }} className="text-xs sm:text-sm font-semibold mt-0.5 tracking-wide drop-shadow-xs">
+                    {activeTitle}
                   </p>
-                </div>
-              )}
+                )}
+                {activeCompany && (
+                  <div
+                    className={`inline-flex items-center justify-center gap-1.5 mt-1.5 px-3 py-1 rounded-full border shadow-xs max-w-full backdrop-blur-md ${
+                      activeTheme.isLight
+                        ? 'bg-[#11140F]/5 border-[#11140F]/10'
+                        : 'bg-black/40 border-white/15'
+                    }`}
+                  >
+                    {logoUrl && (
+                      <img
+                        src={logoSrc}
+                        alt={activeCompany}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() => {
+                          if (logoSrc !== logoUrl && logoUrl) setLogoSrc(logoUrl);
+                        }}
+                        className="w-4 h-4 rounded-full object-contain shrink-0 bg-white/10 p-0.5"
+                      />
+                    )}
+                    <p className={`text-[11px] font-bold uppercase tracking-wider truncate ${activeTheme.subtext}`}>
+                      {activeCompany}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-
-            {activeBio && (
-              <p className={`text-xs ${activeTheme.subtext} leading-relaxed max-w-sm mx-auto pt-0.5`}>
-                {activeBio}
-              </p>
-            )}
           </div>
+
+          {activeBio && (
+            <p className={`text-center text-xs ${activeTheme.subtext} leading-relaxed max-w-sm mx-auto`}>
+              {activeBio}
+            </p>
+          )}
 
           {/* Primary Action Button: Save Contact */}
           <div className="pt-0.5">
