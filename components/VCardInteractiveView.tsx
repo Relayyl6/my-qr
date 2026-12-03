@@ -783,7 +783,7 @@ export default function VCardInteractiveView({
 
   return (
     <div className={`min-h-[100dvh] ${activeTheme.bg} flex flex-col items-center pt-[20dvh] sm:pt-[12dvh] lg:pt-[8dvh] pb-8 px-4 sm:px-6 selection:bg-[#2F6B4F] selection:text-white transition-colors`}>
-      <div className="w-full max-w-md space-y-5">
+      <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl space-y-5">
         
         {/* Main Card - Clean, Calm, Uncluttered Container */}
         <div className={`${activeTheme.cardBg} rounded-3xl border ${activeTheme.border} p-5 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden backdrop-blur-md`}>
@@ -919,7 +919,7 @@ export default function VCardInteractiveView({
           </div>
 
           {activeBio && (
-            <p className={`text-center text-xs ${activeTheme.subtext} leading-relaxed max-w-sm mx-auto`}>
+            <p className={`text-center text-xs sm:text-[13px] ${activeTheme.subtext} leading-relaxed max-w-sm sm:max-w-lg mx-auto`}>
               {activeBio}
             </p>
           )}
@@ -929,7 +929,7 @@ export default function VCardInteractiveView({
             <a
               href={`/api/vcard/${slug}/download`}
               style={{ backgroundColor: activeTheme.accent, color: theme === 'executive_white' ? '#fff' : '#000' }}
-              className="w-full py-3 px-6 rounded-2xl font-bold text-xs sm:text-sm hover:opacity-90 active:scale-[0.99] transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full sm:max-w-md mx-auto py-3 px-6 rounded-2xl font-bold text-xs sm:text-sm hover:opacity-90 active:scale-[0.99] transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>Save Contact to Phone</span>
@@ -971,7 +971,7 @@ export default function VCardInteractiveView({
                   {activeCustomLinks.length} {activeCustomLinks.length === 1 ? 'Link' : 'Links'}
                 </span>
               </div>
-              <div className="space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {activeCustomLinks.map((link, idx) => (
                   <a
                     key={link.id || idx}
@@ -1022,7 +1022,7 @@ export default function VCardInteractiveView({
                 items={activeShowcaseItems}
                 theme="dark"
                 accentColor={accentColor}
-                columns={2}
+                columns={3}
               />
             </div>
           )}
@@ -1030,7 +1030,7 @@ export default function VCardInteractiveView({
         </div>
 
         {/* Linktree-Style Footer (Reference Image 1 / Image 10) */}
-        <div className="w-full max-w-md mx-auto pt-6 pb-4 text-center space-y-4">
+        <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl mx-auto pt-6 pb-4 text-center space-y-4">
           <div>
             <Link
               href="/join?ref=vcard"
