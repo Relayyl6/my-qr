@@ -1,11 +1,23 @@
 import { prisma } from '@/lib/prisma';
 import { detectDevice } from '@/lib/routing/evaluate';
+import { resolveScanContext, type LocationSource } from '@/lib/analytics/resolveScanContext';
 
 export interface MicroSaasScanEvent {
   scannedAt: string;
   device: string;
+  os?: string | null;
+  browser?: string | null;
   country: string | null;
+  region?: string | null;
   city: string | null;
+  rawCity?: string | null;
+  locality?: string | null;
+  isp?: string | null;
+  timezone?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  locationSource?: LocationSource | null;
+  ipHash?: string | null;
   referrer: string | null;
 }
 
@@ -71,19 +83,26 @@ export async function recordMicroSaasScan(
     });
   }
 
-  const country =
-    headerList.get('x-vercel-ip-country') ||
-    headerList.get('cf-ipcountry') ||
-    null;
-  const city = headerList.get('x-vercel-ip-city') || null;
-  const referrer = headerList.get('referer')?.slice(0, 300) || null;
-  const device = detectDevice(userAgent);
+  const ctx = await resolveScanContext(headerList);
+  const referrer = ctx.referrer?.slice(0, 300) || null;
+  const device = ctx.device || detectDevice(userAgent);
 
   const event: MicroSaasScanEvent = {
     scannedAt: new Date(now).toISOString(),
     device,
-    country,
-    city,
+    os: ctx.os,
+    browser: ctx.browser,
+    country: ctx.country,
+    region: ctx.region,
+    city: ctx.city,
+    rawCity: ctx.rawCity,
+    locality: ctx.locality,
+    isp: ctx.isp,
+    timezone: ctx.timezone,
+    lat: ctx.lat,
+    lng: ctx.lng,
+    locationSource: ctx.locationSource,
+    ipHash: ctx.ipHash,
     referrer,
   };
 

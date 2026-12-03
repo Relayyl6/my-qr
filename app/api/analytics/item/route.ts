@@ -2,14 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { APP_URL } from '@/lib/config';
+import { parseUserAgent } from '@/lib/telemetry/trackVisit';
 
 export const dynamic = 'force-dynamic';
 
 interface NormalizedScanEvent {
   scannedAt: string;
   device: string;
+  os: string | null;
+  browser: string | null;
   country: string | null;
+  region: string | null;
   city: string | null;
+  isp: string | null;
+  timezone: string | null;
+  locationSource: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | null;
+  ipHash: string | null;
   referrer: string | null;
   ruleLabel?: string | null;
 }
@@ -35,8 +43,40 @@ function formatDeviceLabel(raw: string): string {
   const d = (raw || '').toLowerCase();
   if (d === 'ios') return 'iOS (iPhone / iPad)';
   if (d === 'android') return 'Android';
+  if (d === 'mobile') return 'Mobile / Smartphone';
+  if (d === 'tablet') return 'Tablet';
   if (d === 'desktop') return 'Desktop / Laptop';
   return 'Other / Direct';
+}
+
+function formatLocationLabel(city: string | null, country: string | null): string {
+  if (city && country) return `${city}, ${country}`;
+  if (city) return city;
+  if (country) return country;
+  return 'Unknown / Direct';
+}
+
+function computePeakHourLabel(events: NormalizedScanEvent[]): string {
+  if (events.length === 0) return 'No data yet';
+  const hourCounts = new Map<string, number>();
+  for (const ev of events) {
+    const dt = new Date(ev.scannedAt);
+    const tz = ev.timezone || 'UTC';
+    try {
+      const hourStr = new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        hour12: true,
+        timeZone: tz,
+      }).format(dt);
+      hourCounts.set(hourStr, (hourCounts.get(hourStr) || 0) + 1);
+    } catch {
+      const hourNum = dt.getUTCHours();
+      const label = `${hourNum % 12 || 12} ${hourNum >= 12 ? 'PM' : 'AM'}`;
+      hourCounts.set(label, (hourCounts.get(label) || 0) + 1);
+    }
+  }
+  const top = Array.from(hourCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+  return top ? `${top[0]} (${top[1]})` : 'No data yet';
 }
 
 function formatReferrerLabel(raw: string | null): string {
@@ -109,8 +149,15 @@ export async function GET(req: NextRequest) {
         .map((e) => ({
           scannedAt: new Date(e.scannedAt).toISOString(),
           device: e.device || 'unknown',
+          os: e.os || null,
+          browser: e.browser || null,
           country: e.country || null,
+          region: e.region || null,
           city: e.city || null,
+          isp: e.isp || null,
+          timezone: e.timezone || null,
+          locationSource: e.locationSource || null,
+          ipHash: e.ipHash || null,
           referrer: e.referrer || null,
         }))
         .sort((a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime());
@@ -149,14 +196,24 @@ export async function GET(req: NextRequest) {
         take: 400,
       });
 
-      events = scanRows.map((s) => ({
-        scannedAt: s.scannedAt.toISOString(),
-        device: s.device || 'unknown',
-        country: s.country || null,
-        city: s.city || null,
-        referrer: s.referrer || null,
-        ruleLabel: s.ruleFiredId ? ruleMap.get(s.ruleFiredId) || 'Smart Rule' : null,
-      }));
+      events = scanRows.map((s) => {
+        const parsed = parseUserAgent(s.userAgent || '');
+        return {
+          scannedAt: s.scannedAt.toISOString(),
+          device: s.device || parsed.device || 'unknown',
+          os: s.userAgent ? parsed.os : null,
+          browser: s.userAgent ? parsed.browser : null,
+          country: s.country || null,
+          region: null,
+          city: s.city || null,
+          isp: null,
+          timezone: null,
+          locationSource: null,
+          ipHash: null,
+          referrer: s.referrer || null,
+          ruleLabel: s.ruleFiredId ? ruleMap.get(s.ruleFiredId) || 'Smart Rule' : null,
+        };
+      });
 
       const publicHost = link.customDomain?.domain ? `https://${link.customDomain.domain}` : APP_URL;
 
@@ -220,24 +277,61 @@ export async function GET(req: NextRequest) {
 
     const deviceBreakdown = buildBreakdown(rangeEvents.map((e) => formatDeviceLabel(e.device)));
     const countryBreakdown = buildBreakdown(
-      rangeEvents.map((e) => (e.country ? (e.city ? `${e.city}, ${e.country}` : e.country) : 'Unknown / Direct'))
+      rangeEvents.map((e) => formatLocationLabel(e.city, e.country))
     );
     const referrerBreakdown = buildBreakdown(rangeEvents.map((e) => formatReferrerLabel(e.referrer)));
+    const osBreakdown = buildBreakdown(
+      rangeEvents.map((e) =>
+        e.os && e.browser ? `${e.os} · ${e.browser}` : e.os || formatDeviceLabel(e.device)
+      )
+    );
+    const ispBreakdown = buildBreakdown(
+      rangeEvents.filter((e) => Boolean(e.isp)).map((e) => e.isp as string)
+    );
+    const timezoneBreakdown = buildBreakdown(
+      rangeEvents.filter((e) => Boolean(e.timezone)).map((e) => e.timezone as string)
+    );
+
+    const uniqueKeys = new Set(
+      rangeEvents.map(
+        (e) => e.ipHash || `${e.device}|${e.os || ''}|${e.browser || ''}|${e.country || ''}|${e.city || ''}`
+      )
+    );
+    const uniqueVisitors = rangeEvents.length > 0 ? uniqueKeys.size : 0;
+    const repeatRatePct =
+      rangeEvents.length > 0
+        ? Math.max(0, Math.round(((rangeEvents.length - uniqueVisitors) / rangeEvents.length) * 100))
+        : 0;
+    const peakHour = computePeakHourLabel(rangeEvents);
+    const topLocationSource =
+      rangeEvents.find((e) => e.locationSource === 'gps_wifi')?.locationSource ||
+      rangeEvents.find((e) => e.locationSource)?.locationSource ||
+      null;
 
     return NextResponse.json({
       item: itemMeta,
       summary: {
         totalInRange: rangeEvents.length,
+        uniqueVisitors,
+        repeatRatePct,
         todayScans,
         last7dScans,
+        peakHour,
         topDevice: deviceBreakdown[0]?.label || 'No data yet',
+        topOsBrowser: osBreakdown[0]?.label || 'No data yet',
         topCountry: countryBreakdown[0]?.label || 'No data yet',
+        topLocationSource,
+        topIsp: ispBreakdown[0]?.label || null,
+        topTimezone: timezoneBreakdown[0]?.label || null,
         untrackedLegacyCount: Math.max(0, itemMeta.totalScans - events.length),
       },
       dailySeries,
       deviceBreakdown,
+      osBreakdown,
       countryBreakdown,
       referrerBreakdown,
+      ispBreakdown,
+      timezoneBreakdown,
       recentEvents: events.slice(0, 40),
     });
   } catch (err: any) {

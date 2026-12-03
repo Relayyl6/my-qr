@@ -6,9 +6,43 @@ import {
   reverseGeocodeCoords,
   updateSessionPrecisionGeo,
   isBot,
+  formatPrecisionCity,
   GeoData,
   EdgeGeoHeaders,
 } from '@/lib/telemetry/trackVisit';
+
+function attachPrecisionGeoCookie(
+  res: NextResponse,
+  data: {
+    locality?: string | null;
+    city?: string | null;
+    region?: string | null;
+    country?: string | null;
+    lat: number;
+    lng: number;
+  }
+) {
+  if (!data.city && !data.locality && !data.region) return;
+  res.cookies.set(
+    'dqr_pgeo',
+    JSON.stringify({
+      locality: data.locality ?? null,
+      city: data.city ?? null,
+      region: data.region ?? null,
+      country: data.country ?? null,
+      lat: data.lat,
+      lng: data.lng,
+      ts: Date.now(),
+    }),
+    {
+      httpOnly: false,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24,
+      secure: process.env.NODE_ENV === 'production',
+    }
+  );
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -28,9 +62,23 @@ export async function POST(req: NextRequest) {
     const clientLat = typeof body.clientLat === 'number' ? body.clientLat : null;
     const clientLng = typeof body.clientLng === 'number' ? body.clientLng : null;
 
-    if (body.type === 'geo_update' && sessionId && clientLat !== null && clientLng !== null) {
-      updateSessionPrecisionGeo(sessionId, clientLat, clientLng).catch(() => {});
-      return NextResponse.json({ ok: true, triangulated: true });
+    if (body.type === 'geo_update' && clientLat !== null && clientLng !== null) {
+      const accurate = await reverseGeocodeCoords(clientLat, clientLng);
+      if (sessionId) {
+        updateSessionPrecisionGeo(sessionId, clientLat, clientLng).catch(() => {});
+      }
+      const res = NextResponse.json({
+        ok: true,
+        triangulated: true,
+        geo: {
+          ...accurate,
+          formattedCity: formatPrecisionCity(accurate.city, accurate.locality, accurate.region),
+          lat: clientLat,
+          lng: clientLng,
+        },
+      });
+      attachPrecisionGeoCookie(res, { ...accurate, lat: clientLat, lng: clientLng });
+      return res;
     }
 
     const path = typeof body.path === 'string' ? body.path : '/';
@@ -66,15 +114,17 @@ export async function POST(req: NextRequest) {
     let geo: GeoData = await resolveGeo(ip, edgeHeaders);
 
     // If client supplied precision GPS/Wi-Fi coordinates, reverse geocode to defeat mobile carrier central routing
+    let gpsAccurate: { locality: string | null; city: string | null; region: string | null; country: string | null } | null = null;
     if (clientLat !== null && clientLng !== null) {
-      const accurate = await reverseGeocodeCoords(clientLat, clientLng);
+      gpsAccurate = await reverseGeocodeCoords(clientLat, clientLng);
       geo = {
         ...geo,
         lat: clientLat,
         lng: clientLng,
-        city: accurate.city || geo.city,
-        region: accurate.region || geo.region,
-        country: accurate.country || geo.country,
+        locality: gpsAccurate.locality ?? geo.locality ?? null,
+        city: formatPrecisionCity(gpsAccurate.city, gpsAccurate.locality, null) || geo.city,
+        region: gpsAccurate.region || geo.region,
+        country: gpsAccurate.country || geo.country,
         source: 'gps_wifi',
       };
     }
@@ -115,7 +165,11 @@ export async function POST(req: NextRequest) {
     }
     recordSiteVisit(payload).catch(() => {});
 
-    return NextResponse.json({ ok: true, geo });
+    const res = NextResponse.json({ ok: true, geo });
+    if (gpsAccurate && clientLat !== null && clientLng !== null) {
+      attachPrecisionGeoCookie(res, { ...gpsAccurate, lat: clientLat, lng: clientLng });
+    }
+    return res;
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }

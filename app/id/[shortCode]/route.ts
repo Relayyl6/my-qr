@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { evaluateRules, detectDevice } from '@/lib/routing/evaluate';
+import { resolveScanContext } from '@/lib/analytics/resolveScanContext';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -104,7 +105,8 @@ export async function GET(
   // 4. Log detailed scan and increment count
   if (!isPrefetch) {
     try {
-      const device = detectDevice(userAgent);
+      const ctx = await resolveScanContext(request.headers);
+      const device = ctx.device || detectDevice(userAgent);
 
       await prisma.$transaction([
         prisma.qrLink.update({
@@ -118,8 +120,8 @@ export async function GET(
           data: {
             qrLinkId: link.id,
             device,
-            country,
-            city,
+            country: ctx.country || country,
+            city: ctx.city || city,
             userAgent: userAgent.slice(0, 500),
             referrer: referrer?.slice(0, 500) || null,
             ruleFiredId,

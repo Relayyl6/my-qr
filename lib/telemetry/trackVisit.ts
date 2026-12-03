@@ -27,6 +27,7 @@ export interface GeoData {
   country: string | null;
   region: string | null;
   city: string | null;
+  locality?: string | null;
   lat: number | null;
   lng: number | null;
   timezone: string | null;
@@ -57,13 +58,13 @@ export function isBot(ua?: string | null): boolean {
 /**
  * Reverse geocodes exact coordinates (from client GPS or Wi-Fi triangulation)
  * using BigDataCloud reverse geocode client API (fast, free, no key required).
- * Accurately extracts Nigerian states and cities (e.g. Benin City, Abuja, Ibadan, Enugu, etc.)
- * rather than misattributing to cell carrier data centers in Lagos/Port Harcourt.
+ * Accurately extracts Nigerian LGAs/districts (e.g. Egor), cities (Benin City),
+ * and states (Edo) rather than misattributing to ISP hubs (e.g. Warri / Lagos).
  */
 export async function reverseGeocodeCoords(
   lat: number,
   lng: number
-): Promise<{ city: string | null; region: string | null; country: string | null }> {
+): Promise<{ locality: string | null; city: string | null; region: string | null; country: string | null }> {
   try {
     const res = await fetch(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
@@ -72,23 +73,42 @@ export async function reverseGeocodeCoords(
         headers: { Accept: 'application/json' },
       }
     );
-    if (!res.ok) return { city: null, region: null, country: null };
+    if (!res.ok) return { locality: null, city: null, region: null, country: null };
     const data = await res.json();
-    const city = data.city || data.locality || null;
-    const region = data.principalSubdivision || null;
-    const country = data.countryCode || data.countryName || null;
-    return { city, region, country };
+    const rawLocality = typeof data.locality === 'string' ? data.locality.trim() : '';
+    const rawCity = typeof data.city === 'string' ? data.city.trim() : '';
+    const locality = rawLocality && rawLocality.toLowerCase() !== rawCity.toLowerCase() ? rawLocality : null;
+    const city = rawCity || rawLocality || null;
+    const region = typeof data.principalSubdivision === 'string' ? data.principalSubdivision.trim() || null : null;
+    const country = (typeof data.countryCode === 'string' && data.countryCode.trim()) || data.countryName || null;
+    return { locality, city, region, country };
   } catch {
-    return { city: null, region: null, country: null };
+    return { locality: null, city: null, region: null, country: null };
   }
+}
+
+export function formatPrecisionCity(city?: string | null, locality?: string | null, region?: string | null): string | null {
+  const parts: string[] = [];
+  const pushUnique = (val?: string | null) => {
+    const clean = val?.trim();
+    if (!clean) return;
+    if (!parts.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+      parts.push(clean);
+    }
+  };
+  pushUnique(locality);
+  pushUnique(city);
+  pushUnique(region);
+  return parts.length > 0 ? parts.join(', ') : null;
 }
 
 /**
  * Multi-layer precision IP geolocation.
- * 1. Queries ipinfo.io
- * 2. Fallbacks to freeipapi.com
- * 3. Fallbacks to ipapi.co
- * 4. Fallbacks to Vercel/Cloudflare edge network headers
+ * 1. Queries ipwho.is (detailed city/region/ISP)
+ * 2. Fallbacks to ipinfo.io
+ * 3. Fallbacks to freeipapi.com
+ * 4. Fallbacks to ipapi.co
+ * 5. Fallbacks to Vercel/Cloudflare edge network headers
  */
 export async function resolveGeo(
   ip: string | null,
@@ -107,6 +127,7 @@ export async function resolveGeo(
     country: edge.country || null,
     region: edge.region || null,
     city: edge.city || null,
+    locality: null,
     lat: edge.lat ?? null,
     lng: edge.lng ?? null,
     timezone: edge.timezone || null,
@@ -118,7 +139,7 @@ export async function resolveGeo(
     return fallback;
   }
 
-  // 1. Try ipinfo.io
+  // 1. Try ipinfo.io first (fast + reliable ISP/org & city/region)
   try {
     const token = process.env.IPINFO_TOKEN;
     const url = token
@@ -126,7 +147,7 @@ export async function resolveGeo(
       : `https://ipinfo.io/${ip}/json`;
 
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(1800),
       headers: { Accept: 'application/json' },
       next: { revalidate: 3600 },
     });
@@ -146,6 +167,7 @@ export async function resolveGeo(
           country: data.country || edge.country || null,
           region: data.region || edge.region || null,
           city: data.city || edge.city || null,
+          locality: null,
           lat: lat ?? edge.lat ?? null,
           lng: lng ?? edge.lng ?? null,
           timezone: data.timezone || edge.timezone || null,
@@ -156,6 +178,32 @@ export async function resolveGeo(
     }
   } catch {
     // continue to secondary
+  }
+
+  // 2. Try ipwho.is (strong ISP + regional accuracy without API key)
+  try {
+    const resWho = await fetch(`https://ipwho.is/${ip}`, {
+      signal: AbortSignal.timeout(1800),
+      headers: { Accept: 'application/json' },
+    });
+    if (resWho.ok) {
+      const d = await resWho.json();
+      if (d && d.success !== false && (d.city || d.country_code)) {
+        return {
+          country: d.country_code || edge.country || null,
+          region: d.region || edge.region || null,
+          city: d.city || edge.city || null,
+          locality: null,
+          lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
+          lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
+          timezone: d.timezone?.id || edge.timezone || null,
+          isp: d.connection?.isp || d.connection?.org || null,
+          source: 'ip_triangulated',
+        };
+      }
+    }
+  } catch {
+    // continue
   }
 
   // 2. Try freeipapi.com (reliable, high accuracy, free, no key required)
@@ -414,14 +462,15 @@ export async function updateSessionPrecisionGeo(
 ): Promise<void> {
   try {
     const location = await reverseGeocodeCoords(lat, lng);
-    if (!location.city && !location.region && !location.country) return;
+    if (!location.city && !location.region && !location.country && !location.locality) return;
+    const richCity = formatPrecisionCity(location.city, location.locality, null);
 
     await prisma.visitorSession.update({
       where: { id: sessionId },
       data: {
         lat,
         lng,
-        city: location.city,
+        city: richCity,
         region: location.region,
         country: location.country,
         updatedAt: new Date(),
@@ -434,7 +483,7 @@ export async function updateSessionPrecisionGeo(
       data: {
         lat,
         lng,
-        city: location.city,
+        city: richCity,
         region: location.region,
         country: location.country,
       },
