@@ -1,12 +1,13 @@
 'use client';
 
 import { useRef, useState, useEffect } from 'react';
-import QRCode from 'qrcode';
-import { QRCodeCanvas } from 'qrcode.react';
 import { Download, ChevronDown, FileImage, FileCode, Printer, Sliders, Crop } from 'lucide-react';
-import { downloadSvgFile } from '@/lib/qr/exportVector';
+import { downloadSvgFile, generateCleanVectorSvg } from '@/lib/qr/exportVector';
 import PrintTemplateModal from '@/components/PrintTemplateModal';
 import ExportCustomizerModal from '@/components/ExportCustomizerModal';
+import StyledQrCode from '@/components/StyledQrCode';
+import { drawStyledQrOnCanvas } from '@/lib/qr/qrShapeEngine';
+import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import { APP_URL } from '@/lib/config';
 import { getStoredPreferences, playAudioClick } from '@/lib/theme';
 
@@ -32,6 +33,7 @@ export default function QrCodeCard({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [qrShape] = useQrShapePreference(shortCode);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -57,13 +59,20 @@ export default function QrCodeCard({
     playAudioClick();
     const precision = getStoredPreferences().qrPrecision || 'H';
     try {
-      const dataUrl = await QRCode.toDataURL(url, {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = 1024;
+      offscreen.height = 1024;
+      const ctx = offscreen.getContext('2d');
+      if (!ctx) return;
+      drawStyledQrOnCanvas(ctx, url, 0, 0, 1024, {
+        shape: qrShape,
         errorCorrectionLevel: precision,
+        fgColor: '#11140F',
+        bgColor: '#FFFFFF',
         margin: 0,
-        width: 1024,
       });
       const link = document.createElement('a');
-      link.href = dataUrl;
+      link.href = offscreen.toDataURL('image/png');
       link.download = `qr-${safeName}-zero-margin.png`;
       link.click();
     } catch (err) {
@@ -121,25 +130,14 @@ export default function QrCodeCard({
     ctx.fillRect(qrX - 20, qrY - 20, qrSize + 40, qrSize + 40);
     ctx.shadowColor = 'transparent';
 
-    // Direct mathematical QR bit matrix rendering (Zero DOM dependency)
+    // Direct mathematical QR geometry rendering with selected shapes (Zero DOM dependency)
     const precision = getStoredPreferences().qrPrecision || 'H';
-    const qr = QRCode.create(url, { errorCorrectionLevel: precision });
-    const numModules = qr.modules.size;
-    const moduleSize = qrSize / numModules;
-
-    ctx.fillStyle = '#11140F';
-    for (let r = 0; r < numModules; r++) {
-      for (let c = 0; c < numModules; c++) {
-        if (qr.modules.get(r, c)) {
-          ctx.fillRect(
-            Math.floor(qrX + c * moduleSize),
-            Math.floor(qrY + r * moduleSize),
-            Math.ceil(moduleSize),
-            Math.ceil(moduleSize)
-          );
-        }
-      }
-    }
+    drawStyledQrOnCanvas(ctx, url, qrX, qrY, qrSize, {
+      shape: qrShape,
+      errorCorrectionLevel: precision,
+      fgColor: '#11140F',
+      margin: 0,
+    });
 
     // Pill URL Button
     const pillWidth = 580;
@@ -191,11 +189,13 @@ export default function QrCodeCard({
     try {
       playAudioClick();
       const precision = getStoredPreferences().qrPrecision || 'H';
-      const svgString = await QRCode.toString(url, {
-        type: 'svg',
+      const svgString = await generateCleanVectorSvg(url, {
         errorCorrectionLevel: precision,
         margin: 2,
-        color: { dark: '#11140F', light: '#FFFFFF' },
+        fgColor: '#11140F',
+        bgColor: '#FFFFFF',
+        title: label || shortCode,
+        shape: qrShape,
       });
       downloadSvgFile(`qr-${safeName}.svg`, svgString);
     } catch (err) {
@@ -217,7 +217,7 @@ export default function QrCodeCard({
           className="shrink-0 rounded-lg border border-[#11140F]/10 bg-white p-1.5 sm:p-2 shadow-xs relative"
           title={`Scan for /id/${shortCode}`}
         >
-          <QRCodeCanvas value={url} size={68} level="H" includeMargin={false} />
+          <StyledQrCode value={url} size={68} level="H" shape={qrShape} />
         </div>
 
         <span
@@ -258,7 +258,7 @@ export default function QrCodeCard({
                 <Sliders className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                 <div className="leading-tight text-left">
                   <div className="font-semibold text-emerald-900 dark:text-emerald-200">Customizer Studio</div>
-                  <div className="text-[9px] text-emerald-700/80 dark:text-emerald-300/80">Edit out text & zero-margin</div>
+                  <div className="text-[9px] text-emerald-700/80 dark:text-emerald-300/80">Shapes, eyes, text &amp; zero-margin</div>
                 </div>
               </button>
 

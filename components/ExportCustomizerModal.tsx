@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import QRCode from 'qrcode';
 import {
   Download,
   X,
@@ -14,8 +13,12 @@ import {
   Crop,
   Layers,
   Sparkles,
+  Shapes,
 } from 'lucide-react';
-import { downloadSvgFile } from '@/lib/qr/exportVector';
+import { downloadSvgFile, generateCleanVectorSvg } from '@/lib/qr/exportVector';
+import QrShapeSelector from '@/components/QrShapeSelector';
+import { drawStyledQrOnCanvas } from '@/lib/qr/qrShapeEngine';
+import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 
 interface ExportCustomizerModalProps {
   isOpen: boolean;
@@ -52,13 +55,15 @@ export default function ExportCustomizerModal({
   const [showBorder, setShowBorder] = useState(false);
   const [isTransparent, setIsTransparent] = useState(false);
   const [customTitle, setCustomTitle] = useState(label || 'Scan to Open');
+  const [qrShape, setQrShape] = useQrShapePreference(shortCode);
+  const [showShapePanel, setShowShapePanel] = useState(true);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
   const cleanUrl = url.replace(/^https?:\/\//, '');
 
-  // Render canvas whenever toggles change
+  // Render canvas whenever toggles or QR shapes change
   useEffect(() => {
     if (!isOpen) return;
     renderCanvas();
@@ -73,6 +78,7 @@ export default function ExportCustomizerModal({
     showBorder,
     isTransparent,
     customTitle,
+    qrShape,
   ]);
 
   const renderCanvas = () => {
@@ -131,25 +137,14 @@ export default function ExportCustomizerModal({
       ctx.strokeRect(30, 30, width - 60, height - 60);
     }
 
-    // In-memory pure mathematical QR code matrix generation (Zero DOM dependency)
-    const qr = QRCode.create(url, { errorCorrectionLevel: 'H' });
-    const numModules = qr.modules.size;
-
+    // In-memory mathematical QR code geometry rendering with selected shapes
     const drawMatrix = (destX: number, destY: number, destSize: number) => {
-      const moduleSize = destSize / numModules;
-      ctx.fillStyle = '#11140F';
-      for (let r = 0; r < numModules; r++) {
-        for (let c = 0; c < numModules; c++) {
-          if (qr.modules.get(r, c)) {
-            ctx.fillRect(
-              Math.floor(destX + c * moduleSize),
-              Math.floor(destY + r * moduleSize),
-              Math.ceil(moduleSize),
-              Math.ceil(moduleSize)
-            );
-          }
-        }
-      }
+      drawStyledQrOnCanvas(ctx, url, destX, destY, destSize, {
+        shape: qrShape,
+        errorCorrectionLevel: 'H',
+        fgColor: '#11140F',
+        margin: 0,
+      });
     };
 
     // If Zero Margin, just draw pure QR code and exit!
@@ -262,14 +257,13 @@ export default function ExportCustomizerModal({
     }
     try {
       const margin = layoutMode === 'zero-margin' ? 0 : 2;
-      const svgString = await QRCode.toString(url, {
-        type: 'svg',
+      const svgString = await generateCleanVectorSvg(url, {
         errorCorrectionLevel: 'H',
         margin,
-        color: {
-          dark: '#11140F',
-          light: isTransparent ? '#00000000' : '#FFFFFF',
-        },
+        fgColor: '#11140F',
+        bgColor: isTransparent ? 'transparent' : '#FFFFFF',
+        title: customTitle || shortCode,
+        shape: qrShape,
       });
       downloadSvgFile(`qr-${safeName}.svg`, svgString);
     } catch (err) {
@@ -580,7 +574,7 @@ export default function ExportCustomizerModal({
                   Transparent Background (PNG)
                 </span>
                 <span className="text-[11px] text-[#11140F]/55 dark:text-white/55">
-                  Ideal for Canva, Photoshop, packaging & flyer overlays
+                  Ideal for Canva, Photoshop, packaging &amp; flyer overlays
                 </span>
               </div>
               <input
@@ -589,6 +583,28 @@ export default function ExportCustomizerModal({
                 onChange={(e) => setIsTransparent(e.target.checked)}
                 className="w-4 h-4 rounded text-emerald-600 cursor-pointer"
               />
+            </div>
+
+            {/* 4. QR Body, Eye Frame & Eye Ball Shape Selector */}
+            <div className="p-4 rounded-2xl bg-[#11140F]/[0.02] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10 space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowShapePanel((prev) => !prev)}
+                className="w-full flex items-center justify-between text-left cursor-pointer"
+              >
+                <span className="text-[11.5px] uppercase font-bold tracking-wider text-[#11140F]/75 dark:text-white/80 flex items-center gap-1.5">
+                  <Shapes className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+                  3. QR Shape &amp; Eyes:
+                </span>
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {showShapePanel ? 'Collapse' : 'Select Shapes'}
+                </span>
+              </button>
+              {showShapePanel && (
+                <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10">
+                  <QrShapeSelector value={qrShape} onChange={setQrShape} compact />
+                </div>
+              )}
             </div>
           </div>
 

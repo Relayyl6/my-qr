@@ -2,8 +2,6 @@
 
 import { useState, useRef, useId } from 'react';
 import Link from 'next/link';
-import { QRCodeSVG } from 'qrcode.react';
-import QRCode from 'qrcode';
 import { generateQrArtSpecAction, saveQrArtworkAction } from '@/lib/ai/features/qr-artist';
 import { QrStyleSpec } from '@/lib/ai/prompts/qr-artist.v1';
 import { ScannabilityResult } from '@/lib/qr/scannability';
@@ -21,10 +19,15 @@ import {
   Award,
   Lock,
   ArrowRight,
+  Shapes,
 } from 'lucide-react';
-import { downloadSvgFile, extractCleanSvgMarkup } from '@/lib/qr/exportVector';
+import { downloadSvgFile } from '@/lib/qr/exportVector';
 import { APP_URL } from '@/lib/config';
 import AiProgressTracker from '@/components/AiProgressTracker';
+import StyledQrCode from '@/components/StyledQrCode';
+import QrShapeSelector from '@/components/QrShapeSelector';
+import { drawStyledQrOnCanvas, generateStyledVectorSvg, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
+import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 
 interface QrArtStudioProps {
   linkId: string;
@@ -209,6 +212,8 @@ export default function QrArtStudio({
   const [selectedPreset, setSelectedPreset] = useState<ArtPreset>(ART_PRESETS[0]);
   const [promptText, setPromptText] = useState(ART_PRESETS[0].prompt);
   const [centerEmblem, setCenterEmblem] = useState<CenterEmblem>('leaf');
+  const [qrShape, setQrShape] = useQrShapePreference(shortCode);
+  const [showShapeStudio, setShowShapeStudio] = useState(true);
   const [styleSpec, setStyleSpec] = useState<QrStyleSpec>({
     fgColor: ART_PRESETS[0].fgColor,
     bgColor: ART_PRESETS[0].bgColor,
@@ -285,7 +290,12 @@ export default function QrArtStudio({
       await saveQrArtworkAction(
         linkId,
         promptText,
-        styleSpec,
+        {
+          ...styleSpec,
+          bodyShape: qrShape.bodyShape,
+          eyeFrameShape: qrShape.eyeFrameShape,
+          eyeBallShape: qrShape.eyeBallShape,
+        },
         scannability?.score || 96
       );
       setSaved(true);
@@ -348,45 +358,21 @@ export default function QrArtStudio({
     ctx.fillRect(qrCardX, qrCardY, qrCardSize, qrCardSize);
     ctx.shadowColor = 'transparent';
 
-    // 5. In-Memory Mathematical QR Code Rendering (Zero DOM dependency)
-    const qr = QRCode.create(qrUrl, { errorCorrectionLevel: 'H' });
-    const numModules = qr.modules.size;
+    // 5. In-Memory Mathematical QR Code Rendering with Selected Body & Eye Shapes
     const qrDrawSize = 700;
     const qrDrawX = (canvasWidth - qrDrawSize) / 2;
     const qrDrawY = qrCardY + (qrCardSize - qrDrawSize) / 2;
-    const moduleSize = qrDrawSize / numModules;
 
-    // Linear gradient across QR modules
     const qrGrad = ctx.createLinearGradient(qrDrawX, qrDrawY, qrDrawX + qrDrawSize, qrDrawY + qrDrawSize);
     qrGrad.addColorStop(0, styleSpec.gradientColors[0] || styleSpec.fgColor);
     qrGrad.addColorStop(1, styleSpec.gradientColors[1] || styleSpec.fgColor);
-    ctx.fillStyle = qrGrad;
 
-    // Excavation radius for center emblem (skips center ~22% of modules)
-    const excavateRadius = centerEmblem !== 'none' ? Math.floor(numModules * 0.12) : -1;
-    const centerModule = Math.floor(numModules / 2);
-
-    for (let r = 0; r < numModules; r++) {
-      for (let c = 0; c < numModules; c++) {
-        // Skip modules in center excavation area if emblem is enabled
-        if (
-          centerEmblem !== 'none' &&
-          Math.abs(r - centerModule) <= excavateRadius &&
-          Math.abs(c - centerModule) <= excavateRadius
-        ) {
-          continue;
-        }
-
-        if (qr.modules.get(r, c)) {
-          ctx.fillRect(
-            qrDrawX + c * moduleSize,
-            qrDrawY + r * moduleSize,
-            moduleSize + 0.5,
-            moduleSize + 0.5
-          );
-        }
-      }
-    }
+    drawStyledQrOnCanvas(ctx, qrUrl, qrDrawX, qrDrawY, qrDrawSize, {
+      shape: qrShape,
+      errorCorrectionLevel: 'H',
+      fgColor: qrGrad,
+      excavateCenterFraction: centerEmblem !== 'none' ? 0.24 : 0,
+    });
 
     // 6. Pill URL Button
     const pillWidth = 580;
@@ -452,41 +438,26 @@ export default function QrArtStudio({
     }
   };
 
-  // Pure Vector SVG Export with Self-Contained Gradient Defs
+  // Pure Vector SVG Export with Self-Contained Gradient Defs & Selected Shapes
   const handleDownloadSvg = async () => {
     try {
-      const rawSvg = await QRCode.toString(qrUrl, {
-        type: 'svg',
+      const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
+      const gradColors: [string, string] = [
+        styleSpec.gradientColors[0] || styleSpec.fgColor,
+        styleSpec.gradientColors[1] || styleSpec.fgColor,
+      ];
+      const markup = generateStyledVectorSvg(qrUrl, {
+        shape: qrShape,
         errorCorrectionLevel: 'H',
         margin: 0,
-        color: {
-          dark: styleSpec.gradientColors[0] || styleSpec.fgColor,
-          light: '#00000000',
-        },
+        fgColor: styleSpec.fgColor,
+        gradientColors: gradColors,
+        bgColor: 'transparent',
+        title: label || shortCode,
+        description: `Generated by DynamicQR • Redirects to ${qrUrl}`,
+        excavateCenterFraction: centerEmblem !== 'none' ? 0.24 : 0,
       });
-
-      const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(rawSvg, 'image/svg+xml');
-      const svgEl = doc.querySelector('svg');
-      if (svgEl) {
-        const defs = doc.createElementNS('http://www.w3.org/2000/svg', 'defs');
-        defs.innerHTML = `
-          <linearGradient id="${gradientId}" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="${styleSpec.gradientColors[0]}" />
-            <stop offset="100%" stop-color="${styleSpec.gradientColors[1]}" />
-          </linearGradient>
-        `;
-        svgEl.insertBefore(defs, svgEl.firstChild);
-        const path = svgEl.querySelector('path:not([fill="#00000000"])');
-        if (path) {
-          path.setAttribute('fill', `url(#${gradientId})`);
-        }
-        const markup = extractCleanSvgMarkup(svgEl, label || shortCode, qrUrl);
-        downloadSvgFile(`artistic-qr-${safeName}.svg`, markup);
-      } else {
-        downloadSvgFile(`artistic-qr-${safeName}.svg`, rawSvg);
-      }
+      downloadSvgFile(`artistic-qr-${safeName}.svg`, markup);
     } catch (err) {
       console.error('Failed to export vector SVG:', err);
     }
@@ -632,10 +603,33 @@ export default function QrArtStudio({
         </div>
       </div>
 
+      {/* QR Geometry Selector: Body Shape, Eye Frame Shape, Eye Ball Shape */}
+      <div className="p-3.5 rounded-2xl bg-[#11140F]/[0.02] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10 space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowShapeStudio((prev) => !prev)}
+          className="w-full flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="text-[11px] uppercase tracking-wider font-bold text-[#11140F]/75 dark:text-white/80 flex items-center gap-1.5">
+            <Shapes className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+            QR Body &amp; Eye Geometry
+          </span>
+          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+            {showShapeStudio ? 'Hide Shapes' : 'Customize Shapes'}
+          </span>
+        </button>
+
+        {showShapeStudio && (
+          <div className="pt-1 border-t border-[#11140F]/10 dark:border-white/10">
+            <QrShapeSelector value={qrShape} onChange={setQrShape} />
+          </div>
+        )}
+      </div>
+
       {/* Canvas / Render Preview */}
       {!loading && (
         <div className="flex flex-col sm:flex-row items-center gap-6 p-5 rounded-2xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-          {/* Visual QR Container with SVG Gradient Defs */}
+          {/* Visual QR Container with Gradient + Custom Shapes */}
           <div
             ref={qrRef}
             className="p-5 rounded-3xl shadow-xl border shrink-0 transition-transform hover:scale-[1.02] relative"
@@ -644,31 +638,24 @@ export default function QrArtStudio({
               borderColor: `${styleSpec.accentColor}40`,
             }}
           >
-            {/* SVG Defs for gradient modules */}
-            <svg className="absolute w-0 h-0" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor={styleSpec.gradientColors[0]} />
-                  <stop offset="100%" stopColor={styleSpec.gradientColors[1]} />
-                </linearGradient>
-              </defs>
-            </svg>
-
             <div className="bg-white p-3.5 rounded-2xl shadow-inner border border-black/5">
-              <QRCodeSVG
+              <StyledQrCode
                 ref={svgRef}
                 value={qrUrl}
                 size={190}
                 level="H"
-                fgColor={`url(#${gradientId})`}
+                fgColor={styleSpec.fgColor}
+                gradientColors={[
+                  styleSpec.gradientColors[0] || styleSpec.fgColor,
+                  styleSpec.gradientColors[1] || styleSpec.fgColor,
+                ]}
                 bgColor="#FFFFFF"
                 includeMargin={false}
+                shape={qrShape}
                 imageSettings={
                   centerEmblem !== 'none'
                     ? {
                         src: emblemUri,
-                        x: undefined,
-                        y: undefined,
                         height: 44,
                         width: 44,
                         excavate: true,

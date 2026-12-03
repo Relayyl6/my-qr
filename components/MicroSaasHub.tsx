@@ -37,8 +37,11 @@ import {
   RotateCcw,
   MessageSquare,
   Phone,
+  Shapes,
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import StyledQrCode from '@/components/StyledQrCode';
+import QrShapeSelector from '@/components/QrShapeSelector';
+import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import CustomerMailingListManager from '@/components/CustomerMailingListManager';
 import { PlanTier, PLANS } from '@/lib/plans';
 import PrintTemplateModal from '@/components/PrintTemplateModal';
@@ -120,6 +123,8 @@ export default function MicroSaasHub({
   const [leadsModalCard, setLeadsModalCard] = useState<MicroItem | null>(null);
   const [copiedLeadKey, setCopiedLeadKey] = useState<string | null>(null);
   const [quickQrItem, setQuickQrItem] = useState<MicroItem | null>(null);
+  const [showQuickQrShapes, setShowQuickQrShapes] = useState(false);
+  const [quickQrShape, setQuickQrShape] = useQrShapePreference(quickQrItem?.slug);
 
   // Edit form states
   const [editVcardForm, setEditVcardForm] = useState({
@@ -4041,7 +4046,9 @@ export default function MicroSaasHub({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#0E1017] rounded-3xl border border-[#11140F]/10 dark:border-white/10 shadow-2xl max-w-sm w-full p-6 text-center space-y-4 text-[#11140F] dark:text-white"
+            className={`bg-white dark:bg-[#0E1017] rounded-3xl border border-[#11140F]/10 dark:border-white/10 shadow-2xl w-full p-6 text-center space-y-4 text-[#11140F] dark:text-white my-auto max-h-[90vh] overflow-y-auto transition-all ${
+              showQuickQrShapes ? 'max-w-lg' : 'max-w-sm'
+            }`}
           >
             <div className="flex items-center justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-3">
               <div className="text-left">
@@ -4062,18 +4069,41 @@ export default function MicroSaasHub({
             </div>
 
             <div className="bg-white p-4 rounded-2xl shadow-inner border border-gray-100 flex items-center justify-center mx-auto w-fit">
-              <QRCodeSVG
+              <StyledQrCode
                 id={`quick-qr-svg-${quickQrItem.id}`}
                 value={`${APP_URL}/s/${quickQrItem.slug}`}
                 size={200}
                 level="H"
                 includeMargin={true}
+                shape={quickQrShape}
               />
             </div>
 
             <p className="text-[11px] text-[#11140F]/60 dark:text-white/60 truncate max-w-full px-2 font-mono">
               → {quickQrItem.spec?.destinationUrl || APP_URL}
             </p>
+
+            {/* Toggle QR Shape Customizer */}
+            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#11140F]/[0.02] dark:bg-white/[0.03] p-3 text-left space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowQuickQrShapes((prev) => !prev)}
+                className="w-full flex items-center justify-between text-xs font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 text-[#11140F] dark:text-white">
+                  <Shapes className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+                  Body &amp; Eye Shapes
+                </span>
+                <span className="text-emerald-600 dark:text-emerald-400 text-[11px]">
+                  {showQuickQrShapes ? 'Hide' : 'Customize'}
+                </span>
+              </button>
+              {showQuickQrShapes && (
+                <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10">
+                  <QrShapeSelector value={quickQrShape} onChange={setQuickQrShape} compact />
+                </div>
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button

@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import StyledQrCode from '@/components/StyledQrCode';
+import QrShapeSelector from '@/components/QrShapeSelector';
+import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import {
   Printer,
   X,
@@ -13,6 +15,7 @@ import {
   Lock,
   Sparkles,
   Palette,
+  Shapes,
   Eye,
   SlidersHorizontal,
   FileText,
@@ -457,7 +460,8 @@ export default function PrintTemplateModal({
   const [showFooterNote, setShowFooterNote] = useState(true);
   const [showBorder, setShowBorder] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<'content' | 'toggles' | 'design'>('content');
+  const [activeTab, setActiveTab] = useState<'content' | 'toggles' | 'design' | 'shapes'>('content');
+  const [qrShape, setQrShape] = useQrShapePreference(shortCode);
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor');
   const [lockedFeatureNotice, setLockedFeatureNotice] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -1052,11 +1056,11 @@ export default function PrintTemplateModal({
               )}
 
               {/* Sub-tabs */}
-              <div className="flex items-center gap-1.5 p-1 bg-[#EEF0EA] dark:bg-white/[0.05] rounded-xl text-[12px] font-medium">
+              <div className="flex items-center gap-1 p-1 bg-[#EEF0EA] dark:bg-white/[0.05] rounded-xl text-[11px] sm:text-[12px] font-medium overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setActiveTab('content')}
-                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                     activeTab === 'content'
                       ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs font-semibold'
                       : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
@@ -1067,26 +1071,38 @@ export default function PrintTemplateModal({
                 <button
                   type="button"
                   onClick={() => setActiveTab('toggles')}
-                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                     activeTab === 'toggles'
                       ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs font-semibold'
                       : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
                   }`}
                 >
                   <SlidersHorizontal className="w-3 h-3" />
-                  Element Toggles
+                  Toggles
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('design')}
-                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                     activeTab === 'design'
                       ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs font-semibold'
                       : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
                   }`}
                 >
                   <Palette className="w-3 h-3" />
-                  Colors &amp; Logo
+                  Colors
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('shapes')}
+                  className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                    activeTab === 'shapes'
+                      ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs font-semibold'
+                      : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
+                  }`}
+                >
+                  <Shapes className="w-3 h-3 text-[#0284C7] dark:text-[#38BDF8]" />
+                  QR Shapes
                 </button>
               </div>
 
@@ -1738,6 +1754,12 @@ export default function PrintTemplateModal({
                   </div>
                 </div>
               )}
+              {/* TAB 4: QR Body, Eye Frame & Eye Ball Shapes */}
+              {activeTab === 'shapes' && (
+                <div className="space-y-3 p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#11140F]/[0.02] dark:bg-white/[0.03]">
+                  <QrShapeSelector value={qrShape} onChange={setQrShape} compact />
+                </div>
+              )}
             </div>
 
             {/* Action Buttons in Left Panel */}
@@ -2053,7 +2075,7 @@ export default function PrintTemplateModal({
                           }}
                           title="Click and drag to place QR inside card"
                         >
-                          <QRCodeSVG value={url} size={qrSize} level="H" fgColor={accentColor} />
+                          <StyledQrCode value={url} size={qrSize} level="H" fgColor={accentColor} shape={qrShape} />
                           {activeIconDef && activeIconDef.path && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                               <div
@@ -2146,11 +2168,12 @@ export default function PrintTemplateModal({
                           }}
                           title="Click and drag to reposition QR inside card"
                         >
-                          <QRCodeSVG
+                          <StyledQrCode
                             value={url}
                             size={qrSize}
                             level="H"
                             fgColor={accentColor}
+                            shape={qrShape}
                           />
                           {activeIconDef && activeIconDef.path && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

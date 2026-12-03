@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { generateStyledVectorSvg, QrShapeConfig } from "./qrShapeEngine";
 
 /**
  * Vector SVG QR Code generator and exporter
@@ -13,6 +14,7 @@ export async function generateCleanVectorSvg(
     fgColor?: string;
     bgColor?: string;
     title?: string;
+    shape?: Partial<QrShapeConfig>;
   } = {}
 ): Promise<string> {
   const {
@@ -21,7 +23,24 @@ export async function generateCleanVectorSvg(
     fgColor = "#11140F",
     bgColor = "#FFFFFF",
     title,
+    shape,
   } = options;
+
+  if (
+    shape &&
+    ((shape.bodyShape && shape.bodyShape !== "square") ||
+      (shape.eyeFrameShape && shape.eyeFrameShape !== "square") ||
+      (shape.eyeBallShape && shape.eyeBallShape !== "square"))
+  ) {
+    return generateStyledVectorSvg(url, {
+      shape,
+      margin,
+      errorCorrectionLevel,
+      fgColor,
+      bgColor,
+      title,
+    });
+  }
 
   let svg = await QRCode.toString(url, {
     type: "svg",

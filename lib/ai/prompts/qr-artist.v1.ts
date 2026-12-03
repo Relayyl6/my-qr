@@ -10,6 +10,9 @@ export const qrStyleSpecSchema = z.object({
   gradientColors: z.array(z.string()).describe("2-3 colors for gradient backdrop"),
   artisticStyle: z.string().describe("Aesthetic classification (e.g. Brutalist, Cyberpunk, Luxury, Woodblock)"),
   errorCorrectionLevel: z.literal("H").default("H"),
+  bodyShape: z.string().optional(),
+  eyeFrameShape: z.string().optional(),
+  eyeBallShape: z.string().optional(),
 });
 
 export type QrStyleSpec = z.infer<typeof qrStyleSpecSchema>;
