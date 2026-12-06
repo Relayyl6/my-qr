@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
     const clientLat = typeof body.clientLat === 'number' ? body.clientLat : null;
     const clientLng = typeof body.clientLng === 'number' ? body.clientLng : null;
     const clientTimezone = typeof body.timezone === 'string' ? body.timezone.trim().slice(0, 64) : null;
+    const upgradeOnly = body.upgradeOnly === true;
 
     // Resolve slow geolocation lookups BEFORE reading spec so concurrent settings saves are never overwritten
     const [ctx, gpsFix] = await Promise.all([
@@ -75,13 +76,14 @@ export async function POST(req: NextRequest) {
     const nowMs = Date.now();
     const latest = existingEvents[0];
     const latestAgeMs = latest?.scannedAt ? nowMs - new Date(latest.scannedAt).getTime() : Infinity;
+    const maxUpgradeWindowMs = upgradeOnly ? 10 * 60_000 : 90_000;
     const isSameVisitorRecent =
       latest &&
       latestAgeMs >= 0 &&
-      latestAgeMs < 90_000 &&
+      latestAgeMs < maxUpgradeWindowMs &&
       (!ctx.ipHash || !latest.ipHash || latest.ipHash === ctx.ipHash);
 
-    let mode: 'upgraded' | 'recorded' = 'recorded';
+    let mode: 'upgraded' | 'recorded' | 'skipped' = 'recorded';
     let nextEvents: MicroSaasScanEvent[];
 
     if (isSameVisitorRecent) {
@@ -110,6 +112,8 @@ export async function POST(req: NextRequest) {
             "updatedAt" = NOW()
         WHERE "id" = ${freshItem.id}
       `;
+    } else if (upgradeOnly) {
+      mode = 'skipped';
     } else {
       const event: MicroSaasScanEvent = {
         scannedAt: new Date(nowMs).toISOString(),

@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
-import { recordMicroSaasScan } from '@/lib/analytics/microSaasScan';
+import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
 import VCardInteractiveView from '@/components/VCardInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 
@@ -92,8 +92,9 @@ export default async function VCardPublicPage({
   const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
 
   // Record scan telemetry (device, geo, referrer, timestamp)
+  let ssrHitStatus: ScanRecordStatus = 'ignored';
   try {
-    await recordMicroSaasScan(item, headers());
+    ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
   } catch {}
 
   const spec = (item.spec as any) || {};
@@ -123,7 +124,7 @@ export default async function VCardPublicPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <MicroSaasTelemetryBeacon itemId={item.id} />
+      <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <VCardInteractiveView
       itemId={item.id}
       isOwner={isOwner}

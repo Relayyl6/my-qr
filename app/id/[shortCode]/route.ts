@@ -2,9 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { evaluateRules, detectDevice } from '@/lib/routing/evaluate';
 import { resolveScanContext } from '@/lib/analytics/resolveScanContext';
+import { shouldIgnoreHit } from '@/lib/analytics/microSaasScan';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+const recentQrHitsMap = new Map<string, number>();
+
+export async function HEAD() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
 
 export async function GET(
   request: NextRequest,
@@ -46,17 +56,11 @@ export async function GET(
   // Check if link is a prompt-to-page mobile landing page
   const isLandingPage = link.type === 'landing-page' && Boolean(link.landingPage?.published);
 
-  // 2. Ignore camera background prefetch and preview requests
-  const purpose = request.headers.get('purpose')?.toLowerCase().trim();
-  const secPurpose = request.headers.get('sec-purpose')?.toLowerCase().trim();
-  const xPurpose = request.headers.get('x-purpose')?.toLowerCase().trim();
-  const xMoz = request.headers.get('x-moz')?.toLowerCase().trim();
-
-  const isPrefetch =
-    purpose === 'prefetch' ||
-    secPurpose === 'prefetch' ||
-    xPurpose === 'preview' ||
-    xMoz === 'prefetch';
+  // 2. Ignore camera background prefetch, browser prerender, and link-preview bots/crawlers
+  const isIgnoredTelemetry = shouldIgnoreHit(
+    request.headers,
+    request.nextUrl.searchParams.get('preview') === 'true'
+  );
 
   // Extract contextual headers for condition evaluation
   const userAgent = request.headers.get('user-agent') || '';
@@ -102,32 +106,46 @@ export async function GET(
     : evaluation.destination;
   const ruleFiredId = isLandingPage ? null : evaluation.ruleFiredId;
 
-  // 4. Log detailed scan and increment count
-  if (!isPrefetch) {
+  // 4. Log detailed scan and increment count (skipping bots/prefetches and 8s duplicate hits from same client)
+  if (!isIgnoredTelemetry) {
     try {
       const ctx = await resolveScanContext(request.headers);
-      const device = ctx.device || detectDevice(userAgent);
+      const now = Date.now();
+      const dedupeKey = `${link.id}:${ctx.ipHash || ctx.ip || 'ip'}:${userAgent.slice(0, 24)}`;
+      const lastHit = recentQrHitsMap.get(dedupeKey);
+      const isDuplicate = Boolean(lastHit && now - lastHit < 8000);
 
-      await prisma.$transaction([
-        prisma.qrLink.update({
-          where: { id: link.id },
-          data: {
-            scanCount: { increment: 1 },
-            lastScannedAt: new Date(),
-          },
-        }),
-        prisma.scan.create({
-          data: {
-            qrLinkId: link.id,
-            device,
-            country: ctx.country || country,
-            city: ctx.city || city,
-            userAgent: userAgent.slice(0, 500),
-            referrer: referrer?.slice(0, 500) || null,
-            ruleFiredId,
-          },
-        }),
-      ]);
+      if (!isDuplicate) {
+        recentQrHitsMap.set(dedupeKey, now);
+        if (recentQrHitsMap.size > 3000) {
+          recentQrHitsMap.forEach((ts, k) => {
+            if (now - ts > 60000) recentQrHitsMap.delete(k);
+          });
+        }
+
+        const device = ctx.device || detectDevice(userAgent);
+
+        await prisma.$transaction([
+          prisma.qrLink.update({
+            where: { id: link.id },
+            data: {
+              scanCount: { increment: 1 },
+              lastScannedAt: new Date(),
+            },
+          }),
+          prisma.scan.create({
+            data: {
+              qrLinkId: link.id,
+              device,
+              country: ctx.country || country,
+              city: ctx.city || city,
+              userAgent: userAgent.slice(0, 500),
+              referrer: referrer?.slice(0, 500) || null,
+              ruleFiredId,
+            },
+          }),
+        ]);
+      }
     } catch (err) {
       console.error('Failed to log scan analytics for link:', link.id, err);
     }

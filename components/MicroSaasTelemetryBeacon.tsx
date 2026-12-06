@@ -2,9 +2,19 @@
 
 import { useEffect, useRef } from 'react';
 import { getClientCoordinates, hasCalibratedGeoCookie } from '@/lib/telemetry/clientGeo';
+import type { ScanRecordStatus } from '@/lib/analytics/microSaasScan';
 
-export default function MicroSaasTelemetryBeacon({ itemId }: { itemId: string }) {
+export default function MicroSaasTelemetryBeacon({
+  itemId,
+  ssrHitStatus = 'ignored',
+}: {
+  itemId: string;
+  ssrHitStatus?: ScanRecordStatus;
+}) {
   const sentGeoRef = useRef(false);
+  // If SSR already recorded or debounced this visit, client beacons may ONLY upgrade precision metadata
+  // and must NEVER double-increment `scansCount`, even minutes later on user click.
+  const upgradeOnly = ssrHitStatus === 'recorded' || ssrHitStatus === 'debounced';
 
   useEffect(() => {
     if (!itemId || typeof window === 'undefined') return;
@@ -23,6 +33,7 @@ export default function MicroSaasTelemetryBeacon({ itemId }: { itemId: string })
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           itemId,
+          upgradeOnly,
           clientLat: typeof lat === 'number' ? lat : undefined,
           clientLng: typeof lng === 'number' ? lng : undefined,
           timezone,
@@ -30,7 +41,6 @@ export default function MicroSaasTelemetryBeacon({ itemId }: { itemId: string })
       }).catch(() => {});
     };
 
-    // Guard against React StrictMode duplicate initial beacon inside 15s
     const dedupeKey = `dqr_ms_hit_${itemId}`;
     const lastSent = Number(sessionStorage.getItem(dedupeKey) || '0');
     const shouldFireInitial = !lastSent || Date.now() - lastSent > 15_000;
@@ -70,7 +80,7 @@ export default function MicroSaasTelemetryBeacon({ itemId }: { itemId: string })
       }
     }, 220);
 
-    // If not yet GPS-calibrated, capture location cleanly on first tap/click
+    // If not yet GPS-calibrated, capture location cleanly on first tap/click (always upgradeOnly so clicks never double-count)
     const onGesture = () => {
       document.removeEventListener('click', onGesture);
       document.removeEventListener('touchstart', onGesture);
@@ -78,7 +88,17 @@ export default function MicroSaasTelemetryBeacon({ itemId }: { itemId: string })
       getClientCoordinates()
         .then((fix) => {
           sentGeoRef.current = true;
-          sendHit(fix.lat, fix.lng);
+          fetch('/api/telemetry/microsaas-hit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              itemId,
+              upgradeOnly: true,
+              clientLat: fix.lat,
+              clientLng: fix.lng,
+              timezone,
+            }),
+          }).catch(() => {});
         })
         .catch(() => {});
     };
@@ -93,7 +113,7 @@ export default function MicroSaasTelemetryBeacon({ itemId }: { itemId: string })
       document.removeEventListener('click', onGesture);
       document.removeEventListener('touchstart', onGesture);
     };
-  }, [itemId]);
+  }, [itemId, upgradeOnly]);
 
   return null;
 }

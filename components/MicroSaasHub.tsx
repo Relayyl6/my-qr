@@ -377,10 +377,14 @@ export default function MicroSaasHub({
         body: JSON.stringify({ scansCount: 0 }),
       });
       if (!res.ok) throw new Error('Failed to reset counter');
-      setVcards((prev) => prev.map((v) => (v.id === item.id ? { ...v, scansCount: 0 } : v)));
-      setShorteners((prev) => prev.map((s) => (s.id === item.id ? { ...s, scansCount: 0 } : s)));
-      setMenus((prev) => prev.map((m) => (m.id === item.id ? { ...m, scansCount: 0 } : m)));
-      setWifis((prev) => prev.map((w) => (w.id === item.id ? { ...w, scansCount: 0 } : w)));
+      const clearCounter = (x: MicroItem): MicroItem =>
+        x.id === item.id
+          ? { ...x, scansCount: 0, spec: { ...(x.spec || {}), scanEvents: [] } }
+          : x;
+      setVcards((prev) => prev.map(clearCounter));
+      setShorteners((prev) => prev.map(clearCounter));
+      setMenus((prev) => prev.map(clearCounter));
+      setWifis((prev) => prev.map(clearCounter));
       setSuccessMsg(`Scan counter for "${item.title}" reset to 0.`);
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {

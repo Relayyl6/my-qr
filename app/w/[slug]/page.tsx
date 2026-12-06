@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { APP_URL } from '@/lib/config';
-import { recordMicroSaasScan } from '@/lib/analytics/microSaasScan';
+import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
 import WifiInteractiveView from '@/components/WifiInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 
@@ -82,15 +82,16 @@ export default async function WifiPublicPage({
     notFound();
   }
 
+  let ssrHitStatus: ScanRecordStatus = 'ignored';
   try {
-    await recordMicroSaasScan(item, headers());
+    ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
   } catch {}
 
   const spec = (item.spec as any) || {};
 
   return (
     <>
-      <MicroSaasTelemetryBeacon itemId={item.id} />
+      <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <WifiInteractiveView
         ssid={spec.ssid || item.title}
         password={spec.password || ''}
