@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function DELETE(
   req: NextRequest,
@@ -67,11 +70,21 @@ export async function PATCH(
     let nextSpec: any = undefined;
     if (body.spec !== undefined) {
       const incoming = body.spec && typeof body.spec === "object" ? { ...body.spec } : {};
-      // Preserve recorded scanEvents telemetry when updating item settings
-      if (!Array.isArray(incoming.scanEvents) && Array.isArray(existingSpec.scanEvents)) {
-        incoming.scanEvents = existingSpec.scanEvents;
-      }
-      nextSpec = incoming;
+      nextSpec = {
+        ...existingSpec,
+        ...incoming,
+        // Always keep live telemetry scanEvents & leads intact when updating settings
+        scanEvents: Array.isArray(existingSpec.scanEvents)
+          ? existingSpec.scanEvents
+          : Array.isArray(incoming.scanEvents)
+          ? incoming.scanEvents
+          : [],
+        leads: Array.isArray(existingSpec.leads)
+          ? existingSpec.leads
+          : Array.isArray(incoming.leads)
+          ? incoming.leads
+          : [],
+      };
     } else if (body.scansCount === 0) {
       nextSpec = { ...existingSpec, scanEvents: [] };
     }
@@ -86,7 +99,16 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json({ success: true, item: updated });
+    if (item.type === "vcard") revalidatePath(`/c/${item.slug}`);
+    else if (item.type === "menu") revalidatePath(`/m/${item.slug}`);
+    else if (item.type === "wifi") revalidatePath(`/w/${item.slug}`);
+    revalidatePath("/");
+    revalidatePath("/dashboard");
+
+    return NextResponse.json(
+      { success: true, item: updated },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

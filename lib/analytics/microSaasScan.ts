@@ -106,24 +106,28 @@ export async function recordMicroSaasScan(
     referrer,
   };
 
-  const currentSpec = item.spec && typeof item.spec === 'object' ? { ...item.spec } : {};
-  const existingEvents: MicroSaasScanEvent[] = Array.isArray(currentSpec.scanEvents)
-    ? currentSpec.scanEvents
-    : [];
-  const nextEvents = [event, ...existingEvents].slice(0, 250);
-  currentSpec.scanEvents = nextEvents;
-
+  // Re-read fresh scanEvents after async geo resolution & update only `spec.scanEvents` via atomic jsonb_set
+  // so concurrent user edits in Card/Menu/Wi-Fi settings are never clobbered.
   try {
-    await prisma.microSaasItem.update({
+    const fresh = await prisma.microSaasItem.findUnique({
       where: { id: item.id },
-      data: {
-        scansCount: { increment: 1 },
-        spec: currentSpec,
-      },
+      select: { spec: true },
     });
+    const freshSpec = fresh?.spec && typeof fresh.spec === 'object' ? (fresh.spec as any) : {};
+    const existingEvents: MicroSaasScanEvent[] = Array.isArray(freshSpec.scanEvents)
+      ? freshSpec.scanEvents
+      : [];
+    const nextEvents = [event, ...existingEvents].slice(0, 250);
+
+    await prisma.$executeRaw`
+      UPDATE "MicroSaasItem"
+      SET "scansCount" = "scansCount" + 1,
+          "spec" = jsonb_set(COALESCE("spec"::jsonb, '{}'::jsonb), '{scanEvents}', ${JSON.stringify(nextEvents)}::jsonb, true),
+          "updatedAt" = NOW()
+      WHERE "id" = ${item.id}
+    `;
     return true;
   } catch (err) {
-    // Fallback to pure count increment if concurrent spec update occurred
     await prisma.microSaasItem
       .update({
         where: { id: item.id },

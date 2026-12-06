@@ -63,8 +63,12 @@ export async function POST(
       },
     });
 
-    // Save lead into microSaasItem spec.leads array for instant dashboard visibility
-    const spec = (item.spec as any) || {};
+    // Atomically update only spec.leads so concurrent card settings edits are preserved
+    const freshForLeads = await prisma.microSaasItem.findUnique({
+      where: { id: item.id },
+      select: { spec: true },
+    });
+    const spec = ((freshForLeads?.spec ?? item.spec) as any) || {};
     const existingLeads = Array.isArray(spec.leads) ? spec.leads : [];
     const newLead = {
       name: firstName || "Anonymous",
@@ -74,15 +78,12 @@ export async function POST(
     };
     const updatedLeads = [newLead, ...existingLeads.filter((l: any) => l.email !== email)].slice(0, 300);
 
-    await prisma.microSaasItem.update({
-      where: { id: item.id },
-      data: {
-        spec: {
-          ...spec,
-          leads: updatedLeads,
-        },
-      },
-    }).catch(() => {});
+    await prisma.$executeRaw`
+      UPDATE "MicroSaasItem"
+      SET "spec" = jsonb_set(COALESCE("spec"::jsonb, '{}'::jsonb), '{leads}', ${JSON.stringify(updatedLeads)}::jsonb, true),
+          "updatedAt" = NOW()
+      WHERE "id" = ${item.id}
+    `.catch(() => {});
 
     // Send instant connection emails to both parties (authority from incoming request & sanitized APP_URL)
     const siteUrl = getAppUrl(req);

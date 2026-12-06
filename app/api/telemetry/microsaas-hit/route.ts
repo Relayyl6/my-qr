@@ -18,11 +18,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing itemId' }, { status: 400 });
     }
 
-    const item = await prisma.microSaasItem.findUnique({
+    const exists = await prisma.microSaasItem.findUnique({
       where: { id: itemId },
-      select: { id: true, spec: true, active: true },
+      select: { id: true, active: true },
     });
-    if (!item || !item.active) {
+    if (!exists || !exists.active) {
       return NextResponse.json({ error: 'Item not found' }, { status: 404 });
     }
 
@@ -30,7 +30,13 @@ export async function POST(req: NextRequest) {
     const clientLng = typeof body.clientLng === 'number' ? body.clientLng : null;
     const clientTimezone = typeof body.timezone === 'string' ? body.timezone.trim().slice(0, 64) : null;
 
-    const ctx = await resolveScanContext(req.headers);
+    // Resolve slow geolocation lookups BEFORE reading spec so concurrent settings saves are never overwritten
+    const [ctx, gpsFix] = await Promise.all([
+      resolveScanContext(req.headers),
+      clientLat !== null && clientLng !== null
+        ? reverseGeocodeCoords(clientLat, clientLng)
+        : Promise.resolve(null),
+    ]);
 
     let locality = ctx.locality;
     let rawCity = ctx.rawCity;
@@ -40,10 +46,8 @@ export async function POST(req: NextRequest) {
     let lat = ctx.lat;
     let lng = ctx.lng;
     let locationSource = ctx.locationSource;
-    let gpsFix: { locality: string | null; city: string | null; region: string | null; country: string | null } | null = null;
 
-    if (clientLat !== null && clientLng !== null) {
-      gpsFix = await reverseGeocodeCoords(clientLat, clientLng);
+    if (gpsFix && clientLat !== null && clientLng !== null) {
       locality = gpsFix.locality ?? locality;
       rawCity = gpsFix.city ?? rawCity;
       region = gpsFix.region ?? region;
@@ -54,9 +58,18 @@ export async function POST(req: NextRequest) {
       locationSource = 'gps_wifi';
     }
 
-    const currentSpec = item.spec && typeof item.spec === 'object' ? { ...(item.spec as any) } : {};
-    const existingEvents: MicroSaasScanEvent[] = Array.isArray(currentSpec.scanEvents)
-      ? [...currentSpec.scanEvents]
+    // Re-read fresh spec right before atomic jsonb_set of `{scanEvents}`
+    const freshItem = await prisma.microSaasItem.findUnique({
+      where: { id: itemId },
+      select: { id: true, spec: true },
+    });
+    if (!freshItem) {
+      return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+    }
+
+    const freshSpec = freshItem.spec && typeof freshItem.spec === 'object' ? (freshItem.spec as any) : {};
+    const existingEvents: MicroSaasScanEvent[] = Array.isArray(freshSpec.scanEvents)
+      ? [...freshSpec.scanEvents]
       : [];
 
     const nowMs = Date.now();
@@ -69,6 +82,7 @@ export async function POST(req: NextRequest) {
       (!ctx.ipHash || !latest.ipHash || latest.ipHash === ctx.ipHash);
 
     let mode: 'upgraded' | 'recorded' = 'recorded';
+    let nextEvents: MicroSaasScanEvent[];
 
     if (isSameVisitorRecent) {
       mode = 'upgraded';
@@ -88,12 +102,14 @@ export async function POST(req: NextRequest) {
         locationSource: clientLat !== null ? 'gps_wifi' : latest.locationSource || locationSource,
         ipHash: ctx.ipHash ?? latest.ipHash,
       };
-      currentSpec.scanEvents = existingEvents.slice(0, 250);
+      nextEvents = existingEvents.slice(0, 250);
 
-      await prisma.microSaasItem.update({
-        where: { id: item.id },
-        data: { spec: currentSpec },
-      });
+      await prisma.$executeRaw`
+        UPDATE "MicroSaasItem"
+        SET "spec" = jsonb_set(COALESCE("spec"::jsonb, '{}'::jsonb), '{scanEvents}', ${JSON.stringify(nextEvents)}::jsonb, true),
+            "updatedAt" = NOW()
+        WHERE "id" = ${freshItem.id}
+      `;
     } else {
       const event: MicroSaasScanEvent = {
         scannedAt: new Date(nowMs).toISOString(),
@@ -113,15 +129,15 @@ export async function POST(req: NextRequest) {
         ipHash: ctx.ipHash,
         referrer: ctx.referrer?.slice(0, 300) || null,
       };
-      currentSpec.scanEvents = [event, ...existingEvents].slice(0, 250);
+      nextEvents = [event, ...existingEvents].slice(0, 250);
 
-      await prisma.microSaasItem.update({
-        where: { id: item.id },
-        data: {
-          scansCount: { increment: 1 },
-          spec: currentSpec,
-        },
-      });
+      await prisma.$executeRaw`
+        UPDATE "MicroSaasItem"
+        SET "scansCount" = "scansCount" + 1,
+            "spec" = jsonb_set(COALESCE("spec"::jsonb, '{}'::jsonb), '{scanEvents}', ${JSON.stringify(nextEvents)}::jsonb, true),
+            "updatedAt" = NOW()
+        WHERE "id" = ${freshItem.id}
+      `;
     }
 
     const res = NextResponse.json({ ok: true, mode, city, locationSource });

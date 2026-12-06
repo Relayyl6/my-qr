@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Phone,
@@ -180,6 +181,13 @@ function formatSocialUrl(val: string, prefixDomain: string) {
   return `https://${prefixDomain}${trimmed.replace(/^@/, '')}`;
 }
 
+function normalizeHttpUrl(val: string): string {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return '';
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export default function VCardInteractiveView({
   itemId,
   isOwner = false,
@@ -207,6 +215,8 @@ export default function VCardInteractiveView({
   showcaseItems = [],
   rawSpec,
 }: VCardProps) {
+  const router = useRouter();
+  const [currentSpec, setCurrentSpec] = useState<any>(rawSpec || {});
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareViewMode, setShareViewMode] = useState<'preview' | 'qr'>('preview');
   const [copied, setCopied] = useState(false);
@@ -296,7 +306,8 @@ export default function VCardInteractiveView({
     setActiveShowcaseEnabled(Boolean(showcaseEnabled));
     setActiveShowcaseTitle(showcaseTitle || 'Featured Showcase');
     setActiveShowcaseItems(showcaseItems || []);
-  }, [phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems]);
+    if (rawSpec) setCurrentSpec(rawSpec);
+  }, [phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems, rawSpec]);
 
   // Exchange contact state
   const [exchangeName, setExchangeName] = useState('');
@@ -361,16 +372,26 @@ export default function VCardInteractiveView({
     setSavingSettings(true);
     setSettingsError(null);
     try {
-      const cleanCustomLinks = editForm.customLinks.filter((l) => l.title.trim() && l.url.trim());
-      const cleanShowcaseItems = (editForm.showcaseItems || []).filter((it) => it.title.trim());
+      const cleanCustomLinks = editForm.customLinks
+        .filter((l) => l.title.trim() && l.url.trim())
+        .map((l) => ({ ...l, url: normalizeHttpUrl(l.url) }));
+      const cleanShowcaseItems = (editForm.showcaseItems || [])
+        .filter((it) => it.title.trim())
+        .map((it) => ({
+          ...it,
+          actionUrl: it.actionUrl ? normalizeHttpUrl(it.actionUrl) : '',
+        }));
+      const cleanWebsite = editForm.website ? normalizeHttpUrl(editForm.website) : '';
+      const { scanEvents: _se, leads: _ld, ...safeBaseSpec } =
+        currentSpec && typeof currentSpec === 'object' ? currentSpec : {};
       const updatedSpec = {
-        ...(rawSpec || {}),
+        ...safeBaseSpec,
         title: editForm.title,
         company: editForm.company,
         bio: editForm.bio,
         phone: editForm.phone,
         email: editForm.email,
-        website: editForm.website,
+        website: cleanWebsite,
         whatsapp: editForm.whatsapp,
         telegram: editForm.telegram,
         address: editForm.address,
@@ -391,6 +412,7 @@ export default function VCardInteractiveView({
 
       const res = await fetch(`/api/microsaas/${itemId}`, {
         method: 'PATCH',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           spec: updatedSpec,
@@ -402,12 +424,13 @@ export default function VCardInteractiveView({
         throw new Error(data.error || 'Failed to save card settings');
       }
 
+      setCurrentSpec(data.item?.spec || updatedSpec);
       setActiveTitle(editForm.title);
       setActiveCompany(editForm.company);
       setActiveBio(editForm.bio);
       setActivePhone(editForm.phone);
       setActiveEmail(editForm.email);
-      setActiveWebsite(editForm.website);
+      setActiveWebsite(cleanWebsite);
       setActiveWhatsapp(editForm.whatsapp);
       setActiveTelegram(editForm.telegram);
       setActiveAddress(editForm.address);
@@ -425,11 +448,12 @@ export default function VCardInteractiveView({
       setActiveShowcaseTitle(editForm.showcaseTitle || 'Featured Showcase');
       setActiveShowcaseItems(cleanShowcaseItems);
 
+      router.refresh();
       setSettingsSuccess(true);
       setTimeout(() => {
         setShowSettingsModal(false);
         setSettingsSuccess(false);
-      }, 1000);
+      }, 900);
     } catch (err: any) {
       setSettingsError(err.message || 'Error updating card settings');
     } finally {
@@ -1597,7 +1621,7 @@ export default function VCardInteractiveView({
               </button>
             </div>
 
-            <form onSubmit={handleSaveSettings} className="space-y-4">
+            <form noValidate onSubmit={handleSaveSettings} className="space-y-4">
               {/* TAB 1: ACTIONS */}
               {settingsTab === 'actions' && (
                 <div className="space-y-3">
@@ -1791,7 +1815,7 @@ export default function VCardInteractiveView({
                               className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white placeholder-white/25 focus:outline-hidden focus:border-white/30"
                             />
                             <input
-                              type="url"
+                              type="text"
                               value={link.url}
                               onChange={(e) => {
                                 const next = [...editForm.customLinks];
@@ -1962,7 +1986,7 @@ export default function VCardInteractiveView({
                                 className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.03] text-white"
                               />
                               <input
-                                type="url"
+                                type="text"
                                 value={item.actionUrl || ''}
                                 onChange={(e) => {
                                   const next = [...editForm.showcaseItems];
