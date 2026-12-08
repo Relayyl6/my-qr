@@ -84,6 +84,11 @@ export async function PATCH(
           : Array.isArray(incoming.leads)
           ? incoming.leads
           : [],
+        orders: Array.isArray(existingSpec.orders)
+          ? existingSpec.orders
+          : Array.isArray(incoming.orders)
+          ? incoming.orders
+          : [],
       };
     } else if (body.scansCount === 0) {
       nextSpec = { ...existingSpec, scanEvents: [] };

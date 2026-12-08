@@ -949,6 +949,11 @@ export default function MicroSaasHub({
       displayMode: spec.displayMode === 'list' ? 'list' : 'cards',
       showViewToggle: spec.showViewToggle !== false,
       footerLabel: spec.footerLabel || preset.defaultFooterLabel,
+      enableWishlist: spec.enableWishlist !== false,
+      enableCart: spec.enableCart !== false,
+      whatsappNumber: typeof spec.whatsappNumber === 'string' ? spec.whatsappNumber : '',
+      orderEmailEnabled: Boolean(spec.orderEmailEnabled),
+      orderNotificationEmail: typeof spec.orderNotificationEmail === 'string' ? spec.orderNotificationEmail : '',
       featuredShowcase: {
         enabled: Boolean(fs.enabled),
         imageUrl: fs.imageUrl || '',

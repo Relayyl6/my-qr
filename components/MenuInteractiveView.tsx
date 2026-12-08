@@ -13,12 +13,19 @@ import {
   Pencil,
   ExternalLink,
   Plus,
+  Minus,
+  Heart,
   Image as ImageIcon,
   ChevronDown,
 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import ShowcaseCardGrid, { ShowcaseItem, ShowcaseTag } from './ShowcaseCardGrid';
+import CartWishlistDrawer, {
+  type CartEntry,
+  formatCurrencyAmount,
+  parsePriceNumber,
+} from './CartWishlistDrawer';
 import CatalogFrontEditorModal, {
   type CatalogStatePayload,
   type EditorTabKey,
@@ -128,6 +135,12 @@ function extractInitialCatalogState(props: MenuProps): CatalogStatePayload {
       typeof spec.footerLabel === 'string' && spec.footerLabel.trim()
         ? spec.footerLabel
         : preset.defaultFooterLabel,
+    enableWishlist: spec.enableWishlist !== false,
+    enableCart: spec.enableCart !== false,
+    whatsappNumber: typeof spec.whatsappNumber === 'string' ? spec.whatsappNumber : '',
+    orderEmailEnabled: Boolean(spec.orderEmailEnabled),
+    orderNotificationEmail:
+      typeof spec.orderNotificationEmail === 'string' ? spec.orderNotificationEmail : '',
     featuredShowcase: featured,
     sections: Array.isArray(props.sections) ? props.sections : [],
   };
@@ -153,6 +166,141 @@ export default function MenuInteractiveView(props: MenuProps) {
   const [editorTab, setEditorTab] = useState<EditorTabKey>('brand');
   const [focusSectionIdx, setFocusSectionIdx] = useState<number | null>(null);
   const [focusItemIdx, setFocusItemIdx] = useState<number | null>(null);
+
+  // Storefront Cart & Wishlist state (persisted per profile)
+  const storageScope = props.slug || itemId || 'default';
+  const [cart, setCart] = useState<CartEntry[]>([]);
+  const [wishlist, setWishlist] = useState<ShowcaseItem[]>([]);
+  const [commerceHydrated, setCommerceHydrated] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'cart' | 'wishlist'>('cart');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedCart = localStorage.getItem(`dqr_cart_${storageScope}`);
+      const savedWish = localStorage.getItem(`dqr_wishlist_${storageScope}`);
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed)) setCart(parsed);
+      }
+      if (savedWish) {
+        const parsedWish = JSON.parse(savedWish);
+        if (Array.isArray(parsedWish)) setWishlist(parsedWish);
+      }
+    } catch {}
+    setCommerceHydrated(true);
+  }, [storageScope]);
+
+  useEffect(() => {
+    if (!commerceHydrated || typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(`dqr_cart_${storageScope}`, JSON.stringify(cart));
+      localStorage.setItem(`dqr_wishlist_${storageScope}`, JSON.stringify(wishlist));
+    } catch {}
+  }, [cart, wishlist, storageScope, commerceHydrated]);
+
+  const toShowcaseItem = (item: CatalogItemSpec): ShowcaseItem => {
+    const tags: ShowcaseTag[] = [];
+    if (item.isVegetarian) tags.push({ label: '🌱 Vegetarian', tone: 'emerald' });
+    if (item.isGlutenFree) tags.push({ label: '🌾 Gluten-Free', tone: 'amber' });
+    if (item.isSpicy) tags.push({ label: '🌶️ Spicy', tone: 'rose' });
+    if (Array.isArray(item.tags)) {
+      item.tags.forEach((t) => {
+        if (t && t.trim()) tags.push({ label: t.trim(), tone: 'neutral' });
+      });
+    }
+    return {
+      id: item.id,
+      title: item.title,
+      subtitle: item.metaText || item.description,
+      description: item.description,
+      price: item.price,
+      badge: item.badge,
+      imageUrl: item.imageUrl,
+      galleryUrls: Array.isArray(item.galleryUrls) ? item.galleryUrls : [],
+      actionLabel: item.ctaLabel,
+      actionUrl: item.ctaUrl,
+      isSoldOut: item.isSoldOut,
+      tags,
+    };
+  };
+
+  const handleAddToCart = (item: ShowcaseItem, qty = 1) => {
+    setCart((prev) => {
+      const existing = prev.find((e) => e.item.id === item.id);
+      if (existing) {
+        return prev.map((e) =>
+          e.item.id === item.id ? { item, qty: e.qty + qty } : e
+        );
+      }
+      return [...prev, { item, qty }];
+    });
+  };
+
+  const handleUpdateCartQty = (targetItemId: string, nextQty: number) => {
+    if (nextQty <= 0) {
+      setCart((prev) => prev.filter((e) => e.item.id !== targetItemId));
+      return;
+    }
+    setCart((prev) =>
+      prev.map((e) => (e.item.id === targetItemId ? { ...e, qty: nextQty } : e))
+    );
+  };
+
+  const handleToggleWishlist = (item: ShowcaseItem) => {
+    setWishlist((prev) => {
+      const exists = prev.some((w) => w.id === item.id);
+      if (exists) return prev.filter((w) => w.id !== item.id);
+      return [item, ...prev];
+    });
+  };
+
+  const handleMoveWishlistToCart = (item: ShowcaseItem) => {
+    handleAddToCart(item, 1);
+    setWishlist((prev) => prev.filter((w) => w.id !== item.id));
+  };
+
+  const handleMoveAllWishlistToCart = () => {
+    wishlist.forEach((w) => {
+      if (!w.isSoldOut) handleAddToCart(w, 1);
+    });
+    setWishlist([]);
+  };
+
+  const cartQuantities = useMemo(() => {
+    const map: Record<string, number> = {};
+    cart.forEach((c) => {
+      map[c.item.id] = c.qty;
+    });
+    return map;
+  }, [cart]);
+
+  const wishlistIds = useMemo(() => wishlist.map((w) => w.id), [wishlist]);
+
+  const cartStats = useMemo(() => {
+    let units = 0;
+    let sum = 0;
+    let hasUnpriced = false;
+    cart.forEach((c) => {
+      units += c.qty;
+      const p = parsePriceNumber(c.item.price);
+      if (p === null) hasUnpriced = true;
+      else sum += p * c.qty;
+    });
+    const label =
+      sum > 0
+        ? formatCurrencyAmount(sum, catalog.currency)
+        : hasUnpriced && units > 0
+        ? 'Quote'
+        : formatCurrencyAmount(0, catalog.currency);
+    return { units, sum, label };
+  }, [cart, catalog.currency]);
+
+  const openCommerceDrawer = (tab: 'cart' | 'wishlist') => {
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  };
 
   useEffect(() => {
     const next = extractInitialCatalogState(props);
@@ -382,30 +530,68 @@ export default function MenuInteractiveView(props: MenuProps) {
           </div>
         )}
 
-        {/* Owner Front-View Controls */}
-        {isOwner && itemId && (
-          <div className="relative z-20 max-w-6xl mx-auto flex flex-wrap items-center justify-end gap-2 pb-1">
-            <button
-              type="button"
-              onClick={() => setInlineEditMode((v) => !v)}
-              className={`px-3 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md border transition-all cursor-pointer flex items-center gap-1.5 ${
-                inlineEditMode
-                  ? 'bg-emerald-500 text-[#0B0D0A] border-emerald-400 shadow-sm'
-                  : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
-              }`}
-              title="Highlight editable blocks directly on this page"
-            >
-              <Pencil className="w-3 h-3" />
-              <span>{inlineEditMode ? 'Inline Edit: ON' : 'Inline Edit'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openEditor('brand')}
-              className="px-3 py-1 rounded-full bg-white text-[#11140F] hover:bg-white/90 text-[11px] font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <Sparkles className="w-3 h-3 text-emerald-600" />
-              <span>Customize Page</span>
-            </button>
+        {/* Top Controls Row: Cart/Wishlist Pills + Owner Live Editor */}
+        {(catalog.enableWishlist || catalog.enableCart || (isOwner && itemId)) && (
+          <div className="relative z-20 max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div className="flex items-center gap-1.5">
+              {catalog.enableWishlist && (
+                <button
+                  type="button"
+                  onClick={() => openCommerceDrawer('wishlist')}
+                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/15 text-[11px] font-semibold backdrop-blur-md flex items-center gap-1.5 cursor-pointer transition-all"
+                >
+                  <Heart className={`w-3 h-3 ${wishlist.length > 0 ? 'fill-rose-400 text-rose-400' : ''}`} />
+                  <span>Wishlist{wishlist.length > 0 ? ` (${wishlist.length})` : ''}</span>
+                </button>
+              )}
+              {catalog.enableCart && (
+                <button
+                  type="button"
+                  onClick={() => openCommerceDrawer('cart')}
+                  className="px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
+                  style={
+                    cartStats.units > 0
+                      ? { backgroundColor: resolvedAccent, color: '#FFFFFF' }
+                      : {
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                          color: '#FFFFFF',
+                          border: '1px solid rgba(255,255,255,0.15)',
+                        }
+                  }
+                >
+                  <ShoppingBag className="w-3 h-3" />
+                  <span>
+                    Bag{cartStats.units > 0 ? ` (${cartStats.units} · ${cartStats.label})` : ''}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {isOwner && itemId && (
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setInlineEditMode((v) => !v)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    inlineEditMode
+                      ? 'bg-emerald-500 text-[#0B0D0A] border-emerald-400 shadow-sm'
+                      : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+                  }`}
+                  title="Highlight editable blocks directly on this page"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>{inlineEditMode ? 'Inline Edit: ON' : 'Inline Edit'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEditor('brand')}
+                  className="px-3 py-1 rounded-full bg-white text-[#11140F] hover:bg-white/90 text-[11px] font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3 text-emerald-600" />
+                  <span>Customize Page</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -726,6 +912,15 @@ export default function MenuInteractiveView(props: MenuProps) {
                     <Pencil className="w-2.5 h-2.5" />
                     <span>Filters</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditor('commerce')}
+                    className="px-3 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-80"
+                    style={{ borderColor: themePalette.surfaceBorder }}
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    <span>Cart &amp; Order</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -824,21 +1019,79 @@ export default function MenuInteractiveView(props: MenuProps) {
                   <div className="flex items-center gap-2">
                     {filterDropdown}
                     {isOwner && inlineEditMode && (
-                      <button
-                        type="button"
-                        onClick={() => openEditor('controls')}
-                        className="px-2.5 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
-                        style={{ borderColor: themePalette.surfaceBorder }}
-                      >
-                        <Pencil className="w-2.5 h-2.5" />
-                        <span>{filterDropdown ? 'Filters' : 'Add Filter'}</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditor('controls')}
+                          className="px-2.5 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
+                          style={{ borderColor: themePalette.surfaceBorder }}
+                        >
+                          <Pencil className="w-2.5 h-2.5" />
+                          <span>{filterDropdown ? 'Filters' : 'Add Filter'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditor('commerce')}
+                          className="px-2.5 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
+                          style={{ borderColor: themePalette.surfaceBorder }}
+                        >
+                          <Pencil className="w-2.5 h-2.5" />
+                          <span>Cart &amp; Order</span>
+                        </button>
+                      </>
                     )}
                   </div>
                   {!showFeaturedZone && viewModeToggle}
                 </div>
               )}
             </div>
+
+            {/* TABLET & DESKTOP LEFT RAIL: Live Bag & Wishlist Quick Dock */}
+            {showFeaturedZone && (catalog.enableCart || catalog.enableWishlist) && (
+              <div
+                className="hidden md:flex items-center gap-2 rounded-3xl border p-2.5 shadow-xs"
+                style={{
+                  backgroundColor: themePalette.surfaceBg,
+                  borderColor: themePalette.surfaceBorder,
+                }}
+              >
+                {catalog.enableWishlist && (
+                  <button
+                    type="button"
+                    onClick={() => openCommerceDrawer('wishlist')}
+                    className="px-3.5 py-2 rounded-full border text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-85 shrink-0"
+                    style={{ borderColor: themePalette.surfaceBorder }}
+                  >
+                    <Heart
+                      className={`w-3.5 h-3.5 ${
+                        wishlist.length > 0 ? 'fill-rose-500 text-rose-500' : 'opacity-65'
+                      }`}
+                    />
+                    <span>{wishlist.length}</span>
+                  </button>
+                )}
+                {catalog.enableCart && (
+                  <button
+                    type="button"
+                    onClick={() => openCommerceDrawer('cart')}
+                    className="flex-1 py-2 px-4 rounded-full text-xs font-bold text-white flex items-center justify-between gap-2 cursor-pointer shadow-sm hover:opacity-95 transition-opacity"
+                    style={{ backgroundColor: resolvedAccent }}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>
+                        {cartStats.units > 0
+                          ? `Bag (${cartStats.units})`
+                          : 'Order Bag'}
+                      </span>
+                    </span>
+                    <span className="font-mono">
+                      {cartStats.units > 0 ? cartStats.label : 'Open'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
           </aside>
 
           {/* Right Product Showcase Stage (Sits Directly Beside Spotlight & Collections on Desktop/Tablet) */}
@@ -856,32 +1109,7 @@ export default function MenuInteractiveView(props: MenuProps) {
               </div>
             ) : (
               filteredSections.map((section) => {
-                const showcaseItems: ShowcaseItem[] = section.items.map((item) => {
-                  const tags: ShowcaseTag[] = [];
-                  if (item.isVegetarian) tags.push({ label: '🌱 Vegetarian', tone: 'emerald' });
-                  if (item.isGlutenFree) tags.push({ label: '🌾 Gluten-Free', tone: 'amber' });
-                  if (item.isSpicy) tags.push({ label: '🌶️ Spicy', tone: 'rose' });
-                  if (Array.isArray(item.tags)) {
-                    item.tags.forEach((t) => {
-                      if (t && t.trim()) tags.push({ label: t.trim(), tone: 'neutral' });
-                    });
-                  }
-
-                  return {
-                    id: item.id,
-                    title: item.title,
-                    subtitle: item.metaText || item.description,
-                    description: item.description,
-                    price: item.price,
-                    badge: item.badge,
-                    imageUrl: item.imageUrl,
-                    galleryUrls: Array.isArray(item.galleryUrls) ? item.galleryUrls : [],
-                    actionLabel: item.ctaLabel,
-                    actionUrl: item.ctaUrl,
-                    isSoldOut: item.isSoldOut,
-                    tags,
-                  };
-                });
+                const showcaseItems: ShowcaseItem[] = section.items.map((item) => toShowcaseItem(item));
 
                 return (
                   <div key={section.name} className="space-y-3">
@@ -915,6 +1143,14 @@ export default function MenuInteractiveView(props: MenuProps) {
                           theme={themePalette.cardTheme}
                           accentColor={resolvedAccent}
                           columns={showFeaturedZone ? 3 : 4}
+                          enableWishlist={catalog.enableWishlist}
+                          wishlistIds={wishlistIds}
+                          onToggleWishlist={handleToggleWishlist}
+                          enableCart={catalog.enableCart}
+                          cartQuantities={cartQuantities}
+                          onAddToCart={handleAddToCart}
+                          onUpdateCartQty={handleUpdateCartQty}
+                          onOpenCart={() => openCommerceDrawer('cart')}
                         />
                         {isOwner && inlineEditMode && section.items.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
@@ -1054,6 +1290,67 @@ export default function MenuInteractiveView(props: MenuProps) {
                                 Sold Out
                               </span>
                             )}
+
+                            {(catalog.enableWishlist || (catalog.enableCart && !item.isSoldOut)) && (
+                              <div className="flex items-center gap-1.5 ml-auto">
+                                {catalog.enableWishlist && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleWishlist(toShowcaseItem(item))}
+                                    aria-label="Toggle wishlist"
+                                    className={`w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                                      wishlistIds.includes(item.id)
+                                        ? 'bg-rose-500 text-white border-rose-500'
+                                        : 'opacity-70 hover:opacity-100'
+                                    }`}
+                                    style={!wishlistIds.includes(item.id) ? { borderColor: themePalette.surfaceBorder } : undefined}
+                                  >
+                                    <Heart className={`w-3.5 h-3.5 ${wishlistIds.includes(item.id) ? 'fill-current' : ''}`} />
+                                  </button>
+                                )}
+
+                                {catalog.enableCart && !item.isSoldOut && (
+                                  (cartQuantities[item.id] || 0) > 0 ? (
+                                    <div
+                                      className="inline-flex items-center rounded-full p-0.5 gap-0.5 text-white"
+                                      style={{ backgroundColor: resolvedAccent }}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateCartQty(item.id, (cartQuantities[item.id] || 1) - 1)
+                                        }
+                                        className="w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                                        aria-label="Decrease quantity"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="text-[11px] font-bold px-1">
+                                        {cartQuantities[item.id]}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAddToCart(toShowcaseItem(item), 1)}
+                                        className="w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                                        aria-label="Increase quantity"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAddToCart(toShowcaseItem(item), 1)}
+                                      className="px-3 py-1 rounded-full text-[11px] font-bold text-white flex items-center gap-1 cursor-pointer hover:opacity-90"
+                                      style={{ backgroundColor: resolvedAccent }}
+                                    >
+                                      <Plus className="w-3 h-3" />
+                                      <span>Add</span>
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1103,6 +1400,79 @@ export default function MenuInteractiveView(props: MenuProps) {
             )}
           </div>
         </footer>
+      )}
+
+      {/* Floating Mobile Cart & Wishlist Dock (slides drawer in from left cleanly) */}
+      {(catalog.enableCart || catalog.enableWishlist) &&
+        (cartStats.units > 0 || wishlist.length > 0) && (
+          <div className="fixed bottom-4 left-4 right-4 z-40 md:hidden flex items-center justify-center gap-2 pointer-events-none">
+            <div
+              className="pointer-events-auto flex items-center gap-2 p-1.5 rounded-full border shadow-xl backdrop-blur-md"
+              style={{
+                backgroundColor: themePalette.surfaceBg,
+                borderColor: themePalette.surfaceBorder,
+              }}
+            >
+              {catalog.enableWishlist && wishlist.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openCommerceDrawer('wishlist')}
+                  className="px-3.5 py-2 rounded-full border text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  style={{ borderColor: themePalette.surfaceBorder }}
+                >
+                  <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
+                  <span>{wishlist.length}</span>
+                </button>
+              )}
+              {catalog.enableCart && (
+                <button
+                  type="button"
+                  onClick={() => openCommerceDrawer('cart')}
+                  className="px-4 py-2 rounded-full text-xs font-bold text-white flex items-center gap-2 shadow-sm cursor-pointer"
+                  style={{ backgroundColor: resolvedAccent }}
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>
+                    {cartStats.units > 0
+                      ? `Bag (${cartStats.units}) · ${cartStats.label}`
+                      : 'Open Bag'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+      {/* Left-Sliding Wishlist, Order Bag & WhatsApp/Email Checkout Drawer */}
+      {(catalog.enableCart || catalog.enableWishlist) && (
+        <CartWishlistDrawer
+          isOpen={drawerOpen}
+          initialTab={drawerTab}
+          onClose={() => setDrawerOpen(false)}
+          itemId={itemId}
+          slug={props.slug}
+          businessTitle={catalog.title}
+          currency={catalog.currency}
+          isDark={isDarkCanvas}
+          surfaceBg={themePalette.surfaceBg}
+          surfaceBorder={themePalette.surfaceBorder}
+          pageText={themePalette.pageText}
+          accentColor={resolvedAccent}
+          enableCart={catalog.enableCart}
+          enableWishlist={catalog.enableWishlist}
+          whatsappNumber={catalog.whatsappNumber}
+          orderEmailEnabled={catalog.orderEmailEnabled}
+          cart={cart}
+          wishlist={wishlist}
+          onUpdateQty={handleUpdateCartQty}
+          onRemoveCart={(targetId) => handleUpdateCartQty(targetId, 0)}
+          onClearCart={() => setCart([])}
+          onMoveWishlistToCart={handleMoveWishlistToCart}
+          onRemoveWishlist={(targetId) =>
+            setWishlist((prev) => prev.filter((w) => w.id !== targetId))
+          }
+          onMoveAllWishlistToCart={handleMoveAllWishlistToCart}
+        />
       )}
 
       {/* Owner Live Front-View Editor Modal */}

@@ -17,6 +17,10 @@ import {
   Gem,
   UtensilsCrossed,
   ShoppingBag,
+  ShoppingCart,
+  Heart,
+  MessageCircle,
+  Mail,
 } from 'lucide-react';
 import ImageUploadField from './ImageUploadField';
 import {
@@ -32,7 +36,7 @@ import {
   type FeaturedShowcaseSpec,
 } from '@/lib/catalog/presets';
 
-export type EditorTabKey = 'brand' | 'featured' | 'sections' | 'controls';
+export type EditorTabKey = 'brand' | 'featured' | 'sections' | 'controls' | 'commerce';
 
 export interface CatalogStatePayload {
   title: string;
@@ -53,6 +57,11 @@ export interface CatalogStatePayload {
   displayMode: 'cards' | 'list';
   showViewToggle: boolean;
   footerLabel: string;
+  enableWishlist: boolean;
+  enableCart: boolean;
+  whatsappNumber: string;
+  orderEmailEnabled: boolean;
+  orderNotificationEmail: string;
   featuredShowcase: FeaturedShowcaseSpec;
   sections: CatalogSectionSpec[];
 }
@@ -313,6 +322,11 @@ export default function CatalogFrontEditorModal({
         displayMode: draft.displayMode,
         showViewToggle: draft.showViewToggle,
         footerLabel: draft.footerLabel,
+        enableWishlist: draft.enableWishlist,
+        enableCart: draft.enableCart,
+        whatsappNumber: draft.whatsappNumber.trim(),
+        orderEmailEnabled: draft.orderEmailEnabled,
+        orderNotificationEmail: draft.orderNotificationEmail.trim(),
         featuredShowcase: cleanedFeatured,
         sections: cleanedSections,
       };
@@ -384,12 +398,13 @@ export default function CatalogFrontEditorModal({
 
         {/* Section Tabs */}
         <div className="px-5 pt-3 pb-2 border-b border-white/10 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10 text-[11.5px]">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10 text-[11px]">
             {[
               { id: 'brand', label: 'Brand & Theme', icon: Store },
-              { id: 'featured', label: 'Main Image', icon: ImageIcon },
+              { id: 'featured', label: 'Spotlight', icon: ImageIcon },
               { id: 'sections', label: `Lineup (${draft.sections.length})`, icon: Layers },
-              { id: 'controls', label: 'Filters & Footer', icon: Sliders },
+              { id: 'commerce', label: 'Cart & Order', icon: ShoppingCart },
+              { id: 'controls', label: 'Filters', icon: Sliders },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -1340,6 +1355,120 @@ export default function CatalogFrontEditorModal({
                     className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
                   />
                 </div>
+              </div>
+            )}
+
+            {/* TAB 5: CART, WISHLIST & CHECKOUT SETTINGS */}
+            {activeTab === 'commerce' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 bg-white/[0.03] cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                        <ShoppingCart className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold block">Shopping Bag &amp; Cart</span>
+                        <span className="text-[10.5px] text-white/55">Add items, qty &amp; checkout</span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={draft.enableCart}
+                      onChange={(e) => setDraft({ ...draft, enableCart: e.target.checked })}
+                      className="accent-emerald-400"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 bg-white/[0.03] cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                        <Heart className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold block">Customer Wishlist</span>
+                        <span className="text-[10.5px] text-white/55">Save favorite pieces</span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={draft.enableWishlist}
+                      onChange={(e) => setDraft({ ...draft, enableWishlist: e.target.checked })}
+                      className="accent-rose-400"
+                    />
+                  </label>
+                </div>
+
+                {/* WhatsApp Order Line */}
+                <div className="p-4 rounded-2xl border border-white/10 bg-white/[0.03] space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <label className="text-xs font-bold text-white">
+                      WhatsApp Checkout Line (Required for WhatsApp Orders)
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={draft.whatsappNumber}
+                    onChange={(e) => setDraft({ ...draft, whatsappNumber: e.target.value })}
+                    placeholder="e.g. +234 801 234 5678 or 15551234567"
+                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white font-mono outline-none focus:border-emerald-400"
+                  />
+                  <p className="text-[11px] text-white/55 leading-relaxed">
+                    When customers complete checkout, their full itemized order, descriptions, quantities, delivery info, and calculated total open directly in WhatsApp addressed to this number.
+                  </p>
+                </div>
+
+                {/* Configurable Order Email Alerts */}
+                <div className="p-4 rounded-2xl border border-white/10 bg-white/[0.03] space-y-3">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
+                        <Mail className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold block">Also Send Orders via Email</span>
+                        <span className="text-[10.5px] text-white/55">
+                          Dispatch a full itemized HTML order email on every checkout
+                        </span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={draft.orderEmailEnabled}
+                      onChange={(e) => setDraft({ ...draft, orderEmailEnabled: e.target.checked })}
+                      className="accent-sky-400"
+                    />
+                  </label>
+
+                  {draft.orderEmailEnabled && (
+                    <div className="space-y-1.5 pt-2 border-t border-white/10">
+                      <label className="text-[11px] font-semibold text-white/80 block">
+                        Destination Order Email (optional — defaults to your account email)
+                      </label>
+                      <input
+                        type="email"
+                        value={draft.orderNotificationEmail}
+                        onChange={(e) =>
+                          setDraft({ ...draft, orderNotificationEmail: e.target.value })
+                        }
+                        placeholder="orders@yourbrand.com (leave blank for workspace email)"
+                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-sky-400"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {Array.isArray(rawSpec?.orders) && rawSpec.orders.length > 0 && (
+                  <div className="p-3.5 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-emerald-300">
+                      {rawSpec.orders.length} {rawSpec.orders.length === 1 ? 'order' : 'orders'} logged via storefront
+                    </span>
+                    <span className="text-[11px] font-mono text-emerald-200/75">
+                      Latest: {rawSpec.orders[0]?.orderId || ''}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, ExternalLink, Star, Sparkles, Tag } from 'lucide-react';
+import { X, Plus, Minus, Heart, ShoppingBag, ExternalLink, Star, Sparkles, Tag } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
 
 export interface ShowcaseTag {
@@ -32,6 +32,14 @@ interface ShowcaseCardGridProps {
   accentColor?: string;
   columns?: 2 | 3 | 4;
   onActionClick?: (item: ShowcaseItem) => void;
+  enableWishlist?: boolean;
+  wishlistIds?: string[];
+  onToggleWishlist?: (item: ShowcaseItem) => void;
+  enableCart?: boolean;
+  cartQuantities?: Record<string, number>;
+  onAddToCart?: (item: ShowcaseItem, qty?: number) => void;
+  onUpdateCartQty?: (itemId: string, qty: number) => void;
+  onOpenCart?: () => void;
 }
 
 function formatPriceDisplay(price?: string, currency = '$'): string {
@@ -49,6 +57,14 @@ export default function ShowcaseCardGrid({
   theme = 'light',
   accentColor,
   columns = 2,
+  enableWishlist = false,
+  wishlistIds = [],
+  onToggleWishlist,
+  enableCart = false,
+  cartQuantities = {},
+  onAddToCart,
+  onUpdateCartQty,
+  onOpenCart,
 }: ShowcaseCardGridProps) {
   const [selectedItem, setSelectedItem] = useState<ShowcaseItem | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -117,6 +133,8 @@ export default function ShowcaseCardGrid({
           const formattedPrice = formatPriceDisplay(item.price, currency);
           const isNumericRating = Boolean(item.badge && /^\d(\.\d)?$/.test(item.badge.trim()));
           const imgSrc = item.imageUrl ? getOptimizedStorageUrl(item.imageUrl) || item.imageUrl : '';
+          const isWishlisted = wishlistIds.includes(item.id);
+          const cartQty = cartQuantities[item.id] || 0;
 
           return (
             <div
@@ -157,6 +175,25 @@ export default function ShowcaseCardGrid({
                   <div className="flex flex-col items-center justify-center gap-1 opacity-35">
                     <Sparkles className="w-6 h-6" />
                   </div>
+                )}
+
+                {/* Top-Left Wishlist Heart Button */}
+                {enableWishlist && onToggleWishlist && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleWishlist(item);
+                    }}
+                    aria-label={isWishlisted ? `Remove ${item.title} from wishlist` : `Save ${item.title} to wishlist`}
+                    className={`absolute top-2 left-2 w-7 h-7 rounded-full flex items-center justify-center shadow-sm backdrop-blur-xs transition-transform active:scale-90 cursor-pointer z-10 ${
+                      isWishlisted
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-white/90 text-[#11140F]/75 hover:text-rose-500'
+                    }`}
+                  >
+                    <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+                  </button>
                 )}
 
                 {/* Floating Optional Badge (Top-Right) */}
@@ -200,20 +237,69 @@ export default function ShowcaseCardGrid({
                 )}
               </div>
 
-              {/* Bottom Price / Pop Trigger Row */}
-              <div className="flex items-center justify-between pt-2.5 mt-auto gap-2">
+              {/* Bottom Price / Cart Action Row */}
+              <div className="flex items-center justify-between pt-2.5 mt-auto gap-1.5">
                 <span className="font-extrabold text-[14px] sm:text-[15px] tracking-tight truncate">
                   {formattedPrice || (item.actionLabel ? item.actionLabel : 'Details')}
                 </span>
-                <span
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-xs"
-                  style={{
-                    backgroundColor: isDark ? accentColor || '#FFFFFF' : '#11140F',
-                    color: isDark && !accentColor ? '#11140F' : '#FFFFFF',
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                </span>
+                {enableCart && !item.isSoldOut && onAddToCart && onUpdateCartQty ? (
+                  cartQty > 0 ? (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center rounded-full p-0.5 gap-0.5 shrink-0 shadow-xs"
+                      style={{
+                        backgroundColor: isDark ? accentColor || '#FFFFFF' : '#11140F',
+                        color: isDark && !accentColor ? '#11140F' : '#FFFFFF',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onUpdateCartQty(item.id, cartQty - 1)}
+                        className="w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                        aria-label="Decrease quantity"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="text-[11px] font-extrabold px-1 min-w-[16px] text-center">
+                        {cartQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onAddToCart(item, 1)}
+                        className="w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAddToCart(item, 1);
+                      }}
+                      aria-label={`Add ${item.title} to bag`}
+                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
+                      style={{
+                        backgroundColor: isDark ? accentColor || '#FFFFFF' : '#11140F',
+                        color: isDark && !accentColor ? '#11140F' : '#FFFFFF',
+                      }}
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  )
+                ) : (
+                  <span
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-xs"
+                    style={{
+                      backgroundColor: isDark ? accentColor || '#FFFFFF' : '#11140F',
+                      color: isDark && !accentColor ? '#11140F' : '#FFFFFF',
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -377,8 +463,95 @@ export default function ShowcaseCardGrid({
                   </p>
                 )}
 
-                {/* Bottom CTA or Close Bar */}
-                <div className="pt-3 flex items-center gap-2.5">
+                {/* Bottom CTA, Cart & Wishlist Bar */}
+                <div className="pt-3 flex flex-wrap items-center gap-2">
+                  {enableWishlist && onToggleWishlist && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleWishlist(selectedItem)}
+                      className={`py-3 px-3.5 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                        wishlistIds.includes(selectedItem.id)
+                          ? 'bg-rose-500 text-white border-rose-500'
+                          : isDark
+                          ? 'border-white/15 text-white/85 hover:bg-white/10'
+                          : 'border-[#11140F]/15 text-[#11140F]/80 hover:bg-black/5'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          wishlistIds.includes(selectedItem.id) ? 'fill-current' : ''
+                        }`}
+                      />
+                      <span className="sr-only sm:not-sr-only">
+                        {wishlistIds.includes(selectedItem.id) ? 'Saved' : 'Save'}
+                      </span>
+                    </button>
+                  )}
+
+                  {enableCart && !selectedItem.isSoldOut && onAddToCart && onUpdateCartQty ? (
+                    (cartQuantities[selectedItem.id] || 0) > 0 ? (
+                      <>
+                        <div
+                          className="flex items-center rounded-full border p-1 gap-1.5"
+                          style={{
+                            borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(17,20,15,0.15)',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateCartQty(
+                                selectedItem.id,
+                                (cartQuantities[selectedItem.id] || 1) - 1
+                              )
+                            }
+                            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-sm font-extrabold px-1.5">
+                            {cartQuantities[selectedItem.id]}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onAddToCart(selectedItem, 1)}
+                            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        {onOpenCart && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedItem(null);
+                              onOpenCart();
+                            }}
+                            className="flex-1 py-3 px-4 rounded-full font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-2 shadow-md cursor-pointer hover:opacity-90"
+                            style={{ backgroundColor: accentColor || (isDark ? '#10B981' : '#11140F') }}
+                          >
+                            <ShoppingBag className="w-4 h-4" />
+                            <span>View Bag &amp; Checkout</span>
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onAddToCart(selectedItem, 1)}
+                        className="flex-1 py-3 px-5 rounded-full font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-2 shadow-md cursor-pointer transition-opacity hover:opacity-90"
+                        style={{
+                          backgroundColor: accentColor || (isDark ? '#10B981' : '#11140F'),
+                        }}
+                      >
+                        <ShoppingBag className="w-4 h-4" />
+                        <span>Add to Bag</span>
+                      </button>
+                    )
+                  ) : null}
+
                   {selectedItem.actionUrl && !selectedItem.isSoldOut ? (
                     <a
                       href={
@@ -388,16 +561,17 @@ export default function ShowcaseCardGrid({
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 py-3 px-5 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-opacity hover:opacity-90"
+                      className={`${
+                        enableCart ? 'px-4' : 'flex-1 px-5'
+                      } py-3 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition-opacity hover:opacity-90`}
                       style={{
-                        backgroundColor: accentColor || (isDark ? '#10B981' : '#11140F'),
-                        color: '#FFFFFF',
+                        borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(17,20,15,0.18)',
                       }}
                     >
-                      <span>{selectedItem.actionLabel || 'View / Get Now'}</span>
-                      <ExternalLink className="w-4 h-4" />
+                      <span>{selectedItem.actionLabel || 'Details'}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </a>
-                  ) : (
+                  ) : !enableCart ? (
                     <button
                       type="button"
                       onClick={() => setSelectedItem(null)}
@@ -411,7 +585,7 @@ export default function ShowcaseCardGrid({
                     >
                       {selectedItem.isSoldOut ? 'Currently Sold Out' : 'Done'}
                     </button>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </div>
