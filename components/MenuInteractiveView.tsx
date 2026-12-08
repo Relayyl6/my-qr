@@ -476,8 +476,8 @@ export default function MenuInteractiveView(props: MenuProps) {
                 }`}
               >
                 {activeFeaturedPhoto && (
-                  <div className="w-24 h-28 sm:w-28 sm:h-32 md:w-44 lg:w-52 md:h-auto shrink-0 relative bg-black/10 rounded-2xl md:rounded-none overflow-hidden">
-                    <div className="w-full h-full md:min-h-[160px] md:max-h-[195px] relative">
+                  <div className="w-24 h-28 sm:w-28 sm:h-32 md:w-44 lg:w-56 md:h-auto shrink-0 relative bg-black/10 rounded-2xl md:rounded-none overflow-hidden">
+                    <div className="w-full h-full md:min-h-[175px] relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={getOptimizedStorageUrl(activeFeaturedPhoto) || activeFeaturedPhoto}
@@ -552,7 +552,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                     )}
 
                     {catalog.featuredShowcase.description && (
-                      <p className="text-[11px] sm:text-xs opacity-70 leading-snug line-clamp-2">
+                      <p className="text-[11px] sm:text-xs opacity-70 leading-relaxed line-clamp-2 md:line-clamp-4">
                         {catalog.featuredShowcase.description}
                       </p>
                     )}
@@ -627,12 +627,12 @@ export default function MenuInteractiveView(props: MenuProps) {
                         ? 'md:col-span-5'
                         : 'md:col-span-6'
                       : 'md:col-span-7'
-                  } md:bg-[var(--cat-surface)] md:border md:border-[var(--cat-border)] md:rounded-3xl md:p-4 lg:p-5 md:shadow-xs md:flex md:flex-col md:justify-between md:gap-4`
+                  } md:bg-[var(--cat-surface)] md:border md:border-[var(--cat-border)] md:rounded-3xl md:p-3.5 lg:p-4 md:shadow-xs md:flex md:flex-col md:justify-between md:gap-3`
                 : ''
             } space-y-3 md:space-y-0`}
           >
             {/* Tablet/Desktop Side Panel Header + Category Pills */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {showFeaturedZone && (
                 <div className="hidden md:flex items-center justify-between gap-2">
                   <span className="text-[10.5px] font-mono uppercase tracking-wider opacity-55">
