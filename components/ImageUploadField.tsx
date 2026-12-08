@@ -13,6 +13,7 @@ interface ImageUploadFieldProps {
   recommendedDimensions?: string;
   placeholder?: string;
   helpText?: string;
+  surface?: 'auto' | 'light' | 'dark';
 }
 
 export default function ImageUploadField({
@@ -24,7 +25,9 @@ export default function ImageUploadField({
   recommendedDimensions,
   placeholder = 'https://example.com/image.jpg',
   helpText,
+  surface = 'auto',
 }: ImageUploadFieldProps) {
+  const isForcedDark = surface === 'dark';
   const aspectRatio = variant || rawAspectRatio || 'square';
   const [mode, setMode] = useState<'upload' | 'url'>('upload');
   const [urlInput, setUrlInput] = useState(value && !value.startsWith('data:') ? value : '');
@@ -90,12 +93,24 @@ export default function ImageUploadField({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-[#11140F] dark:text-white flex items-center gap-1.5">
-          <ImageIcon className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399]" />
+        <label
+          className={`text-xs font-semibold flex items-center gap-1.5 ${
+            isForcedDark ? 'text-white' : 'text-[#11140F] dark:text-white'
+          }`}
+        >
+          <ImageIcon
+            className={`w-3.5 h-3.5 ${
+              isForcedDark ? 'text-[#34D399]' : 'text-[#2F6B4F] dark:text-[#34D399]'
+            }`}
+          />
           <span>{label}</span>
         </label>
         {recommendedDimensions && (
-          <span className="text-[10.5px] font-mono text-[#11140F]/40 dark:text-white/40">
+          <span
+            className={`text-[10.5px] font-mono ${
+              isForcedDark ? 'text-white/45' : 'text-[#11140F]/40 dark:text-white/40'
+            }`}
+          >
             {recommendedDimensions}
           </span>
         )}
@@ -103,7 +118,13 @@ export default function ImageUploadField({
 
       {value ? (
         /* Preview State with Remove / Replace */
-        <div className="p-2.5 sm:p-3 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-[#14161F] flex items-center justify-between gap-2.5 min-w-0">
+        <div
+          className={`p-2.5 sm:p-3 rounded-2xl border flex items-center justify-between gap-2.5 min-w-0 ${
+            isForcedDark
+              ? 'border-white/15 bg-[#14161F]'
+              : 'border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-[#14161F]'
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             {aspectRatio === 'avatar' && (
               <img
@@ -120,11 +141,11 @@ export default function ImageUploadField({
                 alt={label}
                 loading="eager"
                 decoding="async"
-                className="w-20 h-11 rounded-lg object-cover border border-[#11140F]/10 dark:border-white/10 shrink-0 bg-black/10"
+                className="w-20 h-11 rounded-xl object-cover border border-[#11140F]/10 dark:border-white/10 shrink-0 bg-black/10"
               />
             )}
             {aspectRatio === 'logo' && (
-              <div className="w-11 h-11 rounded-lg bg-white p-1 border border-[#11140F]/10 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-white p-1 border border-[#11140F]/10 flex items-center justify-center shrink-0">
                 <img
                   src={getOptimizedStorageUrl(value)}
                   alt={label}
@@ -144,10 +165,18 @@ export default function ImageUploadField({
               />
             )}
             <div className="min-w-0 flex-1">
-              <span className="text-[11px] sm:text-xs font-semibold text-[#11140F] dark:text-white block truncate leading-tight">
+              <span
+                className={`text-[11px] sm:text-xs font-semibold block truncate leading-tight ${
+                  isForcedDark ? 'text-white' : 'text-[#11140F] dark:text-white'
+                }`}
+              >
                 {label || 'Image Attached'}
               </span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1 mt-0.5">
+              <span
+                className={`text-[10px] font-mono flex items-center gap-1 mt-0.5 ${
+                  isForcedDark ? 'text-emerald-400' : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
                 <Check className="w-3 h-3 shrink-0" /> Cloud Hosted
               </span>
             </div>
@@ -159,14 +188,22 @@ export default function ImageUploadField({
               onClick={() => {
                 if (fileInputRef.current) fileInputRef.current.click();
               }}
-              className="px-2.5 py-1 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/10 hover:bg-[#ECEEEA] dark:hover:bg-white/20 text-[11px] font-semibold text-[#11140F] dark:text-white transition-colors cursor-pointer"
+              className={`px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
+                isForcedDark
+                  ? 'border-white/15 bg-white/10 hover:bg-white/20 text-white'
+                  : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/10 hover:bg-[#ECEEEA] dark:hover:bg-white/20 text-[#11140F] dark:text-white'
+              }`}
             >
               Replace
             </button>
             <button
               type="button"
               onClick={handleClear}
-              className="p-1 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+              className={`p-1 rounded-lg text-red-500 transition-colors cursor-pointer ${
+                isForcedDark
+                  ? 'hover:text-red-400 hover:bg-red-950/30'
+                  : 'hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30'
+              }`}
               title="Remove image"
             >
               <X className="w-4 h-4" />
@@ -176,13 +213,21 @@ export default function ImageUploadField({
       ) : (
         /* Empty / Input State */
         <div className="space-y-2">
-          <div className="flex items-center gap-1 text-[11px] font-medium text-[#11140F]/60 dark:text-white/60">
+          <div
+            className={`flex items-center gap-1 text-[11px] font-medium ${
+              isForcedDark ? 'text-white/60' : 'text-[#11140F]/60 dark:text-white/60'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setMode('upload')}
-              className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+              className={`px-2.5 py-0.5 rounded-lg cursor-pointer transition-colors ${
                 mode === 'upload'
-                  ? 'bg-[#11140F] text-white dark:bg-white dark:text-[#11140F] font-bold'
+                  ? isForcedDark
+                    ? 'bg-white text-[#11140F] font-bold'
+                    : 'bg-[#11140F] text-white dark:bg-white dark:text-[#11140F] font-bold'
+                  : isForcedDark
+                  ? 'hover:text-white'
                   : 'hover:text-[#11140F] dark:hover:text-white'
               }`}
             >
@@ -192,9 +237,13 @@ export default function ImageUploadField({
             <button
               type="button"
               onClick={() => setMode('url')}
-              className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+              className={`px-2.5 py-0.5 rounded-lg cursor-pointer transition-colors ${
                 mode === 'url'
-                  ? 'bg-[#11140F] text-white dark:bg-white dark:text-[#11140F] font-bold'
+                  ? isForcedDark
+                    ? 'bg-white text-[#11140F] font-bold'
+                    : 'bg-[#11140F] text-white dark:bg-white dark:text-[#11140F] font-bold'
+                  : isForcedDark
+                  ? 'hover:text-white'
                   : 'hover:text-[#11140F] dark:hover:text-white'
               }`}
             >
@@ -205,20 +254,40 @@ export default function ImageUploadField({
           {mode === 'upload' ? (
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-[#11140F]/20 dark:border-white/20 hover:border-[#2F6B4F] dark:hover:border-[#34D399] rounded-xl p-3 sm:p-4 text-center cursor-pointer transition-all bg-[#F7F8F5]/80 dark:bg-white/[0.03] hover:bg-[#F2F4EF] dark:hover:bg-white/[0.06]"
+              className={`border-2 border-dashed rounded-2xl p-3 sm:p-4 text-center cursor-pointer transition-all ${
+                isForcedDark
+                  ? 'border-white/20 hover:border-[#34D399] bg-white/[0.03] hover:bg-white/[0.07]'
+                  : 'border-[#11140F]/20 dark:border-white/20 hover:border-[#2F6B4F] dark:hover:border-[#34D399] bg-[#F7F8F5]/80 dark:bg-white/[0.03] hover:bg-[#F2F4EF] dark:hover:bg-white/[0.06]'
+              }`}
             >
               {processing ? (
-                <div className="flex items-center justify-center gap-2 text-xs text-[#2F6B4F] dark:text-[#34D399] py-2">
+                <div
+                  className={`flex items-center justify-center gap-2 text-xs py-2 ${
+                    isForcedDark ? 'text-[#34D399]' : 'text-[#2F6B4F] dark:text-[#34D399]'
+                  }`}
+                >
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Uploading to cloud storage...</span>
                 </div>
               ) : (
                 <div className="space-y-1">
-                  <Upload className="w-5 h-5 mx-auto text-[#11140F]/40 dark:text-white/40" />
-                  <div className="text-xs font-semibold text-[#11140F] dark:text-white">
+                  <Upload
+                    className={`w-5 h-5 mx-auto ${
+                      isForcedDark ? 'text-white/45' : 'text-[#11140F]/40 dark:text-white/40'
+                    }`}
+                  />
+                  <div
+                    className={`text-xs font-semibold ${
+                      isForcedDark ? 'text-white' : 'text-[#11140F] dark:text-white'
+                    }`}
+                  >
                     Click to browse or drop image here
                   </div>
-                  <div className="text-[10.5px] text-[#11140F]/60 dark:text-white/60">
+                  <div
+                    className={`text-[10.5px] ${
+                      isForcedDark ? 'text-white/55' : 'text-[#11140F]/60 dark:text-white/60'
+                    }`}
+                  >
                     PNG, JPG, WebP, GIF, SVG (Original Quality • S3 Cloud Hosted)
                   </div>
                 </div>
@@ -227,20 +296,32 @@ export default function ImageUploadField({
           ) : (
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <LinkIcon className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#11140F]/40 dark:text-white/40" />
+                <LinkIcon
+                  className={`w-3.5 h-3.5 absolute left-3 top-2.5 ${
+                    isForcedDark ? 'text-white/45' : 'text-[#11140F]/40 dark:text-white/40'
+                  }`}
+                />
                 <input
                   type="url"
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder={placeholder}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 text-xs bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-none focus:border-[#2F6B4F]"
+                  className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-none focus:border-[#34D399] ${
+                    isForcedDark
+                      ? 'border-white/15 bg-[#14161F] text-white placeholder-white/35'
+                      : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:border-[#2F6B4F]'
+                  }`}
                 />
               </div>
               <button
                 type="button"
                 onClick={handleApplyUrl}
                 disabled={!urlInput.trim()}
-                className="px-3.5 py-1.5 rounded-xl bg-[#11140F] text-white dark:bg-white dark:text-[#11140F] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer ${
+                  isForcedDark
+                    ? 'bg-white text-[#11140F]'
+                    : 'bg-[#11140F] text-white dark:bg-white dark:text-[#11140F]'
+                }`}
               >
                 Apply
               </button>
@@ -256,8 +337,16 @@ export default function ImageUploadField({
             className="hidden"
           />
 
-          {error && <p className="text-[11px] text-red-500 font-medium">{error}</p>}
-          {helpText && <p className="text-[10.5px] text-[#11140F]/50 dark:text-white/50">{helpText}</p>}
+          {error && <p className="text-[11px] text-red-400 font-medium">{error}</p>}
+          {helpText && (
+            <p
+              className={`text-[10.5px] ${
+                isForcedDark ? 'text-white/50' : 'text-[#11140F]/50 dark:text-white/50'
+              }`}
+            >
+              {helpText}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -30,7 +30,7 @@ interface ShowcaseCardGridProps {
   currency?: string;
   theme?: 'light' | 'dark';
   accentColor?: string;
-  columns?: 2 | 3;
+  columns?: 2 | 3 | 4;
   onActionClick?: (item: ShowcaseItem) => void;
 }
 
@@ -105,8 +105,12 @@ export default function ShowcaseCardGrid({
   return (
     <>
       <div
-        className={`grid gap-3.5 ${
-          columns === 3 ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2'
+        className={`grid ${
+          columns === 4
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5'
+            : columns === 3
+            ? 'grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4'
+            : 'grid-cols-2 gap-3.5'
         }`}
       >
         {items.map((item) => {
@@ -126,7 +130,7 @@ export default function ShowcaseCardGrid({
                   setSelectedItem(item);
                 }
               }}
-              className={`group rounded-2xl p-2.5 sm:p-3 border flex flex-col justify-between transition-all cursor-pointer relative text-left ${
+              className={`group rounded-3xl p-2.5 sm:p-3.5 border flex flex-col justify-between transition-all cursor-pointer relative text-left ${
                 item.isSoldOut ? 'opacity-60' : 'hover:-translate-y-0.5 hover:shadow-md'
               } ${
                 isDark
@@ -136,7 +140,7 @@ export default function ShowcaseCardGrid({
             >
               {/* Top Visual Image Box */}
               <div
-                className={`relative w-full aspect-square rounded-xl overflow-hidden mb-2.5 flex items-center justify-center ${
+                className={`relative w-full aspect-square rounded-2xl overflow-hidden mb-3 flex items-center justify-center ${
                   isDark ? 'bg-white/[0.05]' : 'bg-[#F3EEEA]'
                 }`}
               >
@@ -384,7 +388,7 @@ export default function ShowcaseCardGrid({
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-opacity hover:opacity-90"
+                      className="flex-1 py-3 px-5 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-opacity hover:opacity-90"
                       style={{
                         backgroundColor: accentColor || (isDark ? '#10B981' : '#11140F'),
                         color: '#FFFFFF',
@@ -397,7 +401,7 @@ export default function ShowcaseCardGrid({
                     <button
                       type="button"
                       onClick={() => setSelectedItem(null)}
-                      className={`flex-1 py-3 px-4 rounded-2xl font-bold text-xs sm:text-sm cursor-pointer transition-colors ${
+                      className={`flex-1 py-3 px-5 rounded-full font-bold text-xs sm:text-sm cursor-pointer transition-colors ${
                         selectedItem.isSoldOut
                           ? 'bg-red-500/15 text-red-500 border border-red-500/20'
                           : isDark

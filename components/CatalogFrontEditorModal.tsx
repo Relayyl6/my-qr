@@ -76,6 +76,53 @@ function normalizeUrl(val?: string): string {
   return `https://${trimmed}`;
 }
 
+function CommaTagsInput({
+  tags,
+  onChange,
+  placeholder,
+}: {
+  tags?: string[];
+  onChange: (next: string[]) => void;
+  placeholder: string;
+}) {
+  const canonical = (tags || []).join(', ');
+  const [raw, setRaw] = useState(canonical);
+
+  useEffect(() => {
+    const parsedRaw = raw
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const current = tags || [];
+    const same =
+      parsedRaw.length === current.length &&
+      parsedRaw.every((v, idx) => v === current[idx]);
+    if (!same) {
+      setRaw(canonical);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canonical]);
+
+  return (
+    <input
+      type="text"
+      value={raw}
+      onChange={(e) => {
+        const nextRaw = e.target.value;
+        setRaw(nextRaw);
+        onChange(
+          nextRaw
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        );
+      }}
+      placeholder={placeholder}
+      className="px-2.5 py-1.5 text-xs rounded-xl border border-white/10 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+    />
+  );
+}
+
 export default function CatalogFrontEditorModal({
   isOpen,
   itemId,
@@ -92,6 +139,7 @@ export default function CatalogFrontEditorModal({
   const [draft, setDraft] = useState<CatalogStatePayload>(state);
   const [expandedItemKey, setExpandedItemKey] = useState<string | null>(null);
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
+  const [newFilterTag, setNewFilterTag] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -549,18 +597,20 @@ export default function CatalogFrontEditorModal({
                 </div>
 
                 {/* Logo & Banner */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-white text-[#11140F]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
                   <ImageUploadField
                     label="Brand Logo / Badge"
                     value={draft.logoUrl}
                     onChange={(url) => setDraft({ ...draft, logoUrl: url })}
                     variant="logo"
+                    surface="dark"
                   />
                   <ImageUploadField
                     label="Header Cover Background"
                     value={draft.bannerUrl}
                     onChange={(url) => setDraft({ ...draft, bannerUrl: url })}
                     variant="banner"
+                    surface="dark"
                   />
                 </div>
               </div>
@@ -597,7 +647,7 @@ export default function CatalogFrontEditorModal({
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-white text-[#11140F]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
                   <ImageUploadField
                     label="Main Hero / Catalog Image"
                     value={draft.featuredShowcase.imageUrl}
@@ -608,6 +658,7 @@ export default function CatalogFrontEditorModal({
                       })
                     }
                     variant="banner"
+                    surface="dark"
                   />
                   <div className="space-y-2">
                     <ImageUploadField
@@ -626,6 +677,7 @@ export default function CatalogFrontEditorModal({
                         });
                       }}
                       variant="dish"
+                      surface="dark"
                     />
                     <div className="flex items-center gap-1.5">
                       <input
@@ -633,7 +685,7 @@ export default function CatalogFrontEditorModal({
                         value={newGalleryUrl}
                         onChange={(e) => setNewGalleryUrl(e.target.value)}
                         placeholder="Or paste lineup image URL..."
-                        className="flex-1 px-2.5 py-1.5 text-[11px] rounded-lg border border-gray-200 bg-gray-50 text-[#11140F] font-mono outline-none"
+                        className="flex-1 px-3 py-1.5 text-[11px] rounded-full border border-white/15 bg-white/[0.05] text-white placeholder-white/40 font-mono outline-none focus:border-emerald-400"
                       />
                       <button
                         type="button"
@@ -650,7 +702,7 @@ export default function CatalogFrontEditorModal({
                           });
                           setNewGalleryUrl('');
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#11140F] text-white text-[11px] font-semibold cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full bg-white text-[#101216] hover:bg-white/90 text-[11px] font-semibold cursor-pointer transition-colors"
                       >
                         Add
                       </button>
@@ -949,19 +1001,12 @@ export default function CatalogFrontEditorModal({
                                     placeholder="Badge (e.g. NEW, 4.9, Limited)"
                                     className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
                                   />
-                                  <input
-                                    type="text"
-                                    value={Array.isArray(item.tags) ? item.tags.join(', ') : ''}
-                                    onChange={(e) =>
-                                      updateItemField(
-                                        sIdx,
-                                        iIdx,
-                                        'tags',
-                                        e.target.value.split(',').map((t) => t.trim()).filter(Boolean)
-                                      )
+                                  <CommaTagsInput
+                                    tags={item.tags}
+                                    onChange={(nextTags) =>
+                                      updateItemField(sIdx, iIdx, 'tags', nextTags)
                                     }
                                     placeholder="Tags (comma-separated, e.g. 18K Gold, Bridal)"
-                                    className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
                                   />
                                   <input
                                     type="text"
@@ -1009,12 +1054,13 @@ export default function CatalogFrontEditorModal({
                                 )}
 
                                 {/* Main Photo & Gallery Lineup Angles */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-white text-[#11140F]">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
                                   <ImageUploadField
                                     label="Main Product Photo"
                                     value={item.imageUrl || ''}
                                     onChange={(url) => updateItemField(sIdx, iIdx, 'imageUrl', url)}
                                     variant="dish"
+                                    surface="dark"
                                   />
                                   <ImageUploadField
                                     label="Add Extra Lineup / Angle Photo"
@@ -1025,6 +1071,7 @@ export default function CatalogFrontEditorModal({
                                       updateItemField(sIdx, iIdx, 'galleryUrls', [...existing, url]);
                                     }}
                                     variant="dish"
+                                    surface="dark"
                                   />
                                 </div>
 
@@ -1130,25 +1177,128 @@ export default function CatalogFrontEditorModal({
                 </div>
 
                 {draft.filterMode === 'tags' && (
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">
-                      Custom Filter Tag Pills (optional — leave blank to auto-detect from items)
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.customFilterTags.join(', ')}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          customFilterTags: e.target.value
+                  <div className="space-y-2.5 p-3.5 rounded-2xl border border-white/10 bg-white/[0.03]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-[11px] font-semibold text-white/85">
+                        Filter Tag Pills ({draft.customFilterTags.length > 0 ? `${draft.customFilterTags.length} custom` : 'Auto from items'})
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const collected = new Set<string>();
+                            draft.sections.forEach((sec) => {
+                              (sec.items || []).forEach((it) => {
+                                (it.tags || []).forEach((t) => {
+                                  if (t.trim()) collected.add(t.trim());
+                                });
+                              });
+                            });
+                            setDraft({ ...draft, customFilterTags: Array.from(collected) });
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/80 text-[10px] font-medium cursor-pointer transition-colors"
+                        >
+                          Sync from Items
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              customFilterTags: [...CATALOG_MODE_PRESETS[draft.catalogMode].defaultTags],
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/80 text-[10px] font-medium cursor-pointer transition-colors"
+                        >
+                          Load Presets
+                        </button>
+                        {draft.customFilterTags.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setDraft({ ...draft, customFilterTags: [] })}
+                            className="px-2.5 py-1 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-medium cursor-pointer transition-colors"
+                          >
+                            Reset Auto
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {draft.customFilterTags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {draft.customFilterTags.map((tag, tIdx) => (
+                          <span
+                            key={`${tag}-${tIdx}`}
+                            className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-medium"
+                          >
+                            <span>{tag}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  customFilterTags: draft.customFilterTags.filter((_, idx) => idx !== tIdx),
+                                })
+                              }
+                              aria-label={`Remove ${tag}`}
+                              className="w-4 h-4 rounded-full bg-white/10 hover:bg-rose-500/40 flex items-center justify-center text-white/80 cursor-pointer"
+                            >
+                              <X className="w-2.5 h-2.5" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-white/45">
+                        Auto mode builds filter pills from item tags automatically. Add custom pills below to choose exact filter buttons and ordering.
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newFilterTag}
+                        onChange={(e) => setNewFilterTag(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const incoming = newFilterTag
+                              .split(',')
+                              .map((t) => t.trim())
+                              .filter(Boolean);
+                            if (incoming.length === 0) return;
+                            const next = [...draft.customFilterTags];
+                            incoming.forEach((t) => {
+                              if (!next.includes(t)) next.push(t);
+                            });
+                            setDraft({ ...draft, customFilterTags: next });
+                            setNewFilterTag('');
+                          }
+                        }}
+                        placeholder="Type tag(s), e.g. 18K Gold, Bridal..."
+                        className="flex-1 px-3.5 py-2 text-xs rounded-full border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const incoming = newFilterTag
                             .split(',')
                             .map((t) => t.trim())
-                            .filter(Boolean),
-                        })
-                      }
-                      placeholder="e.g. 18K Gold, Sterling Silver, Bridal, Ready to Ship"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
-                    />
+                            .filter(Boolean);
+                          if (incoming.length === 0) return;
+                          const next = [...draft.customFilterTags];
+                          incoming.forEach((t) => {
+                            if (!next.includes(t)) next.push(t);
+                          });
+                          setDraft({ ...draft, customFilterTags: next });
+                          setNewFilterTag('');
+                        }}
+                        className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-white text-[#101216] hover:bg-white/90 text-xs font-semibold cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add
+                      </button>
+                    </div>
                   </div>
                 )}
 

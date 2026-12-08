@@ -1732,7 +1732,7 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={menu.id}
-                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] hover:border-[#11140F]/20 dark:hover:border-white/20 transition-all space-y-4 shadow-xs flex flex-col justify-between overflow-hidden"
+                    className="p-5 rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] hover:border-[#11140F]/20 dark:hover:border-white/20 transition-all space-y-4 shadow-xs flex flex-col justify-between overflow-hidden"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -1741,21 +1741,26 @@ export default function MicroSaasHub({
                           <p className="text-xs text-[#2F6B4F] dark:text-emerald-400 font-medium truncate">
                             {sectionsCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'Collections' : 'Menu Categories'} • Currency: {spec.currency || '$'}
                           </p>
+                          {spec.subtitle && (
+                            <p className="text-[11px] text-[#11140F]/55 dark:text-white/55 truncate mt-0.5">
+                              {spec.subtitle}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => setAnalyticsItem(menu)}
-                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer flex items-center gap-1"
-                            title="View table scan & device analytics"
+                            className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer flex items-center gap-1"
+                            title="View scan & device analytics"
                           >
                             <BarChart3 className="w-2.5 h-2.5" />
-                            <span>{menu.scansCount} table scans</span>
+                            <span>{menu.scansCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'scans' : 'table scans'}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(menu)}
-                            className="p-1 rounded-md text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                            className="p-1 rounded-full text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
                             title="Reset scan counter to 0"
                           >
                             <RotateCcw className="w-2.5 h-2.5" />
@@ -1765,11 +1770,16 @@ export default function MicroSaasHub({
 
                       <div className="space-y-1 text-xs text-[#11140F]/70 dark:text-white/70">
                         <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-[#34D399]/10 text-emerald-700 dark:text-[#34D399] border border-emerald-200 dark:border-[#34D399]/25 font-mono">
+                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-[#34D399]/10 text-emerald-700 dark:text-[#34D399] border border-emerald-200 dark:border-[#34D399]/25 font-mono">
                             ✓ {spec.catalogMode === 'jewelry' ? 'Jewelry Lookbook' : spec.catalogMode === 'retail' ? 'Product Catalog' : spec.catalogMode === 'custom' ? 'Custom Showcase' : 'Pro Contactless Menu'}
                           </span>
+                          {spec.featuredShowcase?.enabled && (
+                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/25 font-mono">
+                              ★ Spotlight
+                            </span>
+                          )}
                           {entitlements.custom_domains > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/25 font-mono">
+                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/25 font-mono">
                               Branded Domain
                             </span>
                           )}
@@ -1786,8 +1796,8 @@ export default function MicroSaasHub({
                           href={`/m/${menu.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-transparent dark:border-white/10"
-                          title="Open Live Menu"
+                          className="px-2 py-1.5 rounded-full bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-transparent dark:border-white/10"
+                          title="Open Live Page"
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
                           <span>View</span>
@@ -1795,7 +1805,7 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => handleCopyLink(`/m/${menu.slug}`, menu.id)}
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="px-2 py-1.5 rounded-full bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
                           title="Copy Link"
                         >
                           {copiedId === menu.id ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
@@ -1804,8 +1814,8 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => handleOpenEditMenu(menu)}
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
-                          title="Edit Menu & Dishes"
+                          className="px-2 py-1.5 rounded-full bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          title="Edit Catalog & Collections"
                         >
                           <Pencil className="w-3.5 h-3.5 shrink-0" />
                           <span>Edit</span>
@@ -1816,8 +1826,8 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => setAnalyticsItem(menu)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
-                          title="View Menu Scan Analytics"
+                          className="flex-1 px-2.5 py-1.5 rounded-full bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          title="View Scan Analytics"
                         >
                           <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                           <span>Stats</span>
@@ -1825,8 +1835,8 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => setPrintMenu(menu)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
-                          title="Print Table Tent QR"
+                          className="flex-1 px-2.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
+                          title="Print Stand / Table Tent QR"
                         >
                           <Printer className="w-3.5 h-3.5 shrink-0" />
                           <span>Print</span>
@@ -1835,8 +1845,8 @@ export default function MicroSaasHub({
                           type="button"
                           onClick={() => setDeleteConfirmTarget({ id: menu.id, title: menu.title || 'Restaurant Menu' })}
                           disabled={actionLoading}
-                          className="p-2 rounded-lg text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-transparent hover:border-red-500/20 shrink-0"
-                          title="Delete Menu"
+                          className="p-2 rounded-full text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-transparent hover:border-red-500/20 shrink-0"
+                          title="Delete Catalog"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

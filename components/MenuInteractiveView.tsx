@@ -251,7 +251,7 @@ export default function MenuInteractiveView(props: MenuProps) {
     >
       {/* Top Banner / Storefront Hero */}
       <header
-        className="pt-8 pb-8 px-4 sm:px-6 shadow-md text-center space-y-2.5 sticky top-0 z-30 overflow-hidden"
+        className="pt-6 pb-7 px-4 sm:px-6 lg:px-8 shadow-md text-center space-y-2.5 relative z-20 overflow-hidden"
         style={{ backgroundColor: themePalette.headerBg, color: themePalette.headerText }}
       >
         {catalog.bannerUrl && (
@@ -275,7 +275,7 @@ export default function MenuInteractiveView(props: MenuProps) {
 
         {/* Owner Front-View Controls */}
         {isOwner && itemId && (
-          <div className="relative z-20 max-w-3xl mx-auto flex flex-wrap items-center justify-end gap-2 pb-1">
+          <div className="relative z-20 max-w-6xl mx-auto flex flex-wrap items-center justify-end gap-2 pb-1">
             <button
               type="button"
               onClick={() => setInlineEditMode((v) => !v)}
@@ -366,9 +366,9 @@ export default function MenuInteractiveView(props: MenuProps) {
 
           {/* Search Bar */}
           {catalog.showSearch && (
-            <div className="max-w-md mx-auto pt-2.5 flex items-center gap-2">
-              <div className="relative flex-1 flex items-center bg-white/12 backdrop-blur-md border border-white/20 rounded-xl px-3 py-2 text-xs transition-colors shadow-xs">
-                <Search className="w-4 h-4 opacity-60 mr-2 shrink-0" />
+            <div className="max-w-lg mx-auto pt-2.5 flex items-center gap-2">
+              <div className="relative flex-1 flex items-center bg-white/12 backdrop-blur-md border border-white/20 rounded-full px-4 py-2.5 text-xs transition-colors shadow-xs">
+                <Search className="w-4 h-4 opacity-60 mr-2.5 shrink-0" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -381,7 +381,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                 <button
                   type="button"
                   onClick={() => openEditor('controls')}
-                  className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer shrink-0"
+                  className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer shrink-0"
                   title="Edit search placeholder & filters"
                 >
                   <Pencil className="w-3.5 h-3.5" />
@@ -393,12 +393,14 @@ export default function MenuInteractiveView(props: MenuProps) {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-4xl mx-auto w-full px-4 sm:px-6 pt-6 space-y-6 flex-1">
+      <main className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 space-y-6 flex-1">
         {/* MAIN FEATURED IMAGE & LINEUP HERO CARD (Jewelry / Product Catalog Spotlight) */}
         {catalog.featuredShowcase.enabled &&
         (activeFeaturedPhoto || catalog.featuredShowcase.title || catalog.featuredShowcase.description) ? (
           <section
-            className="rounded-3xl border overflow-hidden shadow-sm transition-all relative"
+            className={`${
+              activeFeaturedPhoto ? 'max-w-4xl' : 'max-w-3xl'
+            } mx-auto w-full rounded-3xl border overflow-hidden shadow-sm transition-all relative`}
             style={{
               backgroundColor: themePalette.surfaceBg,
               borderColor: themePalette.surfaceBorder,
@@ -408,17 +410,17 @@ export default function MenuInteractiveView(props: MenuProps) {
               <button
                 type="button"
                 onClick={() => openEditor('featured')}
-                className="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/75 hover:bg-black text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer shadow-md"
+                className="absolute top-3 right-3 z-20 px-3 py-1 rounded-full bg-black/75 hover:bg-black text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer shadow-md"
               >
                 <Pencil className="w-3 h-3" />
-                <span>Edit Main Image &amp; Lineup</span>
+                <span>Edit Spotlight</span>
               </button>
             )}
 
             <div className={`grid grid-cols-1 ${activeFeaturedPhoto ? 'md:grid-cols-12' : ''} gap-0`}>
               {activeFeaturedPhoto && (
-                <div className="md:col-span-6 relative bg-black/10">
-                  <div className="w-full h-64 sm:h-80 md:h-full min-h-[260px] relative">
+                <div className="md:col-span-5 relative bg-black/10">
+                  <div className="w-full h-44 sm:h-52 md:h-full md:min-h-[200px] relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={getOptimizedStorageUrl(activeFeaturedPhoto) || activeFeaturedPhoto}
@@ -427,7 +429,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                     />
                     {catalog.featuredShowcase.badge && (
                       <span
-                        className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold text-white shadow-md"
+                        className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold text-white shadow-md"
                         style={{ backgroundColor: resolvedAccent }}
                       >
                         {catalog.featuredShowcase.badge}
@@ -439,10 +441,10 @@ export default function MenuInteractiveView(props: MenuProps) {
 
               <div
                 className={`${
-                  activeFeaturedPhoto ? 'md:col-span-6' : ''
-                } p-5 sm:p-7 flex flex-col justify-between gap-4`}
+                  activeFeaturedPhoto ? 'md:col-span-7' : ''
+                } p-4 sm:p-5 flex flex-col justify-between gap-3`}
               >
-                <div className="space-y-2.5">
+                <div className="space-y-1.5">
                   {!activeFeaturedPhoto && catalog.featuredShowcase.badge && (
                     <span
                       className="inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-bold text-white"
@@ -452,13 +454,13 @@ export default function MenuInteractiveView(props: MenuProps) {
                     </span>
                   )}
 
-                  <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
+                  <div className="flex items-start justify-between gap-3 pr-20 sm:pr-24">
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug">
                       {catalog.featuredShowcase.title || `${catalog.title} Featured Collection`}
                     </h2>
                     {catalog.featuredShowcase.price && (
                       <span
-                        className="px-2.5 py-1 rounded-xl text-xs sm:text-sm font-extrabold font-mono shrink-0"
+                        className="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold font-mono shrink-0"
                         style={{
                           backgroundColor: isDarkCanvas ? 'rgba(255,255,255,0.08)' : '#F3EEEA',
                           color: resolvedAccent,
@@ -470,13 +472,13 @@ export default function MenuInteractiveView(props: MenuProps) {
                   </div>
 
                   {catalog.featuredShowcase.subtitle && (
-                    <p className="text-xs sm:text-sm font-semibold opacity-75">
+                    <p className="text-xs sm:text-[13px] font-semibold opacity-75">
                       {catalog.featuredShowcase.subtitle}
                     </p>
                   )}
 
                   {catalog.featuredShowcase.description && (
-                    <p className="text-xs sm:text-[13.5px] opacity-75 leading-relaxed">
+                    <p className="text-xs sm:text-[13px] opacity-75 leading-relaxed">
                       {catalog.featuredShowcase.description}
                     </p>
                   )}
@@ -496,7 +498,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                               key={`${photoUrl}-${idx}`}
                               type="button"
                               onClick={() => setFeaturedPhotoIdx(idx)}
-                              className={`w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                              className={`w-12 h-12 rounded-2xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
                                 isSel ? 'scale-105 shadow-sm' : 'opacity-65 hover:opacity-100 border-transparent'
                               }`}
                               style={isSel ? { borderColor: resolvedAccent } : undefined}
@@ -517,7 +519,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                       href={normalizeActionHref(catalog.featuredShowcase.ctaUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-90 transition-opacity"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-90 transition-opacity"
                       style={{ backgroundColor: resolvedAccent }}
                     >
                       <span>{catalog.featuredShowcase.ctaLabel}</span>
@@ -534,7 +536,7 @@ export default function MenuInteractiveView(props: MenuProps) {
             <button
               type="button"
               onClick={() => openEditor('featured')}
-              className="w-full py-4 px-5 rounded-2xl border-2 border-dashed flex items-center justify-center gap-2 text-xs font-semibold opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+              className="max-w-3xl mx-auto w-full py-3.5 px-5 rounded-3xl border-2 border-dashed flex items-center justify-center gap-2 text-xs font-semibold opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
               style={{ borderColor: themePalette.surfaceBorder }}
             >
               <ImageIcon className="w-4 h-4" />
@@ -548,7 +550,7 @@ export default function MenuInteractiveView(props: MenuProps) {
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
               onClick={() => setActiveSection('all')}
-              className="px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border"
+              className="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border"
               style={
                 activeSection === 'all'
                   ? {
@@ -570,7 +572,7 @@ export default function MenuInteractiveView(props: MenuProps) {
               <button
                 key={s.name}
                 onClick={() => setActiveSection(s.name)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border"
+                className="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border"
                 style={
                   activeSection === s.name
                     ? {
@@ -593,7 +595,7 @@ export default function MenuInteractiveView(props: MenuProps) {
               <button
                 type="button"
                 onClick={() => openEditor('sections')}
-                className="px-3 py-2 rounded-xl border border-dashed text-xs font-semibold whitespace-nowrap flex items-center gap-1 cursor-pointer opacity-80 hover:opacity-100"
+                className="px-4 py-2 rounded-full border border-dashed text-xs font-semibold whitespace-nowrap flex items-center gap-1 cursor-pointer opacity-80 hover:opacity-100"
                 style={{ borderColor: themePalette.surfaceBorder }}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -603,15 +605,15 @@ export default function MenuInteractiveView(props: MenuProps) {
           </div>
 
           {/* Filter Pills + View Switcher */}
-          {(catalog.filterMode !== 'none' || catalog.showViewToggle) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          {(catalog.filterMode !== 'none' || catalog.showViewToggle || (isOwner && inlineEditMode)) && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {catalog.filterMode === 'dietary' && (
                   <>
                     <span className="opacity-45 font-mono text-[11px] uppercase mr-0.5">Filter:</span>
                     <button
                       onClick={() => setDietaryFilter(dietaryFilter === 'veg' ? 'all' : 'veg')}
-                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
                         dietaryFilter === 'veg'
                           ? 'bg-emerald-600 text-white border-emerald-600'
                           : isDarkCanvas
@@ -623,7 +625,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                     </button>
                     <button
                       onClick={() => setDietaryFilter(dietaryFilter === 'gf' ? 'all' : 'gf')}
-                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
                         dietaryFilter === 'gf'
                           ? 'bg-amber-600 text-white border-amber-600'
                           : isDarkCanvas
@@ -635,7 +637,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                     </button>
                     <button
                       onClick={() => setDietaryFilter(dietaryFilter === 'spicy' ? 'all' : 'spicy')}
-                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
                         dietaryFilter === 'spicy'
                           ? 'bg-rose-600 text-white border-rose-600'
                           : isDarkCanvas
@@ -658,7 +660,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                           key={tag}
                           type="button"
                           onClick={() => setActiveTagFilter(active ? 'all' : tag)}
-                          className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer"
                           style={
                             active
                               ? {
@@ -679,11 +681,27 @@ export default function MenuInteractiveView(props: MenuProps) {
                     })}
                   </>
                 )}
+
+                {isOwner && inlineEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => openEditor('controls')}
+                    className="px-3 py-1.5 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-80 hover:opacity-100"
+                    style={{
+                      backgroundColor: themePalette.surfaceBg,
+                      borderColor: themePalette.surfaceBorder,
+                    }}
+                    title="Edit or configure filter pills"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>{catalog.filterMode === 'none' ? 'Add Filters' : 'Edit Filters'}</span>
+                  </button>
+                )}
               </div>
 
               {catalog.showViewToggle && (
                 <div
-                  className="flex items-center p-0.5 rounded-xl border shadow-2xs shrink-0"
+                  className="flex items-center p-1 rounded-full border shadow-2xs shrink-0"
                   style={{
                     backgroundColor: themePalette.surfaceBg,
                     borderColor: themePalette.surfaceBorder,
@@ -692,7 +710,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                   <button
                     type="button"
                     onClick={() => setViewMode('cards')}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                     style={
                       viewMode === 'cards'
                         ? {
@@ -708,7 +726,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                   <button
                     type="button"
                     onClick={() => setViewMode('list')}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                     style={
                       viewMode === 'list'
                         ? {
@@ -799,7 +817,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                       currency={catalog.currency}
                       theme={themePalette.cardTheme}
                       accentColor={resolvedAccent}
-                      columns={3}
+                      columns={4}
                     />
                     {isOwner && inlineEditMode && section.items.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
@@ -808,7 +826,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                             key={it.id}
                             type="button"
                             onClick={() => openEditor('sections', section._origIdx, it._origItemIdx)}
-                            className="px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
+                            className="px-3 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
                             style={{
                               backgroundColor: themePalette.surfaceBg,
                               borderColor: themePalette.surfaceBorder,
@@ -822,11 +840,11 @@ export default function MenuInteractiveView(props: MenuProps) {
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                     {section.items.map((item) => (
                       <div
                         key={item.id}
-                        className={`rounded-2xl border p-4 shadow-xs flex items-start gap-3.5 transition-all relative ${
+                        className={`rounded-3xl border p-4 shadow-xs flex items-start gap-3.5 transition-all relative ${
                           item.isSoldOut ? 'opacity-60' : ''
                         }`}
                         style={{
@@ -838,7 +856,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                           <button
                             type="button"
                             onClick={() => openEditor('sections', section._origIdx, item._origItemIdx)}
-                            className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/70 text-white cursor-pointer"
+                            className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/70 text-white cursor-pointer"
                             title="Edit item"
                           >
                             <Pencil className="w-3 h-3" />
@@ -851,7 +869,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                             alt={item.title}
                             loading="lazy"
                             decoding="async"
-                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shrink-0 border shadow-xs bg-black/5"
+                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shrink-0 border shadow-xs bg-black/5"
                             style={{ borderColor: themePalette.surfaceBorder }}
                           />
                         )}
