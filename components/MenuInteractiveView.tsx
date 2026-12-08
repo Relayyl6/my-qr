@@ -397,6 +397,22 @@ export default function MenuInteractiveView(props: MenuProps) {
     Boolean(activeFeaturedPhoto || catalog.featuredShowcase.title || catalog.featuredShowcase.description);
   const showFeaturedZone = hasFeaturedContent || (isOwner && inlineEditMode);
 
+  const featuredShowcaseItem: ShowcaseItem = useMemo(
+    () => ({
+      id: 'featured-spotlight',
+      title: catalog.featuredShowcase.title || `${catalog.title} Featured Collection`,
+      subtitle: catalog.featuredShowcase.subtitle || undefined,
+      description: catalog.featuredShowcase.description || undefined,
+      price: catalog.featuredShowcase.price || undefined,
+      badge: catalog.featuredShowcase.badge || undefined,
+      imageUrl: activeFeaturedPhoto || undefined,
+      galleryUrls: featuredPhotos.slice(1),
+      actionLabel: catalog.featuredShowcase.ctaLabel || undefined,
+      actionUrl: catalog.featuredShowcase.ctaUrl || undefined,
+    }),
+    [catalog.featuredShowcase, catalog.title, activeFeaturedPhoto, featuredPhotos]
+  );
+
   const viewModeToggle = catalog.showViewToggle ? (
     <div
       className="flex items-center p-1 rounded-full border shadow-2xs shrink-0"
@@ -689,21 +705,9 @@ export default function MenuInteractiveView(props: MenuProps) {
 
       {/* Main Container */}
       <main className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 flex-1">
-        <div
-          className={
-            showFeaturedZone
-              ? 'grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-7 items-start'
-              : 'space-y-5'
-          }
-        >
-          {/* Left Discovery Rail on Tablet/Desktop (Spotlight + Categories + Incorporated Filter) / Stacked on Mobile */}
-          <aside
-            className={
-              showFeaturedZone
-                ? 'md:col-span-5 lg:col-span-4 md:sticky md:top-5 space-y-4 min-w-0'
-                : 'space-y-3 min-w-0'
-            }
-          >
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-7 items-start">
+          {/* Persistent Sidebar Rail on Right for Tablet/Desktop (Collections + Order Bag + Optional Spotlight) / Top on Mobile */}
+          <aside className="md:col-span-5 lg:col-span-4 md:order-2 md:sticky md:top-5 space-y-4 min-w-0">
             {/* MAIN FEATURED IMAGE & LINEUP HERO CARD */}
             {showFeaturedZone &&
               (hasFeaturedContent ? (
@@ -731,11 +735,29 @@ export default function MenuInteractiveView(props: MenuProps) {
                         />
                         {catalog.featuredShowcase.badge && (
                           <span
-                            className="absolute top-1.5 left-1.5 md:top-3 md:left-3 px-2 py-0.5 rounded-full text-[9.5px] md:text-[10.5px] font-bold text-white shadow-md max-w-[90%] truncate"
+                            className="absolute top-1.5 left-1.5 md:top-3 md:left-3 px-2 py-0.5 rounded-full text-[9.5px] md:text-[10.5px] font-bold text-white shadow-md max-w-[80%] truncate"
                             style={{ backgroundColor: resolvedAccent }}
                           >
                             {catalog.featuredShowcase.badge}
                           </span>
+                        )}
+                        {catalog.enableWishlist && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleWishlist(featuredShowcaseItem)}
+                            aria-label="Save spotlight to wishlist"
+                            className={`hidden md:flex absolute top-3 right-3 w-8 h-8 rounded-full items-center justify-center shadow-md backdrop-blur-xs transition-transform active:scale-90 cursor-pointer ${
+                              wishlistIds.includes(featuredShowcaseItem.id)
+                                ? 'bg-rose-500 text-white'
+                                : 'bg-white/90 text-[#11140F]/80 hover:text-rose-500'
+                            }`}
+                          >
+                            <Heart
+                              className={`w-4 h-4 ${
+                                wishlistIds.includes(featuredShowcaseItem.id) ? 'fill-current' : ''
+                              }`}
+                            />
+                          </button>
                         )}
                       </div>
                     )}
@@ -829,18 +851,101 @@ export default function MenuInteractiveView(props: MenuProps) {
                         )}
                       </div>
 
-                      {catalog.featuredShowcase.ctaLabel && catalog.featuredShowcase.ctaUrl && (
-                        <div>
-                          <a
-                            href={normalizeActionHref(catalog.featuredShowcase.ctaUrl)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white shadow-sm hover:opacity-90 transition-opacity"
-                            style={{ backgroundColor: resolvedAccent }}
-                          >
-                            <span>{catalog.featuredShowcase.ctaLabel}</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
+                      {(catalog.enableCart ||
+                        (catalog.enableWishlist && !activeFeaturedPhoto) ||
+                        (catalog.featuredShowcase.ctaLabel && catalog.featuredShowcase.ctaUrl)) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          {catalog.enableWishlist && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleWishlist(featuredShowcaseItem)}
+                              aria-label="Save spotlight to wishlist"
+                              className={`${
+                                activeFeaturedPhoto ? 'md:hidden' : ''
+                              } w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                                wishlistIds.includes(featuredShowcaseItem.id)
+                                  ? 'bg-rose-500 text-white border-rose-500'
+                                  : 'opacity-75 hover:opacity-100'
+                              }`}
+                              style={
+                                !wishlistIds.includes(featuredShowcaseItem.id)
+                                  ? { borderColor: themePalette.surfaceBorder }
+                                  : undefined
+                              }
+                            >
+                              <Heart
+                                className={`w-3.5 h-3.5 ${
+                                  wishlistIds.includes(featuredShowcaseItem.id) ? 'fill-current' : ''
+                                }`}
+                              />
+                            </button>
+                          )}
+
+                          {catalog.enableCart &&
+                            ((cartQuantities[featuredShowcaseItem.id] || 0) > 0 ? (
+                              <div className="flex items-center gap-1.5">
+                                <div
+                                  className="inline-flex items-center rounded-full p-0.5 gap-0.5 text-white"
+                                  style={{ backgroundColor: resolvedAccent }}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateCartQty(
+                                        featuredShowcaseItem.id,
+                                        (cartQuantities[featuredShowcaseItem.id] || 1) - 1
+                                      )
+                                    }
+                                    className="w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                                    aria-label="Decrease spotlight quantity"
+                                  >
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                  <span className="text-[11px] font-bold px-1.5">
+                                    {cartQuantities[featuredShowcaseItem.id]}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddToCart(featuredShowcaseItem, 1)}
+                                    className="w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                                    aria-label="Increase spotlight quantity"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openCommerceDrawer('cart')}
+                                  className="px-3 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer hover:opacity-85"
+                                  style={{ borderColor: themePalette.surfaceBorder }}
+                                >
+                                  Bag
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleAddToCart(featuredShowcaseItem, 1)}
+                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white shadow-sm hover:opacity-90 transition-opacity cursor-pointer"
+                                style={{ backgroundColor: resolvedAccent }}
+                              >
+                                <ShoppingBag className="w-3.5 h-3.5" />
+                                <span>Add Spotlight to Bag</span>
+                              </button>
+                            ))}
+
+                          {catalog.featuredShowcase.ctaLabel && catalog.featuredShowcase.ctaUrl && (
+                            <a
+                              href={normalizeActionHref(catalog.featuredShowcase.ctaUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-bold hover:opacity-85 transition-opacity"
+                              style={{ borderColor: themePalette.surfaceBorder }}
+                            >
+                              <span>{catalog.featuredShowcase.ctaLabel}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                         </div>
                       )}
                     </div>
@@ -925,30 +1030,20 @@ export default function MenuInteractiveView(props: MenuProps) {
               )}
             </div>
 
-            {/* TABLET & DESKTOP: Sleek Collections Panel Under Spotlight (or Horizontal Bar when Spotlight is Off) */}
+            {/* TABLET & DESKTOP: Persistent Collections Panel on Right Side Rail */}
             <div
-              className={
-                showFeaturedZone
-                  ? 'hidden md:flex md:flex-col gap-3 rounded-3xl border p-4 shadow-xs'
-                  : 'hidden md:flex items-center justify-between gap-3 flex-wrap'
-              }
-              style={
-                showFeaturedZone
-                  ? {
-                      backgroundColor: themePalette.surfaceBg,
-                      borderColor: themePalette.surfaceBorder,
-                    }
-                  : undefined
-              }
+              className="hidden md:flex md:flex-col gap-3 rounded-3xl border p-4 shadow-xs"
+              style={{
+                backgroundColor: themePalette.surfaceBg,
+                borderColor: themePalette.surfaceBorder,
+              }}
             >
-              {showFeaturedZone && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-mono uppercase tracking-wider opacity-55">
-                    {catalog.catalogMode === 'restaurant' ? 'Sections' : 'Collections'}
-                  </span>
-                  {viewModeToggle}
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-mono uppercase tracking-wider opacity-55">
+                  {catalog.catalogMode === 'restaurant' ? 'Sections' : 'Collections'}
+                </span>
+                {viewModeToggle}
+              </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -1007,16 +1102,12 @@ export default function MenuInteractiveView(props: MenuProps) {
                 )}
               </div>
 
-              {(filterDropdown || !showFeaturedZone || (isOwner && inlineEditMode)) && (
+              {(filterDropdown || (isOwner && inlineEditMode)) && (
                 <div
-                  className={
-                    showFeaturedZone
-                      ? 'pt-2.5 border-t flex items-center justify-between gap-2'
-                      : 'flex items-center gap-2 shrink-0'
-                  }
-                  style={showFeaturedZone ? { borderColor: themePalette.surfaceBorder } : undefined}
+                  className="pt-2.5 border-t flex items-center justify-between gap-2"
+                  style={{ borderColor: themePalette.surfaceBorder }}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {filterDropdown}
                     {isOwner && inlineEditMode && (
                       <>
@@ -1041,13 +1132,12 @@ export default function MenuInteractiveView(props: MenuProps) {
                       </>
                     )}
                   </div>
-                  {!showFeaturedZone && viewModeToggle}
                 </div>
               )}
             </div>
 
-            {/* TABLET & DESKTOP LEFT RAIL: Live Bag & Wishlist Quick Dock */}
-            {showFeaturedZone && (catalog.enableCart || catalog.enableWishlist) && (
+            {/* TABLET & DESKTOP PERSISTENT SIDE RAIL: Live Bag & Wishlist Quick Dock */}
+            {(catalog.enableCart || catalog.enableWishlist) && (
               <div
                 className="hidden md:flex items-center gap-2 rounded-3xl border p-2.5 shadow-xs"
                 style={{
@@ -1094,8 +1184,8 @@ export default function MenuInteractiveView(props: MenuProps) {
             )}
           </aside>
 
-          {/* Right Product Showcase Stage (Sits Directly Beside Spotlight & Collections on Desktop/Tablet) */}
-          <div className={showFeaturedZone ? 'md:col-span-7 lg:col-span-8 space-y-6 min-w-0' : 'space-y-6 min-w-0'}>
+          {/* Main Product Catalog Grid (Left on Desktop/Tablet beside sticky Sidebar Rail) */}
+          <div className="md:col-span-7 lg:col-span-8 md:order-1 space-y-6 min-w-0">
             {filteredSections.length === 0 ? (
               <div
                 className="text-center py-16 rounded-3xl border p-6 space-y-2"
@@ -1142,7 +1232,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                           currency={catalog.currency}
                           theme={themePalette.cardTheme}
                           accentColor={resolvedAccent}
-                          columns={showFeaturedZone ? 3 : 4}
+                          columns={3}
                           enableWishlist={catalog.enableWishlist}
                           wishlistIds={wishlistIds}
                           onToggleWishlist={handleToggleWishlist}
@@ -1173,13 +1263,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                         )}
                       </div>
                     ) : (
-                      <div
-                        className={`grid gap-3.5 ${
-                          showFeaturedZone
-                            ? 'grid-cols-1 lg:grid-cols-2'
-                            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-                        }`}
-                      >
+                      <div className="grid gap-3.5 grid-cols-1 lg:grid-cols-2">
                         {section.items.map((item) => (
                       <div
                         key={item.id}

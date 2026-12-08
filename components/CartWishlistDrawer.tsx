@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -111,8 +111,16 @@ export default function CartWishlistDrawer({
   onMoveAllWishlistToCart,
 }: CartWishlistDrawerProps) {
   const [mounted, setMounted] = useState(false);
+  const [rendered, setRendered] = useState(false);
+  const [entered, setEntered] = useState(false);
   const [activeTab, setActiveTab] = useState<'cart' | 'wishlist'>(initialTab);
   const [step, setStep] = useState<'bag' | 'checkout' | 'success'>('bag');
+  const onCloseRef = useRef(onClose);
+  const prevOpenRef = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -136,22 +144,51 @@ export default function CartWishlistDrawer({
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setActiveTab(initialTab);
-    if (step === 'success') setStep('bag');
-    setError(null);
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = isOpen;
 
+    if (isOpen) {
+      if (!wasOpen) {
+        setActiveTab(initialTab);
+        setStep((prev) => (prev === 'success' ? 'bag' : prev));
+        setError(null);
+      }
+      setRendered(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setEntered(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
+    } else {
+      setEntered(false);
+      const timer = setTimeout(() => setRendered(false), 280);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
+    const prevPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
     document.body.style.overflow = 'hidden';
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPaddingRight;
       window.removeEventListener('keydown', onKey);
     };
-  }, [isOpen, initialTab, onClose]);
+  }, [isOpen]);
 
   const totals = useMemo(() => {
     let numericSum = 0;
@@ -178,7 +215,7 @@ export default function CartWishlistDrawer({
     return { numericSum, totalUnits, hasUnpriced, formattedTotal };
   }, [cart, currency]);
 
-  if (!mounted || !isOpen) return null;
+  if (!mounted || !rendered) return null;
 
   const waDigits = sanitizeWhatsappDigits(whatsappNumber);
 
@@ -309,22 +346,33 @@ export default function CartWishlistDrawer({
 
   return createPortal(
     <div
-      onClick={onClose}
+      onClick={() => onCloseRef.current()}
       role="dialog"
       aria-modal="true"
       aria-label="Wishlist and Shopping Bag"
-      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0 }}
-      className="z-[9999] bg-black/65 backdrop-blur-xs flex justify-start"
+      style={{
+        position: 'fixed',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        transition: 'background-color 260ms ease, opacity 260ms ease',
+      }}
+      className={`z-[9999] flex justify-start backdrop-blur-xs ${
+        entered ? 'bg-black/65 opacity-100' : 'bg-black/0 opacity-0 pointer-events-none'
+      }`}
     >
-      {/* Left-Sliding Drawer */}
+      {/* Left-Sliding Drawer (GPU-accelerated smooth cubic-bezier slide) */}
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: surfaceBg,
           color: pageText,
           borderColor: surfaceBorder,
+          transform: entered ? 'translate3d(0, 0, 0)' : 'translate3d(-104%, 0, 0)',
+          transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
-        className="w-[92vw] max-w-md h-full border-r shadow-2xl flex flex-col rounded-r-3xl overflow-hidden animate-in slide-in-from-left duration-200"
+        className="w-[92vw] max-w-md h-full border-r shadow-2xl flex flex-col rounded-r-3xl overflow-hidden will-change-transform"
       >
         {/* Top Header */}
         <div
@@ -343,7 +391,7 @@ export default function CartWishlistDrawer({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onCloseRef.current()}
             className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
               isDark ? 'bg-white/10 hover:bg-white/20' : 'bg-black/5 hover:bg-black/10'
             }`}
