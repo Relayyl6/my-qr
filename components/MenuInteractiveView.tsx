@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Plus,
   Image as ImageIcon,
+  ChevronDown,
 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
@@ -291,6 +292,67 @@ export default function MenuInteractiveView(props: MenuProps) {
     </div>
   ) : null;
 
+  const optionSurfaceClass = isDarkCanvas ? 'bg-[#161922] text-white' : 'bg-white text-[#11140F]';
+
+  const filterDropdown =
+    catalog.filterMode === 'dietary' ? (
+      <div className="relative shrink-0">
+        <select
+          value={dietaryFilter}
+          onChange={(e) => setDietaryFilter(e.target.value as 'all' | 'veg' | 'gf' | 'spicy')}
+          aria-label="Filter items"
+          className="appearance-none pl-3 pr-7 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer outline-none"
+          style={{
+            backgroundColor: themePalette.surfaceBg,
+            color: themePalette.pageText,
+            borderColor: themePalette.surfaceBorder,
+          }}
+        >
+          <option value="all" className={optionSurfaceClass}>
+            Filter: All
+          </option>
+          <option value="veg" className={optionSurfaceClass}>
+            🌱 Vegetarian
+          </option>
+          <option value="gf" className={optionSurfaceClass}>
+            🌾 Gluten-Free
+          </option>
+          <option value="spicy" className={optionSurfaceClass}>
+            🌶️ Spicy
+          </option>
+        </select>
+        <ChevronDown className="w-3 h-3 pointer-events-none opacity-60 absolute right-2.5 top-1/2 -translate-y-1/2" />
+      </div>
+    ) : catalog.filterMode === 'tags' && availableTags.length > 0 ? (
+      <div className="relative shrink-0">
+        <select
+          value={activeTagFilter}
+          onChange={(e) => setActiveTagFilter(e.target.value)}
+          aria-label="Filter items by tag"
+          className="appearance-none pl-3 pr-7 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer outline-none max-w-[140px] truncate"
+          style={{
+            backgroundColor: activeTagFilter === 'all' ? themePalette.surfaceBg : resolvedAccent,
+            color: activeTagFilter === 'all' ? themePalette.pageText : '#FFFFFF',
+            borderColor: activeTagFilter === 'all' ? themePalette.surfaceBorder : resolvedAccent,
+          }}
+        >
+          <option value="all" className={optionSurfaceClass}>
+            All Tags
+          </option>
+          {availableTags.map((tag) => (
+            <option key={tag} value={tag} className={optionSurfaceClass}>
+              {tag}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className={`w-3 h-3 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 ${
+            activeTagFilter === 'all' ? 'opacity-60' : 'text-white'
+          }`}
+        />
+      </div>
+    ) : null;
+
   return (
     <div
       className="min-h-screen flex flex-col selection:text-white pb-12 transition-colors"
@@ -440,201 +502,252 @@ export default function MenuInteractiveView(props: MenuProps) {
       </header>
 
       {/* Main Container */}
-      <main
-        className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 space-y-4 sm:space-y-5 flex-1"
-        style={
-          {
-            '--cat-surface': themePalette.surfaceBg,
-            '--cat-border': themePalette.surfaceBorder,
-          } as React.CSSProperties
-        }
-      >
-        {/* Top Discovery Band: Side-by-Side Spotlight + Browse Controls on Tablet/Desktop, Compact Horizontal Strip + Swipeable Pills on Mobile */}
+      <main className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 flex-1">
         <div
           className={
             showFeaturedZone
-              ? 'grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch'
-              : 'w-full'
+              ? 'grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-7 items-start'
+              : 'space-y-5'
           }
         >
-          {/* MAIN FEATURED IMAGE & LINEUP HERO CARD */}
-          {hasFeaturedContent ? (
-            <section
-              className={`${
-                activeFeaturedPhoto ? 'md:col-span-7' : 'md:col-span-6'
-              } w-full rounded-3xl border overflow-hidden shadow-sm transition-all relative flex flex-col`}
-              style={{
-                backgroundColor: themePalette.surfaceBg,
-                borderColor: themePalette.surfaceBorder,
-              }}
-            >
-              <div
-                className={`flex-1 flex ${
-                  activeFeaturedPhoto
-                    ? 'flex-row items-center md:items-stretch p-3 gap-3 md:p-0 md:gap-0'
-                    : 'flex-col'
-                }`}
-              >
-                {activeFeaturedPhoto && (
-                  <div className="w-24 h-28 sm:w-28 sm:h-32 md:w-44 lg:w-56 md:h-auto shrink-0 relative bg-black/10 rounded-2xl md:rounded-none overflow-hidden">
-                    <div className="w-full h-full md:min-h-[175px] relative">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={getOptimizedStorageUrl(activeFeaturedPhoto) || activeFeaturedPhoto}
-                        alt={catalog.featuredShowcase.title || catalog.title}
-                        className="w-full h-full object-cover"
-                      />
-                      {catalog.featuredShowcase.badge && (
-                        <span
-                          className="absolute top-1.5 left-1.5 md:top-2.5 md:left-2.5 px-2 py-0.5 rounded-full text-[9.5px] md:text-[10px] font-bold text-white shadow-md max-w-[90%] truncate"
-                          style={{ backgroundColor: resolvedAccent }}
-                        >
-                          {catalog.featuredShowcase.badge}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div
-                  className={`flex-1 min-w-0 flex flex-col justify-between gap-2 ${
-                    activeFeaturedPhoto ? 'py-0.5 md:p-4' : 'p-3.5 sm:p-4'
-                  }`}
+          {/* Left Discovery Rail on Tablet/Desktop (Spotlight + Categories + Incorporated Filter) / Stacked on Mobile */}
+          <aside
+            className={
+              showFeaturedZone
+                ? 'md:col-span-5 lg:col-span-4 md:sticky md:top-5 space-y-4 min-w-0'
+                : 'space-y-3 min-w-0'
+            }
+          >
+            {/* MAIN FEATURED IMAGE & LINEUP HERO CARD */}
+            {showFeaturedZone &&
+              (hasFeaturedContent ? (
+                <section
+                  className="w-full rounded-3xl border overflow-hidden shadow-sm transition-all relative flex flex-col"
+                  style={{
+                    backgroundColor: themePalette.surfaceBg,
+                    borderColor: themePalette.surfaceBorder,
+                  }}
                 >
-                  <div className="space-y-1">
-                    {((!activeFeaturedPhoto && catalog.featuredShowcase.badge) ||
-                      (isOwner && inlineEditMode)) && (
-                      <div className="flex items-center justify-between gap-2 pb-0.5">
-                        {!activeFeaturedPhoto && catalog.featuredShowcase.badge ? (
+                  <div
+                    className={`flex-1 flex ${
+                      activeFeaturedPhoto
+                        ? 'flex-row items-center p-3 gap-3 md:flex-col md:items-stretch md:p-0 md:gap-0'
+                        : 'flex-col'
+                    }`}
+                  >
+                    {activeFeaturedPhoto && (
+                      <div className="w-24 h-28 sm:w-28 sm:h-32 md:w-full md:h-44 lg:h-48 shrink-0 relative bg-black/10 rounded-2xl md:rounded-none overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={getOptimizedStorageUrl(activeFeaturedPhoto) || activeFeaturedPhoto}
+                          alt={catalog.featuredShowcase.title || catalog.title}
+                          className="w-full h-full object-cover"
+                        />
+                        {catalog.featuredShowcase.badge && (
                           <span
-                            className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white"
+                            className="absolute top-1.5 left-1.5 md:top-3 md:left-3 px-2 py-0.5 rounded-full text-[9.5px] md:text-[10.5px] font-bold text-white shadow-md max-w-[90%] truncate"
                             style={{ backgroundColor: resolvedAccent }}
                           >
                             {catalog.featuredShowcase.badge}
                           </span>
-                        ) : (
-                          <span />
-                        )}
-                        {isOwner && inlineEditMode && (
-                          <button
-                            type="button"
-                            onClick={() => openEditor('featured')}
-                            className="px-2.5 py-1 rounded-full bg-black/75 hover:bg-black text-white text-[10px] font-semibold flex items-center gap-1 cursor-pointer shadow-sm shrink-0"
-                          >
-                            <Pencil className="w-2.5 h-2.5" />
-                            <span>Edit Spotlight</span>
-                          </button>
                         )}
                       </div>
                     )}
 
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight leading-snug line-clamp-1 md:line-clamp-2">
-                        {catalog.featuredShowcase.title || `${catalog.title} Featured Collection`}
-                      </h2>
-                      {catalog.featuredShowcase.price && (
-                        <span
-                          className="px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono shrink-0"
-                          style={{
-                            backgroundColor: isDarkCanvas ? 'rgba(255,255,255,0.08)' : '#F3EEEA',
-                            color: resolvedAccent,
-                          }}
-                        >
-                          {catalog.featuredShowcase.price}
-                        </span>
+                    <div
+                      className={`flex-1 min-w-0 flex flex-col justify-between gap-2.5 ${
+                        activeFeaturedPhoto ? 'py-0.5 md:p-4' : 'p-4'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        {((!activeFeaturedPhoto && catalog.featuredShowcase.badge) ||
+                          (isOwner && inlineEditMode)) && (
+                          <div className="flex items-center justify-between gap-2 pb-0.5">
+                            {!activeFeaturedPhoto && catalog.featuredShowcase.badge ? (
+                              <span
+                                className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white"
+                                style={{ backgroundColor: resolvedAccent }}
+                              >
+                                {catalog.featuredShowcase.badge}
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+                            {isOwner && inlineEditMode && (
+                              <button
+                                type="button"
+                                onClick={() => openEditor('featured')}
+                                className="px-2.5 py-1 rounded-full bg-black/75 hover:bg-black text-white text-[10px] font-semibold flex items-center gap-1 cursor-pointer shadow-sm shrink-0"
+                              >
+                                <Pencil className="w-2.5 h-2.5" />
+                                <span>Edit Spotlight</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="text-sm sm:text-base lg:text-[17px] font-extrabold tracking-tight leading-snug line-clamp-1 md:line-clamp-2">
+                            {catalog.featuredShowcase.title || `${catalog.title} Featured Collection`}
+                          </h2>
+                          {catalog.featuredShowcase.price && (
+                            <span
+                              className="px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono shrink-0"
+                              style={{
+                                backgroundColor: isDarkCanvas ? 'rgba(255,255,255,0.08)' : '#F3EEEA',
+                                color: resolvedAccent,
+                              }}
+                            >
+                              {catalog.featuredShowcase.price}
+                            </span>
+                          )}
+                        </div>
+
+                        {catalog.featuredShowcase.subtitle && (
+                          <p className="text-[11px] sm:text-xs font-semibold opacity-75 line-clamp-1">
+                            {catalog.featuredShowcase.subtitle}
+                          </p>
+                        )}
+
+                        {catalog.featuredShowcase.description && (
+                          <p className="text-[11px] sm:text-xs opacity-70 leading-relaxed line-clamp-2 md:line-clamp-4">
+                            {catalog.featuredShowcase.description}
+                          </p>
+                        )}
+
+                        {/* Lineup Thumbnail Switcher */}
+                        {featuredPhotos.length > 1 && (
+                          <div className="pt-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                            <span className="hidden md:inline text-[9.5px] font-mono uppercase tracking-wider opacity-50 mr-1 shrink-0">
+                              Lineup ({featuredPhotos.length}):
+                            </span>
+                            {featuredPhotos.map((photoUrl, idx) => {
+                              const src = getOptimizedStorageUrl(photoUrl) || photoUrl;
+                              const isSel = idx === featuredPhotoIdx;
+                              return (
+                                <button
+                                  key={`${photoUrl}-${idx}`}
+                                  type="button"
+                                  onClick={() => setFeaturedPhotoIdx(idx)}
+                                  className={`w-8 h-8 md:w-9 md:h-9 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                                    isSel ? 'scale-105 shadow-xs' : 'opacity-65 hover:opacity-100 border-transparent'
+                                  }`}
+                                  style={isSel ? { borderColor: resolvedAccent } : undefined}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={src} alt="" className="w-full h-full object-cover" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {catalog.featuredShowcase.ctaLabel && catalog.featuredShowcase.ctaUrl && (
+                        <div>
+                          <a
+                            href={normalizeActionHref(catalog.featuredShowcase.ctaUrl)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white shadow-sm hover:opacity-90 transition-opacity"
+                            style={{ backgroundColor: resolvedAccent }}
+                          >
+                            <span>{catalog.featuredShowcase.ctaLabel}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
                       )}
                     </div>
-
-                    {catalog.featuredShowcase.subtitle && (
-                      <p className="text-[11px] sm:text-xs font-semibold opacity-75 line-clamp-1">
-                        {catalog.featuredShowcase.subtitle}
-                      </p>
-                    )}
-
-                    {catalog.featuredShowcase.description && (
-                      <p className="text-[11px] sm:text-xs opacity-70 leading-relaxed line-clamp-2 md:line-clamp-4">
-                        {catalog.featuredShowcase.description}
-                      </p>
-                    )}
-
-                    {/* Lineup Thumbnail Switcher */}
-                    {featuredPhotos.length > 1 && (
-                      <div className="pt-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-                        <span className="hidden md:inline text-[9.5px] font-mono uppercase tracking-wider opacity-50 mr-1 shrink-0">
-                          Lineup ({featuredPhotos.length}):
-                        </span>
-                        {featuredPhotos.map((photoUrl, idx) => {
-                          const src = getOptimizedStorageUrl(photoUrl) || photoUrl;
-                          const isSel = idx === featuredPhotoIdx;
-                          return (
-                            <button
-                              key={`${photoUrl}-${idx}`}
-                              type="button"
-                              onClick={() => setFeaturedPhotoIdx(idx)}
-                              className={`w-8 h-8 md:w-9 md:h-9 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
-                                isSel ? 'scale-105 shadow-xs' : 'opacity-65 hover:opacity-100 border-transparent'
-                              }`}
-                              style={isSel ? { borderColor: resolvedAccent } : undefined}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={src} alt="" className="w-full h-full object-cover" />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                   </div>
+                </section>
+              ) : (
+                isOwner &&
+                inlineEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => openEditor('featured')}
+                    className="w-full py-5 px-4 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-xs font-semibold opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+                    style={{ borderColor: themePalette.surfaceBorder }}
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    <span className="text-center">+ Add Featured Spotlight Image &amp; Lineup</span>
+                  </button>
+                )
+              ))}
 
-                  {catalog.featuredShowcase.ctaLabel && catalog.featuredShowcase.ctaUrl && (
-                    <div>
-                      <a
-                        href={normalizeActionHref(catalog.featuredShowcase.ctaUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white shadow-sm hover:opacity-90 transition-opacity"
-                        style={{ backgroundColor: resolvedAccent }}
-                      >
-                        <span>{catalog.featuredShowcase.ctaLabel}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  )}
+            {/* MOBILE: Single Compact Dropdown Row (Categories + Incorporated Filter + View Toggle) */}
+            <div className="md:hidden space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <select
+                    value={activeSection}
+                    onChange={(e) => setActiveSection(e.target.value)}
+                    aria-label="Browse category"
+                    className="w-full appearance-none pl-3.5 pr-8 py-2 rounded-full border text-xs font-semibold cursor-pointer outline-none truncate"
+                    style={{
+                      backgroundColor: themePalette.surfaceBg,
+                      color: themePalette.pageText,
+                      borderColor: themePalette.surfaceBorder,
+                    }}
+                  >
+                    <option value="all" className={optionSurfaceClass}>
+                      All Categories ({safeSections.reduce((acc, s) => acc + (s.items?.length || 0), 0)})
+                    </option>
+                    {safeSections.map((s) => (
+                      <option key={s.name} value={s.name} className={optionSurfaceClass}>
+                        {s.name} ({s.items?.length || 0})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 pointer-events-none opacity-60 absolute right-3 top-1/2 -translate-y-1/2" />
                 </div>
-              </div>
-            </section>
-          ) : (
-            isOwner &&
-            inlineEditMode && (
-              <button
-                type="button"
-                onClick={() => openEditor('featured')}
-                className="md:col-span-5 w-full py-6 px-5 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center gap-2 text-xs font-semibold opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
-                style={{ borderColor: themePalette.surfaceBorder }}
-              >
-                <ImageIcon className="w-5 h-5" />
-                <span className="text-center">+ Add Featured Spotlight Image &amp; Lineup</span>
-              </button>
-            )
-          )}
 
-          {/* Category Tabs, Filter Pills & View Switcher */}
-          <div
-            className={`${
-              showFeaturedZone
-                ? `${
-                    hasFeaturedContent
-                      ? activeFeaturedPhoto
-                        ? 'md:col-span-5'
-                        : 'md:col-span-6'
-                      : 'md:col-span-7'
-                  } md:bg-[var(--cat-surface)] md:border md:border-[var(--cat-border)] md:rounded-3xl md:p-3.5 lg:p-4 md:shadow-xs md:flex md:flex-col md:justify-between md:gap-3`
-                : ''
-            } space-y-3 md:space-y-0`}
-          >
-            {/* Tablet/Desktop Side Panel Header + Category Pills */}
-            <div className="space-y-2">
+                {filterDropdown}
+                {viewModeToggle}
+              </div>
+
+              {isOwner && inlineEditMode && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEditor('sections')}
+                    className="px-3 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-80"
+                    style={{ borderColor: themePalette.surfaceBorder }}
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    <span>Edit Categories</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditor('controls')}
+                    className="px-3 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-80"
+                    style={{ borderColor: themePalette.surfaceBorder }}
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    <span>Filters</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* TABLET & DESKTOP: Sleek Collections Panel Under Spotlight (or Horizontal Bar when Spotlight is Off) */}
+            <div
+              className={
+                showFeaturedZone
+                  ? 'hidden md:flex md:flex-col gap-3 rounded-3xl border p-4 shadow-xs'
+                  : 'hidden md:flex items-center justify-between gap-3 flex-wrap'
+              }
+              style={
+                showFeaturedZone
+                  ? {
+                      backgroundColor: themePalette.surfaceBg,
+                      borderColor: themePalette.surfaceBorder,
+                    }
+                  : undefined
+              }
+            >
               {showFeaturedZone && (
-                <div className="hidden md:flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[10.5px] font-mono uppercase tracking-wider opacity-55">
                     {catalog.catalogMode === 'restaurant' ? 'Sections' : 'Collections'}
                   </span>
@@ -642,14 +755,10 @@ export default function MenuInteractiveView(props: MenuProps) {
                 </div>
               )}
 
-              <div
-                className={`flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none ${
-                  showFeaturedZone ? 'md:flex-wrap md:overflow-visible md:pb-0' : ''
-                }`}
-              >
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() => setActiveSection('all')}
-                  className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border"
+                  className="px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all cursor-pointer border"
                   style={
                     activeSection === 'all'
                       ? {
@@ -671,7 +780,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                   <button
                     key={s.name}
                     onClick={() => setActiveSection(s.name)}
-                    className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border"
+                    className="px-3 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all cursor-pointer border"
                     style={
                       activeSection === s.name
                         ? {
@@ -694,220 +803,148 @@ export default function MenuInteractiveView(props: MenuProps) {
                   <button
                     type="button"
                     onClick={() => openEditor('sections')}
-                    className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-dashed text-xs font-semibold whitespace-nowrap flex items-center gap-1 cursor-pointer opacity-80 hover:opacity-100"
+                    className="px-3 py-1.5 rounded-full border border-dashed text-[11.5px] font-semibold whitespace-nowrap flex items-center gap-1 cursor-pointer opacity-80 hover:opacity-100"
                     style={{ borderColor: themePalette.surfaceBorder }}
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3 h-3" />
                     <span>Edit Categories</span>
                   </button>
                 )}
               </div>
-            </div>
 
-            {/* Filter Pills + View Switcher */}
-            {(catalog.filterMode !== 'none' || catalog.showViewToggle || (isOwner && inlineEditMode)) && (
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2.5 text-xs ${
-                  showFeaturedZone ? 'md:pt-3 md:border-t md:border-[var(--cat-border)]' : 'pt-1'
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {catalog.filterMode === 'dietary' && (
-                    <>
-                      <span className="opacity-45 font-mono text-[10.5px] uppercase mr-0.5">Filter:</span>
-                      <button
-                        onClick={() => setDietaryFilter(dietaryFilter === 'veg' ? 'all' : 'veg')}
-                        className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
-                          dietaryFilter === 'veg'
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : isDarkCanvas
-                            ? 'bg-white/5 text-white/80 border-white/15'
-                            : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        🌱 Vegetarian
-                      </button>
-                      <button
-                        onClick={() => setDietaryFilter(dietaryFilter === 'gf' ? 'all' : 'gf')}
-                        className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
-                          dietaryFilter === 'gf'
-                            ? 'bg-amber-600 text-white border-amber-600'
-                            : isDarkCanvas
-                            ? 'bg-white/5 text-white/80 border-white/15'
-                            : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        🌾 Gluten-Free
-                      </button>
-                      <button
-                        onClick={() => setDietaryFilter(dietaryFilter === 'spicy' ? 'all' : 'spicy')}
-                        className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
-                          dietaryFilter === 'spicy'
-                            ? 'bg-rose-600 text-white border-rose-600'
-                            : isDarkCanvas
-                            ? 'bg-white/5 text-white/80 border-white/15'
-                            : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        🌶️ Spicy
-                      </button>
-                    </>
-                  )}
-
-                  {catalog.filterMode === 'tags' && availableTags.length > 0 && (
-                    <>
-                      <span className="opacity-45 font-mono text-[10.5px] uppercase mr-0.5">Filter:</span>
-                      {availableTags.map((tag) => {
-                        const active = activeTagFilter.toLowerCase() === tag.toLowerCase();
-                        return (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() => setActiveTagFilter(active ? 'all' : tag)}
-                            className="px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer"
-                            style={
-                              active
-                                ? {
-                                    backgroundColor: resolvedAccent,
-                                    color: '#FFFFFF',
-                                    borderColor: resolvedAccent,
-                                  }
-                                : {
-                                    backgroundColor: themePalette.surfaceBg,
-                                    color: themePalette.pageText,
-                                    borderColor: themePalette.surfaceBorder,
-                                  }
-                            }
-                          >
-                            {tag}
-                          </button>
-                        );
-                      })}
-                    </>
-                  )}
-
-                  {isOwner && inlineEditMode && (
-                    <button
-                      type="button"
-                      onClick={() => openEditor('controls')}
-                      className="px-3 py-1.5 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-80 hover:opacity-100"
-                      style={{
-                        backgroundColor: themePalette.surfaceBg,
-                        borderColor: themePalette.surfaceBorder,
-                      }}
-                      title="Edit or configure filter pills"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      <span>{catalog.filterMode === 'none' ? 'Add Filters' : 'Edit Filters'}</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className={showFeaturedZone ? 'md:hidden' : ''}>
-                  {viewModeToggle}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Catalog / Menu Sections & Items */}
-        {filteredSections.length === 0 ? (
-          <div
-            className="text-center py-16 rounded-2xl border p-6 space-y-2"
-            style={{
-              backgroundColor: themePalette.surfaceBg,
-              borderColor: themePalette.surfaceBorder,
-            }}
-          >
-            <p className="text-sm font-semibold">No items found matching your criteria</p>
-            <p className="text-xs opacity-55">Try clearing your search query or active filters.</p>
-          </div>
-        ) : (
-          filteredSections.map((section) => {
-            const showcaseItems: ShowcaseItem[] = section.items.map((item) => {
-              const tags: ShowcaseTag[] = [];
-              if (item.isVegetarian) tags.push({ label: '🌱 Vegetarian', tone: 'emerald' });
-              if (item.isGlutenFree) tags.push({ label: '🌾 Gluten-Free', tone: 'amber' });
-              if (item.isSpicy) tags.push({ label: '🌶️ Spicy', tone: 'rose' });
-              if (Array.isArray(item.tags)) {
-                item.tags.forEach((t) => {
-                  if (t && t.trim()) tags.push({ label: t.trim(), tone: 'neutral' });
-                });
-              }
-
-              return {
-                id: item.id,
-                title: item.title,
-                subtitle: item.metaText || item.description,
-                description: item.description,
-                price: item.price,
-                badge: item.badge,
-                imageUrl: item.imageUrl,
-                galleryUrls: Array.isArray(item.galleryUrls) ? item.galleryUrls : [],
-                actionLabel: item.ctaLabel,
-                actionUrl: item.ctaUrl,
-                isSoldOut: item.isSoldOut,
-                tags,
-              };
-            });
-
-            return (
-              <div key={section.name} className="space-y-3">
+              {(filterDropdown || !showFeaturedZone || (isOwner && inlineEditMode)) && (
                 <div
-                  className="pb-1.5 border-b flex items-center justify-between gap-2"
-                  style={{ borderColor: themePalette.surfaceBorder }}
+                  className={
+                    showFeaturedZone
+                      ? 'pt-2.5 border-t flex items-center justify-between gap-2'
+                      : 'flex items-center gap-2 shrink-0'
+                  }
+                  style={showFeaturedZone ? { borderColor: themePalette.surfaceBorder } : undefined}
                 >
                   <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-extrabold tracking-tight">{section.name}</h2>
+                    {filterDropdown}
                     {isOwner && inlineEditMode && (
                       <button
                         type="button"
-                        onClick={() => openEditor('sections', section._origIdx, 0)}
-                        className="p-1 rounded-md opacity-70 hover:opacity-100 cursor-pointer"
-                        title="Edit this collection & its items"
+                        onClick={() => openEditor('controls')}
+                        className="px-2.5 py-1 rounded-full border border-dashed text-[11px] font-semibold flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
+                        style={{ borderColor: themePalette.surfaceBorder }}
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-2.5 h-2.5" />
+                        <span>{filterDropdown ? 'Filters' : 'Add Filter'}</span>
                       </button>
                     )}
                   </div>
-                  <span className="text-xs font-mono opacity-45 font-normal">
-                    {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
-                  </span>
+                  {!showFeaturedZone && viewModeToggle}
                 </div>
+              )}
+            </div>
+          </aside>
 
-                {viewMode === 'cards' ? (
-                  <div className="space-y-3">
-                    <ShowcaseCardGrid
-                      items={showcaseItems}
-                      currency={catalog.currency}
-                      theme={themePalette.cardTheme}
-                      accentColor={resolvedAccent}
-                      columns={4}
-                    />
-                    {isOwner && inlineEditMode && section.items.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {section.items.map((it) => (
+          {/* Right Product Showcase Stage (Sits Directly Beside Spotlight & Collections on Desktop/Tablet) */}
+          <div className={showFeaturedZone ? 'md:col-span-7 lg:col-span-8 space-y-6 min-w-0' : 'space-y-6 min-w-0'}>
+            {filteredSections.length === 0 ? (
+              <div
+                className="text-center py-16 rounded-3xl border p-6 space-y-2"
+                style={{
+                  backgroundColor: themePalette.surfaceBg,
+                  borderColor: themePalette.surfaceBorder,
+                }}
+              >
+                <p className="text-sm font-semibold">No items found matching your criteria</p>
+                <p className="text-xs opacity-55">Try clearing your search query or active filters.</p>
+              </div>
+            ) : (
+              filteredSections.map((section) => {
+                const showcaseItems: ShowcaseItem[] = section.items.map((item) => {
+                  const tags: ShowcaseTag[] = [];
+                  if (item.isVegetarian) tags.push({ label: '🌱 Vegetarian', tone: 'emerald' });
+                  if (item.isGlutenFree) tags.push({ label: '🌾 Gluten-Free', tone: 'amber' });
+                  if (item.isSpicy) tags.push({ label: '🌶️ Spicy', tone: 'rose' });
+                  if (Array.isArray(item.tags)) {
+                    item.tags.forEach((t) => {
+                      if (t && t.trim()) tags.push({ label: t.trim(), tone: 'neutral' });
+                    });
+                  }
+
+                  return {
+                    id: item.id,
+                    title: item.title,
+                    subtitle: item.metaText || item.description,
+                    description: item.description,
+                    price: item.price,
+                    badge: item.badge,
+                    imageUrl: item.imageUrl,
+                    galleryUrls: Array.isArray(item.galleryUrls) ? item.galleryUrls : [],
+                    actionLabel: item.ctaLabel,
+                    actionUrl: item.ctaUrl,
+                    isSoldOut: item.isSoldOut,
+                    tags,
+                  };
+                });
+
+                return (
+                  <div key={section.name} className="space-y-3">
+                    <div
+                      className="pb-1.5 border-b flex items-center justify-between gap-2"
+                      style={{ borderColor: themePalette.surfaceBorder }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-lg font-extrabold tracking-tight">{section.name}</h2>
+                        {isOwner && inlineEditMode && (
                           <button
-                            key={it.id}
                             type="button"
-                            onClick={() => openEditor('sections', section._origIdx, it._origItemIdx)}
-                            className="px-3 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
-                            style={{
-                              backgroundColor: themePalette.surfaceBg,
-                              borderColor: themePalette.surfaceBorder,
-                            }}
+                            onClick={() => openEditor('sections', section._origIdx, 0)}
+                            className="p-1 rounded-full opacity-70 hover:opacity-100 cursor-pointer"
+                            title="Edit this collection & its items"
                           >
-                            <Pencil className="w-3 h-3" />
-                            <span>Edit {it.title}</span>
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
-                        ))}
+                        )}
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {section.items.map((item) => (
+                      <span className="text-xs font-mono opacity-45 font-normal">
+                        {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
+                      </span>
+                    </div>
+
+                    {viewMode === 'cards' ? (
+                      <div className="space-y-3">
+                        <ShowcaseCardGrid
+                          items={showcaseItems}
+                          currency={catalog.currency}
+                          theme={themePalette.cardTheme}
+                          accentColor={resolvedAccent}
+                          columns={showFeaturedZone ? 3 : 4}
+                        />
+                        {isOwner && inlineEditMode && section.items.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {section.items.map((it) => (
+                              <button
+                                key={it.id}
+                                type="button"
+                                onClick={() => openEditor('sections', section._origIdx, it._origItemIdx)}
+                                className="px-3 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1 cursor-pointer opacity-75 hover:opacity-100"
+                                style={{
+                                  backgroundColor: themePalette.surfaceBg,
+                                  borderColor: themePalette.surfaceBorder,
+                                }}
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit {it.title}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        className={`grid gap-3.5 ${
+                          showFeaturedZone
+                            ? 'grid-cols-1 lg:grid-cols-2'
+                            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                        }`}
+                      >
+                        {section.items.map((item) => (
                       <div
                         key={item.id}
                         className={`rounded-3xl border p-4 shadow-xs flex items-start gap-3.5 transition-all relative ${
@@ -1027,6 +1064,8 @@ export default function MenuInteractiveView(props: MenuProps) {
             );
           })
         )}
+          </div>
+        </div>
       </main>
 
       {/* Footer */}
