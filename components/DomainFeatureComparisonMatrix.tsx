@@ -1,7 +1,17 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, XCircle, Globe, ShieldCheck, Zap, Sparkles } from 'lucide-react';
+import { CheckCircle2, XCircle, Globe, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface Row {
   feature: string;
@@ -9,164 +19,145 @@ interface Row {
   legacyRegistrar: string;
   legacyStatus: 'check_warn' | 'paid' | 'check' | 'cross';
   dynamicQr: string;
-  dynamicStatus: 'check';
 }
 
 const COMPARISON_ROWS: Row[] = [
   {
     feature: 'Automated Edge DNS Management',
-    description: 'Cloudflare globally distributed anycast nameservers with sub-second propagation.',
-    legacyRegistrar: '✅ (Clunky UI / Slow DNS)',
+    description: 'Globally distributed anycast nameservers with sub-second propagation.',
+    legacyRegistrar: 'Clunky legacy UI / slow propagation',
     legacyStatus: 'check_warn',
-    dynamicQr: '✅ (1-Click Vercel / Render Presets)',
-    dynamicStatus: 'check',
+    dynamicQr: '1-Click Vercel & Edge presets',
   },
   {
     feature: 'Automated SSL (HTTPS)',
-    description: 'SSL/TLS certificates required for browser security and search engine ranking.',
-    legacyRegistrar: '💰 $12–$70/yr (Paid Add-On)',
+    description: 'TLS certificates required for browser trust and search rankings.',
+    legacyRegistrar: '$12–$70/yr paid add-on',
     legacyStatus: 'paid',
-    dynamicQr: '✅ 100% Free Edge SSL Forever',
-    dynamicStatus: 'check',
+    dynamicQr: '100% Free Edge SSL forever',
   },
   {
-    feature: 'WHOIS Privacy (Identity Guard)',
-    description: 'Hides your personal phone number, home address, and email from ICANN registries.',
-    legacyRegistrar: '💰 Often Paid or Tiered',
+    feature: 'WHOIS Privacy Protection',
+    description: 'Masks your phone number, address, and email from public ICANN lookups.',
+    legacyRegistrar: 'Often paid or tiered upsell',
     legacyStatus: 'paid',
-    dynamicQr: '✅ Free & Masked by Default',
-    dynamicStatus: 'check',
+    dynamicQr: 'Free & masked by default',
   },
   {
-    feature: 'Domain URL Redirect (301/302)',
-    description: 'Forward your domain to an existing website, portfolio, or Instagram profile.',
-    legacyRegistrar: '✅ Basic Redirect',
+    feature: 'Domain URL Redirects (301/302)',
+    description: 'Forward your domain to any website, store, or social profile.',
+    legacyRegistrar: 'Basic unmonitored redirect',
     legacyStatus: 'check',
-    dynamicQr: '✅ Built-in (301, 302 & Cloaked)',
-    dynamicStatus: 'check',
+    dynamicQr: 'Built-in 301, 302 & cloaked routing',
   },
   {
-    feature: 'Domain Lock & EPP Transfer Out',
-    description: 'Theft protection with standard EPP codes to transfer your domain anytime.',
-    legacyRegistrar: '✅ Yes (Manual Support)',
+    feature: 'Domain Lock & EPP Transfers',
+    description: 'Transfer protection with standard ICANN EPP authorization codes.',
+    legacyRegistrar: 'Manual support tickets',
     legacyStatus: 'check',
-    dynamicQr: '✅ Built-in 1-Click ICANN Standard',
-    dynamicStatus: 'check',
+    dynamicQr: 'Built-in 1-click ICANN controls',
   },
   {
-    feature: 'Custom & Multi-Email Routing',
-    description: 'Custom business email forwarding directly to your Gmail inbox.',
-    legacyRegistrar: '💰 Paid Upsell ($1.50–$6/mo)',
+    feature: 'Custom Email Forwarding',
+    description: 'Forward branded business addresses directly to your inbox.',
+    legacyRegistrar: 'Paid upsell ($1.50–$6/mo)',
     legacyStatus: 'paid',
-    dynamicQr: '✅ Built-in + Free Custom Naming',
-    dynamicStatus: 'check',
+    dynamicQr: 'Included with custom aliases',
   },
   {
     feature: 'Dynamic QR Short Link Hub',
-    description: 'Turn your custom domain into a branded physical QR and vanity routing engine.',
-    legacyRegistrar: '❌ Not Offered',
+    description: 'Turn your custom domain into a branded physical QR routing engine.',
+    legacyRegistrar: 'Not offered',
     legacyStatus: 'cross',
-    dynamicQr: '✅ Built-in Native Ecosystem',
-    dynamicStatus: 'check',
+    dynamicQr: 'Native built-in ecosystem',
   },
 ];
 
 export default function DomainFeatureComparisonMatrix() {
   return (
-    <section className="py-20 md:py-28 px-4 sm:px-6 md:px-8 max-w-[1200px] mx-auto border-t border-white/10">
+    <section className="py-20 md:py-28 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-white/[0.07]">
       {/* Header */}
-      <div className="text-center max-w-2xl mx-auto space-y-3 mb-10 sm:mb-14">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[#34D399] text-[11px] font-mono tracking-wider uppercase font-semibold">
-          <Globe className="w-3.5 h-3.5" />
-          Industry Domain Features Comparison
-        </div>
-        <h2
-          className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white leading-tight"
-          style={{ fontFamily: 'var(--font-display)' }}
+      <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
+        <Badge
+          variant="outline"
+          className="bg-white/[0.03] border-white/[0.1] text-zinc-300 font-mono text-[11px]"
         >
-          Why buy domains on DynamicQR instead of legacy registrars?
+          <Globe className="w-3.5 h-3.5 text-orange-400" />
+          <span>Branded Domain Infrastructure</span>
+        </Badge>
+        <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-tight">
+          Why manage custom domains with DynamicQR?
         </h2>
-        <p className="text-xs sm:text-sm text-white/60 leading-relaxed">
-          Legacy registrars charge extra fees for SSL certificates, upsell WHOIS privacy, and hide DNS behind clunky 2005-era control panels. Here is how NameLaunch compares:
+        <p className="text-[14.5px] sm:text-[15.5px] text-zinc-400 leading-relaxed">
+          Legacy registrars charge extra for SSL certificates, upsell WHOIS privacy, and hide DNS behind dated control panels.
         </p>
       </div>
 
-      {/* Comparison Matrix Table */}
-      <div className="rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-md overflow-hidden shadow-2xl">
-        {/* Table Head */}
-        <div className="grid grid-cols-12 bg-white/[0.05] p-4 sm:p-5 border-b border-white/10 text-xs font-mono font-bold uppercase tracking-wider text-white">
-          <div className="col-span-5 sm:col-span-4 text-white/70">
-            Feature
-          </div>
-          <div className="col-span-3 sm:col-span-4 text-amber-400">
-            Namecheap / GoDaddy / Google
-          </div>
-          <div className="col-span-4 text-[#34D399] flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5 text-[#34D399]" />
-            <span>DynamicQR NameLaunch</span>
-          </div>
-        </div>
-
-        {/* Table Body */}
-        <div className="divide-y divide-white/5 text-xs">
-          {COMPARISON_ROWS.map((row, idx) => (
-            <div
-              key={idx}
-              className="grid grid-cols-12 p-4 sm:p-5 items-center hover:bg-white/[0.02] transition-colors gap-2"
-            >
-              {/* Feature column */}
-              <div className="col-span-5 sm:col-span-4 space-y-0.5">
-                <div className="font-bold text-white text-[13px]">
-                  {row.feature}
-                </div>
-                <p className="text-[11px] text-white/50 hidden sm:block">
-                  {row.description}
-                </p>
-              </div>
-
-              {/* Legacy column */}
-              <div className="col-span-3 sm:col-span-4 text-[12px] font-medium text-white/60 flex items-center gap-1.5">
-                {row.legacyStatus === 'cross' ? (
-                  <span className="inline-flex items-center gap-1 text-red-400 font-semibold">
-                    <XCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{row.legacyRegistrar}</span>
+      {/* shadcn Card + Table */}
+      <Card className="bg-[#111114] border-white/[0.08] overflow-hidden">
+        <Table>
+          <TableHeader className="bg-white/[0.03]">
+            <TableRow className="border-white/[0.08] hover:bg-transparent">
+              <TableHead className="text-zinc-400 font-mono text-[11px] uppercase tracking-wider w-[36%]">
+                Feature
+              </TableHead>
+              <TableHead className="text-zinc-400 font-mono text-[11px] uppercase tracking-wider w-[30%]">
+                Legacy Registrars
+              </TableHead>
+              <TableHead className="text-orange-400 font-mono text-[11px] uppercase tracking-wider w-[34%]">
+                DynamicQR NameLaunch
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {COMPARISON_ROWS.map((row, idx) => (
+              <TableRow key={idx} className="border-white/[0.06] hover:bg-white/[0.02]">
+                <TableCell className="align-middle">
+                  <div className="font-medium text-white text-[13.5px]">{row.feature}</div>
+                  <p className="text-[11.5px] text-zinc-500 mt-0.5 hidden sm:block">
+                    {row.description}
+                  </p>
+                </TableCell>
+                <TableCell className="text-[13px] text-zinc-400 align-middle">
+                  {row.legacyStatus === 'cross' ? (
+                    <span className="inline-flex items-center gap-1.5 text-zinc-500">
+                      <XCircle className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
+                      <span>{row.legacyRegistrar}</span>
+                    </span>
+                  ) : row.legacyStatus === 'paid' ? (
+                    <span className="text-zinc-400">{row.legacyRegistrar}</span>
+                  ) : (
+                    <span className="text-zinc-500">{row.legacyRegistrar}</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-[13px] font-medium text-zinc-100 align-middle">
+                  <span className="inline-flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-orange-400 shrink-0" />
+                    <span>{row.dynamicQr}</span>
                   </span>
-                ) : row.legacyStatus === 'paid' ? (
-                  <span className="inline-flex items-center gap-1 text-amber-400 font-medium">
-                    <span>{row.legacyRegistrar}</span>
-                  </span>
-                ) : (
-                  <span>{row.legacyRegistrar}</span>
-                )}
-              </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
 
-              {/* DynamicQR column */}
-              <div className="col-span-4 text-[12px] font-bold text-[#34D399] flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0" />
-                <span className="bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/25 text-[#34D399]">
-                  {row.dynamicQr}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Footer Note */}
-        <div className="p-4 sm:p-5 bg-white/[0.03] border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/60">
+        {/* Footer Strip */}
+        <div className="p-4 sm:px-6 bg-white/[0.02] border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-zinc-400">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#34D399] shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-orange-400 shrink-0" />
             <span>
-              All registered domains include automated Cloudflare Edge DNS, free Edge SSL certificates, and zero renewal trap markups.
+              Includes automated Edge DNS, free TLS 1.3 SSL certificates, and transparent pricing.
             </span>
           </div>
           <a
             href="#workspace?section=namelaunch"
-            className="font-bold text-[#34D399] hover:underline shrink-0 flex items-center gap-1 cursor-pointer"
+            className="font-medium text-white hover:text-orange-400 transition-colors shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <span>Search Available Domains &rarr;</span>
+            <span>Search Available Domains</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </a>
         </div>
-      </div>
+      </Card>
     </section>
   );
 }

@@ -21,7 +21,6 @@ export function QrMark({ className = 'w-5 h-5', fill = 'currentColor' }: { class
   );
 }
 
-// Minimalist Monochrome Social Icons matching Dreamflow aesthetic
 function LinkedInIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg className={className} fill="currentColor" viewBox="0 0 24 24">
@@ -89,7 +88,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
         setStatus('error');
         setMessage(data.error || 'Failed to subscribe. Please try again.');
       }
-    } catch (err: any) {
+    } catch {
       setStatus('error');
       setMessage('Network error. Please try again.');
     }
@@ -98,102 +97,93 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
   return (
     <footer
       id="footer"
-      className={`w-full bg-[#080907] text-[#EEF0EA] border-t border-white/10 relative overflow-hidden select-none min-h-[calc(100dvh-4.25rem)] md:h-[calc(100dvh-4.25rem)] md:max-h-[calc(100dvh-4.25rem)] flex flex-col justify-between scroll-mt-20 ${className}`}
+      className={`w-full bg-[#09090B] text-zinc-100 border-t border-white/[0.08] relative overflow-hidden ${className}`}
     >
-      {/* 1. TOP SECTION: 5-Column Navigation & Newsletter Signup */}
-      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-4 sm:pt-6 md:pt-7 pb-2 relative z-10 shrink-0">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          
-          {/* Column 1: Brand & Bio (4 cols) */}
-          <div className="lg:col-span-4 space-y-3">
+      <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 md:px-8 pt-14 pb-10 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          {/* Column 1: Brand & Bio */}
+          <div className="lg:col-span-4 space-y-4">
             <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <QrMark className="w-5 h-5 text-white group-hover:text-[#34D399] transition-colors" fill="currentColor" />
-              <span className="text-xl font-bold tracking-tight text-white font-sans">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.08] border border-white/[0.12] flex items-center justify-center">
+                <QrMark className="w-4 h-4 text-white group-hover:text-orange-400 transition-colors" fill="currentColor" />
+              </div>
+              <span className="text-lg font-semibold tracking-tight text-white">
                 DynamicQR
               </span>
             </Link>
 
-            <p className="text-[13px] text-[#E5E7EB]/80 max-w-xs leading-relaxed">
-              DynamicQR keeps every printed link alive, so you never have to reprint marketing materials from scratch.
+            <p className="text-[13.5px] text-zinc-400 max-w-xs leading-relaxed">
+              Dynamic QR routing, real-time scan analytics, and five turnkey micro-apps — keeping every printed link alive forever.
             </p>
 
             {/* Social Icons */}
-            <div className="flex items-center gap-3 pt-1 text-[#E5E7EB]">
-              <a
-                href="https://linkedin.com"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="LinkedIn"
-                className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/15 flex items-center justify-center text-white/80 hover:text-white hover:border-white/35 hover:bg-white/[0.12] transition-all"
-              >
-                <LinkedInIcon className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Instagram"
-                className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/15 flex items-center justify-center text-white/80 hover:text-white hover:border-white/35 hover:bg-white/[0.12] transition-all"
-              >
-                <InstagramIcon className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="https://youtube.com"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="YouTube"
-                className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/15 flex items-center justify-center text-white/80 hover:text-white hover:border-white/35 hover:bg-white/[0.12] transition-all"
-              >
-                <YouTubeIcon className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="https://x.com"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="X (Twitter)"
-                className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/15 flex items-center justify-center text-white/80 hover:text-white hover:border-white/35 hover:bg-white/[0.12] transition-all"
-              >
-                <XTwitterIcon className="w-3.5 h-3.5" />
-              </a>
+            <div className="flex items-center gap-2 pt-1">
+              {[
+                { href: 'https://linkedin.com', label: 'LinkedIn', Icon: LinkedInIcon },
+                { href: 'https://instagram.com', label: 'Instagram', Icon: InstagramIcon },
+                { href: 'https://youtube.com', label: 'YouTube', Icon: YouTubeIcon },
+                { href: 'https://x.com', label: 'X (Twitter)', Icon: XTwitterIcon },
+              ].map(({ href, label, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={label}
+                  className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white hover:border-white/[0.2] hover:bg-white/[0.08] transition-all"
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </a>
+              ))}
             </div>
           </div>
 
-          {/* Navigation & Newsletter: 2 columns on mobile (grid-cols-2), 4 columns on tablet & desktop */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-6 sm:gap-6 lg:gap-6">
-            {/* Column 2: Product */}
-            <div className="space-y-3.5">
-              <h4 className="text-[13.5px] font-semibold text-white tracking-wide">Product</h4>
-              <ul className="space-y-2.5 text-[13px] text-[#E5E7EB]/75">
+          {/* Columns 2–5: Links & Newsletter */}
+          <div className="lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-8">
+            {/* Product */}
+            <div className="space-y-3">
+              <h4 className="text-[13px] font-semibold text-white">Product</h4>
+              <ul className="space-y-2.5 text-[13px] text-zinc-400">
                 <li>
                   <Link href="/product-tour" className="hover:text-white transition-colors">
-                    Preview
+                    Overview
                   </Link>
                 </li>
                 <li>
-                  <Link href="/pricing" className="hover:text-white transition-colors">
+                  <a href="#features" className="hover:text-white transition-colors">
                     Features
-                  </Link>
+                  </a>
+                </li>
+                <li>
+                  <a href="#microsaas" className="hover:text-white transition-colors">
+                    Micro-Apps
+                  </a>
                 </li>
                 <li>
                   <Link href="/#workspace" className="hover:text-white transition-colors">
-                    How it works
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/pricing#matrix" className="hover:text-white transition-colors">
-                    Micro-SaaS Suite
+                    Workspace
                   </Link>
                 </li>
               </ul>
             </div>
 
-            {/* Column 3: Resources */}
-            <div className="space-y-3.5">
-              <h4 className="text-[13.5px] font-semibold text-white tracking-wide">Resources</h4>
-              <ul className="space-y-2.5 text-[13px] text-[#E5E7EB]/75">
+            {/* Resources */}
+            <div className="space-y-3">
+              <h4 className="text-[13px] font-semibold text-white">Resources</h4>
+              <ul className="space-y-2.5 text-[13px] text-zinc-400">
                 <li>
                   <Link href="/pricing" className="hover:text-white transition-colors">
-                    Pricing Plans
+                    Pricing
+                  </Link>
+                </li>
+                <li>
+                  <a href="#industries" className="hover:text-white transition-colors">
+                    Industry Playbooks
+                  </a>
+                </li>
+                <li>
+                  <Link href="/pricing#matrix" className="hover:text-white transition-colors">
+                    Plan Comparison
                   </Link>
                 </li>
                 <li>
@@ -201,23 +191,13 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                     Documentation
                   </Link>
                 </li>
-                <li>
-                  <Link href="/product-tour" className="hover:text-white transition-colors">
-                    Video Guides
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/pricing#matrix" className="hover:text-white transition-colors">
-                    Community
-                  </Link>
-                </li>
               </ul>
             </div>
 
-            {/* Column 4: Company */}
-            <div className="space-y-3.5">
-              <h4 className="text-[13.5px] font-semibold text-white tracking-wide">Company</h4>
-              <ul className="space-y-2.5 text-[13px] text-[#E5E7EB]/75">
+            {/* Company */}
+            <div className="space-y-3">
+              <h4 className="text-[13px] font-semibold text-white">Company</h4>
+              <ul className="space-y-2.5 text-[13px] text-zinc-400">
                 <li>
                   <a href="mailto:hello@dynamicqr.co" className="hover:text-white transition-colors">
                     Contact
@@ -225,7 +205,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                 </li>
                 <li>
                   <Link href="/privacy" className="hover:text-white transition-colors">
-                    Privacy
+                    Privacy Policy
                   </Link>
                 </li>
                 <li>
@@ -241,33 +221,33 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
               </ul>
             </div>
 
-            {/* Column 5: Newsletter Form */}
-            <div className="space-y-3.5">
-              <h4 className="text-[13.5px] font-semibold text-white tracking-wide">
-                Subscribe to our newsletter
+            {/* Newsletter */}
+            <div className="col-span-2 md:col-span-1 space-y-3">
+              <h4 className="text-[13px] font-semibold text-white">
+                Product updates
               </h4>
 
               <form onSubmit={handleSubscribe} className="space-y-2">
-                <div className="relative flex items-center bg-white/[0.08] border border-white/20 rounded-xl p-1 focus-within:border-white/40 focus-within:bg-white/[0.12] transition-all shadow-[inset_0_1px_2px_rgba(255,255,255,0.06)]">
+                <div className="relative flex items-center bg-white/[0.04] border border-white/[0.1] rounded-lg p-1 focus-within:border-white/[0.25] transition-colors">
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="johndoe@gmail.com"
+                    placeholder="you@company.com"
                     required
                     disabled={status === 'loading'}
-                    className="bg-transparent text-[12px] sm:text-[13px] text-white placeholder-white/40 px-2.5 py-1.5 outline-none w-full min-w-0"
+                    className="bg-transparent text-[12.5px] text-white placeholder-zinc-500 px-2.5 py-1.5 outline-none w-full min-w-0"
                   />
                   <button
                     type="submit"
                     disabled={status === 'loading'}
                     aria-label="Subscribe to newsletter"
-                    className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-gradient-to-b from-white/30 to-white/15 border border-white/30 flex items-center justify-center text-white hover:border-white/50 hover:bg-white/25 shadow-xs transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                    className="h-7 w-7 rounded-md bg-white text-zinc-950 flex items-center justify-center hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     {status === 'loading' ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : status === 'success' ? (
-                      <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                      <Check className="w-3.5 h-3.5 text-orange-600" />
                     ) : (
                       <ArrowRight className="w-3.5 h-3.5" />
                     )}
@@ -277,63 +257,31 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                 {message ? (
                   <p
                     className={`text-[11.5px] leading-tight ${
-                      status === 'success' ? 'text-[#34D399]' : 'text-red-400'
+                      status === 'success' ? 'text-orange-400' : 'text-rose-400'
                     }`}
                   >
                     {message}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-[#E5E7EB]/60">
-                    Unsubscribe anytime
+                  <p className="text-[11px] text-zinc-500">
+                    No spam. Unsubscribe anytime.
                   </p>
                 )}
               </form>
             </div>
           </div>
-
-        </div>
-      </div>
-
-      {/* 2. MIDDLE SECTION: Michelangelo Hands Widened Apart & Centered Tagline */}
-      <div className="relative w-full flex-1 min-h-[130px] max-h-[220px] md:max-h-[250px] flex items-center justify-center overflow-hidden border-t border-white/[0.06] my-auto">
-        
-        {/* Left Hand: Reaching in from Left edge */}
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center -translate-x-[18%] sm:-translate-x-[10%] md:-translate-x-[4%]">
-          <img
-            src="/images/creation-hand-left.png"
-            alt="Creation Left Hand"
-            className="h-full w-auto object-contain filter invert brightness-125 contrast-110 opacity-90 sm:opacity-95"
-          />
         </div>
 
-        {/* Center Tagline: Spaced cleanly in the wide gap between fingertips */}
-        <div className="relative z-20 text-center px-4 max-w-[290px] sm:max-w-xs md:max-w-sm space-y-1.5 bg-[#080907]/80 sm:bg-[#080907]/45 md:bg-transparent backdrop-blur-[3px] md:backdrop-blur-none py-2 px-3 rounded-2xl border border-white/10 md:border-transparent">
-          <div className="text-[11px] font-mono text-white/60 tracking-wider">
-            © {new Date().getFullYear()}
+        {/* Bottom Copyright & Legal Bar */}
+        <div className="mt-12 pt-6 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-zinc-500">
+          <div className="flex items-center gap-2">
+            <span>© {new Date().getFullYear()} DynamicQR. All rights reserved.</span>
           </div>
-          <div className="text-lg sm:text-xl font-bold tracking-tight text-white font-sans">
-            DynamicQR
+          <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+            <span>All edge routing systems operational</span>
           </div>
-          <p className="text-[12px] sm:text-[12.5px] text-[#E5E7EB]/80 leading-relaxed">
-            One code, printed once. Routed as long as it needs to be.
-          </p>
         </div>
-
-        {/* Right Hand: Reaching in from Right edge */}
-        <div className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center translate-x-[18%] sm:translate-x-[10%] md:translate-x-[4%]">
-          <img
-            src="/images/creation-hand-right.png"
-            alt="Creation Right Hand"
-            className="h-full w-auto object-contain filter invert brightness-125 contrast-110 opacity-90 sm:opacity-95"
-          />
-        </div>
-      </div>
-
-      {/* 3. BOTTOM WATERMARK: Large faint typography across the base */}
-      <div className="w-full overflow-hidden text-center select-none pointer-events-none pb-2 pt-0 relative z-0 shrink-0 -mt-4 sm:-mt-6 md:-mt-8">
-        <span className="text-[12vw] sm:text-[11vw] font-bold tracking-tighter text-white/[0.04] leading-none block font-sans whitespace-nowrap">
-          DynamicQR
-        </span>
       </div>
     </footer>
   );
