@@ -91,8 +91,8 @@ export default function HomeTabs({
       {/* Platform Announcement / Promo Bar: Renders atop both Workspace and Marketing tabs when active in Admin Console */}
       <AnnouncementBar initialBanner={promoBanner} />
 
-      {/* Sticky Top Header: ONLY shown on marketing/tour overview, NOT in dedicated workspace */}
-      {activeTab !== 'workspace' && (
+      {/* Sticky Top Header: Shown on overview AND when unauthenticated visitor views the Workspace Sandbox */}
+      {(activeTab !== 'workspace' || !user) && (
         <div
           style={{
             top: 'var(--announcement-bar-height, 0px)',
@@ -117,27 +117,28 @@ export default function HomeTabs({
 
       {/* Tab 1: Dedicated Workspace View (Full-height dashboard with sidebar, NO marketing footer) */}
       {activeTab === 'workspace' && (
-        <section id="workspace-tab" className="flex-1 bg-[#EEF0EA] dark:bg-[#0C0E0A] flex flex-col justify-between transition-colors duration-200">
+        <section id="workspace-tab" className="flex-1 bg-[#F7F8F5] dark:bg-[#080907] flex flex-col justify-between transition-colors duration-200">
           <div className="w-full flex-1">
             {workspaceContent}
           </div>
+          {!user && <Footer theme="dark" />}
         </section>
       )}
 
       {/* Tab 2: Marketing Overview & Tour */}
       {activeTab === 'overview' && (
-        <div id="overview" className="flex-1 bg-[#09090B] flex flex-col">
+        <div id="overview" className="flex-1 bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] flex flex-col transition-colors duration-200">
           {overviewContent}
 
           {/* Bottom Banner prompting user to enter Workspace */}
-          <div className="bg-[#09090B] text-white py-12 px-4 sm:px-6 border-t border-white/[0.08]">
-            <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
+          <div className="bg-white dark:bg-[#0D100C] text-[#11140F] dark:text-white py-12 px-4 sm:px-6 border-t border-[#11140F]/10 dark:border-white/10 transition-colors">
+            <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
               <div>
-                <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
+                <h3 className="text-lg sm:text-xl font-bold tracking-tight">
                   Ready to manage your dynamic codes?
                 </h3>
-                <p className="text-zinc-400 text-[14px] mt-1">
-                  Access your active QR links, campaign analytics, and custom branded domains.
+                <p className="text-[#11140F]/65 dark:text-white/60 text-[14px] mt-1">
+                  Access your active QR links, AI routing rules, storefronts, and custom domains.
                 </p>
               </div>
               <button
@@ -147,7 +148,7 @@ export default function HomeTabs({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                   window.history.replaceState(null, '', '#workspace');
                 }}
-                className="px-5 py-2.5 rounded-lg bg-white text-zinc-950 font-semibold text-[13.5px] hover:bg-zinc-200 transition-colors flex items-center gap-2 shrink-0 shadow-sm cursor-pointer"
+                className="px-6 py-3 rounded-full bg-[#34D399] text-[#080907] font-semibold text-[14px] hover:bg-[#29C58D] transition-colors flex items-center gap-2 shrink-0 shadow-sm cursor-pointer"
               >
                 <span>Go to Workspace</span>
                 <ChevronRight className="w-4 h-4" />

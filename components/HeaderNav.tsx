@@ -7,7 +7,9 @@ import Link from 'next/link';
 import { LayoutGrid, Sparkles, CreditCard, Shield, Settings, ChevronDown, LogOut, Search } from 'lucide-react';
 import AccountSettingsModal from './AccountSettingsModal';
 import SearchCommandModal from './SearchCommandModal';
+import ThemeSoundControls from './ThemeSoundControls';
 import { getOptimizedStorageUrl } from '@/lib/media';
+import { playAudioClick } from '@/lib/theme';
 
 interface Props {
   user: {
@@ -23,7 +25,7 @@ interface Props {
   announcementBanner?: string | null;
 }
 
-function QrMark({ className = 'w-5 h-5', fill = '#09090B' }: { className?: string; fill?: string }) {
+function QrMark({ className = 'w-5 h-5', fill = 'currentColor' }: { className?: string; fill?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none">
       <rect x="1" y="1" width="9" height="9" rx="1.5" stroke={fill} strokeWidth="2" />
@@ -134,11 +136,13 @@ export default function HeaderNav({
   }, [user?.id, user?.avatarUrl]);
 
   const openAuth = (tab: 'login' | 'signup') => {
+    playAudioClick();
     setAuthTab(tab);
     setAuthOpen(true);
   };
 
   const handleTabClick = (tab: 'workspace' | 'overview') => {
+    playAudioClick();
     if (typeof window !== 'undefined' && window.location.pathname !== '/') {
       window.location.href = `/#${tab}`;
       return;
@@ -151,31 +155,22 @@ export default function HeaderNav({
     }
   };
 
-  const isDark = activeTab === 'overview';
-
   return (
     <>
-      <header
-        className={`w-full transition-colors duration-200 backdrop-blur-xl ${
-          isDark
-            ? 'bg-[#09090B]/85 border-b border-white/[0.08] text-white'
-            : 'bg-white/95 dark:bg-[#09090B]/90 border-b border-zinc-200 dark:border-white/[0.08] text-zinc-950 dark:text-white'
-        }`}
-      >
+      <header className="w-full transition-colors duration-200 backdrop-blur-xl bg-white/85 dark:bg-[#0A0C09]/85 border-b border-[#11140F]/10 dark:border-white/10 text-[#11140F] dark:text-white">
         {/* System Broadcast Announcement */}
         {announcementBanner && (
-          <div className="bg-zinc-900 border-b border-white/10 text-white px-4 py-1.5 text-[12px] font-medium text-center flex items-center justify-center gap-2 shrink-0">
-            <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[9.5px] font-mono uppercase tracking-wider font-semibold">
+          <div className="bg-gradient-to-r from-[#11140F] via-[#1B2B20] to-[#11140F] text-white px-4 py-1.5 text-[12px] font-medium text-center flex items-center justify-center gap-2 shrink-0">
+            <span className="px-1.5 py-0.5 rounded bg-[#34D399]/20 border border-[#34D399]/30 text-[#34D399] text-[9.5px] font-mono uppercase tracking-wider font-bold">
               SYSTEM BROADCAST
             </span>
-            <span className="truncate text-zinc-200">{announcementBanner}</span>
+            <span className="truncate">{announcementBanner}</span>
           </div>
         )}
 
-        <nav className="max-w-[1240px] mx-auto px-3 sm:px-6 md:px-8">
-          {/* Main Top Navigation Row */}
-          <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
-            {/* Left: DynamicQR Brand Logo & Primary Nav Links */}
+        <nav className="max-w-[1280px] mx-auto px-3 sm:px-6 md:px-8">
+          <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+            {/* Left: Brand Logo & Editorial SaaS Navigation Links */}
             <div className="flex items-center gap-2 sm:gap-5 shrink-0">
               <a
                 href="#workspace"
@@ -187,86 +182,52 @@ export default function HeaderNav({
                 }}
                 className="flex items-center gap-2 group cursor-pointer"
               >
-                <div
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors border ${
-                    isDark
-                      ? 'bg-white/[0.08] border-white/[0.12] text-white group-hover:bg-white/[0.14]'
-                      : 'bg-zinc-950 dark:bg-white/[0.08] border-transparent dark:border-white/[0.12] text-white'
-                  }`}
-                >
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#11140F] dark:bg-white/10 text-white group-hover:bg-[#2F6B4F] dark:group-hover:bg-[#34D399]/20 transition-colors shadow-2xs">
                   <QrMark className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="#FFFFFF" />
                 </div>
-                <span
-                  className={`font-semibold tracking-tight text-[15px] sm:text-[17px] transition-colors ${
-                    isDark ? 'text-white' : 'text-zinc-950 dark:text-white'
-                  }`}
-                >
+                <span className="font-bold tracking-tight text-[15px] sm:text-[17px] text-[#11140F] dark:text-white">
                   DynamicQR
                 </span>
               </a>
 
-              {/* Clean SaaS Navigation Links */}
-              <div className="hidden lg:flex items-center gap-1">
+              {/* Clean Desktop Navigation Links */}
+              <div className="hidden lg:flex items-center gap-0.5">
                 <a
-                  href="#features"
-                  className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-                    isDark
-                      ? 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]'
-                  }`}
+                  href="#routing"
+                  className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
                 >
-                  Platform
+                  Routing
                 </a>
                 <a
-                  href="#microsaas"
-                  className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-                    isDark
-                      ? 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]'
-                  }`}
+                  href="#tools"
+                  className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
                 >
-                  Micro-Apps
+                  Tools
+                </a>
+                <a
+                  href="#studio"
+                  className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
+                >
+                  Studio
                 </a>
                 <Link
                   href="/pricing"
-                  className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-                    isDark
-                      ? 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]'
-                  }`}
+                  className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
                 >
                   Pricing
                 </Link>
               </div>
-              <Link
-                href="/pricing"
-                className={`hidden md:inline-flex lg:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-                  isDark
-                    ? 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                <span>Pricing</span>
-              </Link>
             </div>
 
             {/* Center: Clean Segmented View Switch (Workspace vs Overview) */}
-            <div
-              className={`flex items-center p-1 rounded-full border transition-colors shrink-0 ${
-                isDark
-                  ? 'bg-white/[0.04] border-white/[0.09]'
-                  : 'bg-zinc-100 dark:bg-white/[0.04] border-zinc-200 dark:border-white/[0.09]'
-              }`}
-            >
+            <div className="flex items-center p-0.5 sm:p-1 rounded-full border border-[#11140F]/10 dark:border-white/12 bg-[#EEF0EA]/80 dark:bg-white/[0.06] shrink-0">
               <button
                 type="button"
                 onClick={() => handleTabClick('workspace')}
-                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-[12.5px] font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-[12.5px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'workspace'
-                    ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-sm font-semibold'
-                    : isDark
-                    ? 'text-zinc-400 hover:text-white'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                    ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
+                    : 'text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white'
                 }`}
                 title="Switch to Workspace"
               >
@@ -276,7 +237,7 @@ export default function HeaderNav({
                 {user && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      activeTab === 'workspace' ? 'bg-orange-400' : 'bg-orange-500'
+                      activeTab === 'workspace' ? 'bg-[#34D399]' : 'bg-[#2F6B4F] dark:bg-[#34D399]'
                     }`}
                   />
                 )}
@@ -285,14 +246,10 @@ export default function HeaderNav({
               <button
                 type="button"
                 onClick={() => handleTabClick('overview')}
-                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-[12.5px] font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-[12.5px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'overview'
-                    ? isDark
-                      ? 'bg-white text-zinc-950 shadow-sm font-semibold'
-                      : 'bg-zinc-950 text-white shadow-sm font-semibold'
-                    : isDark
-                    ? 'text-zinc-400 hover:text-white'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                    ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
+                    : 'text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white'
                 }`}
                 title="Switch to Product Overview"
               >
@@ -302,44 +259,43 @@ export default function HeaderNav({
               </button>
             </div>
 
-            {/* Right: Quick Search & Auth / Profile Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Right: Theme (Light/Dark/Auto) + Sound, Search, and Profile / Auth */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <ThemeSoundControls />
+
               {/* Quick Search Spotlight Button */}
               <button
                 type="button"
-                onClick={() => setSearchModalOpen(true)}
-                className={`flex items-center justify-center w-9 h-9 lg:w-auto lg:h-9 lg:px-3 rounded-full border transition-all cursor-pointer group shrink-0 ${
-                  isDark
-                    ? 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.1] text-zinc-300 hover:text-white'
-                    : 'bg-white dark:bg-white/[0.05] hover:bg-zinc-50 dark:hover:bg-white/[0.1] border-zinc-200 dark:border-white/[0.1] text-zinc-600 dark:text-zinc-300'
-                }`}
+                onClick={() => {
+                  playAudioClick();
+                  setSearchModalOpen(true);
+                }}
+                className="flex items-center justify-center w-9 h-9 xl:w-auto xl:h-9 xl:px-3 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/12 text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0"
                 title="Quick Search & Command Palette (⌘K / Ctrl+K)"
               >
-                <Search className="w-[17px] h-[17px] text-zinc-400 group-hover:text-white transition-colors shrink-0 stroke-[2]" />
-                <span className="hidden lg:inline text-[12.5px] font-medium text-zinc-400 group-hover:text-white ml-2">
-                  Search...
+                <Search className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] group-hover:scale-105 transition-transform shrink-0 stroke-[2.2]" />
+                <span className="hidden xl:inline text-[12px] font-medium text-[#11140F]/65 dark:text-white/70 group-hover:text-[#11140F] dark:group-hover:text-white ml-2">
+                  Search
                 </span>
-                <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-mono font-medium border bg-white/[0.06] border-white/[0.1] text-zinc-400 ml-2">
+                <kbd className="hidden 2xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-mono font-medium border border-[#11140F]/12 dark:border-white/15 bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/55 dark:text-white/60 ml-2">
                   <span>⌘</span>K
                 </kbd>
               </button>
+
               {user ? (
                 <div className="relative" ref={userMenuRef}>
-                  {/* Single Clean Profile Trigger Button */}
                   <button
                     type="button"
-                    onClick={() => setUserMenuOpen((prev) => !prev)}
-                    className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 w-9 h-9 sm:w-auto sm:h-9 p-0 sm:pl-1 sm:pr-3 rounded-full border transition-all cursor-pointer group shrink-0 ${
-                      isDark
-                        ? 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.1] text-white'
-                        : 'bg-white dark:bg-white/[0.05] hover:bg-zinc-50 dark:hover:bg-white/[0.1] border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-white'
-                    }`}
+                    onClick={() => {
+                      playAudioClick();
+                      setUserMenuOpen((prev) => !prev);
+                    }}
+                    className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 w-9 h-9 sm:w-auto sm:h-9 p-0 sm:pl-1 sm:pr-3 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/12 text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0"
                     aria-expanded={userMenuOpen}
                     aria-haspopup="true"
                     title={displayName}
                   >
-                    {/* User Avatar Circle with Image or Initial Fallback */}
-                    <div className="w-7 h-7 sm:w-7 sm:h-7 rounded-full overflow-hidden bg-gradient-to-tr from-zinc-700 via-zinc-600 to-orange-500 text-white font-semibold text-xs flex items-center justify-center ring-1 ring-white/15 shrink-0">
+                    <div className="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-[#2F6B4F] via-emerald-500 to-[#34D399] text-white font-bold text-xs flex items-center justify-center ring-1 ring-[#11140F]/10 dark:ring-white/20 shrink-0">
                       {avatarUrl && !avatarError ? (
                         <img
                           src={getOptimizedStorageUrl(avatarUrl)}
@@ -354,37 +310,25 @@ export default function HeaderNav({
                       )}
                     </div>
 
-                    {/* Display Name - hidden on mobile so it never overflows */}
-                    <span className="hidden sm:inline text-[12.5px] sm:text-[13px] font-medium tracking-tight max-w-[110px] sm:max-w-[140px] truncate">
+                    <span className="hidden md:inline text-[12.5px] font-semibold tracking-tight max-w-[110px] truncate">
                       {displayName}
                     </span>
 
-                    {/* Subtle Dropdown Chevron - hidden on mobile */}
                     <ChevronDown
-                      className={`hidden sm:inline w-3.5 h-3.5 transition-transform duration-200 ${
+                      className={`hidden md:inline w-3.5 h-3.5 transition-transform duration-200 ${
                         userMenuOpen
-                          ? 'rotate-180 text-white'
-                          : isDark
-                          ? 'text-zinc-400 group-hover:text-white'
-                          : 'text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-white'
+                          ? 'rotate-180 text-[#2F6B4F] dark:text-[#34D399]'
+                          : 'text-[#11140F]/50 dark:text-white/50'
                       }`}
                     />
                   </button>
 
-                  {/* Clean shadcn Zinc Profile Dropdown */}
                   {userMenuOpen && (
-                    <div
-                      className={`absolute right-0 top-full mt-2 w-64 rounded-2xl border shadow-2xl p-2 z-50 backdrop-blur-xl ${
-                        isDark
-                          ? 'bg-[#111114]/95 border-white/[0.1] text-white shadow-black/80'
-                          : 'bg-white/95 dark:bg-[#111114]/95 border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-white'
-                      }`}
-                    >
-                      {/* Compact Identity Header */}
-                      <div className="relative rounded-xl overflow-hidden mb-1.5 bg-zinc-950 border border-white/[0.08] p-3">
-                        <div className="absolute inset-0 bg-gradient-to-br from-orange-500/15 via-zinc-900 to-zinc-950 pointer-events-none" />
+                    <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-[#11140F]/12 dark:border-white/10 bg-white/98 dark:bg-[#101211]/98 text-[#11140F] dark:text-white shadow-2xl p-2 z-50 backdrop-blur-xl">
+                      <div className="relative rounded-xl overflow-hidden mb-1.5 bg-[#11140F] border border-white/10 p-3 text-white">
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#2F6B4F]/40 via-[#11140F] to-[#080907] pointer-events-none" />
                         <div className="relative z-10 flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-full overflow-hidden border border-white/20 bg-zinc-800 text-white font-semibold text-xs flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-[#34D399] bg-[#161B13] text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {avatarUrl && !avatarError ? (
                               <img
                                 src={getOptimizedStorageUrl(avatarUrl)}
@@ -399,53 +343,44 @@ export default function HeaderNav({
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[13px] font-semibold text-white truncate">{displayName}</span>
-                              <span className="text-[9.5px] font-mono font-semibold uppercase text-orange-400 shrink-0">
+                              <span className="text-[13px] font-bold text-white truncate">{displayName}</span>
+                              <span className="text-[9.5px] font-mono font-bold uppercase text-[#34D399] shrink-0">
                                 {isAdmin ? 'Admin' : userTier}
                               </span>
                             </div>
-                            <p className="text-[11px] text-zinc-400 truncate font-mono">
+                            <p className="text-[11px] text-white/60 truncate font-mono">
                               {user.email}
                             </p>
                           </div>
                         </div>
                       </div>
 
-                      {/* Dropdown Actions */}
                       <div className="space-y-1">
                         {isAdmin && (
                           <Link
                             href="/admin"
                             onClick={() => setUserMenuOpen(false)}
-                            className={`w-full flex items-center gap-2.5 p-2 rounded-xl border transition-all ${
-                              isDark
-                                ? 'bg-white/[0.02] hover:bg-white/[0.06] border-white/[0.06] text-white'
-                                : 'bg-zinc-50 dark:bg-white/[0.02] hover:bg-zinc-100 dark:hover:bg-white/[0.06] border-zinc-200/70 dark:border-white/[0.06]'
-                            }`}
+                            className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/6 dark:border-white/[0.06] bg-[#F7F8F5] dark:bg-white/[0.03] hover:bg-[#EEF0EA] dark:hover:bg-white/[0.07] transition-all"
                           >
-                            <div className="w-7 h-7 rounded-lg bg-orange-500/15 flex items-center justify-center text-orange-400 shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                               <Shield className="w-3.5 h-3.5" />
                             </div>
-                            <span className="text-[12.5px] font-medium">Admin Console</span>
+                            <span className="text-[12.5px] font-semibold">Admin Console</span>
                           </Link>
                         )}
 
                         <Link
                           href="/pricing"
                           onClick={() => setUserMenuOpen(false)}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl border transition-all ${
-                            isDark
-                              ? 'bg-white/[0.02] hover:bg-white/[0.06] border-white/[0.06] text-white'
-                              : 'bg-zinc-50 dark:bg-white/[0.02] hover:bg-zinc-100 dark:hover:bg-white/[0.06] border-zinc-200/70 dark:border-white/[0.06]'
-                          }`}
+                          className="w-full flex items-center justify-between p-2 rounded-xl border border-[#11140F]/6 dark:border-white/[0.06] bg-[#F7F8F5] dark:bg-white/[0.03] hover:bg-[#EEF0EA] dark:hover:bg-white/[0.07] transition-all"
                         >
                           <span className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-white/[0.08] flex items-center justify-center text-zinc-200 shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
                               <CreditCard className="w-3.5 h-3.5" />
                             </div>
-                            <span className="text-[12.5px] font-medium">Plan &amp; Billing</span>
+                            <span className="text-[12.5px] font-semibold">Plan &amp; Billing</span>
                           </span>
-                          <span className="text-[10px] font-mono uppercase text-zinc-400 font-semibold">
+                          <span className="text-[10px] font-mono uppercase text-[#2F6B4F] dark:text-[#34D399] font-semibold">
                             {userTier}
                           </span>
                         </Link>
@@ -456,20 +391,16 @@ export default function HeaderNav({
                             setUserMenuOpen(false);
                             setAccountModalOpen(true);
                           }}
-                          className={`w-full flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer text-left ${
-                            isDark
-                              ? 'bg-white/[0.02] hover:bg-white/[0.06] border-white/[0.06] text-white'
-                              : 'bg-zinc-50 dark:bg-white/[0.02] hover:bg-zinc-100 dark:hover:bg-white/[0.06] border-zinc-200/70 dark:border-white/[0.06]'
-                          }`}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/6 dark:border-white/[0.06] bg-[#F7F8F5] dark:bg-white/[0.03] hover:bg-[#EEF0EA] dark:hover:bg-white/[0.07] transition-all cursor-pointer text-left"
                         >
-                          <div className="w-7 h-7 rounded-lg bg-white/[0.08] flex items-center justify-center text-zinc-200 shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
                             <Settings className="w-3.5 h-3.5" />
                           </div>
-                          <span className="text-[12.5px] font-medium">Settings</span>
+                          <span className="text-[12.5px] font-semibold">Settings</span>
                         </button>
                       </div>
 
-                      <div className={`h-px my-1.5 ${isDark ? 'bg-white/[0.08]' : 'bg-zinc-200 dark:bg-white/[0.08]'}`} />
+                      <div className="h-px my-1.5 bg-[#11140F]/10 dark:bg-white/10" />
 
                       <button
                         type="button"
@@ -477,7 +408,7 @@ export default function HeaderNav({
                           setUserMenuOpen(false);
                           signOut();
                         }}
-                        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-[12px] font-medium text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-[12px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                       >
                         <LogOut className="w-3.5 h-3.5 shrink-0" />
                         <span>Log out</span>
@@ -486,24 +417,16 @@ export default function HeaderNav({
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <button
                     onClick={() => openAuth('login')}
-                    className={`rounded-lg px-3.5 py-1.5 sm:py-2 text-[12.5px] sm:text-[13px] font-medium transition-colors cursor-pointer ${
-                      isDark
-                        ? 'border border-white/[0.12] bg-white/[0.05] text-zinc-200 hover:bg-white/[0.1] hover:text-white'
-                        : 'border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-white/[0.05] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.1]'
-                    }`}
+                    className="hidden sm:inline-flex rounded-full px-3.5 py-2 text-[12.5px] font-medium border border-[#11140F]/15 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/12 transition-colors cursor-pointer"
                   >
                     Log in
                   </button>
                   <button
                     onClick={() => openAuth('signup')}
-                    className={`hidden xs:inline-block rounded-lg px-3.5 sm:px-4 py-1.5 sm:py-2 text-[12.5px] sm:text-[13px] font-semibold transition-colors shadow-sm cursor-pointer ${
-                      isDark
-                        ? 'bg-white text-zinc-950 hover:bg-zinc-200'
-                        : 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200'
-                    }`}
+                    className="rounded-full px-4 py-2 text-[12.5px] font-semibold bg-[#34D399] text-[#080907] hover:bg-[#2EC48D] transition-colors shadow-xs cursor-pointer"
                   >
                     Get started
                   </button>
@@ -511,11 +434,9 @@ export default function HeaderNav({
               )}
             </div>
           </div>
-
         </nav>
       </header>
 
-      {/* Global Spotlight Search & Command Modal */}
       <SearchCommandModal
         isOpen={searchModalOpen}
         onClose={() => setSearchModalOpen(false)}

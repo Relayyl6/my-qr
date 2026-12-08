@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 import AnnouncementBar from '@/components/AnnouncementBar';
+import ThemeSoundControls from '@/components/ThemeSoundControls';
 import { ArrowLeft, ShieldCheck, Sparkles } from 'lucide-react';
 import PricingTable from '@/components/PricingTable';
 import ComprehensiveFeatureMatrix from '@/components/ComprehensiveFeatureMatrix';
@@ -90,43 +91,49 @@ export default async function PricingPage() {
   const currentTier = user?.tier || 'free';
 
   return (
-    <div className="saas-dark bg-[#09090B] text-zinc-50 min-h-screen w-full flex flex-col justify-between">
+    <div className="bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] min-h-screen w-full flex flex-col justify-between transition-colors duration-200">
       {/* Sticky Header with Announcement Bar & Navigation */}
       <div className="sticky top-0 inset-x-0 z-50">
         <AnnouncementBar initialBanner={promoBanner} />
-        <nav className="bg-[#09090B]/85 backdrop-blur-xl border-b border-white/[0.08]">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 h-16 flex items-center justify-between">
+        <nav className="bg-white/85 dark:bg-[#0A0C09]/85 backdrop-blur-xl border-b border-[#11140F]/10 dark:border-white/10">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 md:px-8 h-16 flex items-center justify-between gap-4">
             <Link href="/" className="flex items-center gap-2.5 font-medium text-[15px] hover:opacity-90 transition-opacity">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.08] border border-white/[0.12]">
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#11140F] dark:bg-white/10 shadow-2xs">
                 <QrMark className="w-4 h-4" fill="#FFFFFF" />
               </div>
-              <span className="font-semibold text-white text-[17px] tracking-tight">
+              <span className="font-bold text-[#11140F] dark:text-white text-[17px] tracking-tight">
                 DynamicQR
               </span>
             </Link>
 
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-[13.5px] text-zinc-400 hover:text-white font-medium transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back to home
-            </Link>
+            <div className="flex items-center gap-3">
+              <ThemeSoundControls />
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-[13.5px] text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white font-medium transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden xs:inline">Back to home</span>
+              </Link>
+            </div>
           </div>
         </nav>
       </div>
 
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 pt-12 sm:pt-16 pb-24 space-y-16 flex-1 w-full">
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 md:px-8 pt-12 sm:pt-16 pb-24 space-y-16 flex-1 w-full">
         {/* Header Title */}
         <div className="text-center max-w-2xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.1] text-zinc-300 text-[11.5px] font-mono uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-orange-400" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#1F563C] dark:text-[#34D399] text-[11.5px] font-mono uppercase tracking-wider font-semibold">
+            <Sparkles className="w-3.5 h-3.5" />
             Simple, Transparent Pricing
           </div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-white">
+          <h1
+            className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             Predictable plans for growing campaigns.
           </h1>
-          <p className="text-[15px] sm:text-[16.5px] text-zinc-400 leading-relaxed">
+          <p className="text-[15px] sm:text-[16.5px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
             Every plan includes sub-10ms 307 redirects, 300 DPI print-ready vector exports, and built-in AI routing credits.
           </p>
         </div>
@@ -135,13 +142,13 @@ export default async function PricingPage() {
         <PricingTable currentTier={currentTier} isLoggedIn={!!user} />
 
         {/* Trust & Guarantee Banner */}
-        <div className="max-w-3xl mx-auto rounded-xl border border-white/[0.08] bg-[#111114] p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
-          <div className="w-11 h-11 rounded-xl bg-orange-500/15 border border-orange-500/25 text-orange-400 flex items-center justify-center shrink-0">
+        <div className="max-w-3xl mx-auto rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left shadow-xs">
+          <div className="w-11 h-11 rounded-xl bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <h4 className="font-semibold text-[15px] text-white">Cancel or switch plans anytime</h4>
-            <p className="text-[13.5px] text-zinc-400">
+            <h4 className="font-semibold text-[15px] text-[#11140F] dark:text-white">Cancel or switch plans anytime</h4>
+            <p className="text-[13.5px] text-[#11140F]/65 dark:text-white/70">
               No long-term contracts. Your active printed QR codes never break if you downgrade — they seamlessly remain live on your permanent short links.
             </p>
           </div>
@@ -150,11 +157,14 @@ export default async function PricingPage() {
         {/* Master 100+ Feature Matrix Comparison */}
         <div id="matrix" className="pt-6 space-y-6">
           <div className="text-center max-w-xl mx-auto space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            <h2
+              className="text-2xl sm:text-3xl font-bold tracking-tight text-[#11140F] dark:text-white"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
               Complete Capability Matrix
             </h2>
-            <p className="text-[14px] text-zinc-400">
-              Deep-dive into every routing rule, security control, micro-app, and print standard.
+            <p className="text-[14px] text-[#11140F]/65 dark:text-white/70">
+              Deep-dive into every routing rule, security control, hosted app, and print standard.
             </p>
           </div>
 
@@ -163,28 +173,31 @@ export default async function PricingPage() {
 
         {/* FAQ Section */}
         <div className="max-w-3xl mx-auto pt-8 space-y-6">
-          <h2 className="text-2xl font-semibold tracking-tight text-center text-white">
+          <h2
+            className="text-2xl font-bold tracking-tight text-center text-[#11140F] dark:text-white"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             Frequently Asked Questions
           </h2>
 
           <div className="space-y-3">
-            <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6 space-y-2">
-              <h3 className="font-medium text-[15px] text-white">What happens if I update a QR destination URL?</h3>
-              <p className="text-[14px] text-zinc-400 leading-relaxed">
+            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 space-y-2 shadow-xs">
+              <h3 className="font-semibold text-[15px] text-[#11140F] dark:text-white">What happens if I update a QR destination URL?</h3>
+              <p className="text-[14px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
                 The QR matrix never changes because people scan your permanent short URL (`/id/shortcode`). When someone scans your printed asset, our edge router immediately redirects them to your updated destination in under 10ms.
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6 space-y-2">
-              <h3 className="font-medium text-[15px] text-white">How does AI credit budgeting work?</h3>
-              <p className="text-[14px] text-zinc-400 leading-relaxed">
+            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 space-y-2 shadow-xs">
+              <h3 className="font-semibold text-[15px] text-[#11140F] dark:text-white">How does AI credit budgeting work?</h3>
+              <p className="text-[14px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
                 Every plan includes a generous monthly AI compute allowance for smart routing rules, QR art synthesis, and campaign insights.
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6 space-y-2">
-              <h3 className="font-medium text-[15px] text-white">Can I print codes on physical materials at 300 DPI?</h3>
-              <p className="text-[14px] text-zinc-400 leading-relaxed">
+            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 space-y-2 shadow-xs">
+              <h3 className="font-semibold text-[15px] text-[#11140F] dark:text-white">Can I print codes on physical materials at 300 DPI?</h3>
+              <p className="text-[14px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
                 Yes. DynamicQR exports 1080×1350px high-contrast posters, clean vector SVGs, and 1024×1024px PNG assets with exact 10% quiet-zone buffers ready for offset printing, table tents, and billboards.
               </p>
             </div>

@@ -40,6 +40,7 @@ import EntryPromoModal from './EntryPromoModal';
 import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
 import NameLaunchService from './NameLaunchService';
+import ThemeSoundControls from './ThemeSoundControls';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { signOut } from '@/app/auth-actions';
 import { getStoredPreferences } from '@/lib/theme';
@@ -480,7 +481,8 @@ export default function WorkspaceShell({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <ThemeSoundControls compact />
           {isAdmin && (
             <>
               <Link
@@ -1174,6 +1176,7 @@ export default function WorkspaceShell({
 
             {/* Clean Pill Actions */}
             <div className="flex items-center gap-2 flex-wrap">
+              <ThemeSoundControls />
               {isAdmin && (
                 <button
                   type="button"

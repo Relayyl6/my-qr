@@ -124,25 +124,25 @@ export default function AnnouncementBar({ initialBanner }: AnnouncementBarProps)
     <aside
       ref={barRef}
       aria-label="Announcement"
-      className="sticky top-0 isolate z-50 w-full bg-[#0C0C0E] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[12.5px] border-b border-white/[0.08] flex items-center justify-between"
+      className="sticky top-0 isolate z-50 w-full bg-[#11140F] dark:bg-[#0D110C] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[12.5px] border-b border-white/10 flex items-center justify-between"
     >
-      <div className="max-w-[1240px] mx-auto w-full flex items-center justify-center gap-2 sm:gap-3 text-center pr-6 sm:pr-8 overflow-hidden">
+      <div className="max-w-[1280px] mx-auto w-full flex items-center justify-center gap-2 sm:gap-3 text-center pr-6 sm:pr-8 overflow-hidden">
         {banner.badgeText?.trim() && (
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#2F6B4F]/40 border border-[#34D399]/35 text-[#34D399] font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shrink-0">
             <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
             {banner.badgeText.trim()}
           </span>
         )}
         <div className="flex items-center gap-1.5 sm:gap-2 truncate font-medium">
           {banner.badgeText?.trim() && (
-            <span className="sm:hidden text-orange-400 font-bold shrink-0">
+            <span className="sm:hidden text-[#34D399] font-bold shrink-0">
               ✦
             </span>
           )}
-          <span className="text-zinc-200 truncate">
+          <span className="text-white/90 truncate">
             {banner.messageText.trim()}{' '}
             {banner.promoCode?.trim() && (
-              <code className="font-mono bg-white/10 border border-white/10 px-1.5 py-0.5 rounded text-white font-semibold select-all text-[10px] sm:text-[11px]">
+              <code className="font-mono bg-white/15 px-1.5 py-0.5 rounded text-white font-bold select-all text-[10px] sm:text-[11px]">
                 {banner.promoCode.trim()}
               </code>
             )}
@@ -150,7 +150,7 @@ export default function AnnouncementBar({ initialBanner }: AnnouncementBarProps)
           {(banner.ctaText?.trim() || banner.ctaUrl) && (
             <Link
               href={targetUrl}
-              className="inline-flex items-center gap-0.5 sm:gap-1 font-semibold text-orange-400 hover:text-orange-300 transition-colors shrink-0 underline underline-offset-2 ml-0.5 sm:ml-1"
+              className="inline-flex items-center gap-0.5 sm:gap-1 font-semibold text-[#34D399] hover:text-[#6EE7B7] transition-colors shrink-0 underline underline-offset-2 ml-0.5 sm:ml-1"
             >
               <span>{banner.ctaText?.trim() || 'Claim'}</span>
               <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -161,7 +161,7 @@ export default function AnnouncementBar({ initialBanner }: AnnouncementBarProps)
       <button
         type="button"
         onClick={handleDismiss}
-        className="absolute right-2 sm:right-3 text-zinc-500 hover:text-white transition-colors p-1 rounded-md cursor-pointer shrink-0"
+        className="absolute right-2 sm:right-3 text-white/50 hover:text-white transition-colors p-1 rounded-md cursor-pointer shrink-0"
         aria-label="Dismiss banner"
       >
         <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />

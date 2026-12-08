@@ -85,7 +85,7 @@ export default async function ProductTourPage({
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#09090B] text-white flex flex-col">
+    <div className="w-full min-h-screen bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] flex flex-col transition-colors duration-200">
       {/* Sticky Top Header */}
       <div className="sticky top-0 inset-x-0 z-50 w-full">
         <AnnouncementBar initialBanner={promoBanner} />
@@ -98,23 +98,23 @@ export default async function ProductTourPage({
       </div>
 
       {/* Main Tour Content */}
-      <main className="flex-1 w-full bg-[#09090B]">
+      <main className="flex-1 w-full bg-[#F7F8F5] dark:bg-[#080907]">
         <AppleProductTour />
 
         {/* Bottom Banner prompting user to enter Workspace */}
-        <div className="bg-[#09090B] text-white py-12 px-4 sm:px-6 border-t border-white/[0.08]">
-          <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
+        <div className="bg-white dark:bg-[#0D100C] text-[#11140F] dark:text-white py-12 px-4 sm:px-6 border-t border-[#11140F]/10 dark:border-white/10">
+          <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
             <div>
-              <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
+              <h3 className="text-lg sm:text-xl font-bold tracking-tight">
                 Ready to manage your dynamic codes?
               </h3>
-              <p className="text-zinc-400 text-[14px] mt-1">
-                Access your active QR links, campaign analytics, and custom branded domains.
+              <p className="text-[#11140F]/65 dark:text-white/60 text-[14px] mt-1">
+                Access your active QR links, AI routing rules, storefronts, and custom branded domains.
               </p>
             </div>
             <Link
               href="/#workspace"
-              className="px-5 py-2.5 rounded-lg bg-white text-zinc-950 font-semibold text-[13.5px] hover:bg-zinc-200 transition-colors flex items-center gap-2 shrink-0 shadow-sm cursor-pointer"
+              className="px-6 py-3 rounded-full bg-[#34D399] text-[#080907] font-semibold text-[14px] hover:bg-[#29C58D] transition-colors flex items-center gap-2 shrink-0 shadow-sm cursor-pointer"
             >
               <span>Go to Workspace</span>
               <ChevronRight className="w-4 h-4" />
