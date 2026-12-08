@@ -18,6 +18,7 @@ export interface ShowcaseItem {
   price?: string;
   badge?: string;
   imageUrl?: string;
+  galleryUrls?: string[];
   actionLabel?: string;
   actionUrl?: string;
   isSoldOut?: boolean;
@@ -50,11 +51,16 @@ export default function ShowcaseCardGrid({
   columns = 2,
 }: ShowcaseCardGridProps) {
   const [selectedItem, setSelectedItem] = useState<ShowcaseItem | null>(null);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    setActivePhotoIndex(0);
+  }, [selectedItem]);
 
   useEffect(() => {
     if (!selectedItem) return;
@@ -166,6 +172,12 @@ export default function ShowcaseCardGrid({
                     </span>
                   </div>
                 )}
+
+                {!item.isSoldOut && Array.isArray(item.galleryUrls) && item.galleryUrls.filter(Boolean).length > 0 && (
+                  <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-mono font-semibold backdrop-blur-xs">
+                    +{item.galleryUrls.filter(Boolean).length} photos
+                  </div>
+                )}
               </div>
 
               {/* Body Text */}
@@ -223,55 +235,98 @@ export default function ShowcaseCardGrid({
                   : 'bg-white border-[#11140F]/10 text-[#11140F]'
               }`}
             >
-              {/* Hero Image in Pop Card */}
-              {selectedItem.imageUrl ? (
-                <div className="relative w-full h-48 sm:h-60 md:h-64 bg-black/15 shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={getOptimizedStorageUrl(selectedItem.imageUrl) || selectedItem.imageUrl}
-                    alt={selectedItem.title}
-                    className="w-full h-full object-cover"
-                  />
+              {/* Hero Image + Lineup Gallery in Pop Card */}
+              {(() => {
+                const modalPhotos = [
+                  ...(selectedItem.imageUrl ? [selectedItem.imageUrl] : []),
+                  ...(Array.isArray(selectedItem.galleryUrls) ? selectedItem.galleryUrls.filter(Boolean) : []),
+                ];
+                const activePhoto = modalPhotos[activePhotoIndex] || modalPhotos[0] || '';
+                const resolvedActive = activePhoto ? getOptimizedStorageUrl(activePhoto) || activePhoto : '';
+                return resolvedActive ? (
+                  <div className="shrink-0">
+                    <div className="relative w-full h-52 sm:h-64 md:h-72 bg-black/15">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolvedActive}
+                        alt={selectedItem.title}
+                        className="w-full h-full object-cover"
+                      />
 
-                  {selectedItem.badge && (
-                    <div className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-white/95 text-[#11140F] text-xs font-bold shadow-md flex items-center gap-1">
-                      {/^\d(\.\d)?$/.test(selectedItem.badge.trim()) && (
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      {selectedItem.badge && (
+                        <div className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-white/95 text-[#11140F] text-xs font-bold shadow-md flex items-center gap-1">
+                          {/^\d(\.\d)?$/.test(selectedItem.badge.trim()) && (
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          )}
+                          <span>{selectedItem.badge}</span>
+                        </div>
                       )}
-                      <span>{selectedItem.badge}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedItem(null)}
+                        className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer shadow-md"
+                        aria-label="Close popup"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedItem(null)}
-                    className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer shadow-md"
-                    aria-label="Close popup"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between px-5 pt-4 sm:pt-5 pb-2">
-                  {selectedItem.badge ? (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold inline-flex items-center gap-1">
-                      <Tag className="w-3 h-3" />
-                      {selectedItem.badge}
-                    </span>
-                  ) : (
-                    <span />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedItem(null)}
-                    className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                      isDark ? 'hover:bg-white/10 text-white/70' : 'hover:bg-black/5 text-black/60'
-                    }`}
-                    aria-label="Close popup"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
+
+                    {modalPhotos.length > 1 && (
+                      <div
+                        className={`flex items-center gap-2 px-4 py-2.5 overflow-x-auto border-b ${
+                          isDark ? 'bg-black/30 border-white/10' : 'bg-[#F7F6F3] border-[#11140F]/8'
+                        }`}
+                      >
+                        {modalPhotos.map((photoUrl, pIdx) => {
+                          const thumbSrc = getOptimizedStorageUrl(photoUrl) || photoUrl;
+                          const isSelected = pIdx === activePhotoIndex;
+                          return (
+                            <button
+                              key={`${photoUrl}-${pIdx}`}
+                              type="button"
+                              onClick={() => setActivePhotoIndex(pIdx)}
+                              className={`w-12 h-12 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'scale-105 shadow-xs'
+                                  : 'opacity-60 hover:opacity-100 border-transparent'
+                              }`}
+                              style={
+                                isSelected
+                                  ? { borderColor: accentColor || (isDark ? '#FFFFFF' : '#11140F') }
+                                  : undefined
+                              }
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={thumbSrc} alt="" className="w-full h-full object-cover" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between px-5 pt-4 sm:pt-5 pb-2">
+                    {selectedItem.badge ? (
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold inline-flex items-center gap-1">
+                        <Tag className="w-3 h-3" />
+                        {selectedItem.badge}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedItem(null)}
+                      className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                        isDark ? 'hover:bg-white/10 text-white/70' : 'hover:bg-black/5 text-black/60'
+                      }`}
+                      aria-label="Close popup"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Pop Card Details */}
               <div className="p-5 sm:p-6 pb-6 sm:pb-6 space-y-3 overflow-y-auto">
@@ -291,7 +346,7 @@ export default function ShowcaseCardGrid({
                       className="px-3 py-1 rounded-xl font-extrabold text-sm sm:text-base shrink-0"
                       style={{
                         backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F3EEEA',
-                        color: isDark ? accentColor || '#34D399' : '#2F6B4F',
+                        color: isDark ? accentColor || '#34D399' : accentColor || '#2F6B4F',
                       }}
                     >
                       {formatPriceDisplay(selectedItem.price, currency)}

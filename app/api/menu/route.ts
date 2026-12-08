@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PLANS, PlanTier } from "@/lib/plans";
+import {
+  CATALOG_MODE_PRESETS,
+  CATALOG_THEMES,
+  buildSampleFeaturedShowcase,
+  buildSampleSectionsForMode,
+  type CatalogMode,
+} from "@/lib/catalog/presets";
 
 export const dynamic = "force-dynamic";
 
@@ -67,33 +74,35 @@ export async function POST(req: NextRequest) {
     }
 
     const displayMode = body.displayMode === 'list' ? 'list' : 'cards';
+    const rawMode = typeof body.catalogMode === "string" ? body.catalogMode : "restaurant";
+    const catalogMode: CatalogMode =
+      rawMode in CATALOG_MODE_PRESETS ? (rawMode as CatalogMode) : "restaurant";
+    const preset = CATALOG_MODE_PRESETS[catalogMode];
+    const themePreset =
+      typeof body.themePreset === "string" && body.themePreset in CATALOG_THEMES
+        ? body.themePreset
+        : preset.defaultTheme;
+    const themePalette = CATALOG_THEMES[themePreset as keyof typeof CATALOG_THEMES];
+
     const specPayload = {
       currency,
-      displayMode,
+      catalogMode,
+      themePreset,
+      accentColor: body.accentColor || themePalette.accent,
+      subtitle:
+        typeof body.subtitle === "string" && body.subtitle.trim()
+          ? body.subtitle.trim()
+          : preset.defaultSubtitle,
+      tagline: typeof body.tagline === "string" ? body.tagline.trim() : "",
+      searchPlaceholder: preset.defaultSearchPlaceholder,
+      filterMode: preset.defaultFilterMode,
+      customFilterTags: preset.defaultTags,
+      footerLabel: preset.defaultFooterLabel,
+      displayMode: body.displayMode ? displayMode : preset.defaultDisplayMode,
       bannerUrl: body.bannerUrl || null,
       logoUrl: body.logoUrl || null,
-      sections: sections.length > 0 ? sections : [
-        {
-          name: "Starters & Appetizers",
-          items: [
-            { id: "1", title: "Crispy Truffle Fries", description: "Parmesan, herbs, black truffle aioli", price: "12", isSoldOut: false, isVegetarian: true },
-            { id: "2", title: "Artisan Bruschetta", description: "Heirloom tomatoes, fresh basil, balsamic reduction", price: "14", isSoldOut: false, isVegetarian: true },
-          ],
-        },
-        {
-          name: "Main Courses",
-          items: [
-            { id: "3", title: "Wood-Fired Ribeye", description: "Grass-fed beef, rosemary roasted baby potatoes, red wine demi", price: "34", isSoldOut: false, isSpicy: false },
-            { id: "4", title: "Pan-Seared Salmon", description: "Wild Alaskan salmon, asparagus risotto, lemon-dill emulsion", price: "28", isSoldOut: false, isGlutenFree: true },
-          ],
-        },
-        {
-          name: "Craft Cocktails & Drinks",
-          items: [
-            { id: "5", title: "Smoked Old Fashioned", description: "Bourbon, angostura bitters, orange zest, cherry smoke", price: "16", isSoldOut: false },
-          ],
-        },
-      ],
+      featuredShowcase: body.featuredShowcase || buildSampleFeaturedShowcase(catalogMode, title),
+      sections: sections.length > 0 ? sections : buildSampleSectionsForMode(catalogMode),
       showBranding: entitlements.branded_footer,
     };
 

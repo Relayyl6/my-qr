@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
+import { CATALOG_MODE_PRESETS, type CatalogMode } from '@/lib/catalog/presets';
 import MenuInteractiveView from '@/components/MenuInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 
@@ -25,16 +27,24 @@ export async function generateMetadata({
   }
 
   const spec = (item.spec as any) || {};
+  const catalogMode: CatalogMode =
+    spec.catalogMode && spec.catalogMode in CATALOG_MODE_PRESETS ? spec.catalogMode : 'restaurant';
+  const preset = CATALOG_MODE_PRESETS[catalogMode];
   const sectionCount = Array.isArray(spec.sections) ? spec.sections.length : 0;
   const dishCount = Array.isArray(spec.sections)
     ? spec.sections.reduce((acc: number, s: any) => acc + (s.items?.length || 0), 0)
     : 0;
 
-  const pageTitle = `${item.title} — Digital Contactless Menu`;
-  const pageDesc = spec.description ||
-    `Explore ${item.title}'s live contactless restaurant menu. Browse ${dishCount > 0 ? `${dishCount} dishes across ${sectionCount} categories` : 'chef specials and dishes'} with live pricing, photos, and dietary details.`;
+  const pageTitle = `${item.title} — ${spec.subtitle || preset.defaultSubtitle}`;
+  const pageDesc =
+    spec.tagline ||
+    spec.description ||
+    (catalogMode === 'restaurant'
+      ? `Explore ${item.title}'s live contactless restaurant menu. Browse ${dishCount > 0 ? `${dishCount} dishes across ${sectionCount} categories` : 'chef specials and dishes'} with live pricing, photos, and dietary details.`
+      : `Explore ${item.title} — ${spec.subtitle || preset.defaultSubtitle}. Browse ${dishCount > 0 ? `${dishCount} curated items across ${sectionCount} collections` : 'featured pieces and collections'} with photos, specs, and instant inquiry links.`);
   const canonicalUrl = `${APP_URL}/m/${slug}`;
-  const rawImage = spec.bannerUrl || spec.coverUrl || spec.logoUrl;
+  const rawImage =
+    spec.featuredShowcase?.imageUrl || spec.bannerUrl || spec.coverUrl || spec.logoUrl;
   const ogImageUrl = rawImage ? getOptimizedStorageUrl(rawImage) : `${APP_URL}/icon.svg`;
 
   return {
@@ -88,18 +98,21 @@ export default async function MenuPublicPage({
     notFound();
   }
 
+  const currentUser = await getCurrentUser().catch(() => null);
+  const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
+
   let ssrHitStatus: ScanRecordStatus = 'ignored';
   try {
     ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
   } catch {}
 
   const spec = (item.spec as any) || {};
-  const rawImage = spec.bannerUrl || spec.coverUrl || spec.logoUrl;
+  const rawImage = spec.featuredShowcase?.imageUrl || spec.bannerUrl || spec.coverUrl || spec.logoUrl;
   const safeSections = Array.isArray(spec.sections) ? spec.sections : [];
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Restaurant',
+    '@type': spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'Store' : 'Restaurant',
     name: item.title,
     url: `${APP_URL}/m/${slug}`,
     image: rawImage ? getOptimizedStorageUrl(rawImage) : undefined,
@@ -131,6 +144,9 @@ export default async function MenuPublicPage({
       />
       <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <MenuInteractiveView
+        itemId={item.id}
+        isOwner={isOwner}
+        slug={slug}
         title={item.title}
         currency={spec.currency || '$'}
         sections={safeSections}
@@ -138,6 +154,7 @@ export default async function MenuPublicPage({
         logoUrl={spec.logoUrl || ''}
         showBranding={spec.showBranding !== false}
         displayMode={spec.displayMode || 'cards'}
+        rawSpec={spec}
       />
     </>
   );

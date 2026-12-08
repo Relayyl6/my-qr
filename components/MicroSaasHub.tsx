@@ -39,10 +39,18 @@ import {
   Phone,
   Shapes,
   BarChart3,
+  Gem,
+  ShoppingBag,
 } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
 import ScanAnalyticsModal from '@/components/ScanAnalyticsModal';
+import CatalogFrontEditorModal, { type CatalogStatePayload } from '@/components/CatalogFrontEditorModal';
+import {
+  CATALOG_MODE_PRESETS,
+  CATALOG_THEMES,
+  type CatalogMode,
+} from '@/lib/catalog/presets';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import CustomerMailingListManager from '@/components/CustomerMailingListManager';
 import { PlanTier, PLANS } from '@/lib/plans';
@@ -114,7 +122,8 @@ export default function MicroSaasHub({
 
   // Edit modal / drawer states
   const [editingItem, setEditingItem] = useState<MicroItem | null>(null);
-  const [showEditModal, setShowEditModal] = useState<'vcard' | 'shortener' | 'menu' | 'wifi' | null>(null);
+  const [showEditModal, setShowEditModal] = useState<'vcard' | 'shortener' | 'wifi' | null>(null);
+  const [catalogEditorItem, setCatalogEditorItem] = useState<MicroItem | null>(null);
 
   // Print modal states
   const [printVcard, setPrintVcard] = useState<MicroItem | null>(null);
@@ -170,39 +179,6 @@ export default function MicroSaasHub({
     password: '',
     maxClicks: '',
     expiresAt: '',
-  });
-
-  const [editMenuForm, setEditMenuForm] = useState<{
-    title: string;
-    currency: string;
-    displayMode?: 'cards' | 'list';
-    bannerUrl?: string;
-    logoUrl?: string;
-    sections: {
-      name: string;
-      items: {
-        id: string;
-        title: string;
-        description: string;
-        price: string;
-        isSoldOut: boolean;
-        imageUrl?: string;
-        badge?: string;
-        metaText?: string;
-        ctaLabel?: string;
-        ctaUrl?: string;
-        isVegetarian?: boolean;
-        isGlutenFree?: boolean;
-        isSpicy?: boolean;
-      }[];
-    }[];
-  }>({
-    title: '',
-    currency: '$',
-    displayMode: 'cards',
-    bannerUrl: '',
-    logoUrl: '',
-    sections: [],
   });
 
   const [editWifiForm, setEditWifiForm] = useState({
@@ -295,6 +271,8 @@ export default function MicroSaasHub({
 
   const [menuForm, setMenuForm] = useState({
     title: '',
+    catalogMode: 'restaurant' as CatalogMode,
+    subtitle: '',
     currency: '$',
     displayMode: 'cards' as 'cards' | 'list',
     slug: '',
@@ -771,8 +749,17 @@ export default function MicroSaasHub({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create digital menu');
       setShowMenuModal(false);
-      setMenuForm({ title: '', currency: '$', displayMode: 'cards', slug: '', bannerUrl: '', logoUrl: '' });
-      setSuccessMsg('Contactless restaurant menu created successfully!');
+      setMenuForm({
+        title: '',
+        catalogMode: 'restaurant',
+        subtitle: '',
+        currency: '$',
+        displayMode: 'cards',
+        slug: '',
+        bannerUrl: '',
+        logoUrl: '',
+      });
+      setSuccessMsg('Catalog / Menu created successfully!');
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchItems();
     } catch (err: any) {
@@ -930,97 +917,56 @@ export default function MicroSaasHub({
     }
   };
 
-  // Menu Edit Handlers
-  const handleOpenEditMenu = (item: MicroItem) => {
-    setEditingItem(item);
+  // Menu / Catalog Edit Handler (reuses shared front-view CatalogFrontEditorModal)
+  const toCatalogStatePayload = (item: MicroItem): CatalogStatePayload => {
     const spec = item.spec || {};
-    setEditMenuForm({
+    const mode: CatalogMode =
+      spec.catalogMode && spec.catalogMode in CATALOG_MODE_PRESETS
+        ? spec.catalogMode
+        : 'restaurant';
+    const preset = CATALOG_MODE_PRESETS[mode];
+    const themePreset =
+      spec.themePreset && spec.themePreset in CATALOG_THEMES
+        ? spec.themePreset
+        : preset.defaultTheme;
+    const fs = spec.featuredShowcase || {};
+    return {
       title: item.title || '',
       currency: spec.currency || '$',
-      displayMode: spec.displayMode === 'list' ? 'list' : 'cards',
-      bannerUrl: spec.bannerUrl || '',
+      catalogMode: mode,
+      themePreset,
+      accentColor: spec.accentColor || CATALOG_THEMES[themePreset as keyof typeof CATALOG_THEMES].accent,
+      subtitle: typeof spec.subtitle === 'string' ? spec.subtitle : preset.defaultSubtitle,
+      tagline: typeof spec.tagline === 'string' ? spec.tagline : '',
       logoUrl: spec.logoUrl || '',
-      sections: spec.sections ? JSON.parse(JSON.stringify(spec.sections)) : [],
-    });
-    setShowEditModal('menu');
+      bannerUrl: spec.bannerUrl || '',
+      headerCtaLabel: spec.headerCtaLabel || '',
+      headerCtaUrl: spec.headerCtaUrl || '',
+      showSearch: spec.showSearch !== false,
+      searchPlaceholder: spec.searchPlaceholder || preset.defaultSearchPlaceholder,
+      filterMode: spec.filterMode || preset.defaultFilterMode,
+      customFilterTags: Array.isArray(spec.customFilterTags) ? spec.customFilterTags : [],
+      displayMode: spec.displayMode === 'list' ? 'list' : 'cards',
+      showViewToggle: spec.showViewToggle !== false,
+      footerLabel: spec.footerLabel || preset.defaultFooterLabel,
+      featuredShowcase: {
+        enabled: Boolean(fs.enabled),
+        imageUrl: fs.imageUrl || '',
+        galleryUrls: Array.isArray(fs.galleryUrls) ? fs.galleryUrls : [],
+        badge: fs.badge || '',
+        title: fs.title || '',
+        subtitle: fs.subtitle || '',
+        description: fs.description || '',
+        price: fs.price || '',
+        ctaLabel: fs.ctaLabel || '',
+        ctaUrl: fs.ctaUrl || '',
+      },
+      sections: Array.isArray(spec.sections) ? JSON.parse(JSON.stringify(spec.sections)) : [],
+    };
   };
 
-  const handleAddDish = (sectionIndex: number) => {
-    const updated = [...editMenuForm.sections];
-    updated[sectionIndex].items.push({
-      id: Date.now().toString(),
-      title: 'New Dish',
-      description: 'Fresh ingredients',
-      price: '15',
-      isSoldOut: false,
-      imageUrl: '',
-    });
-    setEditMenuForm({ ...editMenuForm, sections: updated });
-  };
-
-  const handleRemoveDish = (sectionIndex: number, itemIndex: number) => {
-    const updated = [...editMenuForm.sections];
-    updated[sectionIndex].items.splice(itemIndex, 1);
-    setEditMenuForm({ ...editMenuForm, sections: updated });
-  };
-
-  const handleToggleSoldOut = (sectionIndex: number, itemIndex: number) => {
-    const updated = [...editMenuForm.sections];
-    updated[sectionIndex].items[itemIndex].isSoldOut = !updated[sectionIndex].items[itemIndex].isSoldOut;
-    setEditMenuForm({ ...editMenuForm, sections: updated });
-  };
-
-  const handleAddSection = () => {
-    setEditMenuForm({
-      ...editMenuForm,
-      sections: [
-        ...editMenuForm.sections,
-        {
-          name: 'New Section',
-          items: [],
-        },
-      ],
-    });
-  };
-
-  const handleRemoveSection = (sectionIndex: number) => {
-    const updated = [...editMenuForm.sections];
-    updated.splice(sectionIndex, 1);
-    setEditMenuForm({ ...editMenuForm, sections: updated });
-  };
-
-  const handleUpdateMenu = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem) return;
-    setActionLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/microsaas/${editingItem.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: editMenuForm.title,
-          spec: {
-            ...editingItem.spec,
-            currency: editMenuForm.currency,
-            displayMode: editMenuForm.displayMode || 'cards',
-            bannerUrl: editMenuForm.bannerUrl,
-            logoUrl: editMenuForm.logoUrl,
-            sections: editMenuForm.sections,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update restaurant menu');
-      setShowEditModal(null);
-      setSuccessMsg('Restaurant menu updated successfully!');
-      setTimeout(() => setSuccessMsg(null), 3000);
-      fetchItems();
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    } finally {
-      setActionLoading(false);
-    }
+  const handleOpenEditMenu = (item: MicroItem) => {
+    setCatalogEditorItem(item);
   };
 
   // Wi-Fi Edit Handlers
@@ -1092,7 +1038,7 @@ export default function MicroSaasHub({
             { id: 'mailing', label: 'Mailing Lists', count: undefined, icon: Mail },
             { id: 'vcard', label: 'vCards', count: vcards.length, icon: Contact },
             { id: 'shortener', label: 'Shortener', count: shorteners.length, icon: Link2 },
-            { id: 'menu', label: 'Menus', count: menus.length, icon: Utensils },
+            { id: 'menu', label: 'Menus & Catalogs', count: menus.length, icon: Utensils },
             { id: 'wifi', label: 'Wi-Fi', count: wifis.length, icon: Wifi },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1694,7 +1640,7 @@ export default function MicroSaasHub({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F7F8F5] dark:bg-[#0E1017] p-4 rounded-xl border border-[#11140F]/5 dark:border-white/10">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Contactless Restaurant Menus</h3>
+                <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Menus &amp; Showcase Catalogs</h3>
                 {entitlements.microsaas.menu > 0 ? (
                   <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
                     {menus.length} / {entitlements.microsaas.menu} used
@@ -1706,7 +1652,7 @@ export default function MicroSaasHub({
                 )}
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">
-                Digital menus for table QR codes. Instant price updates, live 86&apos;d sold-out toggles, and dietary tags.
+                Build restaurant menus, jewelry lookbooks, or product catalogs with featured hero photos, galleries, and live front-view editing.
               </p>
             </div>
 
@@ -1718,7 +1664,7 @@ export default function MicroSaasHub({
                   className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Create Menu</span>
+                  <span>Create Menu / Catalog</span>
                 </button>
               ) : (
                 <Link
@@ -1792,7 +1738,9 @@ export default function MicroSaasHub({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <h4 className="text-sm font-bold text-[#11140F] dark:text-white truncate">{menu.title}</h4>
-                          <p className="text-xs text-[#2F6B4F] dark:text-emerald-400 font-medium truncate">{sectionsCount} Menu Categories • Currency: {spec.currency || '$'}</p>
+                          <p className="text-xs text-[#2F6B4F] dark:text-emerald-400 font-medium truncate">
+                            {sectionsCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'Collections' : 'Menu Categories'} • Currency: {spec.currency || '$'}
+                          </p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
@@ -1818,7 +1766,7 @@ export default function MicroSaasHub({
                       <div className="space-y-1 text-xs text-[#11140F]/70 dark:text-white/70">
                         <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-[#34D399]/10 text-emerald-700 dark:text-[#34D399] border border-emerald-200 dark:border-[#34D399]/25 font-mono">
-                            ✓ Pro Contactless Menu
+                            ✓ {spec.catalogMode === 'jewelry' ? 'Jewelry Lookbook' : spec.catalogMode === 'retail' ? 'Product Catalog' : spec.catalogMode === 'custom' ? 'Custom Showcase' : 'Pro Contactless Menu'}
                           </span>
                           {entitlements.custom_domains > 0 && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/25 font-mono">
@@ -2721,8 +2669,8 @@ export default function MicroSaasHub({
           >
             <div className="flex items-center justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-4">
               <div className="flex items-center gap-2">
-                <Utensils className="w-5 h-5 text-[#2F6B4F]" />
-                <h3 className="text-base font-bold text-[#11140F] dark:text-white">Create Digital Restaurant Menu</h3>
+                <Sparkles className="w-5 h-5 text-[#2F6B4F]" />
+                <h3 className="text-base font-bold text-[#11140F] dark:text-white">Create Menu or Product Catalog</h3>
               </div>
               <button
                 type="button"
@@ -2734,16 +2682,73 @@ export default function MicroSaasHub({
             </div>
 
             <form onSubmit={handleCreateMenu} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Restaurant / Menu Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={menuForm.title}
-                  onChange={(e) => setMenuForm({ ...menuForm, title: e.target.value })}
-                  placeholder="e.g. Bistro Lumina - Evening Dinner"
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
-                />
+              {/* Industry / Business Type Preset */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Catalog Type / Preset</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(
+                    [
+                      { id: 'restaurant', label: 'Restaurant', icon: Utensils },
+                      { id: 'jewelry', label: 'Jewelry', icon: Gem },
+                      { id: 'retail', label: 'Product Shop', icon: ShoppingBag },
+                      { id: 'custom', label: 'Custom', icon: Sparkles },
+                    ] as const
+                  ).map((presetOpt) => {
+                    const Icon = presetOpt.icon;
+                    const active = menuForm.catalogMode === presetOpt.id;
+                    return (
+                      <button
+                        key={presetOpt.id}
+                        type="button"
+                        onClick={() =>
+                          setMenuForm({
+                            ...menuForm,
+                            catalogMode: presetOpt.id,
+                            subtitle: CATALOG_MODE_PRESETS[presetOpt.id].defaultSubtitle,
+                          })
+                        }
+                        className={`p-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                          active
+                            ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent shadow-xs'
+                            : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/75 dark:text-white/75 hover:bg-gray-50 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{presetOpt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Store / Menu Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={menuForm.title}
+                    onChange={(e) => setMenuForm({ ...menuForm, title: e.target.value })}
+                    placeholder={
+                      menuForm.catalogMode === 'jewelry'
+                        ? 'e.g. Aurelia Fine Jewelry'
+                        : menuForm.catalogMode === 'retail'
+                        ? 'e.g. Atelier Studio Shop'
+                        : 'e.g. Bistro Lumina - Evening Dinner'
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Header Subtitle</label>
+                  <input
+                    type="text"
+                    value={menuForm.subtitle}
+                    onChange={(e) => setMenuForm({ ...menuForm, subtitle: e.target.value })}
+                    placeholder={CATALOG_MODE_PRESETS[menuForm.catalogMode].defaultSubtitle}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -2808,7 +2813,7 @@ export default function MicroSaasHub({
               </div>
 
               <p className="text-[11px] text-[#11140F]/70 dark:text-white/70 bg-[#F7F8F5] dark:bg-white/[0.03] p-3 rounded-xl border border-[#11140F]/10 dark:border-white/10">
-                ✨ Includes pre-configured sample sections (Starters, Mains, Drinks) with vegetarian, gluten-free, and spicy badges. You can immediately preview or customize the live menu.
+                ✨ Pre-configures tailored sample sections, theme palette, and catalog filters for {CATALOG_MODE_PRESETS[menuForm.catalogMode].label}. Every text block, main image, and lineup item is editable right on the live page or here in the hub.
               </p>
 
               {/* Restaurant Branding Images */}
@@ -3527,303 +3532,28 @@ export default function MicroSaasHub({
         </div>
       )}
 
-      {/* EDIT MODAL 3: RESTAURANT MENU */}
-      {showEditModal === 'menu' && editingItem && (
-        <div
-          onClick={() => setShowEditModal(null)}
-          className="fixed inset-0 z-50 bg-[#11140F]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-150"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#0E1017] rounded-3xl border border-[#11140F]/10 dark:border-white/10 shadow-2xl max-w-2xl w-full p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto text-[#11140F] dark:text-white"
-          >
-            <div className="flex items-center justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-4">
-              <div className="flex items-center gap-2">
-                <Utensils className="w-5 h-5 text-[#2F6B4F]" />
-                <h3 className="text-base font-bold text-[#11140F] dark:text-white">Edit Restaurant Menu & Dishes</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowEditModal(null)}
-                className="text-[#11140F]/50 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white text-sm font-bold cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateMenu} className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 space-y-1">
-                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Menu Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={editMenuForm.title}
-                    onChange={(e) => setEditMenuForm({ ...editMenuForm, title: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Currency Symbol</label>
-                  <select
-                    value={editMenuForm.currency}
-                    onChange={(e) => setEditMenuForm({ ...editMenuForm, currency: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
-                  >
-                    <option value="$">$ (USD / CAD / AUD)</option>
-                    <option value="€">€ (EUR)</option>
-                    <option value="£">£ (GBP)</option>
-                    <option value="₦">₦ (NGN)</option>
-                    <option value="¥">¥ (JPY / CNY)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Display Mode Selector */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditMenuForm({ ...editMenuForm, displayMode: 'cards' })}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    (editMenuForm.displayMode || 'cards') === 'cards'
-                      ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent'
-                      : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
-                  }`}
-                >
-                  🖼️ Visual Showcase Cards
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditMenuForm({ ...editMenuForm, displayMode: 'list' })}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    editMenuForm.displayMode === 'list'
-                      ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] border-transparent'
-                      : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
-                  }`}
-                >
-                  📋 Classic List View
-                </button>
-              </div>
-
-              {/* Restaurant Branding Images */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <ImageUploadField
-                  label="Restaurant Logo / Badge"
-                  value={editMenuForm.logoUrl}
-                  onChange={(url) => setEditMenuForm({ ...editMenuForm, logoUrl: url })}
-                  variant="logo"
-                />
-                <ImageUploadField
-                  label="Hero Cover Banner"
-                  value={editMenuForm.bannerUrl}
-                  onChange={(url) => setEditMenuForm({ ...editMenuForm, bannerUrl: url })}
-                  variant="banner"
-                />
-              </div>
-
-              {/* Sections & Items Management */}
-              <div className="space-y-4 pt-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#11140F] dark:text-white uppercase tracking-wider">
-                    Menu Sections & Dishes ({editMenuForm.sections.length} categories)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddSection}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 text-[#2F6B4F] dark:text-emerald-400 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Section</span>
-                  </button>
-                </div>
-
-                {editMenuForm.sections.map((section, sIdx) => (
-                  <div key={sIdx} className="p-3.5 rounded-2xl bg-[#F7F8F5] dark:bg-white/[0.03] border border-[#11140F]/8 dark:border-white/10 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <input
-                        type="text"
-                        value={section.name}
-                        onChange={(e) => {
-                          const updated = [...editMenuForm.sections];
-                          updated[sIdx].name = e.target.value;
-                          setEditMenuForm({ ...editMenuForm, sections: updated });
-                        }}
-                        className="text-xs font-bold text-[#11140F] dark:text-white bg-white dark:bg-[#14161F] px-2.5 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 w-full max-w-xs"
-                        placeholder="Section Category Name"
-                      />
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleAddDish(sIdx)}
-                          className="px-2 py-1 text-[11px] font-semibold bg-white dark:bg-white/10 border border-[#11140F]/15 dark:border-white/15 rounded-md hover:bg-gray-50 dark:hover:bg-white/15 text-[#11140F] dark:text-white flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Dish</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSection(sIdx)}
-                          className="p-1 text-red-500 hover:bg-red-50 rounded-md cursor-pointer"
-                          title="Remove Category"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      {section.items.map((dish, dIdx) => (
-                        <div
-                          key={dish.id || dIdx}
-                          className="p-3 bg-white dark:bg-[#14161F] rounded-xl border border-[#11140F]/8 dark:border-white/10 space-y-2.5"
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                              <input
-                                type="text"
-                                value={dish.title}
-                                onChange={(e) => {
-                                  const updated = [...editMenuForm.sections];
-                                  updated[sIdx].items[dIdx].title = e.target.value;
-                                  setEditMenuForm({ ...editMenuForm, sections: updated });
-                                }}
-                                placeholder="Dish name"
-                                className="text-xs font-semibold px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
-                              />
-                              <input
-                                type="text"
-                                value={dish.price}
-                                onChange={(e) => {
-                                  const updated = [...editMenuForm.sections];
-                                  updated[sIdx].items[dIdx].price = e.target.value;
-                                  setEditMenuForm({ ...editMenuForm, sections: updated });
-                                }}
-                                placeholder="Price"
-                                className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white font-mono"
-                              />
-                              <input
-                                type="text"
-                                value={dish.description}
-                                onChange={(e) => {
-                                  const updated = [...editMenuForm.sections];
-                                  updated[sIdx].items[dIdx].description = e.target.value;
-                                  setEditMenuForm({ ...editMenuForm, sections: updated });
-                                }}
-                                placeholder="Description"
-                                className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-gray-600 dark:text-white/70"
-                              />
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <label className="flex items-center gap-1 text-[11px] font-mono cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={dish.isSoldOut}
-                                  onChange={() => handleToggleSoldOut(sIdx, dIdx)}
-                                  className="rounded text-red-600 cursor-pointer"
-                                />
-                                <span className={dish.isSoldOut ? 'text-red-600 font-bold' : 'text-gray-500'}>
-                                  {dish.isSoldOut ? 'Sold Out' : 'Available'}
-                                </span>
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveDish(sIdx, dIdx)}
-                                className="p-1 text-red-400 hover:text-red-700 cursor-pointer"
-                                title="Delete Dish"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Optional Card Badge, Meta Note & Pop-Up Link */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                            <input
-                              type="text"
-                              value={dish.metaText || ''}
-                              onChange={(e) => {
-                                const updated = [...editMenuForm.sections];
-                                updated[sIdx].items[dIdx].metaText = e.target.value;
-                                setEditMenuForm({ ...editMenuForm, sections: updated });
-                              }}
-                              placeholder="Card Meta (e.g. Cooking Time: 30 mins)"
-                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
-                            />
-                            <input
-                              type="text"
-                              value={dish.badge || ''}
-                              onChange={(e) => {
-                                const updated = [...editMenuForm.sections];
-                                updated[sIdx].items[dIdx].badge = e.target.value;
-                                setEditMenuForm({ ...editMenuForm, sections: updated });
-                              }}
-                              placeholder="Corner Badge (e.g. 4.5 or Popular)"
-                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
-                            />
-                            <input
-                              type="text"
-                              value={dish.ctaLabel || ''}
-                              onChange={(e) => {
-                                const updated = [...editMenuForm.sections];
-                                updated[sIdx].items[dIdx].ctaLabel = e.target.value;
-                                setEditMenuForm({ ...editMenuForm, sections: updated });
-                              }}
-                              placeholder="Pop-Up Button Label (optional)"
-                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
-                            />
-                            <input
-                              type="url"
-                              value={dish.ctaUrl || ''}
-                              onChange={(e) => {
-                                const updated = [...editMenuForm.sections];
-                                updated[sIdx].items[dIdx].ctaUrl = e.target.value;
-                                setEditMenuForm({ ...editMenuForm, sections: updated });
-                              }}
-                              placeholder="Order / Action Link https://..."
-                              className="text-xs px-2 py-1 rounded border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white font-mono"
-                            />
-                          </div>
-
-                          {/* Dish Photo Uploader */}
-                          <div className="pt-2 border-t border-gray-100 dark:border-white/10">
-                            <ImageUploadField
-                              label={`Item Photo (${dish.title || 'Item'})`}
-                              value={dish.imageUrl || ''}
-                              onChange={(url) => {
-                                const updated = [...editMenuForm.sections];
-                                updated[sIdx].items[dIdx].imageUrl = url;
-                                setEditMenuForm({ ...editMenuForm, sections: updated });
-                              }}
-                              variant="dish"
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(null)}
-                  className="px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-5 py-2.5 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {actionLoading ? 'Saving...' : 'Update Restaurant Menu'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* UNIFIED CATALOG / MENU EDITOR MODAL */}
+      {catalogEditorItem && (
+        <CatalogFrontEditorModal
+          isOpen={Boolean(catalogEditorItem)}
+          itemId={catalogEditorItem.id}
+          initialTab="brand"
+          state={toCatalogStatePayload(catalogEditorItem)}
+          rawSpec={catalogEditorItem.spec}
+          onSaved={(_nextState, savedSpec) => {
+            setMenus((prev) =>
+              prev.map((m) =>
+                m.id === catalogEditorItem.id
+                  ? { ...m, title: _nextState.title, spec: savedSpec }
+                  : m
+              )
+            );
+            setSuccessMsg('Catalog / Menu updated successfully!');
+            setTimeout(() => setSuccessMsg(null), 3000);
+            fetchItems(true);
+          }}
+          onClose={() => setCatalogEditorItem(null)}
+        />
       )}
 
       {/* EDIT MODAL 4: DYNAMIC WI-FI */}
