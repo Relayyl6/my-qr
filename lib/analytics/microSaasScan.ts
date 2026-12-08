@@ -51,11 +51,14 @@ export function shouldIgnoreHit(headerList: { get: (k: string) => string | null;
     isPreviewParam;
 
   const userAgent = (headerList.get('user-agent') || '').toLowerCase().trim();
-  const isBot =
-    !userAgent ||
-    /bot|crawler|spider|crawling|facebookexternalhit|twitterbot|whatsapp|telegrambot|slackbot|linkedinbot|discordbot|applebot|googlebot|bingbot|yahoo|duckduckbot|baiduspider|yandex|headlesschrome|headless|lighthouse|vercel|uptimerobot|pingdom|snapchat|pinterest|petalbot|bytespider|semrush|ahrefs|mj12bot|skypeuripreview|embedly|redditbot|kakaotalk|line\/|curl|wget|python-requests|python-urllib|axios|node-fetch|go-http-client|postmanruntime/i.test(
+  const isBrowserLike = /mozilla\/5\.0|applewebkit|gecko\/|chrome\/|safari\//i.test(userAgent);
+  const isKnownCrawler =
+    /bot|crawler|spider|crawling|facebookexternalhit|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|applebot|googlebot|bingbot|yahoo|duckduckbot|baiduspider|yandex|headlesschrome|headless|lighthouse|vercel|uptimerobot|pingdom|petalbot|bytespider|semrush|ahrefs|mj12bot|skypeuripreview|embedly|redditbot|kakaotalk|curl|wget|python-requests|python-urllib|axios|node-fetch|go-http-client|postmanruntime/i.test(
       userAgent
     );
+  const isPreviewAppBot =
+    !isBrowserLike && /whatsapp|snapchat|pinterest|line\//i.test(userAgent);
+  const isBot = !userAgent || isKnownCrawler || isPreviewAppBot;
 
   return isPrefetch || isBot;
 }
@@ -85,8 +88,8 @@ export async function recordMicroSaasScanStatus(
   const now = Date.now();
   const lastHit = recentHitsMap.get(dedupeKey);
 
-  // 8-second in-memory debounce prevents accidental double-firing without dropping real repeat visits
-  if (lastHit && now - lastHit < 8000) {
+  // 5-second in-memory debounce prevents accidental camera double-firing without dropping real repeat visits
+  if (lastHit && now - lastHit < 5000) {
     return 'debounced';
   }
   recentHitsMap.set(dedupeKey, now);
@@ -133,14 +136,16 @@ export async function recordMicroSaasScanStatus(
       : [];
 
     const latest = existingEvents[0];
-    if (latest?.scannedAt && ctx.ipHash && latest.ipHash === ctx.ipHash) {
+    if (latest?.scannedAt) {
       const ageMs = now - new Date(latest.scannedAt).getTime();
-      if (
-        ageMs >= 0 &&
-        ageMs < 10_000 &&
-        (latest.os || '') === (ctx.os || '') &&
-        (latest.browser || '') === (ctx.browser || '')
-      ) {
+      const sameVisitor =
+        ctx.ipHash && latest.ipHash
+          ? latest.ipHash === ctx.ipHash
+          : (latest.os || '') === (ctx.os || '') &&
+            (latest.browser || '') === (ctx.browser || '') &&
+            (latest.device || '') === (device || '');
+
+      if (ageMs >= 0 && ageMs < 5_000 && sameVisitor) {
         return 'debounced';
       }
     }
@@ -173,4 +178,92 @@ export async function recordMicroSaasScan(
 ): Promise<boolean> {
   const status = await recordMicroSaasScanStatus(item, headerList, isPreviewParam);
   return status === 'recorded';
+}
+
+/**
+ * Shared server-side tracker for Dynamic QR Links (/id/[shortCode] and direct /page/[shortCode] visits).
+ * Uses both fast in-memory debounce and cross-instance DB dedupe so camera bursts and /id/ -> /page/
+ * 307 redirects never double-count across serverless workers.
+ */
+export async function recordQrLinkScan(
+  link: { id: string; lastScannedAt?: Date | null },
+  headerList: { get: (k: string) => string | null; has?: (k: string) => boolean },
+  options: {
+    ruleFiredId?: string | null;
+    dedupeWindowMs?: number;
+    isPreviewParam?: boolean;
+  } = {}
+): Promise<ScanRecordStatus> {
+  const { ruleFiredId = null, dedupeWindowMs = 5000, isPreviewParam = false } = options;
+
+  if (shouldIgnoreHit(headerList, isPreviewParam)) {
+    return 'ignored';
+  }
+
+  const userAgent = headerList.get('user-agent') || '';
+  const referrer = headerList.get('referer') || null;
+  const ctx = await resolveScanContext(headerList);
+  const now = Date.now();
+  const dedupeKey = `qr:${link.id}:${ctx.ipHash || ctx.ip || 'ip'}:${userAgent.slice(0, 24)}`;
+  const lastHit = recentHitsMap.get(dedupeKey);
+
+  if (lastHit && now - lastHit < dedupeWindowMs) {
+    return 'debounced';
+  }
+
+  // Cross-instance DB dedupe check (important for Serverless + /id/[code] -> /page/[code] redirects)
+  if (link.lastScannedAt && now - new Date(link.lastScannedAt).getTime() < Math.max(dedupeWindowMs, 8000)) {
+    const windowStart = new Date(now - Math.max(dedupeWindowMs, 8000));
+    const recentSameScan = await prisma.scan
+      .findFirst({
+        where: {
+          qrLinkId: link.id,
+          scannedAt: { gte: windowStart },
+          OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
+        },
+        orderBy: { scannedAt: 'desc' },
+        select: { userAgent: true, country: true },
+      })
+      .catch(() => null);
+
+    if (
+      recentSameScan &&
+      (recentSameScan.userAgent || '').slice(0, 120) === userAgent.slice(0, 120) &&
+      (!ctx.country || !recentSameScan.country || recentSameScan.country === ctx.country)
+    ) {
+      recentHitsMap.set(dedupeKey, now);
+      return 'debounced';
+    }
+  }
+
+  recentHitsMap.set(dedupeKey, now);
+  if (recentHitsMap.size > 3000) {
+    recentHitsMap.forEach((ts, k) => {
+      if (now - ts > 60000) recentHitsMap.delete(k);
+    });
+  }
+
+  const device = ctx.device || detectDevice(userAgent);
+  await prisma.$transaction([
+    prisma.qrLink.update({
+      where: { id: link.id },
+      data: {
+        scanCount: { increment: 1 },
+        lastScannedAt: new Date(now),
+      },
+    }),
+    prisma.scan.create({
+      data: {
+        qrLinkId: link.id,
+        device,
+        country: ctx.country,
+        city: ctx.city,
+        userAgent: userAgent.slice(0, 500),
+        referrer: referrer?.slice(0, 500) || null,
+        ruleFiredId,
+      },
+    }),
+  ]);
+
+  return 'recorded';
 }

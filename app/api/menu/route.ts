@@ -25,11 +25,14 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({
-      menus,
-      used: menus.length,
-      max: entitlements.microsaas.menu,
-    });
+    return NextResponse.json(
+      {
+        menus,
+        used: menus.length,
+        max: entitlements.microsaas.menu,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

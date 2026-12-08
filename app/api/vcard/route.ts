@@ -19,11 +19,14 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({
-      vcards,
-      used: vcards.length,
-      max: entitlements.microsaas.vcard,
-    });
+    return NextResponse.json(
+      {
+        vcards,
+        used: vcards.length,
+        max: entitlements.microsaas.vcard,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

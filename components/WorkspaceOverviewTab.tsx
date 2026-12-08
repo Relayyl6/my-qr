@@ -17,7 +17,7 @@ import {
   ArrowUpRight,
   QrCode,
   Contact,
-  Utensils,
+  Store,
   Wifi,
   Link2,
   Mail,
@@ -112,13 +112,47 @@ export default function WorkspaceOverviewTab({
     return [...links].sort((a, b) => (b.scanCount || 0) - (a.scanCount || 0))[0];
   }, [links]);
 
-  // 2. ACCURATE MONTHLY SCAN AGGREGATION FROM DATABASE (Zero double-counting)
+  // Normalized real telemetry events from ALL Micro-SaaS items (vCards, Shorteners, Business Profiles, Wi-Fi)
+  const normalizedMicroEvents = useMemo(() => {
+    const out: Array<{
+      id: string;
+      date: Date;
+      title: string;
+      subType: string;
+      device: string;
+      city: string | null;
+      country: string | null;
+    }> = [];
+
+    microSaasItems.forEach((m: any) => {
+      const spec = m.spec && typeof m.spec === 'object' ? m.spec : {};
+      const evs: any[] = Array.isArray(spec.scanEvents) ? spec.scanEvents : [];
+      evs.forEach((ev: any, idx: number) => {
+        if (!ev?.scannedAt) return;
+        const dt = new Date(ev.scannedAt);
+        if (isNaN(dt.getTime())) return;
+        out.push({
+          id: `ms-${m.id}-${idx}-${ev.scannedAt}`,
+          date: dt,
+          title: m.title || m.slug,
+          subType: m.type,
+          device: ev.device || 'desktop',
+          city: ev.city || null,
+          country: ev.country || null,
+        });
+      });
+    });
+
+    return out;
+  }, [microSaasItems]);
+
+  // 2. ACCURATE MONTHLY SCAN AGGREGATION FROM DATABASE ACROSS ALL PRODUCTS (Zero double-counting)
   const monthlyBuckets = useMemo(() => {
     const monthKeys = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
     const tallies: Record<string, number> = {};
     monthKeys.forEach((m) => { tallies[m] = 0; });
 
-    // 1. Tally logged scan events from recentScans
+    // 1. Tally logged QR link scan events from recentScans
     const loggedByLink: Record<string, number> = {};
     recentScans.forEach((scan: any) => {
       if (!scan.scannedAt) return;
@@ -132,10 +166,11 @@ export default function WorkspaceOverviewTab({
       }
     });
 
-    // 2. Add unlogged link scan counts to creation month without duplicating logged events
+    // 2. Add unlogged QR link scan counts to creation/update month without duplicating logged events
     links.forEach((l: any) => {
-      if (!l.createdAt) return;
-      const d = new Date(l.createdAt);
+      const ref = l.lastScannedAt || l.createdAt;
+      if (!ref) return;
+      const d = new Date(ref);
       const mName = d.toLocaleString('en-US', { month: 'short' });
       const logged = loggedByLink[l.id] || 0;
       const unlogged = Math.max(0, (l.scanCount || 0) - logged);
@@ -144,12 +179,22 @@ export default function WorkspaceOverviewTab({
       }
     });
 
-    // 3. Add microSaas scans (vCard, shortener) to their update/creation month
+    // 3. Tally actual Micro-SaaS scanEvents by exact scannedAt month + attribute any legacy remainder cleanly
+    normalizedMicroEvents.forEach((ev) => {
+      const mName = ev.date.toLocaleString('en-US', { month: 'short' });
+      if (tallies[mName] !== undefined) {
+        tallies[mName] += 1;
+      }
+    });
     microSaasItems.forEach((m: any) => {
+      const spec = m.spec && typeof m.spec === 'object' ? m.spec : {};
+      const logged = Array.isArray(spec.scanEvents) ? spec.scanEvents.length : 0;
+      const unlogged = Math.max(0, (m.scansCount || 0) - logged);
+      if (unlogged <= 0) return;
       const d = m.updatedAt ? new Date(m.updatedAt) : m.createdAt ? new Date(m.createdAt) : new Date();
       const mName = d.toLocaleString('en-US', { month: 'short' });
       if (tallies[mName] !== undefined) {
-        tallies[mName] += (m.scansCount || 0);
+        tallies[mName] += unlogged;
       }
     });
 
@@ -162,26 +207,32 @@ export default function WorkspaceOverviewTab({
         display: val >= 1000 ? `${(val / 1000).toFixed(1)}k` : `${val}`,
       };
     });
-  }, [recentScans, links, microSaasItems]);
+  }, [recentScans, links, microSaasItems, normalizedMicroEvents]);
 
   // Filter tabs & interactive state
   const [timeFilter, setTimeFilter] = useState<'weekly' | 'monthly' | 'yearly' | 'range'>('yearly');
 
-  // Adaptive bar distribution based on active time filter (Weekly, Monthly, Yearly, Range)
+  // Adaptive bar distribution based on active time filter (Weekly, Monthly, Yearly, Range) across QR Links + Micro-SaaS
   const displayedBars = useMemo(() => {
     if (timeFilter === 'weekly') {
       const dayKeys = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       const dayTallies: Record<string, number> = { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 };
-      const today = new Date();
-      recentScans.forEach((scan: any) => {
-        if (!scan.scannedAt) return;
-        const d = new Date(scan.scannedAt);
-        const diffDays = Math.floor((today.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays <= 7) {
+      const nowMs = Date.now();
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+      const addWeeklyDate = (d: Date) => {
+        const ageMs = nowMs - d.getTime();
+        if (ageMs >= 0 && ageMs < sevenDaysMs) {
           const dName = d.toLocaleString('en-US', { weekday: 'short' });
           if (dayTallies[dName] !== undefined) dayTallies[dName] += 1;
         }
+      };
+
+      recentScans.forEach((scan: any) => {
+        if (scan.scannedAt) addWeeklyDate(new Date(scan.scannedAt));
       });
+      normalizedMicroEvents.forEach((ev) => addWeeklyDate(ev.date));
+
       return dayKeys.map((day) => ({
         month: day,
         value: dayTallies[day] || 0,
@@ -195,15 +246,20 @@ export default function WorkspaceOverviewTab({
       const currentMonth = today.getMonth();
       const currentYear = today.getFullYear();
       const weekTallies = [0, 0, 0, 0];
-      recentScans.forEach((scan: any) => {
-        if (!scan.scannedAt) return;
-        const d = new Date(scan.scannedAt);
+
+      const addMonthlyDate = (d: Date) => {
         if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
           const day = d.getDate();
           const wIdx = Math.min(3, Math.floor((day - 1) / 7));
           weekTallies[wIdx] += 1;
         }
+      };
+
+      recentScans.forEach((scan: any) => {
+        if (scan.scannedAt) addMonthlyDate(new Date(scan.scannedAt));
       });
+      normalizedMicroEvents.forEach((ev) => addMonthlyDate(ev.date));
+
       return ['W1 (1-7)', 'W2 (8-14)', 'W3 (15-21)', 'W4 (22-30)'].map((w, idx) => ({
         month: w,
         value: weekTallies[idx] || 0,
@@ -230,7 +286,7 @@ export default function WorkspaceOverviewTab({
 
     // Default 'yearly' (12 months)
     return monthlyBuckets;
-  }, [timeFilter, monthlyBuckets, recentScans]);
+  }, [timeFilter, monthlyBuckets, recentScans, normalizedMicroEvents]);
 
   // Dynamic Y-Axis scale: scales tightly to actual peak volume so bars stand TALL
   const peakMonthlyScans = useMemo(() => {
@@ -333,7 +389,7 @@ export default function WorkspaceOverviewTab({
       { name: 'Branded Shorteners', count: shortenerScans || shorteners.length, rawCount: shorteners.length, scans: shortenerScans, color: '#F5B938', code: 'shortener', icon: Link2 },
       { name: 'vCard Contacts', count: vcardScans || vcards.length, rawCount: vcards.length, scans: vcardScans, color: '#2EC4B6', code: 'vcard', icon: Contact },
       { name: 'VIP Mailing Lists', count: totalSubscribers || mailLists.length, rawCount: mailLists.length, scans: totalSubscribers, color: '#34D399', code: 'mailing', icon: Mail },
-      { name: 'Digital Menus', count: menuScans || menus.length, rawCount: menus.length, scans: menuScans, color: '#A259FF', code: 'menu', icon: Utensils },
+      { name: 'Business Profiles', count: menuScans || menus.length, rawCount: menus.length, scans: menuScans, color: '#A259FF', code: 'menu', icon: Store },
       { name: 'Guest Wi-Fi', count: wifiScans || wifis.length, rawCount: wifis.length, scans: wifiScans, color: '#FF7849', code: 'wifi', icon: Wifi },
     ];
 
@@ -380,7 +436,7 @@ export default function WorkspaceOverviewTab({
     const total = links.length + microSaasItems.length;
     if (total === 0) return 100;
     const activeCount =
-      links.filter((l) => l.active !== false).length +
+      links.filter((l) => l.isArchived !== true).length +
       microSaasItems.filter((m) => m.active !== false).length;
     return Math.min(100, Math.round((activeCount / total) * 100));
   }, [links, microSaasItems]);
@@ -419,7 +475,7 @@ export default function WorkspaceOverviewTab({
       });
     });
 
-    // Real Scans from DB
+    // Real Scans from DB (QR Links + Micro-SaaS vCards, Profiles, Shorteners, Wi-Fi)
     recentScans.forEach((scan: any) => {
       const d = scan.scannedAt ? new Date(scan.scannedAt) : new Date();
       const dev = (scan.device || 'ios').toLowerCase();
@@ -436,6 +492,25 @@ export default function WorkspaceOverviewTab({
         status: 'Routed',
         statusColor: devColor,
         title: linkTitle,
+        meta: loc,
+      });
+    });
+
+    normalizedMicroEvents.forEach((ev) => {
+      const dev = (ev.device || 'desktop').toLowerCase();
+      const devBadge = dev.includes('android') ? 'Android' : dev.includes('ios') ? 'iOS' : dev.includes('mobile') ? 'Mobile' : 'Desktop';
+      const devColor = ev.subType === 'vcard' ? '#2EC4B6' : ev.subType === 'menu' ? '#A259FF' : ev.subType === 'shortener' ? '#F5B938' : '#FF7849';
+      const typeLabel = ev.subType === 'vcard' ? 'vCard Visit' : ev.subType === 'menu' ? 'Profile Scan' : ev.subType === 'shortener' ? 'Link Click' : 'Wi-Fi Scan';
+      const loc = ev.city && ev.country ? `${ev.city}, ${ev.country}` : ev.country || ev.city || 'Direct Visit';
+
+      events.push({
+        id: ev.id,
+        date: ev.date,
+        time: formatRelativeDate(ev.date),
+        subtext: `${devBadge} • ${typeLabel}`,
+        status: 'Scanned',
+        statusColor: devColor,
+        title: ev.title,
         meta: loc,
       });
     });
@@ -459,7 +534,7 @@ export default function WorkspaceOverviewTab({
 
     events.sort((a, b) => b.date.getTime() - a.date.getTime());
     return events;
-  }, [recentScans, customerContacts, links, vcards]);
+  }, [recentScans, normalizedMicroEvents, customerContacts, links]);
 
   // Operational search filter across real activity stream
   const filteredFeed = useMemo(() => {
@@ -537,26 +612,32 @@ export default function WorkspaceOverviewTab({
     return { leadingDays, monthDays, trailingDays };
   }, [calendarViewDate]);
 
-  // Scans by day in the currently viewed month
+  // Scans by day in the currently viewed month across QR Links + Micro-SaaS items
   const currentMonthDayScans = useMemo(() => {
     const map: Record<number, { count: number; links: Record<string, number> }> = {};
     const year = calendarViewDate.getFullYear();
     const month = calendarViewDate.getMonth();
 
-    recentScans.forEach((scan: any) => {
-      if (!scan.scannedAt) return;
-      const d = new Date(scan.scannedAt);
+    const recordDay = (d: Date, label: string) => {
       if (d.getFullYear() === year && d.getMonth() === month) {
         const day = d.getDate();
         if (!map[day]) map[day] = { count: 0, links: {} };
         map[day].count += 1;
-        const linkName = scan.qrLink?.label || scan.qrLink?.shortCode || 'Route';
-        map[day].links[linkName] = (map[day].links[linkName] || 0) + 1;
+        map[day].links[label] = (map[day].links[label] || 0) + 1;
       }
+    };
+
+    recentScans.forEach((scan: any) => {
+      if (!scan.scannedAt) return;
+      recordDay(new Date(scan.scannedAt), scan.qrLink?.label || scan.qrLink?.shortCode || 'Route');
+    });
+
+    normalizedMicroEvents.forEach((ev) => {
+      recordDay(ev.date, ev.title);
     });
 
     return map;
-  }, [recentScans, calendarViewDate]);
+  }, [recentScans, normalizedMicroEvents, calendarViewDate]);
 
   // Selected Day Details for Bottom Card
   const selectedDayTelemetry = useMemo(() => {

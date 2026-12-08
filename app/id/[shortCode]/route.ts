@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { evaluateRules, detectDevice } from '@/lib/routing/evaluate';
-import { resolveScanContext } from '@/lib/analytics/resolveScanContext';
-import { shouldIgnoreHit } from '@/lib/analytics/microSaasScan';
+import { evaluateRules } from '@/lib/routing/evaluate';
+import { recordQrLinkScan, shouldIgnoreHit } from '@/lib/analytics/microSaasScan';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-const recentQrHitsMap = new Map<string, number>();
 
 export async function HEAD() {
   return new NextResponse(null, {
@@ -106,46 +103,14 @@ export async function GET(
     : evaluation.destination;
   const ruleFiredId = isLandingPage ? null : evaluation.ruleFiredId;
 
-  // 4. Log detailed scan and increment count (skipping bots/prefetches and 8s duplicate hits from same client)
+  // 4. Log detailed scan and increment count via shared deduped helper (cross-instance DB + memory debounce)
   if (!isIgnoredTelemetry) {
     try {
-      const ctx = await resolveScanContext(request.headers);
-      const now = Date.now();
-      const dedupeKey = `${link.id}:${ctx.ipHash || ctx.ip || 'ip'}:${userAgent.slice(0, 24)}`;
-      const lastHit = recentQrHitsMap.get(dedupeKey);
-      const isDuplicate = Boolean(lastHit && now - lastHit < 8000);
-
-      if (!isDuplicate) {
-        recentQrHitsMap.set(dedupeKey, now);
-        if (recentQrHitsMap.size > 3000) {
-          recentQrHitsMap.forEach((ts, k) => {
-            if (now - ts > 60000) recentQrHitsMap.delete(k);
-          });
-        }
-
-        const device = ctx.device || detectDevice(userAgent);
-
-        await prisma.$transaction([
-          prisma.qrLink.update({
-            where: { id: link.id },
-            data: {
-              scanCount: { increment: 1 },
-              lastScannedAt: new Date(),
-            },
-          }),
-          prisma.scan.create({
-            data: {
-              qrLinkId: link.id,
-              device,
-              country: ctx.country || country,
-              city: ctx.city || city,
-              userAgent: userAgent.slice(0, 500),
-              referrer: referrer?.slice(0, 500) || null,
-              ruleFiredId,
-            },
-          }),
-        ]);
-      }
+      await recordQrLinkScan(link, request.headers, {
+        ruleFiredId,
+        dedupeWindowMs: 5000,
+        isPreviewParam: request.nextUrl.searchParams.get('preview') === 'true',
+      });
     } catch (err) {
       console.error('Failed to log scan analytics for link:', link.id, err);
     }

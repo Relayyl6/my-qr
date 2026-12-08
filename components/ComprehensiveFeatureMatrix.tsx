@@ -1181,13 +1181,13 @@ export const MASTER_FEATURES: FeatureItem[] = [
     ultra: 'Unlimited Enterprise Staff Directory',
   },
   {
-    name: 'Contactless Restaurant Menu QR',
+    name: 'Customizable Business Profiles & Catalogs',
     category: 'microsaas',
-    description: 'Interactive digital food & drink menu with category tabs, dietary badges, and price updates',
+    description: 'Interactive storefronts, jewelry lookbooks, catalogs, and digital menus with live front-view editing',
     free: false,
-    pro: '2 Menus (up to 50 items)',
-    plus: '10 Menus (Multi-category)',
-    ultra: 'Unlimited Multi-Location Menus',
+    pro: '2 Profiles (up to 50 items)',
+    plus: '10 Profiles (Multi-collection)',
+    ultra: 'Unlimited Multi-Brand Profiles',
     isBespoke: true,
   },
   {

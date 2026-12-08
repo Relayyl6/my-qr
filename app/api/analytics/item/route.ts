@@ -191,7 +191,10 @@ export async function GET(req: NextRequest) {
 
       const ruleMap = new Map(link.routingRules.map((r) => [r.id, r.label || 'Routing Rule']));
       const scanRows = await prisma.scan.findMany({
-        where: { qrLinkId: link.id },
+        where: {
+          qrLinkId: link.id,
+          OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
+        },
         orderBy: { scannedAt: 'desc' },
         take: 400,
       });

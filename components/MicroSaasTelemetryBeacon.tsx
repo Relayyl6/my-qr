@@ -45,40 +45,52 @@ export default function MicroSaasTelemetryBeacon({
     const lastSent = Number(sessionStorage.getItem(dedupeKey) || '0');
     const shouldFireInitial = !lastSent || Date.now() - lastSent > 15_000;
 
-    const timer = setTimeout(() => {
-      if (navigator.permissions?.query) {
-        navigator.permissions
-          .query({ name: 'geolocation' as PermissionName })
-          .then((status) => {
-            if (status.state === 'granted') {
-              getClientCoordinates()
-                .then((fix) => {
-                  sentGeoRef.current = true;
-                  sessionStorage.setItem(dedupeKey, String(Date.now()));
-                  sendHit(fix.lat, fix.lng);
-                })
-                .catch(() => {
-                  if (shouldFireInitial) {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let onPrerenderChange: (() => void) | null = null;
+
+    const runInitialBeacon = () => {
+      timer = setTimeout(() => {
+        if (navigator.permissions?.query) {
+          navigator.permissions
+            .query({ name: 'geolocation' as PermissionName })
+            .then((status) => {
+              if (status.state === 'granted') {
+                getClientCoordinates()
+                  .then((fix) => {
+                    sentGeoRef.current = true;
                     sessionStorage.setItem(dedupeKey, String(Date.now()));
-                    sendHit();
-                  }
-                });
-            } else if (shouldFireInitial) {
-              sessionStorage.setItem(dedupeKey, String(Date.now()));
-              sendHit();
-            }
-          })
-          .catch(() => {
-            if (shouldFireInitial) {
-              sessionStorage.setItem(dedupeKey, String(Date.now()));
-              sendHit();
-            }
-          });
-      } else if (shouldFireInitial) {
-        sessionStorage.setItem(dedupeKey, String(Date.now()));
-        sendHit();
-      }
-    }, 220);
+                    sendHit(fix.lat, fix.lng);
+                  })
+                  .catch(() => {
+                    if (shouldFireInitial) {
+                      sessionStorage.setItem(dedupeKey, String(Date.now()));
+                      sendHit();
+                    }
+                  });
+              } else if (shouldFireInitial) {
+                sessionStorage.setItem(dedupeKey, String(Date.now()));
+                sendHit();
+              }
+            })
+            .catch(() => {
+              if (shouldFireInitial) {
+                sessionStorage.setItem(dedupeKey, String(Date.now()));
+                sendHit();
+              }
+            });
+        } else if (shouldFireInitial) {
+          sessionStorage.setItem(dedupeKey, String(Date.now()));
+          sendHit();
+        }
+      }, 220);
+    };
+
+    if ((document as any).prerendering) {
+      onPrerenderChange = () => runInitialBeacon();
+      document.addEventListener('prerenderingchange', onPrerenderChange, { once: true });
+    } else {
+      runInitialBeacon();
+    }
 
     // If not yet GPS-calibrated, capture location cleanly on first tap/click (always upgradeOnly so clicks never double-count)
     const onGesture = () => {
@@ -109,7 +121,10 @@ export default function MicroSaasTelemetryBeacon({
     }
 
     return () => {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
+      if (onPrerenderChange) {
+        document.removeEventListener('prerenderingchange', onPrerenderChange);
+      }
       document.removeEventListener('click', onGesture);
       document.removeEventListener('touchstart', onGesture);
     };

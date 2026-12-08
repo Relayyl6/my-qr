@@ -186,13 +186,13 @@ export default function SearchCommandModal({
       },
       {
         id: 'tool-menu',
-        title: 'Restaurant & Bar Menu Maker',
-        subtitle: 'Digital tabletop menus with instant price swaps, dishes, and allergen badges',
+        title: 'Customizable Business Profiles',
+        subtitle: 'Interactive storefronts, jewelry lookbooks, catalogs, and digital menus with live editing',
         category: 'Micro-Apps & Generators',
         icon: Utensils,
         badge: 'Micro-SaaS',
         badgeColor: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/20',
-        keywords: ['menu', 'restaurant', 'food', 'dishes', 'drinks', 'bar', 'tabletop', 'allergens', 'price'],
+        keywords: ['business', 'profile', 'catalog', 'showcase', 'jewelry', 'storefront', 'menu', 'restaurant', 'price'],
         action: () => handleNavigateWorkspaceSection('menu'),
       },
       {

@@ -1640,7 +1640,7 @@ export default function MicroSaasHub({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F7F8F5] dark:bg-[#0E1017] p-4 rounded-xl border border-[#11140F]/5 dark:border-white/10">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Menus &amp; Showcase Catalogs</h3>
+                <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Customizable Business Profiles</h3>
                 {entitlements.microsaas.menu > 0 ? (
                   <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
                     {menus.length} / {entitlements.microsaas.menu} used
@@ -1652,7 +1652,7 @@ export default function MicroSaasHub({
                 )}
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">
-                Build restaurant menus, jewelry lookbooks, or product catalogs with featured hero photos, galleries, and live front-view editing.
+                Build customizable storefronts, jewelry lookbooks, product catalogs, or digital menus with featured photos, galleries, and live front-view editing.
               </p>
             </div>
 
@@ -1664,7 +1664,7 @@ export default function MicroSaasHub({
                   className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Create Menu / Catalog</span>
+                  <span>New Business Profile</span>
                 </button>
               ) : (
                 <Link
@@ -1672,7 +1672,7 @@ export default function MicroSaasHub({
                   className="py-2 px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Upgrade for More Menus</span>
+                  <span>Upgrade for More Profiles</span>
                 </Link>
               )
             ) : (
@@ -1688,11 +1688,11 @@ export default function MicroSaasHub({
 
           {entitlements.microsaas.menu === 0 ? (
             <div className="py-10 text-center border border-amber-200 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-500/10 rounded-2xl p-6 space-y-4">
-              <Utensils className="w-10 h-10 mx-auto text-amber-600/70 dark:text-amber-400" />
+              <Sparkles className="w-10 h-10 mx-auto text-amber-600/70 dark:text-amber-400" />
               <div>
-                <h4 className="text-base font-bold text-[#11140F] dark:text-white">Restaurant Menu Builder is a Pro Feature</h4>
+                <h4 className="text-base font-bold text-[#11140F] dark:text-white">Business Profile Builder is a Pro Feature</h4>
                 <p className="text-xs text-[#11140F]/70 dark:text-white/70 max-w-md mx-auto mt-1">
-                  Restaurants, cafes, and bars print dynamic table QR codes that let diners browse categorized menus, search dishes, and filter by gluten-free, vegan, or spicy options.
+                  Jewelry studios, retail brands, and restaurants create customizable storefront profiles with featured showcases, collections, and instant QR access.
                 </p>
               </div>
               <Link
@@ -1706,14 +1706,14 @@ export default function MicroSaasHub({
           ) : loading ? (
             <div className="py-12 text-center text-xs text-[#11140F]/50 dark:text-white/50 flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-[#2F6B4F] dark:text-emerald-400" />
-              <span>Loading digital menus...</span>
+              <span>Loading business profiles...</span>
             </div>
           ) : menus.length === 0 ? (
             <div className="py-12 text-center border-2 border-dashed border-[#11140F]/10 dark:border-white/10 rounded-2xl p-6 space-y-3">
-              <Utensils className="w-8 h-8 mx-auto text-[#11140F]/30 dark:text-white/30" />
-              <div className="text-sm font-semibold text-[#11140F] dark:text-white">No Digital Menus Created Yet</div>
+              <Sparkles className="w-8 h-8 mx-auto text-[#11140F]/30 dark:text-white/30" />
+              <div className="text-sm font-semibold text-[#11140F] dark:text-white">No Business Profiles Created Yet</div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 max-w-sm mx-auto">
-                Create a contactless menu. Organize dishes by sections (Starters, Mains, Drinks) with real-time sold-out toggles.
+                Create a customizable storefront profile, jewelry lookbook, product catalog, or digital menu with live front-view editing.
               </p>
               <button
                 type="button"
@@ -1721,7 +1721,7 @@ export default function MicroSaasHub({
                 className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Create Your First Menu</span>
+                <span>Create Your First Business Profile</span>
               </button>
             </div>
           ) : (
@@ -1755,7 +1755,7 @@ export default function MicroSaasHub({
                             title="View scan & device analytics"
                           >
                             <BarChart3 className="w-2.5 h-2.5" />
-                            <span>{menu.scansCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'scans' : 'table scans'}</span>
+                            <span>{menu.scansCount === 1 ? '1 scan' : `${menu.scansCount} scans`}</span>
                           </button>
                           <button
                             type="button"
@@ -1843,10 +1843,10 @@ export default function MicroSaasHub({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setDeleteConfirmTarget({ id: menu.id, title: menu.title || 'Restaurant Menu' })}
+                          onClick={() => setDeleteConfirmTarget({ id: menu.id, title: menu.title || 'Business Profile' })}
                           disabled={actionLoading}
                           className="p-2 rounded-full text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-transparent hover:border-red-500/20 shrink-0"
-                          title="Delete Catalog"
+                          title="Delete Profile"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -2680,7 +2680,7 @@ export default function MicroSaasHub({
             <div className="flex items-center justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-4">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#2F6B4F]" />
-                <h3 className="text-base font-bold text-[#11140F] dark:text-white">Create Menu or Product Catalog</h3>
+                <h3 className="text-base font-bold text-[#11140F] dark:text-white">Create Business Profile</h3>
               </div>
               <button
                 type="button"
@@ -2694,7 +2694,7 @@ export default function MicroSaasHub({
             <form onSubmit={handleCreateMenu} className="space-y-4">
               {/* Industry / Business Type Preset */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Catalog Type / Preset</label>
+                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Profile Type / Industry Preset</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(
                     [
@@ -2733,7 +2733,7 @@ export default function MicroSaasHub({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Store / Menu Name *</label>
+                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Business / Brand Name *</label>
                   <input
                     type="text"
                     required
@@ -2817,7 +2817,7 @@ export default function MicroSaasHub({
                         : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
                     }`}
                   >
-                    📋 Classic Menu List
+                    📋 Compact List View
                   </button>
                 </div>
               </div>
@@ -2826,14 +2826,14 @@ export default function MicroSaasHub({
                 ✨ Pre-configures tailored sample sections, theme palette, and catalog filters for {CATALOG_MODE_PRESETS[menuForm.catalogMode].label}. Every text block, main image, and lineup item is editable right on the live page or here in the hub.
               </p>
 
-              {/* Restaurant Branding Images */}
-              <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10 space-y-3">
+              {/* Profile Branding Images */}
+              <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
                 <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider block">
-                  Restaurant Visual Branding (Optional)
+                  Profile Visual Branding (Optional)
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <ImageUploadField
-                    label="Restaurant Logo / Badge"
+                    label="Brand Logo / Badge"
                     value={menuForm.logoUrl}
                     onChange={(url) => setMenuForm({ ...menuForm, logoUrl: url })}
                     variant="logo"
@@ -2860,7 +2860,7 @@ export default function MicroSaasHub({
                   disabled={actionLoading}
                   className="px-5 py-2.5 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all cursor-pointer shadow-xs disabled:opacity-50"
                 >
-                  {actionLoading ? 'Creating...' : 'Create Digital Menu'}
+                  {actionLoading ? 'Creating...' : 'Create Business Profile'}
                 </button>
               </div>
             </form>

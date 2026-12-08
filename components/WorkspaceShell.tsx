@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   QrCode,
@@ -10,7 +11,7 @@ import {
   Globe,
   Mail,
   Contact,
-  Utensils,
+  Store,
   Wifi,
   Layers,
   Settings,
@@ -126,6 +127,27 @@ export default function WorkspaceShell({
   customerContacts = [],
   announcementBanner,
 }: WorkspaceShellProps) {
+  const router = useRouter();
+  const lastFocusRefreshRef = useRef<number>(0);
+
+  useEffect(() => {
+    const refreshWorkspace = () => {
+      const now = Date.now();
+      if (now - lastFocusRefreshRef.current < 3000) return;
+      lastFocusRefreshRef.current = now;
+      router.refresh();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshWorkspace();
+    };
+    window.addEventListener('focus', refreshWorkspace);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', refreshWorkspace);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [router]);
+
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('links');
   const [microSaasTab, setMicroSaasTab] = useState<'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi'>('mailing');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -356,8 +378,8 @@ export default function WorkspaceShell({
         },
         {
           id: 'menu' as WorkspaceSection,
-          label: 'Restaurant Menus',
-          icon: Utensils,
+          label: 'Business Profiles',
+          icon: Store,
         },
         {
           id: 'wifi' as WorkspaceSection,
@@ -410,9 +432,9 @@ export default function WorkspaceShell({
       subtitle: 'Short URLs with intelligent device, schedule, and location-aware routing.',
     },
     menu: {
-      breadcrumb: 'Restaurant Menus',
-      title: 'Restaurant Menus',
-      subtitle: 'Contactless digital menus with instant item updates and table QR codes.',
+      breadcrumb: 'Business Profiles',
+      title: 'Business Profiles',
+      subtitle: 'Customizable storefronts, lookbooks, catalogs, and digital menus with live front-view editing and QR tracking.',
     },
     wifi: {
       breadcrumb: 'Guest Wi-Fi',

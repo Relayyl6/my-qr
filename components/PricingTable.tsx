@@ -429,7 +429,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Micro-SaaS Suite:</strong> Restaurant Menu QR, Form Builder, Reviews, Coupons</span>
+                <span><strong>Micro-SaaS Suite:</strong> Business Profiles, Lookbooks, Menus &amp; Forms</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />

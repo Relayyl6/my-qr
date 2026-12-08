@@ -18,11 +18,14 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({
-      shorteners,
-      used: shorteners.length,
-      max: entitlements.microsaas.shortener,
-    });
+    return NextResponse.json(
+      {
+        shorteners,
+        used: shorteners.length,
+        max: entitlements.microsaas.shortener,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

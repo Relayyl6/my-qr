@@ -208,13 +208,13 @@ const MICRO_SAAS_APPS: Record<MicroSaasTab, MicroSaasInfo> = {
     mockUrl: 'https://dynamicqr.co/s/summer-drop',
   },
   menu: {
-    title: 'Digital Restaurant Menus',
-    badge: 'TOUCHLESS DINING & LIVE UPDATES',
-    replaces: 'Replaces $39/mo QR Menu SaaS subscriptions',
+    title: 'Customizable Business Profiles',
+    badge: 'STOREFRONTS, LOOKBOOKS & MENUS',
+    replaces: 'Replaces $39/mo storefront & QR menu SaaS subscriptions',
     icon: Utensils,
-    headline: 'Update items, daily specials, and prices live without reprinting menus.',
+    headline: 'Showcase catalogs, featured collections, and menus with live front-view editing.',
     description:
-      'Table menus that update the moment a dish sells out. Organize your culinary offerings into Appetizers, Mains, Cocktails, and Desserts with dietary indicators (Vegan, Gluten-Free, Halal, Spicy) and multi-currency pricing.',
+      'Build customizable storefronts, jewelry lookbooks, product catalogs, or digital dining menus. Edit titles, featured hero galleries, collections, prices, and currency directly on your live page.',
     features: [
       'Zero paper reprints when prices or wine lists change',
       'Dietary flags: Vegan, Gluten-Free, Halal, Spicy, and Chef Specials',

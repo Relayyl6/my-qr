@@ -87,6 +87,7 @@ export default async function Home() {
           where: {
             qrLink: { userId: user.id },
             scannedAt: { gte: startOfMonth },
+            OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
           },
         }),
         prisma.aiCredit.findUnique({
@@ -94,15 +95,18 @@ export default async function Home() {
         }),
         prisma.microSaasItem.findMany({
           where: { userId: user.id },
-          select: { id: true, type: true, slug: true, title: true, scansCount: true, createdAt: true, spec: true },
+          select: { id: true, type: true, slug: true, title: true, scansCount: true, createdAt: true, updatedAt: true, active: true, spec: true },
         }),
         prisma.customerMailList.findMany({
           where: { userId: user.id },
           include: { _count: { select: { contacts: true } } },
         }),
         prisma.scan.findMany({
-          where: { qrLink: { userId: user.id } },
-          take: 100,
+          where: {
+            qrLink: { userId: user.id },
+            OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
+          },
+          take: 250,
           orderBy: { scannedAt: 'desc' },
           include: { qrLink: { select: { label: true, shortCode: true } } },
         }),
@@ -116,7 +120,17 @@ export default async function Home() {
 
       links = fetchedLinks;
       customDomains = fetchedDomains;
-      monthlyScansCount = scanCount;
+      const microMonthlyScans = fetchedMicroItems.reduce((sum: number, item: any) => {
+        const specObj = item.spec && typeof item.spec === 'object' ? item.spec : {};
+        const evs: any[] = Array.isArray(specObj.scanEvents) ? specObj.scanEvents : [];
+        const evsThisMonth = evs.filter(
+          (e) => e?.scannedAt && new Date(e.scannedAt) >= startOfMonth
+        ).length;
+        const unlogged = Math.max(0, (item.scansCount || 0) - evs.length);
+        const refDate = item.updatedAt ? new Date(item.updatedAt) : new Date(item.createdAt);
+        return sum + evsThisMonth + (refDate >= startOfMonth ? unlogged : 0);
+      }, 0);
+      monthlyScansCount = scanCount + microMonthlyScans;
       aiCredit = creditRecord;
       microSaasItems = fetchedMicroItems;
       mailLists = fetchedMailLists;

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { getLandingPageByShortCode } from "@/lib/ai/features/landing-page-builder";
 import { RenderPage } from "@/lib/page/render";
 import { RenderDoc } from "@/lib/builder/render";
@@ -7,6 +8,7 @@ import { PALETTES, PaletteKey } from "@/lib/page/config";
 import { Metadata } from "next";
 import { APP_URL } from "@/lib/config";
 import { getOptimizedStorageUrl } from "@/lib/media";
+import { recordQrLinkScan } from "@/lib/analytics/microSaasScan";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +73,9 @@ export default async function LandingViewPage({
   if (!result || !result.landingPage.published) {
     notFound();
   }
+
+  // Record direct visits to /page/[shortCode]; 10s cross-instance DB dedupe prevents double counting /id/ -> /page/ redirects
+  await recordQrLinkScan(result.link, headers(), { dedupeWindowMs: 10000 }).catch(() => {});
 
   // If published doc is V3 Normalized Tree
   const rawSpec = result.spec as any;

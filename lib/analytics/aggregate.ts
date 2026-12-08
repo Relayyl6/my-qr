@@ -42,7 +42,10 @@ export async function aggregateUserScans(
     },
     include: {
       scans: {
-        where: { scannedAt: { gte: sinceDate } },
+        where: {
+          scannedAt: { gte: sinceDate },
+          OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
+        },
         select: {
           scannedAt: true,
           device: true,

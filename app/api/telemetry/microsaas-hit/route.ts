@@ -76,12 +76,22 @@ export async function POST(req: NextRequest) {
     const nowMs = Date.now();
     const latest = existingEvents[0];
     const latestAgeMs = latest?.scannedAt ? nowMs - new Date(latest.scannedAt).getTime() : Infinity;
-    const maxUpgradeWindowMs = upgradeOnly ? 10 * 60_000 : 90_000;
-    const isSameVisitorRecent =
+    // If SSR already handled this load (upgradeOnly === true), only enrich the exact visitor's event within 5m.
+    // Otherwise (e.g. client transition / committed prerender), only dedupe genuine rapid double-fires within 5s.
+    const maxUpgradeWindowMs = upgradeOnly ? 5 * 60_000 : 5_000;
+    const isExactSameVisitor = Boolean(
       latest &&
+        (ctx.ipHash && latest.ipHash
+          ? latest.ipHash === ctx.ipHash
+          : (latest.os || '') === (ctx.os || '') &&
+            (latest.browser || '') === (ctx.browser || '') &&
+            (latest.device || '') === (ctx.device || ''))
+    );
+    const isSameVisitorRecent =
+      Boolean(latest) &&
       latestAgeMs >= 0 &&
       latestAgeMs < maxUpgradeWindowMs &&
-      (!ctx.ipHash || !latest.ipHash || latest.ipHash === ctx.ipHash);
+      isExactSameVisitor;
 
     let mode: 'upgraded' | 'recorded' | 'skipped' = 'recorded';
     let nextEvents: MicroSaasScanEvent[];

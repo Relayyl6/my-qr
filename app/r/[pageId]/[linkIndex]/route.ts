@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { migrateLegacySpec } from "@/lib/page/migrate";
+import { shouldIgnoreHit } from "@/lib/analytics/microSaasScan";
 
 export const dynamic = "force-dynamic";
 
@@ -55,22 +56,21 @@ export async function GET(
       }
     }
 
-    // 3. Fast non-blocking async telemetry logging
-    const userAgent = request.headers.get("user-agent") || undefined;
-    const country =
-      request.headers.get("x-vercel-ip-country") ||
-      request.headers.get("cf-ipcountry") ||
-      undefined;
+    // 3. Awaited click tracking record via Scan table (ignoring bots & prefetches so Vercel serverless never drops events)
+    if (landingPage.qrLinkId && !shouldIgnoreHit(request.headers)) {
+      const userAgent = request.headers.get("user-agent") || undefined;
+      const country =
+        request.headers.get("x-vercel-ip-country") ||
+        request.headers.get("cf-ipcountry") ||
+        undefined;
 
-    // Fire and forget click tracking record via Scan table
-    if (landingPage.qrLinkId) {
-      prisma.scan
+      await prisma.scan
         .create({
           data: {
             qrLinkId: landingPage.qrLinkId,
             country,
-            userAgent,
-            referrer: request.headers.get("referer") || undefined,
+            userAgent: userAgent?.slice(0, 500),
+            referrer: request.headers.get("referer")?.slice(0, 500) || undefined,
             ruleFiredId: `click:${linkIndex}`,
           },
         })
