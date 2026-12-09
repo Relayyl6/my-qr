@@ -32,45 +32,10 @@ export interface DomainPricingConfig {
   source: string;              // 'apilayer' | 'open_er_api' | 'fallback_env'
 }
 
-export const DEFAULT_TLD_MARGIN_PROGRESSION: Record<string, number> = {
-  // Budget entry: Base profit margin starts at ₦4,000 (user's exact setting)
-  xyz: 4200,     // wholesale $2.10 (₦3,003) + ₦4,200 margin = ₦7,200 storefront (user's exact configuration)
-  space: 4000,   // wholesale $2.00 (₦2,860) + ₦4,000 margin = ₦6,900 storefront
-  site: 4000,    // wholesale $2.50 (₦3,575) + ₦4,000 margin = ₦7,600 storefront
-  online: 4000,  // wholesale $2.50 (₦3,575) + ₦4,000 margin = ₦7,600 storefront
-  store: 4100,   // wholesale $2.80 (₦4,004) + ₦4,100 margin = ₦8,100 storefront
-  club: 4000,    // wholesale $3.00 (₦4,290) + ₦4,000 margin = ₦8,300 storefront
-  work: 4000,    // wholesale $3.00 (₦4,290) + ₦4,000 margin = ₦8,300 storefront
-  live: 4000,    // wholesale $3.00 (₦4,290) + ₦4,000 margin = ₦8,300 storefront
-  fit: 4000,     // wholesale $3.00 (₦4,290) + ₦4,000 margin = ₦8,300 storefront
-  biz: 4100,     // wholesale $3.50 (₦5,005) + ₦4,100 margin = ₦9,100 storefront
-
-  // Standard mid-tier: steps up to ₦4,200 - ₦5,200
-  art: 4200,     // wholesale $4.00 (₦5,720) + ₦4,200 margin = ₦9,900 storefront
-  link: 4200,    // wholesale $4.00 (₦5,720) + ₦4,200 margin = ₦9,900 storefront
-  design: 4500,  // wholesale $4.50 (₦6,435) + ₦4,500 margin = ₦10,900 storefront
-  shop: 4500,    // wholesale $4.50 (₦6,435) + ₦4,500 margin = ₦10,900 storefront
-  pro: 4500,     // wholesale $4.50 (₦6,435) + ₦4,500 margin = ₦10,900 storefront
-  vip: 4800,     // wholesale $5.00 (₦7,150) + ₦4,800 margin = ₦12,000 storefront
-  cloud: 4800,   // wholesale $5.00 (₦7,150) + ₦4,800 margin = ₦12,000 storefront
-  digital: 5000, // wholesale $5.50 (₦7,865) + ₦5,000 margin = ₦12,900 storefront
-  agency: 5200,  // wholesale $6.00 (₦8,580) + ₦5,200 margin = ₦13,800 storefront
-  one: 5200,     // wholesale $6.00 (₦8,580) + ₦5,200 margin = ₦13,800 storefront
-
-  // Tech, Developer & Commercial: steps up to ₦5,500 - ₦7,500
-  global: 5500,  // wholesale $8.00 (₦11,440) + ₦5,500 margin = ₦16,900 storefront
-  tech: 5500,    // wholesale $7.50 (₦10,725) + ₦5,500 margin = ₦16,200 storefront
-  me: 5500,      // wholesale $10.00 (₦14,300) + ₦5,500 margin = ₦19,800 storefront
-  com: 5800,     // wholesale $10.50 (₦15,015) + ₦5,800 margin = ₦20,800 storefront
-  org: 6800,     // wholesale $10.90 (₦15,587) + ₦6,800 margin = ₦22,400 storefront
-  app: 5500,     // wholesale $12.00 (₦17,160) + ₦5,500 margin = ₦22,700 storefront
-  dev: 5500,     // wholesale $12.00 (₦17,160) + ₦5,500 margin = ₦22,700 storefront
-  co: 7000,      // wholesale $11.50 (₦16,445) + ₦7,000 margin = ₦23,400 storefront
-  net: 7500,     // wholesale $11.80 (₦16,874) + ₦7,500 margin = ₦24,400 storefront
-
-  // Premium: reaches ₦8,000
-  io: 8000,      // wholesale $34.00 (₦48,620) + ₦8,000 margin = ₦56,600 storefront
-};
+export const DEFAULT_BUDGET_MARKUP_NGN = 3000;
+export const DEFAULT_STANDARD_MARKUP_NGN = 5500;
+export const DEFAULT_PREMIUM_MARKUP_NGN = 8000;
+export const DEFAULT_EXTRA_EMAIL_PRICE_NGN = 1500;
 
 export const DEFAULT_PRICING_CONFIG: DomainPricingConfig = {
   mode: 'auto_buffered',
@@ -78,17 +43,44 @@ export const DEFAULT_PRICING_CONFIG: DomainPricingConfig = {
   bufferPercent: 5.0,
   bufferedRate: 1550,
   manualOverrideRate: 1550,
-  platformMarkupNgn: 3500,
-  budgetMarkupNgn: 3500,
-  standardMarkupNgn: 6000,
-  premiumMarkupNgn: 8500,
-  tldMargins: { ...DEFAULT_TLD_MARGIN_PROGRESSION },
+  platformMarkupNgn: DEFAULT_BUDGET_MARKUP_NGN,
+  budgetMarkupNgn: DEFAULT_BUDGET_MARKUP_NGN,
+  standardMarkupNgn: DEFAULT_STANDARD_MARKUP_NGN,
+  premiumMarkupNgn: DEFAULT_PREMIUM_MARKUP_NGN,
+  tldMargins: {},
   tldOverrides: {},
   roundingStep: 100,
-  extraEmailPriceNgn: 1500,
+  extraEmailPriceNgn: DEFAULT_EXTRA_EMAIL_PRICE_NGN,
   lastFetchedAt: new Date().toISOString(),
   source: 'currency_api_cdn',
 };
+
+/**
+ * Resolve tier default margin strictly from config first, then active synced fallback (never stale seed over saved DB edits).
+ */
+export function getTierDefaultMargin(tld: string, config?: Partial<DomainPricingConfig> | null): number {
+  const tier = getTldTier(tld);
+  const fallback = getActivePricingConfigSync();
+  if (tier === 'premium') {
+    if (typeof config?.premiumMarkupNgn === 'number' && config.premiumMarkupNgn >= 0) {
+      return config.premiumMarkupNgn;
+    }
+    return fallback.premiumMarkupNgn ?? DEFAULT_PREMIUM_MARKUP_NGN;
+  }
+  if (tier === 'standard') {
+    if (typeof config?.standardMarkupNgn === 'number' && config.standardMarkupNgn >= 0) {
+      return config.standardMarkupNgn;
+    }
+    return fallback.standardMarkupNgn ?? DEFAULT_STANDARD_MARKUP_NGN;
+  }
+  if (typeof config?.budgetMarkupNgn === 'number' && config.budgetMarkupNgn >= 0) {
+    return config.budgetMarkupNgn;
+  }
+  if (typeof config?.platformMarkupNgn === 'number' && config.platformMarkupNgn >= 0) {
+    return config.platformMarkupNgn;
+  }
+  return fallback.budgetMarkupNgn ?? fallback.platformMarkupNgn ?? DEFAULT_BUDGET_MARKUP_NGN;
+}
 
 const CACHE_KEY = 'domain_pricing_config';
 
@@ -132,11 +124,19 @@ function readDiskFallback(): DomainPricingConfig | null {
 // Active in-memory cache of the admin's database configuration to guarantee synchronous calls never use stale static seeds
 let activeAdminPricingConfig: DomainPricingConfig | null = null;
 
+function syncRuntimeFallback(config: DomainPricingConfig) {
+  activeAdminPricingConfig = config;
+  // Also keep DEFAULT_PRICING_CONFIG in-memory baseline synced to the latest DB save so any fallback ref never serves outdated values
+  Object.assign(DEFAULT_PRICING_CONFIG, config);
+  syncDiskFallback(config);
+}
+
 export function getActivePricingConfigSync(): DomainPricingConfig {
   if (activeAdminPricingConfig) return activeAdminPricingConfig;
   const disk = readDiskFallback();
   if (disk) {
     activeAdminPricingConfig = disk;
+    Object.assign(DEFAULT_PRICING_CONFIG, disk);
     return disk;
   }
   return DEFAULT_PRICING_CONFIG;
@@ -218,23 +218,29 @@ export async function getDomainPricingConfig(): Promise<DomainPricingConfig> {
       const merged: DomainPricingConfig = {
         ...DEFAULT_PRICING_CONFIG,
         ...val,
-        tldMargins: {
-          ...DEFAULT_TLD_MARGIN_PROGRESSION,
-          ...(val.tldMargins || {}),
-        },
+        tldMargins:
+          val.tldMargins && typeof val.tldMargins === 'object' ? val.tldMargins : {},
         tldOverrides:
           val.tldOverrides && typeof val.tldOverrides === 'object' ? val.tldOverrides : {},
       };
       if (typeof merged.budgetMarkupNgn !== 'number' || merged.budgetMarkupNgn < 0) {
-        merged.budgetMarkupNgn = 3000;
+        merged.budgetMarkupNgn =
+          typeof merged.platformMarkupNgn === 'number' && merged.platformMarkupNgn >= 0
+            ? merged.platformMarkupNgn
+            : DEFAULT_BUDGET_MARKUP_NGN;
       }
-      if (typeof merged.extraEmailPriceNgn !== 'number' || merged.extraEmailPriceNgn <= 0) {
-        merged.extraEmailPriceNgn = 1500;
+      if (typeof merged.standardMarkupNgn !== 'number' || merged.standardMarkupNgn < 0) {
+        merged.standardMarkupNgn = DEFAULT_STANDARD_MARKUP_NGN;
+      }
+      if (typeof merged.premiumMarkupNgn !== 'number' || merged.premiumMarkupNgn < 0) {
+        merged.premiumMarkupNgn = DEFAULT_PREMIUM_MARKUP_NGN;
+      }
+      if (typeof merged.extraEmailPriceNgn !== 'number' || merged.extraEmailPriceNgn < 0) {
+        merged.extraEmailPriceNgn = DEFAULT_EXTRA_EMAIL_PRICE_NGN;
       }
 
-      // Update in-memory cache and write to persistent disk fallback
-      activeAdminPricingConfig = merged;
-      syncDiskFallback(merged);
+      // Sync live in-memory + baseline + disk fallback to the latest saved DB record
+      syncRuntimeFallback(merged);
       return merged;
     }
   } catch (err) {
@@ -316,9 +322,8 @@ export async function saveDomainPricingConfig(updates: Partial<DomainPricingConf
     },
   });
 
-  // Keep in-memory and disk fallback in 100% lockstep with DB
-  activeAdminPricingConfig = next;
-  syncDiskFallback(next);
+  // Keep in-memory, baseline ref, and disk fallback in 100% lockstep with the saved DB edit
+  syncRuntimeFallback(next);
   return next;
 }
 
@@ -375,19 +380,12 @@ export function calculateDomainPrice(
   }
 
   // 2. Determine target profit margin from Admin Console:
-  // a) Check per-TLD margin override first
-  let targetMargin = config.tldMargins?.[cleanTld];
-  if (typeof targetMargin !== 'number' || targetMargin <= 0) {
-    // b) Check tiered margin configured in admin console
-    const tier = getTldTier(cleanTld);
-    if (tier === 'premium') {
-      targetMargin = typeof config.premiumMarkupNgn === 'number' && config.premiumMarkupNgn > 0 ? config.premiumMarkupNgn : 8000;
-    } else if (tier === 'standard') {
-      targetMargin = typeof config.standardMarkupNgn === 'number' && config.standardMarkupNgn > 0 ? config.standardMarkupNgn : 5500;
-    } else {
-      targetMargin = typeof config.budgetMarkupNgn === 'number' && config.budgetMarkupNgn > 0 ? config.budgetMarkupNgn : (config.platformMarkupNgn || 3000);
-    }
-  }
+  // a) Check per-TLD margin override first, else fall back to single-source tier default
+  const customMargin = config.tldMargins?.[cleanTld];
+  const targetMargin =
+    typeof customMargin === 'number' && customMargin > 0
+      ? customMargin
+      : getTierDefaultMargin(cleanTld, config);
 
   // 3. Raw retail = wholesaleNgn + targetMargin
   const rawTotal = wholesaleNgn + targetMargin;

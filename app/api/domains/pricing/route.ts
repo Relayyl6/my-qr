@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { calculateNgnPricing, WHOLESALE_USD_PRICING, SUPPORTED_TLDS } from '@/lib/domains/namelaunch';
-import { getDomainPricingConfig } from '@/lib/domains/fxEngine';
+import {
+  getDomainPricingConfig,
+  getActivePricingConfigSync,
+  DEFAULT_EXTRA_EMAIL_PRICE_NGN,
+} from '@/lib/domains/fxEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +68,7 @@ export async function GET() {
       {
         tlds,
         priceMap,
-        extraEmailPriceNgn: config?.extraEmailPriceNgn ?? 1500,
+        extraEmailPriceNgn: config?.extraEmailPriceNgn ?? DEFAULT_EXTRA_EMAIL_PRICE_NGN,
       },
       {
         headers: {
@@ -75,6 +79,11 @@ export async function GET() {
       }
     );
   } catch (err: any) {
-    return NextResponse.json({ tlds: [], priceMap: {}, extraEmailPriceNgn: 1500 });
+    const fallback = getActivePricingConfigSync();
+    return NextResponse.json({
+      tlds: [],
+      priceMap: {},
+      extraEmailPriceNgn: fallback.extraEmailPriceNgn ?? DEFAULT_EXTRA_EMAIL_PRICE_NGN,
+    });
   }
 }

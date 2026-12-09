@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import type { ShowcaseItem } from './ShowcaseCardGrid';
+import type { StoreOrderRecord } from '@/lib/catalog/orders';
 
 export interface CartEntry {
   item: ShowcaseItem;
@@ -82,6 +83,7 @@ interface CartWishlistDrawerProps {
   onMoveWishlistToCart: (item: ShowcaseItem) => void;
   onRemoveWishlist: (itemId: string) => void;
   onMoveAllWishlistToCart: () => void;
+  onOrderCreated?: (order: StoreOrderRecord) => void;
 }
 
 export default function CartWishlistDrawer({
@@ -109,6 +111,7 @@ export default function CartWishlistDrawer({
   onMoveWishlistToCart,
   onRemoveWishlist,
   onMoveAllWishlistToCart,
+  onOrderCreated,
 }: CartWishlistDrawerProps) {
   const [mounted, setMounted] = useState(false);
   const [rendered, setRendered] = useState(false);
@@ -247,12 +250,14 @@ export default function CartWishlistDrawer({
         subtitle: entry.item.subtitle || '',
         description: entry.item.description || '',
         price: entry.item.price || '',
+        imageUrl: entry.item.imageUrl || '',
         qty: entry.qty,
         lineTotalFormatted,
       };
     });
 
     let orderId = `ORD-${Date.now().toString(36).toUpperCase()}`;
+    let serverOrderUrl = '';
     let emailSent = false;
 
     try {
@@ -277,6 +282,8 @@ export default function CartWishlistDrawer({
           throw new Error(json.error || 'Could not submit order');
         }
         if (json.orderId) orderId = json.orderId;
+        if (typeof json.orderUrl === 'string') serverOrderUrl = json.orderUrl;
+        if (json.order && onOrderCreated) onOrderCreated(json.order);
         emailSent = Boolean(json.emailSent);
       }
     } catch (err: any) {
@@ -289,6 +296,9 @@ export default function CartWishlistDrawer({
       typeof window !== 'undefined'
         ? `${window.location.origin}/m/${slug || ''}`
         : '';
+    const directOrderLink =
+      serverOrderUrl ||
+      (storeLink && slug ? `${storeLink}/${orderId}` : storeLink);
 
     const itemLines = itemizedPayload
       .map((it, idx) => {
@@ -319,7 +329,7 @@ export default function CartWishlistDrawer({
         ? `• Delivery Address: ${deliveryAddress.trim()}`
         : '',
       notes.trim() ? `• Notes / Specs: ${notes.trim()}` : '',
-      storeLink ? `\nStorefront: ${storeLink}` : '',
+      directOrderLink ? `\nOrder Link: ${directOrderLink}` : '',
     ]
       .filter((line) => line !== undefined)
       .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))

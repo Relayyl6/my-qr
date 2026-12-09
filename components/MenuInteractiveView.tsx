@@ -17,6 +17,9 @@ import {
   Heart,
   Image as ImageIcon,
   ChevronDown,
+  ClipboardList,
+  Lock,
+  X,
 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
@@ -30,6 +33,9 @@ import CatalogFrontEditorModal, {
   type CatalogStatePayload,
   type EditorTabKey,
 } from './CatalogFrontEditorModal';
+import CatalogOrdersModal, { type CatalogPickerItem } from './CatalogOrdersModal';
+import AuthModal from './AuthModal';
+import type { StoreOrderRecord } from '@/lib/catalog/orders';
 import {
   CATALOG_MODE_PRESETS,
   CATALOG_THEMES,
@@ -47,6 +53,7 @@ export type MenuSection = CatalogSectionSpec;
 export interface MenuProps {
   itemId?: string;
   isOwner?: boolean;
+  isSignedIn?: boolean;
   slug?: string;
   title: string;
   currency: string;
@@ -56,6 +63,8 @@ export interface MenuProps {
   showBranding: boolean;
   displayMode?: 'cards' | 'list';
   rawSpec?: any;
+  initialOrders?: StoreOrderRecord[];
+  initialOrderRef?: string | null;
 }
 
 function normalizeActionHref(url?: string): string {
@@ -147,7 +156,15 @@ function extractInitialCatalogState(props: MenuProps): CatalogStatePayload {
 }
 
 export default function MenuInteractiveView(props: MenuProps) {
-  const { itemId, isOwner = false, showBranding = true, rawSpec } = props;
+  const {
+    itemId,
+    isOwner = false,
+    isSignedIn = false,
+    showBranding = true,
+    rawSpec,
+    initialOrders = [],
+    initialOrderRef = null,
+  } = props;
   const router = useRouter();
 
   const [catalog, setCatalog] = useState<CatalogStatePayload>(() => extractInitialCatalogState(props));
@@ -166,6 +183,65 @@ export default function MenuInteractiveView(props: MenuProps) {
   const [editorTab, setEditorTab] = useState<EditorTabKey>('brand');
   const [focusSectionIdx, setFocusSectionIdx] = useState<number | null>(null);
   const [focusItemIdx, setFocusItemIdx] = useState<number | null>(null);
+
+  // Owner-only Storefront Orders Modal & direct order route gate
+  const [orders, setOrders] = useState<StoreOrderRecord[]>(initialOrders);
+  const [ordersModalOpen, setOrdersModalOpen] = useState<boolean>(() =>
+    Boolean(isOwner && initialOrderRef)
+  );
+  const [orderAuthGateOpen, setOrderAuthGateOpen] = useState<boolean>(() =>
+    Boolean(!isOwner && initialOrderRef)
+  );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
+
+  useEffect(() => {
+    if (isOwner && initialOrderRef) {
+      setOrdersModalOpen(true);
+      setOrderAuthGateOpen(false);
+    } else if (!isOwner && initialOrderRef) {
+      setOrdersModalOpen(false);
+      setOrderAuthGateOpen(true);
+    }
+  }, [isOwner, initialOrderRef]);
+
+  const orderStats = useMemo(() => {
+    let pending = 0;
+    for (const o of orders) {
+      if (o.status === 'pending') pending += 1;
+    }
+    return { total: orders.length, pending };
+  }, [orders]);
+
+  const catalogPickerItems = useMemo<CatalogPickerItem[]>(() => {
+    const out: CatalogPickerItem[] = [];
+    if (catalog.featuredShowcase?.enabled && catalog.featuredShowcase.title) {
+      out.push({
+        id: '__featured_showcase__',
+        title: catalog.featuredShowcase.title,
+        subtitle: catalog.featuredShowcase.subtitle || '',
+        description: catalog.featuredShowcase.description || '',
+        price: catalog.featuredShowcase.price || '',
+        imageUrl: catalog.featuredShowcase.imageUrl || '',
+      });
+    }
+    for (const sec of catalog.sections) {
+      for (const it of sec.items || []) {
+        out.push({
+          id: it.id,
+          title: it.title,
+          subtitle: it.metaText || sec.name,
+          description: it.description || '',
+          price: it.price || '',
+          imageUrl: it.imageUrl || '',
+        });
+      }
+    }
+    return out;
+  }, [catalog.featuredShowcase, catalog.sections]);
 
   // Storefront Cart & Wishlist state (persisted per profile)
   const storageScope = props.slug || itemId || 'default';
@@ -584,7 +660,25 @@ export default function MenuInteractiveView(props: MenuProps) {
             </div>
 
             {isOwner && itemId && (
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex items-center flex-wrap justify-end gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setOrdersModalOpen(true)}
+                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/15 text-[11px] font-semibold backdrop-blur-md transition-all cursor-pointer flex items-center gap-1.5"
+                  title="View and manage customer orders"
+                >
+                  <ClipboardList className="w-3 h-3" />
+                  <span>Orders</span>
+                  {orderStats.pending > 0 ? (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-[#11140F] font-mono text-[10px] font-extrabold leading-tight">
+                      {orderStats.pending}
+                    </span>
+                  ) : orderStats.total > 0 ? (
+                    <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white font-mono text-[10px] leading-tight">
+                      {orderStats.total}
+                    </span>
+                  ) : null}
+                </button>
                 <button
                   type="button"
                   onClick={() => setInlineEditMode((v) => !v)}
@@ -1556,6 +1650,111 @@ export default function MenuInteractiveView(props: MenuProps) {
             setWishlist((prev) => prev.filter((w) => w.id !== targetId))
           }
           onMoveAllWishlistToCart={handleMoveAllWishlistToCart}
+          onOrderCreated={(newOrder) => {
+            if (isOwner) {
+              setOrders((prev) => [newOrder, ...prev.filter((o) => o.orderId !== newOrder.orderId)]);
+            }
+          }}
+        />
+      )}
+
+      {/* Owner Storefront Orders Modal */}
+      {isOwner && itemId && (
+        <CatalogOrdersModal
+          isOpen={ordersModalOpen}
+          onClose={() => {
+            setOrdersModalOpen(false);
+            if (typeof window !== 'undefined' && props.slug && initialOrderRef) {
+              window.history.replaceState(null, '', `/m/${props.slug}`);
+            }
+          }}
+          itemId={itemId}
+          slug={props.slug || ''}
+          businessTitle={catalog.title}
+          currency={catalog.currency}
+          isDark={isDarkCanvas}
+          surfaceBg={themePalette.surfaceBg}
+          surfaceBorder={themePalette.surfaceBorder}
+          pageText={themePalette.pageText}
+          accentColor={resolvedAccent}
+          orders={orders}
+          onOrdersChange={setOrders}
+          catalogItems={catalogPickerItems}
+          initialOrderRef={initialOrderRef}
+        />
+      )}
+
+      {/* Owner Sign-In Gate when visiting /m/[slug]/[orderRef] while signed out or on another account */}
+      {orderAuthGateOpen && !isOwner && initialOrderRef && (
+        <div
+          onClick={() => setOrderAuthGateOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9998] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: themePalette.surfaceBg,
+              color: themePalette.pageText,
+              borderColor: themePalette.surfaceBorder,
+            }}
+            className="w-full max-w-sm rounded-3xl border p-6 shadow-2xl space-y-4 text-center relative"
+          >
+            <button
+              type="button"
+              onClick={() => setOrderAuthGateOpen(false)}
+              className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center cursor-pointer"
+              aria-label="Close notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+            <div
+              className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center text-white"
+              style={{ backgroundColor: resolvedAccent }}
+            >
+              <Lock className="w-5 h-5" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-base font-extrabold">Owner Sign-In Required</h3>
+              <p className="text-xs opacity-70 leading-relaxed">
+                {isSignedIn
+                  ? `Order ${initialOrderRef} belongs to the creator of ${catalog.title}. Sign in with the creator account to inspect or manage this order.`
+                  : `Sign in as the creator of ${catalog.title} to inspect, edit, or complete order ${initialOrderRef}.`}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setOrderAuthGateOpen(false);
+                  setAuthModalOpen(true);
+                }}
+                className="w-full py-2.5 px-4 rounded-full text-white text-xs font-bold cursor-pointer"
+                style={{ backgroundColor: resolvedAccent }}
+              >
+                Sign In to View Order
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrderAuthGateOpen(false)}
+                className="w-full py-2 px-4 rounded-full border text-xs font-semibold cursor-pointer opacity-80"
+                style={{ borderColor: themePalette.surfaceBorder }}
+              >
+                Browse Storefront Instead
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!isOwner && (
+        <AuthModal
+          isOpen={authModalOpen}
+          onClose={() => {
+            setAuthModalOpen(false);
+            router.refresh();
+          }}
         />
       )}
 

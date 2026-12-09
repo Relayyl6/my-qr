@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { APP_URL } from '@/lib/config';
 import { sendEmail } from '@/lib/email/send';
+import {
+  computeOrderTotalNumeric,
+  normalizeOrderRecord,
+  type StoreOrderItem,
+} from '@/lib/catalog/orders';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,25 +55,27 @@ export async function POST(
       );
     }
 
-    const sanitizedItems = rawItems.slice(0, 60).map((it: any) => ({
+    const spec = item.spec && typeof item.spec === 'object' ? (item.spec as any) : {};
+
+    const sanitizedItems: StoreOrderItem[] = rawItems.slice(0, 60).map((it: any) => ({
       id: String(it.id || ''),
       title: String(it.title || 'Item').slice(0, 140),
       subtitle: String(it.subtitle || '').slice(0, 180),
       description: String(it.description || '').slice(0, 400),
       price: String(it.price || '').slice(0, 40),
+      imageUrl: typeof it.imageUrl === 'string' && it.imageUrl.trim() ? it.imageUrl.trim().slice(0, 600) : undefined,
       qty: Math.max(1, Math.min(999, Math.floor(Number(it.qty) || 1))),
       lineTotalFormatted: String(it.lineTotalFormatted || '').slice(0, 64),
     }));
 
     const orderId = `ORD-${Date.now().toString(36).toUpperCase()}`;
     const createdAt = new Date().toISOString();
+    const totalNumeric = computeOrderTotalNumeric(sanitizedItems, formattedTotal);
 
-    const spec = item.spec && typeof item.spec === 'object' ? (item.spec as any) : {};
-    const existingOrders = Array.isArray(spec.orders) ? spec.orders : [];
-
-    const orderRecord = {
+    const rawRecord = {
       orderId,
       createdAt,
+      status: 'pending',
       customerName,
       customerPhone,
       customerEmail: customerEmail || null,
@@ -77,11 +84,16 @@ export async function POST(
       notes: notes || null,
       currency,
       formattedTotal,
-      itemCount: sanitizedItems.reduce((acc: number, it: any) => acc + it.qty, 0),
+      totalNumeric,
+      itemCount: sanitizedItems.reduce((acc, it) => acc + it.qty, 0),
       items: sanitizedItems,
+      source: 'storefront',
     };
 
-    const nextOrders = [orderRecord, ...existingOrders].slice(0, 150);
+    const orderRecord = normalizeOrderRecord(rawRecord, spec, currency);
+
+    const existingOrders = Array.isArray(spec.orders) ? spec.orders : [];
+    const nextOrders = [orderRecord, ...existingOrders].slice(0, 500);
 
     await prisma.$executeRaw`
       UPDATE "MicroSaasItem"
@@ -89,6 +101,10 @@ export async function POST(
           "updatedAt" = NOW()
       WHERE "id" = ${item.id}
     `;
+
+    const origin = `${req.headers.get('x-forwarded-proto') || 'https'}://${req.headers.get('host') || new URL(APP_URL).host}`;
+    const profileUrl = `${origin}/m/${item.slug}`;
+    const orderUrl = `${profileUrl}/${orderId}`;
 
     let emailSent = false;
     let emailError: string | null = null;
@@ -110,12 +126,9 @@ export async function POST(
     }
 
     if (orderEmailEnabled && destinationEmail) {
-      const origin = `${req.headers.get('x-forwarded-proto') || 'https'}://${req.headers.get('host') || new URL(APP_URL).host}`;
-      const profileUrl = `${origin}/m/${item.slug}`;
-
-      const rowsHtml = sanitizedItems
+      const rowsHtml = orderRecord.items
         .map(
-          (it: any) => `
+          (it) => `
           <tr>
             <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;vertical-align:top;">
               <div style="font-weight:700;color:#11140F;font-size:13.5px;">${escapeHtml(it.title)}</div>
@@ -132,9 +145,15 @@ export async function POST(
         <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:620px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;">
           <div style="font-size:11px;font-weight:700;color:#2F6B4F;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">New Storefront Order • ${escapeHtml(orderId)}</div>
           <h2 style="margin:0 0 8px 0;color:#11140f;font-size:20px;">New Order for ${escapeHtml(item.title)}</h2>
-          <p style="color:#4b5563;font-size:13px;line-height:1.5;margin:0 0 18px 0;">
+          <p style="color:#4b5563;font-size:13px;line-height:1.5;margin:0 0 14px 0;">
             A customer just submitted an itemized order via <a href="${profileUrl}" style="color:#2F6B4F;font-weight:600;">${escapeHtml(profileUrl)}</a>.
           </p>
+
+          <div style="margin-bottom:18px;">
+            <a href="${orderUrl}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#2F6B4F;color:#ffffff;font-weight:700;font-size:13px;text-decoration:none;">
+              Open &amp; Manage Order ${escapeHtml(orderId)} →
+            </a>
+          </div>
 
           <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin-bottom:18px;">
             <p style="margin:0 0 6px 0;font-size:13px;color:#111827;"><strong>Customer:</strong> ${escapeHtml(customerName)}</p>
@@ -158,7 +177,7 @@ export async function POST(
 
           <div style="display:flex;justify-content:space-between;align-items:center;background:#11140F;color:#ffffff;padding:14px 18px;border-radius:12px;">
             <span style="font-size:13px;font-weight:600;">Total (${orderRecord.itemCount} ${orderRecord.itemCount === 1 ? 'item' : 'items'})</span>
-            <span style="font-size:18px;font-weight:800;margin-left:12px;">${escapeHtml(formattedTotal || 'Quote / Custom')}</span>
+            <span style="font-size:18px;font-weight:800;margin-left:12px;">${escapeHtml(orderRecord.formattedTotal || 'Quote / Custom')}</span>
           </div>
         </div>
       `;
@@ -166,7 +185,7 @@ export async function POST(
       const res = await sendEmail({
         to: destinationEmail,
         replyTo: customerEmail || undefined,
-        subject: `New Order ${orderId} (${formattedTotal || `${orderRecord.itemCount} items`}) — ${item.title}`,
+        subject: `New Order ${orderId} (${orderRecord.formattedTotal || `${orderRecord.itemCount} items`}) — ${item.title}`,
         html,
       });
       emailSent = res.success;
@@ -178,6 +197,8 @@ export async function POST(
     return NextResponse.json({
       ok: true,
       orderId,
+      orderUrl,
+      order: orderRecord,
       emailSent,
       emailError,
     });

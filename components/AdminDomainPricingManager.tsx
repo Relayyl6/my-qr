@@ -21,8 +21,8 @@ import {
 import {
   DomainPricingConfig,
   RoundingStep,
-  applyRoundingStep,
-  DEFAULT_TLD_MARGIN_PROGRESSION,
+  calculateDomainPrice,
+  getTierDefaultMargin,
 } from '@/lib/domains/fxEngine';
 import { adminSavePricingConfig, adminRefreshLiveFx } from '@/app/domains-actions';
 import { WHOLESALE_USD_PRICING, SUPPORTED_TLDS, getTldTier, TldTier } from '@/lib/domains/constants';
@@ -34,15 +34,12 @@ export default function AdminDomainPricingManager({
 }) {
   const [config, setConfig] = useState<DomainPricingConfig>(() => ({
     ...initialConfig,
-    budgetMarkupNgn: Math.max(3000, initialConfig.budgetMarkupNgn ?? 3000),
-    standardMarkupNgn: initialConfig.standardMarkupNgn ?? 5500,
-    premiumMarkupNgn: initialConfig.premiumMarkupNgn ?? 8000,
+    budgetMarkupNgn: initialConfig.budgetMarkupNgn ?? initialConfig.platformMarkupNgn ?? 0,
+    standardMarkupNgn: initialConfig.standardMarkupNgn ?? 0,
+    premiumMarkupNgn: initialConfig.premiumMarkupNgn ?? 0,
     roundingStep: initialConfig.roundingStep ?? 100,
-    extraEmailPriceNgn: initialConfig.extraEmailPriceNgn ?? 1500,
-    tldMargins: {
-      ...DEFAULT_TLD_MARGIN_PROGRESSION,
-      ...(initialConfig.tldMargins || {}),
-    },
+    extraEmailPriceNgn: initialConfig.extraEmailPriceNgn ?? 0,
+    tldMargins: initialConfig.tldMargins ?? {},
     tldOverrides: initialConfig.tldOverrides ?? {},
   }));
 
@@ -50,17 +47,16 @@ export default function AdminDomainPricingManager({
   const [refreshing, setRefreshing] = useState(false);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Ladder generator settings (Starts from ₦3,000, steps by ₦800 or ₦1,000)
-  const [ladderBaseNgn, setLadderBaseNgn] = useState<number>(3000);
+  // Ladder generator settings
+  const [ladderBaseNgn, setLadderBaseNgn] = useState<number>(
+    initialConfig.budgetMarkupNgn ?? initialConfig.platformMarkupNgn ?? 0
+  );
   const [ladderStepNgn, setLadderStepNgn] = useState<number>(1000);
 
   // Per-TLD margin inputs state
   const [tldMargins, setTldMargins] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
-    const source = {
-      ...DEFAULT_TLD_MARGIN_PROGRESSION,
-      ...(initialConfig.tldMargins || {}),
-    };
+    const source = initialConfig.tldMargins ?? {};
 
     for (const [k, v] of Object.entries(source)) {
       map[k] = String(v);
@@ -79,11 +75,11 @@ export default function AdminDomainPricingManager({
     return map;
   });
 
-  // 1-Click Auto-Ladder Generator across ALL 30 TLDs: Starts from base margin and scales cleanly by +step up to premium ceiling
+  // 1-Click Auto-Ladder Generator across ALL 30 TLDs: Starts from saved base margin and scales cleanly by +step up to premium ceiling
   const handleGenerateLadder = (stepChoice?: number) => {
     const step = stepChoice ?? ladderStepNgn;
-    const base = Math.max(0, Number(config.budgetMarkupNgn || ladderBaseNgn || 3000));
-    const premiumCap = Math.max(base + step * 2, Number(config.premiumMarkupNgn || 8000));
+    const base = Math.max(0, Number(config.budgetMarkupNgn ?? ladderBaseNgn ?? 0));
+    const premiumCap = Math.max(base + step * 2, Number(config.premiumMarkupNgn ?? 0));
 
     const newMargins: Record<string, string> = {};
     for (const tld of SUPPORTED_TLDS) {
@@ -131,7 +127,7 @@ export default function AdminDomainPricingManager({
         ? { standardMarkupNgn: safeVal }
         : { premiumMarkupNgn: safeVal }),
     }));
-    if (tier === 'budget') setLadderBaseNgn(safeVal || 3000);
+    if (tier === 'budget') setLadderBaseNgn(safeVal);
 
     if (safeVal > 0) {
       setTldMargins((prev) => {
@@ -144,6 +140,25 @@ export default function AdminDomainPricingManager({
         return next;
       });
     }
+  };
+
+  // Apply the current 3 tier margins (Base / Standard / Premium) across all 30 TLDs in one click
+  const handleApplyAllTierMargins = () => {
+    const base = Math.max(0, Number(config.budgetMarkupNgn ?? 0));
+    const std = Math.max(0, Number(config.standardMarkupNgn ?? 0));
+    const prem = Math.max(0, Number(config.premiumMarkupNgn ?? 0));
+
+    const next: Record<string, string> = {};
+    for (const tld of SUPPORTED_TLDS) {
+      const tier = getTldTier(tld);
+      const val = tier === 'premium' ? prem : tier === 'standard' ? std : base;
+      if (val > 0) next[tld] = String(val);
+    }
+    setTldMargins(next);
+    setAlert({
+      type: 'success',
+      text: `Applied tier rates to all ${SUPPORTED_TLDS.length} TLDs (Base ₦${base.toLocaleString()} · Standard ₦${std.toLocaleString()} · Premium ₦${prem.toLocaleString()}). Click "Save Pricing & Margins" to persist.`,
+    });
   };
 
   const handleRefreshFx = async () => {
@@ -245,12 +260,12 @@ export default function AdminDomainPricingManager({
         mode: config.mode,
         bufferPercent: Number(config.bufferPercent),
         manualOverrideRate: Number(config.manualOverrideRate),
-        platformMarkupNgn: Number(config.platformMarkupNgn || 3000),
-        budgetMarkupNgn: Number(config.budgetMarkupNgn || 3000),
-        standardMarkupNgn: Number(config.standardMarkupNgn || 5500),
-        premiumMarkupNgn: Number(config.premiumMarkupNgn || 8000),
+        platformMarkupNgn: Number(config.platformMarkupNgn ?? 0),
+        budgetMarkupNgn: Number(config.budgetMarkupNgn ?? 0),
+        standardMarkupNgn: Number(config.standardMarkupNgn ?? 0),
+        premiumMarkupNgn: Number(config.premiumMarkupNgn ?? 0),
         roundingStep: config.roundingStep || 100,
-        extraEmailPriceNgn: Number(config.extraEmailPriceNgn || 1500),
+        extraEmailPriceNgn: Number(config.extraEmailPriceNgn ?? 0),
         tldMargins: cleanMargins,
         tldOverrides: cleanOverrides,
       });
@@ -278,11 +293,11 @@ export default function AdminDomainPricingManager({
         setAlert({
           type: 'success',
           text: `Pricing engine saved! Base ₦${Number(
-            res.config.budgetMarkupNgn || 3000
+            res.config.budgetMarkupNgn ?? 0
           ).toLocaleString()} · Standard ₦${Number(
-            res.config.standardMarkupNgn || 5500
+            res.config.standardMarkupNgn ?? 0
           ).toLocaleString()} · Premium ₦${Number(
-            res.config.premiumMarkupNgn || 8000
+            res.config.premiumMarkupNgn ?? 0
           ).toLocaleString()} · FX ₦${savedFx}/$1 active platform-wide.`,
         });
       } else {
@@ -456,7 +471,7 @@ export default function AdminDomainPricingManager({
               <input
                 type="number"
                 step="500"
-                value={config.budgetMarkupNgn ?? 3000}
+                value={config.budgetMarkupNgn ?? 0}
                 onChange={(e) => handleTierMarkupChange('budget', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-emerald-500"
               />
@@ -484,7 +499,7 @@ export default function AdminDomainPricingManager({
                 type="number"
                 step="200"
                 min="0"
-                value={config.extraEmailPriceNgn ?? 1500}
+                value={config.extraEmailPriceNgn ?? 0}
                 onChange={(e) => setConfig({ ...config, extraEmailPriceNgn: Number(e.target.value) })}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-emerald-500"
               />
@@ -514,8 +529,16 @@ export default function AdminDomainPricingManager({
             </p>
           </div>
 
-          {/* Quick 1-Click Ladder Generator */}
-          <div className="flex items-center gap-2">
+          {/* Quick 1-Click Ladder Generator & Tier Sync */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleApplyAllTierMargins}
+              className="px-3 py-1.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.04] hover:bg-[#F7F8F5] dark:hover:bg-white/10 text-[#11140F] dark:text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399]" />
+              <span>Apply Tier Rates to All 30</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -544,76 +567,91 @@ export default function AdminDomainPricingManager({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Tier 1: Budget Domains Margin */}
           <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
                 Base Added Retail
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
-                .xyz, .site, .online
-              </span>
+              <button
+                type="button"
+                onClick={() => handleTierMarkupChange('budget', Number(config.budgetMarkupNgn ?? 0))}
+                className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/50 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-mono font-bold cursor-pointer transition-colors"
+                title="Apply this margin to all Budget TLDs below"
+              >
+                Apply to tier
+              </button>
             </div>
             <div className="relative">
               <span className="absolute left-3 top-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">₦</span>
               <input
                 type="number"
                 step="500"
-                value={config.budgetMarkupNgn ?? 3000}
+                value={config.budgetMarkupNgn ?? 0}
                 onChange={(e) => handleTierMarkupChange('budget', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-500/30 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-emerald-500"
               />
             </div>
             <p className="text-[10.5px] text-emerald-900/60 dark:text-emerald-300/60 leading-tight">
-              Base profit margin for affordable entry extensions (starts at ₦3,000).
+              Editing updates all Budget TLDs (.xyz, .site, .online, etc.) below.
             </p>
           </div>
 
           {/* Tier 2: Mid-Tier Standard Margin */}
           <div className="p-3.5 rounded-xl border border-blue-500/20 bg-blue-50/50 dark:bg-blue-950/20 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800 dark:text-blue-400">
                 Standard TLDs Margin
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-mono font-bold">
-                .com, .org, .net
-              </span>
+              <button
+                type="button"
+                onClick={() => handleTierMarkupChange('standard', Number(config.standardMarkupNgn ?? 0))}
+                className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 hover:bg-blue-200 dark:bg-blue-900/50 dark:hover:bg-blue-800/60 text-blue-700 dark:text-blue-300 font-mono font-bold cursor-pointer transition-colors"
+                title="Apply this margin to all Standard TLDs below"
+              >
+                Apply to tier
+              </button>
             </div>
             <div className="relative">
               <span className="absolute left-3 top-2 text-xs font-bold text-blue-700 dark:text-blue-400">₦</span>
               <input
                 type="number"
                 step="500"
-                value={config.standardMarkupNgn ?? 5500}
+                value={config.standardMarkupNgn ?? 0}
                 onChange={(e) => handleTierMarkupChange('standard', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-500/30 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-blue-500"
               />
             </div>
             <p className="text-[10.5px] text-blue-900/60 dark:text-blue-300/60 leading-tight">
-              Increases by ₦800–₦1,000 increments for commercial domains (₦4.8k–₦6k).
+              Editing updates all Standard TLDs (.com, .org, .net, .tech, etc.) below.
             </p>
           </div>
 
           {/* Tier 3: Top-Tier High Price Margin */}
           <div className="p-3.5 rounded-xl border border-purple-500/20 bg-purple-50/50 dark:bg-purple-950/20 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800 dark:text-purple-400">
                 Premium High Price Margin
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-mono font-bold">
-                .co, .io
-              </span>
+              <button
+                type="button"
+                onClick={() => handleTierMarkupChange('premium', Number(config.premiumMarkupNgn ?? 0))}
+                className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/50 dark:hover:bg-purple-800/60 text-purple-700 dark:text-purple-300 font-mono font-bold cursor-pointer transition-colors"
+                title="Apply this margin to all Premium TLDs below"
+              >
+                Apply to tier
+              </button>
             </div>
             <div className="relative">
               <span className="absolute left-3 top-2 text-xs font-bold text-purple-700 dark:text-purple-400">₦</span>
               <input
                 type="number"
                 step="500"
-                value={config.premiumMarkupNgn ?? 8000}
+                value={config.premiumMarkupNgn ?? 0}
                 onChange={(e) => handleTierMarkupChange('premium', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-500/30 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-purple-500"
               />
             </div>
             <p className="text-[10.5px] text-purple-900/60 dark:text-purple-300/60 leading-tight">
-              High-value tech SaaS target margin (reaches ₦8,000 profit).
+              Editing updates all Premium TLDs (.co, .io) below.
             </p>
           </div>
 
@@ -659,7 +697,7 @@ export default function AdminDomainPricingManager({
               Live Storefront TLD Catalog &amp; Per-Domain Profit Progression ({SUPPORTED_TLDS.length} Extensions)
             </h4>
             <p className="text-[12px] text-[#11140F]/50 dark:text-white/50">
-              Wholesale USD rates scale at live FX (₦{effectiveRate}). Every extension starts from ₦3,000 and increments by ₦800–₦1,000 up to ₦8,000.
+              Wholesale USD rates scale at live FX (₦{effectiveRate}). Tier edits or &ldquo;Apply Tier Rates to All 30&rdquo; update every matching row, or customize individual extensions below.
             </p>
           </div>
         </div>
@@ -682,30 +720,34 @@ export default function AdminDomainPricingManager({
               {SUPPORTED_TLDS.map((tld) => {
                 const tier = getTldTier(tld);
                 const wholesaleUsd = WHOLESALE_USD_PRICING[tld] || 10.0;
-                const wholesaleNgn = Math.ceil(wholesaleUsd * effectiveRate);
 
-                // Tier default margin (Starts at 3000)
-                const tierDefaultMargin =
-                  DEFAULT_TLD_MARGIN_PROGRESSION[tld] ||
-                  (tier === 'premium'
-                    ? (config.premiumMarkupNgn || 8000)
-                    : tier === 'standard'
-                    ? (config.standardMarkupNgn || 5500)
-                    : (config.budgetMarkupNgn || 3000));
+                // Single source of truth: compute exact storefront & formula pricing via fxEngine.calculateDomainPrice
+                const tierDefaultMargin = getTierDefaultMargin(tld, config);
+                const hasCustomRowValue = Boolean(tldMargins[tld] && Number(tldMargins[tld]) > 0);
+                const activeMargin = hasCustomRowValue ? Number(tldMargins[tld]) : tierDefaultMargin;
 
-                // Custom margin override
-                const customMarginVal = tldMargins[tld] ? Number(tldMargins[tld]) : null;
-                const activeMargin = customMarginVal && customMarginVal > 0 ? customMarginVal : tierDefaultMargin;
+                const parsedMargins: Record<string, number> = {};
+                if (hasCustomRowValue) parsedMargins[tld] = activeMargin;
 
-                // Calculated retail price with progression rounding
-                const rawTotal = wholesaleNgn + activeMargin;
-                const autoRetailNgn = applyRoundingStep(rawTotal, config.roundingStep || 100);
+                const autoPricing = calculateDomainPrice(wholesaleUsd, tld, {
+                  ...config,
+                  tldMargins: parsedMargins,
+                  tldOverrides: {},
+                });
+                const autoRetailNgn = autoPricing.finalPriceNgn;
 
-                // Fixed retail price override
                 const overrideVal = tldOverrides[tld] ? Number(tldOverrides[tld]) : null;
-                const finalRetailNgn = overrideVal && overrideVal > 0 ? overrideVal : autoRetailNgn;
+                const finalPricing = calculateDomainPrice(wholesaleUsd, tld, {
+                  ...config,
+                  tldMargins: parsedMargins,
+                  tldOverrides:
+                    overrideVal && overrideVal > 0 ? { [tld]: overrideVal } : {},
+                });
+                const wholesaleNgn = finalPricing.wholesaleNgn;
+                const finalRetailNgn = finalPricing.finalPriceNgn;
                 const profitNgn = finalRetailNgn - wholesaleNgn;
-                const profitPercent = Math.round((profitNgn / finalRetailNgn) * 100);
+                const profitPercent =
+                  finalRetailNgn > 0 ? Math.round((profitNgn / finalRetailNgn) * 100) : 0;
 
                 return (
                   <tr
@@ -745,7 +787,7 @@ export default function AdminDomainPricingManager({
                     {/* Ladder Step Indicator */}
                     <td className="py-2.5 px-3 text-xs font-mono text-[#11140F]/60 dark:text-white/60">
                       {(() => {
-                        const baseRef = Math.max(0, Number(config.budgetMarkupNgn || 3000));
+                        const baseRef = Math.max(0, Number(config.budgetMarkupNgn ?? 0));
                         const diff = activeMargin - baseRef;
                         if (diff === 0) {
                           return (
@@ -771,7 +813,7 @@ export default function AdminDomainPricingManager({
                           step="100"
                           min="0"
                           placeholder={String(tierDefaultMargin)}
-                          value={tldMargins[tld] ?? String(tierDefaultMargin)}
+                          value={tldMargins[tld] ?? ''}
                           onChange={(e) =>
                             handleMarginChange(tld, e.target.value, tierDefaultMargin)
                           }

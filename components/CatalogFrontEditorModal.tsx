@@ -300,7 +300,7 @@ export default function CatalogFrontEditorModal({
           : [],
       };
 
-      const { scanEvents: _se, leads: _ld, ...safeBaseSpec } =
+      const { scanEvents: _se, leads: _ld, orders: _or, ...safeBaseSpec } =
         rawSpec && typeof rawSpec === 'object' ? rawSpec : {};
 
       const nextSpec = {
