@@ -64,3 +64,33 @@ body,
   height: 0px !important;
   background: transparent !important;
 }
+
+@keyframes hero-cloud-drift {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(26px, -6px, 0);
+  }
+}
+
+@keyframes hero-cloud-drift-reverse {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-24px, 5px, 0);
+  }
+}
+
+.animate-hero-cloud {
+  animation: hero-cloud-drift 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hero-cloud-slow {
+  animation: hero-cloud-drift-reverse 24s ease-in-out infinite;
+  will-change: transform;
+}
