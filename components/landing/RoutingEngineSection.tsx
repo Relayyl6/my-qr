@@ -313,22 +313,23 @@ export default function RoutingEngineSection() {
           {/* Right 6 Cols: Interactive Controls, Live 307 Console & Real Routing Pillars */}
           <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="space-y-2">
+              <div className="space-y-2.5 flex flex-col items-center text-center">
                 <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#2F6B4F] dark:text-[#34D399] block">
                   Simulate Incoming Scan Device
                 </span>
                 <Tabs
                   value={simulatedDevice}
                   onValueChange={(val) => handleDeviceSwitch(val as 'ios' | 'android' | 'desktop')}
+                  className="w-full flex justify-center"
                 >
-                  <TabsList className="bg-[#F4F6F2] dark:bg-white/[0.05] border-[#11140F]/10 dark:border-white/10 h-auto p-1 flex-wrap justify-start">
-                    <TabsTrigger value="ios" className="text-xs">
+                  <TabsList className="bg-[#F4F6F2] dark:bg-white/[0.05] border border-[#11140F]/10 dark:border-white/10 h-auto p-1 inline-flex w-auto mx-auto items-center justify-center gap-1 rounded-full">
+                    <TabsTrigger value="ios" className="text-xs px-4 py-1.5 rounded-full">
                       iPhone 16 Pro
                     </TabsTrigger>
-                    <TabsTrigger value="android" className="text-xs">
+                    <TabsTrigger value="android" className="text-xs px-4 py-1.5 rounded-full">
                       Pixel 9 Pro
                     </TabsTrigger>
-                    <TabsTrigger value="desktop" className="text-xs">
+                    <TabsTrigger value="desktop" className="text-xs px-4 py-1.5 rounded-full">
                       MacBook Pro
                     </TabsTrigger>
                   </TabsList>

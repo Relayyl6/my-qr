@@ -19,8 +19,14 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
     if (onOpenWorkspace) {
       onOpenWorkspace();
     } else if (typeof window !== 'undefined') {
+      if (window.location.pathname !== '/') {
+        window.location.href = '/#workspace';
+        return;
+      }
       window.location.hash = '#workspace';
+      window.dispatchEvent(new CustomEvent('dynamicqr-open-workspace'));
       window.dispatchEvent(new HashChangeEvent('hashchange'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 

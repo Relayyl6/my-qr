@@ -223,7 +223,7 @@ export default function HeaderNav({
 
   return (
     <>
-      <header className="relative z-50 w-full transition-colors duration-200 backdrop-blur-xl bg-white/95 dark:bg-[#0A0C09]/95 border-b border-[#11140F]/10 dark:border-white/10 text-[#11140F] dark:text-white font-sans">
+      <header className="relative z-50 w-full transition-colors duration-200 bg-transparent border-b-0 text-[#11140F] dark:text-white font-sans">
         {/* System Broadcast Announcement */}
         {announcementBanner && (
           <div className="bg-gradient-to-r from-[#11140F] via-[#1B2B20] to-[#11140F] text-white px-4 py-1.5 text-[12px] font-medium text-center flex items-center justify-center gap-2 shrink-0">

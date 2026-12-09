@@ -86,8 +86,8 @@ export default async function ProductTourPage({
 
   return (
     <div className="w-full min-h-screen bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] flex flex-col transition-colors duration-200">
-      {/* Sticky Top Header */}
-      <div className="sticky top-0 inset-x-0 z-50 w-full">
+      {/* Transparent Floating Top Header */}
+      <div className="fixed top-0 inset-x-0 z-50 w-full bg-transparent">
         <AnnouncementBar initialBanner={promoBanner} />
         <HeaderNav
           user={user}

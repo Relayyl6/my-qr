@@ -80,9 +80,19 @@ export default function HomeTabs({
     };
     window.addEventListener('dynamicqr-preferences-change', handlePrefChange);
 
+    const handleOpenWorkspaceEvent = () => {
+      setActiveTab('workspace');
+      if (typeof window !== 'undefined') {
+        window.history.replaceState(null, '', '#workspace');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('dynamicqr-open-workspace', handleOpenWorkspaceEvent);
+
     return () => {
       window.removeEventListener('hashchange', handleHash);
       window.removeEventListener('dynamicqr-preferences-change', handlePrefChange);
+      window.removeEventListener('dynamicqr-open-workspace', handleOpenWorkspaceEvent);
     };
   }, [user]);
 
@@ -91,13 +101,13 @@ export default function HomeTabs({
       {/* Platform Announcement / Promo Bar: Renders atop both Workspace and Marketing tabs when active in Admin Console */}
       <AnnouncementBar initialBanner={promoBanner} />
 
-      {/* Sticky Top Header: Shown on overview AND when unauthenticated visitor views the Workspace Sandbox */}
+      {/* Transparent Floating Sticky Top Header: Shown on overview AND when unauthenticated visitor views Workspace Sandbox */}
       {(activeTab !== 'workspace' || !user) && (
         <div
           style={{
             top: 'var(--announcement-bar-height, 0px)',
           }}
-          className="sticky inset-x-0 z-50 w-full"
+          className="fixed inset-x-0 z-50 w-full bg-transparent"
         >
           {/* Unified Top Navigation Bar */}
           <HeaderNav
@@ -117,7 +127,12 @@ export default function HomeTabs({
 
       {/* Tab 1: Dedicated Workspace View (Full-height dashboard with sidebar, NO marketing footer) */}
       {activeTab === 'workspace' && (
-        <section id="workspace-tab" className="flex-1 bg-[#F7F8F5] dark:bg-[#080907] flex flex-col justify-between transition-colors duration-200">
+        <section
+          id="workspace-tab"
+          className={`flex-1 bg-[#F7F8F5] dark:bg-[#080907] flex flex-col justify-between transition-colors duration-200 ${
+            !user ? 'pt-16 sm:pt-20' : ''
+          }`}
+        >
           <div className="w-full flex-1">
             {workspaceContent}
           </div>

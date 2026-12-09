@@ -380,7 +380,7 @@ export default function SearchCommandModal({
       }}
     >
       <div
-        className="relative w-full max-w-xl rounded-2xl sm:rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white/98 dark:bg-[#121610]/98 text-[#11140F] dark:text-white shadow-2xl overflow-hidden flex flex-col max-h-[85vh] sm:max-h-[80vh] backdrop-blur-xl animate-in zoom-in-95 duration-150"
+        className="relative w-full max-w-xl rounded-2xl sm:rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-[#11140F] dark:text-white shadow-2xl overflow-hidden flex flex-col max-h-[85vh] sm:max-h-[80vh] animate-in zoom-in-95 duration-150"
       >
         {/* Top Search Input Row */}
         <div className="relative flex items-center px-4 py-3.5 sm:py-4 border-b border-[#11140F]/10 dark:border-white/10 shrink-0">
@@ -409,7 +409,7 @@ export default function SearchCommandModal({
 
         {/* Quick Suggestion Pills when input is empty */}
         {!query && (
-          <div className="px-4 py-2 bg-[#11140F]/[0.02] dark:bg-white/[0.02] border-b border-[#11140F]/5 dark:border-white/5 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+          <div className="px-4 py-2 bg-[#F4F6F2] dark:bg-white/[0.03] border-b border-[#11140F]/10 dark:border-white/10 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
             <span className="text-[11px] font-semibold text-[#11140F]/45 dark:text-white/40 mr-1 shrink-0">
               Suggestions:
             </span>
@@ -523,7 +523,7 @@ export default function SearchCommandModal({
         </div>
 
         {/* Bottom Footer Row with Shortcuts */}
-        <div className="px-4 py-2.5 bg-[#11140F]/[0.03] dark:bg-white/[0.03] border-t border-[#11140F]/10 dark:border-white/10 flex items-center justify-between text-[11px] text-[#11140F]/50 dark:text-white/45 shrink-0">
+        <div className="px-4 py-2.5 bg-[#F4F6F2] dark:bg-[#0D100C] border-t border-[#11140F]/10 dark:border-white/10 flex items-center justify-between text-[11px] text-[#11140F]/55 dark:text-white/50 shrink-0">
           <div className="flex items-center gap-3">
             <span className="hidden sm:inline-flex items-center gap-1">
               <kbd className="px-1.5 py-0.2 rounded border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-white/10 font-mono">
