@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, Minus, ShieldCheck, ArrowRight } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -10,56 +10,162 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-const COMPARISON = [
+type CellState =
+  | { type: 'yes'; text: string }
+  | { type: 'paid'; text: string }
+  | { type: 'limited'; text: string }
+  | { type: 'na' };
+
+interface ComparisonRow {
+  capability: string;
+  category: string;
+  dynamicQr: string;
+  bitly: CellState;
+  namecheap: CellState;
+  linktree: CellState;
+  mailchimp: CellState;
+  staticQr: CellState;
+}
+
+const MATRIX_ROWS: ComparisonRow[] = [
   {
-    feature: 'Built-In Hosted Applications',
-    staticQr: 'None — opens a single static URL only',
-    dynamicQr: 'Storefronts & Menus, vCards, Mailing Lists, Shortener, Wi-Fi & AI Pages',
+    capability: 'Dynamic QR + Sub-10ms 307 Routing',
+    category: 'Update URLs anytime without reprinting',
+    dynamicQr: 'Native (Instant + AI Rules)',
+    bitly: { type: 'paid', text: 'Paid tiers ($35+/mo)' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'limited', text: 'Static bio QR only' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'limited', text: 'Hardcoded forever' },
   },
   {
-    feature: 'Destination Updates',
-    staticQr: 'Impossible without reprinting every physical asset',
-    dynamicQr: 'Instant updates from your workspace in seconds',
+    capability: 'OS Branching & 24/7 Dayparting',
+    category: 'iOS/Android routing + scheduled menu swaps',
+    dynamicQr: 'Included + Live Simulator',
+    bitly: { type: 'paid', text: 'Enterprise add-on' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'na' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'na' },
   },
   {
-    feature: 'Device-Aware OS Routing',
-    staticQr: 'Single hardcoded link for all scanners',
-    dynamicQr: 'Native iOS, Android, and desktop edge branching',
+    capability: 'Branded Short Links & UTM Builder',
+    category: 'Custom slugs, UTMs & click telemetry',
+    dynamicQr: 'Built-in (/s/ & custom)',
+    bitly: { type: 'yes', text: 'Core feature' },
+    namecheap: { type: 'limited', text: 'Basic 301 forward' },
+    linktree: { type: 'na' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'na' },
   },
   {
-    feature: 'Scheduled Time-of-Day Routing',
-    staticQr: 'Requires printing separate codes per shift',
-    dynamicQr: 'Single printed code adapts 24/7 by schedule & timezone',
+    capability: 'Executive vCards (.vcf) & Mini Linktree',
+    category: 'One-tap phonebook save + WhatsApp/IG tiles',
+    dynamicQr: 'Built-in (.vcf + links)',
+    bitly: { type: 'limited', text: 'Basic link-in-bio' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'paid', text: 'Pro ($9–$24/mo)' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'limited', text: 'Static uneditable vCard' },
   },
   {
-    feature: 'Print-Grade Resolution & Art Studio',
-    staticQr: 'Blurry raster exports without quiet-zone math',
-    dynamicQr: '300 DPI SVG/PNG Print Studio + AI QR Art Studio',
+    capability: 'Storefronts, Catalogs & Menus + Cart',
+    category: 'Live front-view editor, wishlist & cart drawer',
+    dynamicQr: 'Built-in (Live Editor)',
+    bitly: { type: 'na' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'limited', text: 'External links only' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'paid', text: '$39+/mo menu apps' },
   },
   {
-    feature: 'Scan Telemetry & Session Replays',
-    staticQr: 'Zero visibility after printing',
-    dynamicQr: 'Zero-cookie GDPR analytics, AI analyst & session replays',
+    capability: 'QR Mailing Lists & Email Broadcasts',
+    category: 'Double opt-in capture + native SMTP blasts',
+    dynamicQr: 'Built-in (Zero extra fees)',
+    bitly: { type: 'na' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'paid', text: 'Email capture only' },
+    mailchimp: { type: 'yes', text: 'Core ($20–$60+/mo)' },
+    staticQr: { type: 'na' },
   },
   {
-    feature: 'Branded Custom Domains',
-    staticQr: 'Exposes raw unbranded URLs',
-    dynamicQr: 'Masked under qr.yourbrand.com with free Edge SSL',
+    capability: 'Custom Domains, Edge DNS & Free SSL',
+    category: 'Cloudflare DNS, WHOIS privacy & email routing',
+    dynamicQr: 'NameLaunch (Free SSL)',
+    bitly: { type: 'paid', text: 'Bring your own domain' },
+    namecheap: { type: 'paid', text: 'SSL/Email paid upsells' },
+    linktree: { type: 'na' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'na' },
+  },
+  {
+    capability: '300 DPI Print Studio & AI QR Art',
+    category: '1-sheet PDF posters, SVG vectors & emblems',
+    dynamicQr: 'Built-in (ISO Verified)',
+    bitly: { type: 'limited', text: 'Basic logo overlay' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'na' },
+    mailchimp: { type: 'na' },
+    staticQr: { type: 'limited', text: 'Low-res raster PNG' },
+  },
+  {
+    capability: 'Zero-Cookie Analytics & Session Replays',
+    category: 'GDPR rotating salts, AI analyst & rrweb replay',
+    dynamicQr: 'Built-in (0 Cookies)',
+    bitly: { type: 'limited', text: 'Click counts only' },
+    namecheap: { type: 'na' },
+    linktree: { type: 'paid', text: 'Basic link clicks' },
+    mailchimp: { type: 'limited', text: 'Email opens only' },
+    staticQr: { type: 'na' },
   },
 ];
 
+function renderCompetitorCell(state: CellState) {
+  if (state.type === 'na') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11.5px] text-[#11140F]/35 dark:text-white/30 font-mono">
+        <Minus className="w-3 h-3" />
+        <span>Doesn&apos;t apply</span>
+      </span>
+    );
+  }
+  if (state.type === 'paid') {
+    return (
+      <span className="text-[12px] font-medium text-amber-700 dark:text-amber-400">
+        {state.text}
+      </span>
+    );
+  }
+  if (state.type === 'limited') {
+    return (
+      <span className="text-[12px] text-[#11140F]/55 dark:text-white/50">
+        {state.text}
+      </span>
+    );
+  }
+  return (
+    <span className="text-[12px] font-medium text-[#11140F]/80 dark:text-white/80">
+      {state.text}
+    </span>
+  );
+}
+
 export default function ComparisonSection() {
   return (
-    <section className="py-20 lg:py-28 px-4 sm:px-6 md:px-8 max-w-[1280px] mx-auto border-t border-[#11140F]/10 dark:border-white/10">
-      <div className="max-w-2xl space-y-3 mb-10">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+      <div className="max-w-3xl space-y-2.5 mb-10">
+        <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Full Ecosystem Comparison</span>
+        </div>
         <h2
-          className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
-          style={{ fontFamily: 'var(--font-display)' }}
+          className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-tight"
+          style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
         >
-          Static QR codes vs. DynamicQR
+          Replace 5 disconnected subscriptions with one platform.
         </h2>
-        <p className="text-[15.5px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-          A static QR code printed on 10,000 flyers is a permanent liability. DynamicQR upgrades every physical touchpoint into an editable, measurable endpoint.
+        <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
+          Compare DynamicQR side-by-side against category-specific alternatives—only where each tool applies, with clear gaps marked where they don&apos;t.
         </p>
       </div>
 
@@ -67,42 +173,74 @@ export default function ComparisonSection() {
         <Table>
           <TableHeader className="bg-[#F4F6F2] dark:bg-[#161B13]">
             <TableRow className="border-[#11140F]/10 dark:border-white/10 hover:bg-transparent">
-              <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[11px] uppercase tracking-wider w-[30%]">
-                Operational Dimension
+              <TableHead className="text-[#11140F]/65 dark:text-white/65 font-mono text-[10.5px] uppercase tracking-wider min-w-[210px]">
+                Platform Tool
               </TableHead>
-              <TableHead className="text-rose-600 dark:text-rose-400 font-mono text-[11px] uppercase tracking-wider w-[30%]">
-                Static QR Code
+              <TableHead className="text-[#2F6B4F] dark:text-[#34D399] font-mono text-[10.5px] uppercase tracking-wider min-w-[165px] bg-[#34D399]/10">
+                DynamicQR
               </TableHead>
-              <TableHead className="text-[#2F6B4F] dark:text-[#34D399] font-mono text-[11px] uppercase tracking-wider w-[40%]">
-                DynamicQR Platform
+              <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[125px]">
+                Bitly
+              </TableHead>
+              <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[130px]">
+                Namecheap
+              </TableHead>
+              <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[130px]">
+                Linktree / Popl
+              </TableHead>
+              <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[125px]">
+                Mailchimp
+              </TableHead>
+              <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[135px]">
+                Static QR / Menus
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {COMPARISON.map((row, idx) => (
+            {MATRIX_ROWS.map((row) => (
               <TableRow
-                key={idx}
+                key={row.capability}
                 className="border-[#11140F]/8 dark:border-white/8 hover:bg-[#F7F8F5] dark:hover:bg-white/[0.02]"
               >
-                <TableCell className="font-semibold text-[#11140F] dark:text-white text-[13.5px]">
-                  {row.feature}
+                <TableCell className="align-middle">
+                  <div className="font-semibold text-[#11140F] dark:text-white text-[13px]">
+                    {row.capability}
+                  </div>
+                  <div className="text-[11px] text-[#11140F]/50 dark:text-white/45 mt-0.5">
+                    {row.category}
+                  </div>
                 </TableCell>
-                <TableCell className="text-[#11140F]/55 dark:text-white/50 text-[13px]">
-                  <span className="inline-flex items-center gap-2">
-                    <XCircle className="w-3.5 h-3.5 text-rose-500/70 shrink-0 hidden sm:inline" />
-                    <span>{row.staticQr}</span>
-                  </span>
-                </TableCell>
-                <TableCell className="text-[#11140F] dark:text-white font-medium text-[13px]">
-                  <span className="inline-flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 hidden sm:inline" />
+                <TableCell className="align-middle bg-[#34D399]/[0.06]">
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1F563C] dark:text-[#34D399]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
                     <span>{row.dynamicQr}</span>
                   </span>
                 </TableCell>
+                <TableCell className="align-middle">{renderCompetitorCell(row.bitly)}</TableCell>
+                <TableCell className="align-middle">{renderCompetitorCell(row.namecheap)}</TableCell>
+                <TableCell className="align-middle">{renderCompetitorCell(row.linktree)}</TableCell>
+                <TableCell className="align-middle">{renderCompetitorCell(row.mailchimp)}</TableCell>
+                <TableCell className="align-middle">{renderCompetitorCell(row.staticQr)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+
+        <div className="p-4 sm:px-6 bg-[#F4F6F2] dark:bg-[#161B13] border-t border-[#11140F]/10 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-[#11140F]/65 dark:text-white/65">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
+            <span>
+              One unified dashboard replaces $140+/mo in fragmented link, vCard, menu, email, and domain tooling.
+            </span>
+          </div>
+          <a
+            href="#workspace?section=namelaunch"
+            className="font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Explore Domains &amp; Tools</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
     </section>
   );

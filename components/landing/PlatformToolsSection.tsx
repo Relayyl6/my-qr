@@ -9,12 +9,16 @@ import {
   Link2,
   Wifi,
   LayoutTemplate,
-  CheckCircle2,
   ArrowRight,
-  Download,
   ShoppingBag,
   Heart,
   Sparkles,
+  Plus,
+  Send,
+  Copy,
+  Edit3,
+  Globe,
+  Download,
 } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
 
@@ -34,13 +38,10 @@ interface PlatformTool {
   id: PlatformToolId;
   name: string;
   shortDesc: string;
-  badge: string;
+  workspacePath: string;
   icon: any;
   headline: string;
   description: string;
-  capabilities: string[];
-  metricLabel: string;
-  metricValue: string;
   mockUrl: string;
 }
 
@@ -48,116 +49,68 @@ const PLATFORM_TOOLS: PlatformTool[] = [
   {
     id: 'storefront',
     name: 'Storefronts, Catalogs & Menus',
-    shortDesc: 'Live front-view editing, collections, cart & wishlist drawer',
-    badge: 'COMMERCE & DINING',
+    shortDesc: 'Live front-view editor, collections, cart & wishlist drawer',
+    workspacePath: 'Workspace / Business Profiles & Menus',
     icon: Store,
-    headline: 'Interactive mobile catalogs, lookbooks, and menus with live editing.',
+    headline: 'Interactive storefronts and digital menus with live editing.',
     description:
-      'Publish branded storefronts and digital menus backed by our live front-view catalog editor. Customers browse collections, filter dietary or featured tags, and add items to a slide-out cart and wishlist drawer—without downloading an app.',
-    capabilities: [
-      'Live front-view editor for titles, hero media, prices, and currencies',
-      'Built-in slide-out customer Cart & Wishlist drawer with quantity controls',
-      'Dietary & collection tags (Vegan, Gluten-Free, Featured, Chef Picks)',
-      'Instant updates across every printed table tent or retail display',
-    ],
-    metricLabel: 'Annual Print Savings',
-    metricValue: '$1,200+/yr',
-    mockUrl: 'https://dynamicqr.co/menu/atelier-bistro',
+      'Manage collections, prices, currencies, and featured items from your workspace while customers browse with a slide-out cart and wishlist drawer.',
+    mockUrl: 'https://dynamicqr.co/menu/adorned-by-twayo',
   },
   {
     id: 'vcard',
     name: 'Executive vCards & Mini Linktree',
-    shortDesc: 'One-tap .vcf contact save, WhatsApp & Instagram action tiles',
-    badge: 'MOBILE IDENTITY',
+    shortDesc: 'One-tap .vcf save, WhatsApp, Instagram & operability settings',
+    workspacePath: 'Workspace / Digital vCards',
     icon: Contact,
-    headline: 'One tap saves your executive profile straight to their phonebook.',
+    headline: 'One-tap phonebook contact cards with built-in mini link hubs.',
     description:
-      'Replace disposable paper business cards with a living mobile identity. Every vCard includes native .vcf address book download, WhatsApp and Instagram quick tiles, operability controls, and a mini link hub.',
-    capabilities: [
-      'Native .vcf phonebook download across iOS and Android',
-      'Direct WhatsApp, Instagram, Call, Email, and Website action tiles',
-      'Built-in mini Linktree section for portfolios, booking links, and decks',
-      'Edit title, avatar, or phone number anytime without reprinting cards',
-    ],
-    metricLabel: 'Contact Save Rate',
-    metricValue: '92.1%',
-    mockUrl: 'https://dynamicqr.co/v/alex-chen',
+      'Configure executive profiles with WhatsApp and Instagram tiles, custom avatar, operability toggles, and instant .vcf downloads.',
+    mockUrl: 'https://dynamicqr.co/v/oseghale-leonard',
   },
   {
     id: 'mailing',
     name: 'Customer Mailing Lists & Broadcasts',
-    shortDesc: 'QR lead capture, double opt-in & native SMTP email blasts',
-    badge: 'AUDIENCE & EMAIL',
+    shortDesc: 'QR lead capture, double opt-in & native SMTP campaigns',
+    workspacePath: 'Workspace / Mailing Lists & Print',
     icon: Mail,
-    headline: 'Convert foot traffic and packaging scans into owned email lists.',
+    headline: 'Capture physical foot traffic and send broadcasts natively.',
     description:
-      'Attach a branded opt-in form to any physical touchpoint. Visitors scan to subscribe with automated double opt-in verification, and you dispatch email broadcasts straight from your workspace via native Nodemailer delivery.',
-    capabilities: [
-      'Self-hosted double opt-in verification to keep lists clean',
-      'Native Gmail / SMTP broadcast composer with zero third-party fees',
-      'One-click CSV subscriber export and list segmentation',
-      'Direct scan-to-subscriber conversion attribution in your dashboard',
-    ],
-    metricLabel: 'Avg. Scan Opt-In',
-    metricValue: '38.4%',
+      'Manage subscriber lists captured via QR table tents with automated double opt-in, CSV export, and built-in Nodemailer email campaigns.',
     mockUrl: 'https://dynamicqr.co/m/vip-club',
   },
   {
     id: 'shortener',
     name: 'Smart Deep Link Shortener',
-    shortDesc: 'Branded /s/ short links, UTM builder & OS deep-linking',
-    badge: 'ATTRIBUTION & LINKS',
+    shortDesc: 'Branded /s/ short links, UTM builder & OS routing',
+    workspacePath: 'Workspace / Smart Link Shortener',
     icon: Link2,
-    headline: 'Short links engineered for campaign attribution and native apps.',
+    headline: 'Branded short links with device-aware app store routing.',
     description:
-      'Generate crisp branded short links with structured UTM parameters and automatic OS branching. Send iOS traffic to the App Store, Android traffic to Google Play, and desktop visitors to your web app.',
-    capabilities: [
-      'Automated iOS App Store, Google Play, and desktop branching',
-      'Built-in UTM builder (source, medium, campaign)',
-      'Sub-10ms 307 redirect engine with zero interstitial splash screens',
-      'Live click analytics broken down by device, country, and referrer',
-    ],
-    metricLabel: 'Median Redirect',
-    metricValue: '< 9ms',
-    mockUrl: 'https://dynamicqr.co/s/summer-drop',
+      'Create custom slugs with UTM attribution and automatic iOS App Store, Android Google Play, and desktop branching in under 9ms.',
+    mockUrl: 'https://dynamicqr.co/s/ester',
   },
   {
     id: 'wifi',
     name: 'Instant Guest Wi-Fi Access',
-    shortDesc: 'One-scan WPA2/WPA3 camera join & printable tabletop tents',
-    badge: 'HOSPITALITY & OFFICES',
+    shortDesc: 'One-scan WPA2/WPA3 camera join & tabletop tent cards',
+    workspacePath: 'Workspace / Guest Wi-Fi',
     icon: Wifi,
-    headline: 'Join encrypted guest Wi-Fi with a single camera scan.',
+    headline: 'Connect guests to encrypted Wi-Fi with one camera scan.',
     description:
-      'Eliminate typed password mistakes and front-desk interruptions. Scanning a DynamicQR Wi-Fi card launches the native iOS and Android prompt to join your network immediately—even with hidden SSIDs.',
-    capabilities: [
-      'Native camera join dialog on Apple iOS and Google Android',
-      'Supports WPA2/WPA3 Personal, WEP, and Open networks',
-      'Hidden SSID support for private studios and VIP lounges',
-      'Exportable print-ready tabletop tent cards',
-    ],
-    metricLabel: 'Guest Onboarding',
-    metricValue: '1 Scan',
+      'Configure WPA2/WPA3 or hidden SSIDs and print crisp table cards that trigger native iOS and Android network join dialogs.',
     mockUrl: 'WIFI:S:Atelier-Guest-5G;T:WPA;P:secure-guest-2026;;',
   },
   {
     id: 'pages',
     name: 'AI Prompt-to-Page Builder',
-    shortDesc: 'Generate hosted mobile landing pages from a prompt + 1-click revert',
-    badge: 'HOSTED MICRO-PAGES',
+    shortDesc: 'Prompt-generated mobile landing pages + 1-click revert',
+    workspacePath: 'Workspace / Landing Page Studio',
     icon: LayoutTemplate,
-    headline: 'Describe a mobile landing page and publish it behind any QR code.',
+    headline: 'Generate hosted mobile landing pages behind any QR code.',
     description:
-      'Need more than a raw URL redirect? Describe your campaign in plain language to generate a structured mobile page with hero, links, social icons, and CTA blocks—or revert back to a direct 307 redirect in one click.',
-    capabilities: [
-      'Prompt-to-page AI synthesis with structured hero, link, and social blocks',
-      'Safe URL normalization preventing broken or unsafe redirects',
-      'Live visual page editor for instant copy and CTA updates',
-      'One-click revert back to a direct destination URL anytime',
-    ],
-    metricLabel: 'Time to Publish',
-    metricValue: '~15 sec',
-    mockUrl: 'https://dynamicqr.co/page/launch-event',
+      'Describe your campaign to generate structured hero, link, and social blocks—and revert back to a direct 307 redirect anytime in one click.',
+    mockUrl: 'https://dynamicqr.co/page/gdgoc-uniben',
   },
 ];
 
@@ -179,34 +132,34 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   return (
     <section
       id="tools"
-      className="py-20 lg:py-28 px-4 sm:px-6 md:px-8 max-w-[1280px] mx-auto border-t border-[#11140F]/10 dark:border-white/10"
+      className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
     >
       {/* Editorial Section Header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-12">
-        <div className="lg:col-span-7 space-y-3">
-          <div className="inline-flex items-center gap-2 text-[12px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
+        <div className="lg:col-span-7 space-y-2.5">
+          <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Complete Platform Suite</span>
           </div>
           <h2
-            className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-[-0.03em] leading-[1.08] text-[#11140F] dark:text-white"
-            style={{ fontFamily: 'var(--font-display)' }}
+            className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] leading-[1.08] text-[#11140F] dark:text-white"
+            style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
             Every physical-to-digital workflow, built natively.
           </h2>
         </div>
 
         <div className="lg:col-span-5">
-          <p className="text-[15.5px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-            Inspect every real tool inside your workspace—from interactive storefronts with cart drawers to executive vCards, email broadcasts, short links, guest Wi-Fi, and AI landing pages.
+          <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
+            Click any tool below to inspect a filled workspace snapshot—showing exactly how links, catalogs, vCards, lists, and pages operate live.
           </p>
         </div>
       </div>
 
-      {/* Full-Width 12-Column Directory + Interactive Preview Stage */}
+      {/* Balanced 12-Col Directory + Filled Workspace Snapshot */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left 5 Cols: Clean Vertical Tool Directory */}
-        <div className="lg:col-span-5 flex flex-col gap-2">
+        {/* Left 4 Cols: Vertical Tool Selector */}
+        <div className="lg:col-span-4 flex flex-col gap-2">
           {PLATFORM_TOOLS.map((tool) => {
             const Icon = tool.icon;
             const active = tool.id === activeId;
@@ -215,14 +168,14 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                 key={tool.id}
                 type="button"
                 onClick={() => handleSelect(tool.id)}
-                className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 ${
+                className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
                   active
-                    ? 'bg-white dark:bg-[#161B13] border-[#2F6B4F]/45 dark:border-[#34D399]/50 shadow-sm'
+                    ? 'bg-white dark:bg-[#161B13] border-[#2F6B4F]/45 dark:border-[#34D399]/50 shadow-xs'
                     : 'bg-transparent border-[#11140F]/8 dark:border-white/8 hover:bg-white/70 dark:hover:bg-white/[0.03]'
                 }`}
               >
                 <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                     active
                       ? 'bg-[#34D399] text-[#080907]'
                       : 'bg-[#11140F]/6 dark:bg-white/8 text-[#11140F]/70 dark:text-white/70'
@@ -231,21 +184,14 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-[14px] font-bold truncate ${
-                        active
-                          ? 'text-[#11140F] dark:text-white'
-                          : 'text-[#11140F]/80 dark:text-white/80'
-                      }`}
-                    >
-                      {tool.name}
-                    </span>
-                    {active && (
-                      <span className="w-2 h-2 rounded-full bg-[#2F6B4F] dark:bg-[#34D399] shrink-0" />
-                    )}
+                  <div
+                    className={`text-[13.5px] font-bold truncate ${
+                      active ? 'text-[#11140F] dark:text-white' : 'text-[#11140F]/80 dark:text-white/80'
+                    }`}
+                  >
+                    {tool.name}
                   </div>
-                  <p className="text-[12.5px] text-[#11140F]/55 dark:text-white/55 mt-0.5 leading-snug">
+                  <p className="text-[11.5px] text-[#11140F]/55 dark:text-white/55 mt-0.5 leading-snug line-clamp-2">
                     {tool.shortDesc}
                   </p>
                 </div>
@@ -254,201 +200,312 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
           })}
         </div>
 
-        {/* Right 7 Cols: Generous Full-Width Live Tool Detail & Interactive Preview */}
-        <div className="lg:col-span-7 rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-8 lg:p-10 flex flex-col justify-between shadow-sm space-y-6">
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#1F563C] dark:text-[#34D399] text-[11px] font-mono font-semibold uppercase tracking-wider">
-                {current.badge}
-              </span>
-              <span className="text-[12px] font-mono text-[#11140F]/50 dark:text-white/50">
-                {current.metricLabel}:{' '}
-                <strong className="text-[#11140F] dark:text-white">{current.metricValue}</strong>
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
-              <h3 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-[#11140F] dark:text-white leading-snug">
-                {current.headline}
-              </h3>
-              <p className="text-[14.5px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-                {current.description}
-              </p>
-            </div>
-
-            {/* Live Tool Preview Panel + Scannable QR Side-by-Side */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-1">
-              <div className="sm:col-span-8 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#0B0D0A] p-4 flex flex-col justify-between">
-                {activeId === 'storefront' && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-[13.5px] font-bold text-[#11140F] dark:text-white">L&apos;Atelier Storefront</div>
-                        <div className="text-[11px] text-[#11140F]/55 dark:text-white/55">Front-View Editor · Live Sync</div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="p-1.5 rounded-lg bg-white dark:bg-white/10 border border-[#11140F]/10 dark:border-white/10 text-[#11140F] dark:text-white">
-                          <Heart className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="px-2 py-1 rounded-lg bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] text-[11px] font-semibold inline-flex items-center gap-1">
-                          <ShoppingBag className="w-3 h-3" />
-                          <span>2</span>
-                        </span>
-                      </div>
-                    </div>
-                    <div className="space-y-2 text-[12px]">
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/10">
-                        <span className="font-semibold text-[#11140F] dark:text-white">Prime Truffle Ribeye</span>
-                        <span className="font-mono font-bold text-[#2F6B4F] dark:text-[#34D399]">$48</span>
-                      </div>
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/10">
-                        <span className="font-semibold text-[#11140F] dark:text-white">Wild Mushroom Risotto (GF)</span>
-                        <span className="font-mono font-bold text-[#2F6B4F] dark:text-[#34D399]">$32</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeId === 'vcard' && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#34D399] text-[#080907] font-bold text-sm flex items-center justify-center">
-                        AC
-                      </div>
-                      <div>
-                        <div className="text-[13.5px] font-bold text-[#11140F] dark:text-white">Alex Chen</div>
-                        <div className="text-[11px] text-[#2F6B4F] dark:text-[#34D399] font-medium">VP of Architecture · Vanguard</div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5 font-mono text-[10.5px]">
-                      {['Call', 'WhatsApp', 'Instagram', 'Web'].map((t) => (
-                        <div key={t} className="py-1.5 rounded-lg bg-white dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/10 text-center text-[#11140F] dark:text-white">
-                          {t}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="w-full py-2 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[12px] font-semibold flex items-center justify-center gap-1.5">
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Save Contact (.vcf)</span>
-                    </div>
-                  </div>
-                )}
-
-                {activeId === 'mailing' && (
-                  <div className="space-y-3">
-                    <div>
-                      <div className="text-[13.5px] font-bold text-[#11140F] dark:text-white">The Artisan VIP Club</div>
-                      <div className="text-[11px] text-[#11140F]/55 dark:text-white/55">Double Opt-In · Native Broadcasts</div>
-                    </div>
-                    <div className="px-3 py-2 rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 text-[12px] font-mono text-[#11140F]/55 dark:text-white/55">
-                      customer@company.com
-                    </div>
-                    <div className="w-full py-2 rounded-xl bg-[#34D399] text-[#080907] text-[12px] font-semibold text-center">
-                      Join Mailing List
-                    </div>
-                  </div>
-                )}
-
-                {activeId === 'shortener' && (
-                  <div className="space-y-2.5 font-mono text-[11.5px]">
-                    <div className="px-3 py-2 rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 flex items-center justify-between">
-                      <span className="font-bold text-[#11140F] dark:text-white">dynamicqr.co/s/app</span>
-                      <span className="text-[#2F6B4F] dark:text-[#34D399] text-[10px]">UTM READY</span>
-                    </div>
-                    <div className="space-y-1.5 pl-2.5 border-l-2 border-[#34D399]">
-                      <div className="flex justify-between text-[#11140F]/80 dark:text-white/80">
-                        <span>iOS</span>
-                        <span className="text-[#2F6B4F] dark:text-[#34D399]">→ App Store</span>
-                      </div>
-                      <div className="flex justify-between text-[#11140F]/80 dark:text-white/80">
-                        <span>Android</span>
-                        <span className="text-[#2F6B4F] dark:text-[#34D399]">→ Google Play</span>
-                      </div>
-                      <div className="flex justify-between text-[#11140F]/80 dark:text-white/80">
-                        <span>Desktop</span>
-                        <span>→ Web Landing</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeId === 'wifi' && (
-                  <div className="space-y-3 text-center">
-                    <div className="text-[13px] font-bold text-[#11140F] dark:text-white">Atelier-Guest-5G</div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 space-y-2">
-                      <p className="text-[11.5px] font-medium text-[#11140F] dark:text-white">
-                        Join &ldquo;Atelier-Guest-5G&rdquo; Network?
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 text-[11px] font-semibold">
-                        <div className="py-1.5 rounded-lg bg-[#EEF0EA] dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                          Cancel
-                        </div>
-                        <div className="py-1.5 rounded-lg bg-[#34D399] text-[#080907]">Join</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeId === 'pages' && (
-                  <div className="space-y-2.5">
-                    <div className="text-[11px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
-                      PROMPT-TO-PAGE GENERATED
-                    </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 space-y-2">
-                      <div className="text-[13px] font-bold text-[#11140F] dark:text-white">Spring Launch Micro-Site</div>
-                      <div className="flex gap-1.5 text-[10.5px] font-mono">
-                        <span className="px-2 py-0.5 rounded bg-[#34D399]/20 text-[#1F563C] dark:text-[#34D399]">Hero</span>
-                        <span className="px-2 py-0.5 rounded bg-[#EEF0EA] dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">Links</span>
-                        <span className="px-2 py-0.5 rounded bg-[#EEF0EA] dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">CTA</span>
-                      </div>
-                      <div className="text-[11px] text-[#11140F]/55 dark:text-white/55">
-                        1-click revert back to direct 307 redirect anytime.
-                      </div>
-                    </div>
-                  </div>
-                )}
+        {/* Right 8 Cols: Filled Real Workspace Snapshot Frame */}
+        <div className="lg:col-span-8 rounded-3xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden flex flex-col justify-between">
+          {/* Authentic Workspace Window Top Chrome */}
+          <div className="px-5 py-3.5 border-b border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#0D100C] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 mr-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#11140F]/20 dark:bg-white/20" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#11140F]/20 dark:bg-white/20" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#11140F]/20 dark:bg-white/20" />
               </div>
-
-              {/* Scannable QR Preview Box */}
-              <div className="sm:col-span-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#FAFBFA] dark:bg-[#161B13] p-4 flex flex-col items-center justify-center text-center space-y-2.5">
-                <div className="p-2 rounded-xl bg-white border border-[#11140F]/10 shadow-2xs">
-                  <MemoizedQRCode value={current.mockUrl} size={86} />
-                </div>
-                <span className="text-[10.5px] font-mono text-[#11140F]/60 dark:text-white/60">
-                  Scan live demo
-                </span>
-              </div>
+              <span className="text-[11.5px] font-mono text-[#11140F]/65 dark:text-white/65 font-medium">
+                {current.workspacePath}
+              </span>
             </div>
-
-            {/* Real Capabilities List */}
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              {current.capabilities.map((cap, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-start gap-2 text-[13px] text-[#11140F]/80 dark:text-white/80 leading-snug"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                  <span>{cap}</span>
-                </li>
-              ))}
-            </ul>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399] text-[10.5px] font-mono font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
+              Populated Workspace View
+            </span>
           </div>
 
-          <div className="pt-4 border-t border-[#11140F]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-4">
-            <span className="text-[12px] font-mono text-[#11140F]/50 dark:text-white/50 truncate max-w-[260px]">
-              {current.mockUrl}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                playAudioClick();
-                onOpenWorkspace();
-              }}
-              className="inline-flex items-center gap-2 rounded-full bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] hover:bg-[#23281F] dark:hover:bg-[#29C58D] px-5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
-            >
-              <span>Open in Workspace</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+          {/* Filled Tool-Specific Workspace UI Snapshot */}
+          <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-5 bg-[#FAFBFA] dark:bg-[#0B0D0A]">
+            {activeId === 'storefront' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-[#11140F] dark:text-white">
+                      Adorned by Twayo — Live Storefront
+                    </h3>
+                    <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
+                      2 active catalogs · 14 published items · Front-view editing enabled
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 text-[11px] font-semibold inline-flex items-center gap-1.5">
+                      <Edit3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
+                      Edit Front View
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#34D399] text-[#080907] text-[11px] font-bold inline-flex items-center gap-1">
+                      <ShoppingBag className="w-3 h-3" />
+                      Cart (2)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { name: 'Handcrafted Gold Cuff', tag: 'Featured', price: '₦45,000', scans: '18 views' },
+                    { name: 'Emerald Drop Earrings', tag: 'New Drop', price: '₦28,500', scans: '14 views' },
+                    { name: 'Signature Pearl Choker', tag: 'Best Seller', price: '₦62,000', scans: '21 views' },
+                  ].map((item) => (
+                    <div
+                      key={item.name}
+                      className="p-3.5 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399] font-semibold">
+                          {item.tag}
+                        </span>
+                        <Heart className="w-3.5 h-3.5 text-[#11140F]/35 dark:text-white/35" />
+                      </div>
+                      <div className="text-[13px] font-bold text-[#11140F] dark:text-white leading-snug">
+                        {item.name}
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-[#11140F]/8 dark:border-white/8">
+                        <span className="font-mono font-bold text-[12.5px] text-[#2F6B4F] dark:text-[#34D399]">
+                          {item.price}
+                        </span>
+                        <span className="text-[10.5px] font-mono text-[#11140F]/45 dark:text-white/45">
+                          {item.scans}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeId === 'vcard' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#2F6B4F] to-[#34D399] text-white font-bold flex items-center justify-center">
+                      OL
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-[#11140F] dark:text-white">Oseghale Leonard</h3>
+                      <p className="text-[12px] text-[#2F6B4F] dark:text-[#34D399] font-medium">
+                        Founder &amp; Lead Architect · DynamicQR
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-full bg-[#11140F] dark:bg-white text-white dark:text-[#080907] text-[11px] font-semibold inline-flex items-center gap-1.5">
+                    <Download className="w-3 h-3" />
+                    Save .vcf Contact
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11.5px] font-semibold">
+                  {['WhatsApp Direct', 'Instagram Profile', 'Direct Call', 'Portfolio Web'].map((tile) => (
+                    <div
+                      key={tile}
+                      className="p-3 rounded-xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 text-center text-[#11140F] dark:text-white"
+                    >
+                      {tile}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-2">
+                  <div className="text-[10.5px] font-mono uppercase text-[#11140F]/45 dark:text-white/45">
+                    Mini Linktree Blocks (3 Active)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[12px]">
+                    <div className="px-3 py-2 rounded-lg bg-[#F4F6F2] dark:bg-[#161B13] font-medium truncate">
+                      Book a Discovery Call ↗
+                    </div>
+                    <div className="px-3 py-2 rounded-lg bg-[#F4F6F2] dark:bg-[#161B13] font-medium truncate">
+                      Product Architecture Deck ↗
+                    </div>
+                    <div className="px-3 py-2 rounded-lg bg-[#F4F6F2] dark:bg-[#161B13] font-medium truncate">
+                      GitHub &amp; Case Studies ↗
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeId === 'mailing' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-[#11140F] dark:text-white">
+                      Yemuel Inc VIP Customers
+                    </h3>
+                    <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
+                      3 verified double opt-in subscribers · Native Gmail SMTP ready
+                    </p>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-full bg-[#34D399] text-[#080907] text-[11px] font-bold inline-flex items-center gap-1.5">
+                    <Send className="w-3 h-3" />
+                    Send Broadcast
+                  </span>
+                </div>
+
+                <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 divide-y divide-[#11140F]/8 dark:divide-white/8 text-[12px]">
+                  {[
+                    { name: 'Leonard Oseghale', email: 'oseghaleleonard39@gmail.com', status: 'Verified', src: 'QR Table Card' },
+                    { name: 'Amara K.', email: 'amara@atelier.co', status: 'Verified', src: 'Packaging Scan' },
+                    { name: 'David T.', email: 'david@northstar.io', status: 'Verified', src: 'Event Booth QR' },
+                  ].map((c) => (
+                    <div key={c.email} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#11140F] dark:text-white truncate">{c.name}</div>
+                        <div className="text-[11px] font-mono text-[#11140F]/50 dark:text-white/50 truncate">{c.email}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="hidden sm:inline text-[10.5px] font-mono text-[#11140F]/50 dark:text-white/50">{c.src}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399] text-[10px] font-semibold">
+                          {c.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeId === 'shortener' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-[#11140F] dark:text-white">
+                      Active Branded Short Links
+                    </h3>
+                    <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
+                      OS-aware deep linking + automatic UTM attribution
+                    </p>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-full bg-[#11140F] dark:bg-white text-white dark:text-[#080907] text-[11px] font-semibold inline-flex items-center gap-1">
+                    <Plus className="w-3 h-3" />
+                    New Short Link
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {[
+                    { slug: '/s/ester', dest: 'iOS → App Store · Android → Play Store', clicks: '48 clicks', latency: '6.9ms' },
+                    { slug: '/s/summer-drop', dest: 'utm_source=flyer&utm_medium=qr', clicks: '124 clicks', latency: '7.4ms' },
+                  ].map((s) => (
+                    <div
+                      key={s.slug}
+                      className="p-3.5 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 font-mono text-[13px] font-bold text-[#2F6B4F] dark:text-[#34D399]">
+                          <span>dynamicqr.co{s.slug}</span>
+                          <Copy className="w-3 h-3 opacity-60" />
+                        </div>
+                        <div className="text-[11.5px] font-mono text-[#11140F]/55 dark:text-white/55">{s.dest}</div>
+                      </div>
+                      <div className="flex items-center gap-3 font-mono text-[11.5px]">
+                        <span className="font-semibold text-[#11140F] dark:text-white">{s.clicks}</span>
+                        <span className="px-2 py-0.5 rounded bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399] font-semibold">
+                          {s.latency}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeId === 'wifi' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-[#11140F] dark:text-white">
+                      Guest Wi-Fi Access Points
+                    </h3>
+                    <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
+                      Native iOS &amp; Android camera auto-connect cards
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399] text-[10.5px] font-mono font-semibold">
+                    WPA3-Personal
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-4 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-2">
+                    <div className="text-[11px] font-mono text-[#11140F]/45 dark:text-white/45">NETWORK SSID</div>
+                    <div className="text-[14px] font-bold text-[#11140F] dark:text-white">Atelier-Guest-5G</div>
+                    <div className="text-[11.5px] font-mono text-[#2F6B4F] dark:text-[#34D399]">Hidden SSID: Off · 1-Scan Join</div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-2">
+                    <div className="text-[11px] font-mono text-[#11140F]/45 dark:text-white/45">PRINT READY</div>
+                    <div className="text-[14px] font-bold text-[#11140F] dark:text-white">Tabletop Tent PDF</div>
+                    <div className="text-[11.5px] font-mono text-[#11140F]/60 dark:text-white/60">300 DPI · Zero password typing</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeId === 'pages' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-[#11140F] dark:text-white">
+                      /id/gdgoc-uniben — Hosted Micro-Page
+                    </h3>
+                    <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
+                      Generated from prompt · 33 scans recorded · 1-click revert ready
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 text-[11px] font-mono inline-flex items-center gap-1.5">
+                    <Globe className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
+                    Published Live
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[12px]">
+                  <div className="p-3.5 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-1">
+                    <span className="text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">BLOCK 01 · HERO</span>
+                    <div className="font-bold text-[#11140F] dark:text-white">GDGoC UNIBEN Summit</div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-1">
+                    <span className="text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">BLOCK 02 · LINKS</span>
+                    <div className="font-bold text-[#11140F] dark:text-white">RSVP, Slides &amp; Discord</div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 space-y-1">
+                    <span className="text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">BLOCK 03 · CTA</span>
+                    <div className="font-bold text-[#11140F] dark:text-white">Primary Event Portal</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Unified Bottom Bar with Live Scannable QR + Workspace CTA */}
+            <div className="pt-4 border-t border-[#11140F]/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="p-1.5 rounded-xl bg-white border border-[#11140F]/10 shrink-0 shadow-2xs">
+                  <MemoizedQRCode value={current.mockUrl} size={52} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[12px] font-bold text-[#11140F] dark:text-white truncate">
+                    {current.headline}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#11140F]/55 dark:text-white/55 truncate">
+                    {current.mockUrl}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playAudioClick();
+                  onOpenWorkspace();
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#34D399] hover:bg-[#29C58D] text-[#080907] px-5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                <span>Open in Workspace</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -117,7 +117,7 @@ export default function IndustryPlaybooksSection() {
   return (
     <section
       id="industries"
-      className="py-20 lg:py-28 px-4 sm:px-6 md:px-8 max-w-[1280px] mx-auto border-t border-[#11140F]/10 dark:border-white/10"
+      className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
     >
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
         <div className="space-y-3 max-w-2xl">
@@ -127,7 +127,7 @@ export default function IndustryPlaybooksSection() {
           </div>
           <h2
             className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
-            style={{ fontFamily: 'var(--font-display)' }}
+            style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
             Built for physical operations at scale.
           </h2>

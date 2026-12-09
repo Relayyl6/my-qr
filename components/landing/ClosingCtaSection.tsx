@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
@@ -9,13 +10,49 @@ interface ClosingCtaSectionProps {
 }
 
 export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSectionProps) {
+  const [cursor, setCursor] = useState({ x: 50, y: 50, active: false, hue: 152 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    // Dynamically shift hue continuously across emerald -> teal -> cyan -> lime-mint as cursor moves
+    const hue = Math.round(128 + (xPct / 100) * 76 + (yPct / 100) * 24);
+    setCursor({ x: xPct, y: yPct, active: true, hue });
+  };
+
   return (
-    <section className="py-20 lg:py-28 px-4 sm:px-6 md:px-8 max-w-[1280px] mx-auto border-t border-[#11140F]/10 dark:border-white/10">
-      <div className="relative rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-gradient-to-br from-[#E6F2EC] via-white to-[#EEF0EA] dark:from-[#121D16] dark:via-[#11140F] dark:to-[#0C100B] p-10 sm:p-14 lg:p-20 text-center overflow-hidden shadow-sm">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+      <div
+        onMouseMove={handleMouseMove}
+        onMouseEnter={() => setCursor((prev) => ({ ...prev, active: true }))}
+        onMouseLeave={() => setCursor((prev) => ({ ...prev, active: false }))}
+        className="relative rounded-3xl border border-[#11140F]/12 dark:border-white/12 bg-gradient-to-br from-[#E7F3EC] via-white to-[#EEF0EA] dark:from-[#101812] dark:via-[#11140F] dark:to-[#0A0D09] p-10 sm:p-14 lg:p-20 text-center overflow-hidden shadow-sm transition-shadow duration-300"
+      >
+        {/* Dynamic Mouse-Following Hue-Shifting Spotlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            opacity: cursor.active ? 1 : 0,
+            background: `radial-gradient(520px circle at ${cursor.x}% ${cursor.y}%, hsla(${cursor.hue}, 82%, 52%, 0.28), hsla(${(cursor.hue + 32) % 360}, 78%, 48%, 0.12) 42%, transparent 72%)`,
+          }}
+        />
+
+        {/* Dynamic Mouse-Following Crisp Ring / Border Glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-3xl transition-opacity duration-300"
+          style={{
+            opacity: cursor.active ? 1 : 0,
+            boxShadow: `inset 0 0 0 1.5px hsla(${cursor.hue}, 80%, 54%, 0.45)`,
+          }}
+        />
+
         <div className="relative z-10 max-w-2xl mx-auto space-y-5">
           <h2
             className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-[1.08]"
-            style={{ fontFamily: 'var(--font-display)' }}
+            style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
             Print once. Keep every link alive forever.
           </h2>

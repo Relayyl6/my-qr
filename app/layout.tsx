@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Playfair_Display } from 'next/font/google';
+import { Inter, Playfair_Display, Space_Grotesk, IBM_Plex_Mono } from 'next/font/google';
 import { Suspense } from 'react';
 import SiteVisitorTracker from '@/components/SiteVisitorTracker';
 import EntryPromoModal from '@/components/EntryPromoModal';
@@ -17,6 +17,20 @@ const playfair = Playfair_Display({
   subsets: ['latin'],
   style: ['normal', 'italic'],
   variable: '--font-playfair',
+  display: 'swap',
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-display',
+  display: 'swap',
+});
+
+const ibmMono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
   display: 'swap',
 });
 
@@ -77,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className={`${inter.variable} ${playfair.variable} font-sans bg-[#F7F7F5] dark:bg-[#080907] min-h-screen text-gray-900 dark:text-[#EEF0EA] transition-colors duration-200`}>
+      <body className={`${inter.variable} ${playfair.variable} ${spaceGrotesk.variable} ${ibmMono.variable} font-sans bg-[#F7F8F5] dark:bg-[#080907] min-h-screen text-[#11140F] dark:text-[#EEF0EA] transition-colors duration-200`}>
         <ThemeProvider />
         <Suspense fallback={null}>
           <EntryPromoModal />

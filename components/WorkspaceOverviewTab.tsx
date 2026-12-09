@@ -29,6 +29,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
+import ThemeSoundControls from './ThemeSoundControls';
 
 interface WorkspaceOverviewTabProps {
   user: {
@@ -784,29 +785,31 @@ export default function WorkspaceOverviewTab({
   const selectedMonthBar = displayedBars[selectedBarIndex] || displayedBars[peakMonthIndex];
 
   return (
-    <div className="w-full lg:h-full flex flex-col justify-between gap-3 sm:gap-3.5 text-white font-sans select-none overflow-y-auto lg:overflow-hidden max-w-[1680px] mx-auto bg-[#090A0E] px-1 sm:px-2 py-1">
+    <div className="w-full lg:h-full flex flex-col justify-between gap-3 sm:gap-3.5 text-[#11140F] dark:text-white font-sans select-none overflow-y-auto lg:overflow-hidden max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 py-1 transition-colors duration-200">
       
-      {/* 1. TOP HEADER ISLAND: TITLE + OPERATIONAL SEARCH + USER PROFILE */}
+      {/* 1. TOP HEADER ISLAND: TITLE + OPERATIONAL SEARCH + THEME + USER PROFILE */}
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white font-heading truncate">
+          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[#11140F] dark:text-white truncate">
             Overview
           </h1>
-          <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-white/50">
+          <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-[#11140F]/5 dark:bg-white/5 border border-[#11140F]/10 dark:border-white/10 text-[10px] font-mono text-[#11140F]/60 dark:text-white/50">
             {links.length} Active Routes • {totalSubscribers} Captured Leads
           </span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Operational Pill Search (Filters live feed, leads, and services) */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <ThemeSoundControls showSound={false} />
+
+          {/* Operational Pill Search */}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#11140F]/45 dark:text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search links, leads..."
-              className="w-32 sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-full bg-[#14161F] border border-white/[0.08] text-white placeholder:text-[#717482] focus:outline-none focus:border-white/20 transition-all shadow-inner"
+              className="w-32 sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 text-[#11140F] dark:text-white placeholder:text-[#11140F]/40 dark:placeholder:text-white/40 focus:outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399] transition-all shadow-2xs"
             />
           </div>
 
@@ -814,10 +817,10 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onOpenUpgradeModal && onOpenUpgradeModal()}
-            className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#14161F] border border-white/[0.08] hover:border-white/20 transition-all cursor-pointer text-left shadow-xs"
+            className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 hover:border-[#2F6B4F]/40 dark:hover:border-white/20 transition-all cursor-pointer text-left shadow-2xs"
             title="Profile & Sovereign Tier"
           >
-            <div className="w-6 h-6 rounded-full overflow-hidden bg-gradient-to-tr from-[#3B82F6] to-[#1E3A8A] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+            <div className="w-6 h-6 rounded-full overflow-hidden bg-gradient-to-tr from-[#2F6B4F] to-[#34D399] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
               {userAvatar ? (
                 <img
                   src={getOptimizedStorageUrl(userAvatar)}
@@ -830,72 +833,72 @@ export default function WorkspaceOverviewTab({
             </div>
             <div className="hidden sm:block leading-none pr-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[11.5px] font-semibold text-white block leading-tight truncate max-w-[110px]">
+                <span className="text-[11.5px] font-semibold text-[#11140F] dark:text-white block leading-tight truncate max-w-[110px]">
                   {displayName}
                 </span>
-                <span className="text-[8.5px] font-mono uppercase px-1 py-0.2 rounded bg-purple-500/20 text-purple-300 font-bold border border-purple-500/30">
+                <span className="text-[8.5px] font-mono uppercase px-1 py-0.5 rounded bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] font-bold border border-[#2F6B4F]/20 dark:border-[#34D399]/30">
                   {userTier}
                 </span>
               </div>
-              <span className="text-[9.5px] text-white/40 font-mono block leading-tight truncate max-w-[120px]">
+              <span className="text-[9.5px] text-[#11140F]/50 dark:text-white/40 font-mono block leading-tight truncate max-w-[120px]">
                 {displayEmail}
               </span>
             </div>
-            <ChevronDown className="w-3 h-3 text-white/40 shrink-0" />
+            <ChevronDown className="w-3 h-3 text-[#11140F]/45 dark:text-white/40 shrink-0" />
           </button>
 
           {/* Notification Bell */}
           <button
             type="button"
             onClick={() => onNavigateSection('mailing')}
-            className="w-8 h-8 rounded-full bg-[#14161F] border border-white/[0.08] hover:border-white/20 flex items-center justify-center text-white/60 hover:text-white transition-all relative cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 hover:border-[#2F6B4F]/40 dark:hover:border-white/20 flex items-center justify-center text-[#11140F]/65 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white transition-all relative cursor-pointer shrink-0"
             title="Captured Leads & Updates"
           >
             <Bell className="w-3.5 h-3.5" />
-            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 ring-2 ring-[#14161F]" />
+            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#34D399] ring-2 ring-white dark:ring-[#11140F]" />
           </button>
         </div>
       </div>
 
-      {/* 2. UPPER BENTO ROW (54% Height): SCAN VELOCITY (8 COLS) + CALENDAR WIDGET (4 COLS) */}
+      {/* 2. UPPER BENTO ROW: SCAN VELOCITY (8 COLS) + CALENDAR WIDGET (4 COLS) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 flex-1 min-h-0">
         
         {/* CARD A: REAL SCAN VELOCITY & MONTHLY AGGREGATION (8 COLS) */}
-        <div className="lg:col-span-8 rounded-2xl bg-[#0E1017] border border-white/[0.07] p-4 sm:p-5 flex flex-col justify-between shadow-[0_16px_40px_rgba(0,0,0,0.5)] min-h-[250px] lg:min-h-0 relative">
+        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative transition-colors">
           
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 shrink-0">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-white/75 tracking-tight">
+                <span className="text-xs font-semibold text-[#11140F]/75 dark:text-white/75 tracking-tight">
                   Scan Velocity &amp; Traffic
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#2F6B4F] dark:text-[#34D399]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#2F6B4F] dark:bg-[#34D399]" />
                   Live
                 </span>
               </div>
 
               <div className="flex items-baseline gap-2.5 flex-wrap">
-                <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+                <span className="text-2xl sm:text-3xl font-bold tracking-tight text-[#11140F] dark:text-white tabular-nums">
                   {totalScansVolume.toLocaleString()}
                 </span>
-                <span className="text-xs font-medium text-white/50 whitespace-nowrap">
+                <span className="text-xs font-medium text-[#11140F]/55 dark:text-white/50 whitespace-nowrap">
                   total scans
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 ${
                     scanGrowth.isNeutral
-                      ? 'bg-white/10 text-white/60'
+                      ? 'bg-[#11140F]/8 dark:bg-white/10 text-[#11140F]/60 dark:text-white/60'
                       : scanGrowth.isPositive
-                      ? 'bg-emerald-500/15 text-emerald-400'
-                      : 'bg-rose-500/15 text-rose-400'
+                      ? 'bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399]'
+                      : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                   }`}
                   title="Period-over-period scan growth"
                 >
                   {scanGrowth.percentText}
                 </span>
-                <span className="text-[11px] text-white/40 hidden md:inline whitespace-nowrap">
+                <span className="text-[11px] text-[#11140F]/50 dark:text-white/45 hidden md:inline whitespace-nowrap">
                   across {links.length} links &amp; {microSaasItems.length} active tools
                 </span>
               </div>
@@ -903,7 +906,7 @@ export default function WorkspaceOverviewTab({
 
             {/* Clean Time Filter Segmented Control */}
             <div className="flex items-center gap-1.5 self-start">
-              <div className="flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px]">
+              <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px]">
                 {(['weekly', 'monthly', 'yearly', 'range'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -911,8 +914,8 @@ export default function WorkspaceOverviewTab({
                     onClick={() => setTimeFilter(tab)}
                     className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer ${
                       timeFilter === tab
-                        ? 'bg-white text-black font-semibold'
-                        : 'text-white/50 hover:text-white'
+                        ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#080907] font-semibold shadow-2xs'
+                        : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
                     }`}
                   >
                     {tab}
@@ -925,7 +928,7 @@ export default function WorkspaceOverviewTab({
           {/* Precision Column Chart */}
           <div className="flex items-stretch gap-3 pt-8 pb-1 flex-1 min-h-[155px]">
             {/* Y-Axis Labels */}
-            <div className="flex flex-col justify-between text-[10px] font-mono text-white/35 select-none pr-1 pb-5 shrink-0 text-right min-w-[26px]">
+            <div className="flex flex-col justify-between text-[10px] font-mono text-[#11140F]/45 dark:text-white/35 select-none pr-1 pb-5 shrink-0 text-right min-w-[26px]">
               {ySteps.map((step, idx) => (
                 <span key={idx} className="leading-none">{step}</span>
               ))}
@@ -933,13 +936,12 @@ export default function WorkspaceOverviewTab({
 
             {/* Columns + Guide Lines */}
             <div className="flex-1 flex flex-col justify-end relative">
-              {/* Guide Lines Grid */}
               <div className="flex-1 relative flex items-end justify-between gap-2 sm:gap-3 px-1">
-                <div className="absolute inset-x-0 top-0 border-b border-dashed border-white/[0.06] pointer-events-none" />
-                <div className="absolute inset-x-0 top-1/4 border-b border-dashed border-white/[0.05] pointer-events-none" />
-                <div className="absolute inset-x-0 top-2/4 border-b border-dashed border-white/[0.05] pointer-events-none" />
-                <div className="absolute inset-x-0 top-3/4 border-b border-dashed border-white/[0.05] pointer-events-none" />
-                <div className="absolute inset-x-0 bottom-0 border-b border-white/[0.1] pointer-events-none" />
+                <div className="absolute inset-x-0 top-0 border-b border-dashed border-[#11140F]/8 dark:border-white/[0.06] pointer-events-none" />
+                <div className="absolute inset-x-0 top-1/4 border-b border-dashed border-[#11140F]/6 dark:border-white/[0.05] pointer-events-none" />
+                <div className="absolute inset-x-0 top-2/4 border-b border-dashed border-[#11140F]/6 dark:border-white/[0.05] pointer-events-none" />
+                <div className="absolute inset-x-0 top-3/4 border-b border-dashed border-[#11140F]/6 dark:border-white/[0.05] pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-0 border-b border-[#11140F]/12 dark:border-white/[0.1] pointer-events-none" />
 
                 {displayedBars.map((bar, idx) => {
                   const isActive = selectedBarIndex === idx;
@@ -959,23 +961,22 @@ export default function WorkspaceOverviewTab({
                           style={{ height: `${heightPct}%` }}
                           className={`w-full max-w-[28px] sm:max-w-[34px] rounded-t-md relative transition-all duration-200 ${
                             isActive
-                              ? 'bg-gradient-to-t from-blue-600 to-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.35)]'
-                              : 'bg-white/[0.12] border-t border-white/25 group-hover:bg-white/[0.22]'
+                              ? 'bg-gradient-to-t from-[#2F6B4F] to-[#34D399] shadow-[0_0_20px_rgba(52,211,153,0.3)]'
+                              : 'bg-[#11140F]/12 dark:bg-white/[0.12] border-t border-[#11140F]/20 dark:border-white/25 group-hover:bg-[#2F6B4F]/30 dark:group-hover:bg-white/[0.22]'
                           }`}
                         >
-                          {/* Crisp Non-Overlapping Tooltip above Active Bar */}
                           {isActive && (
                             <div
                               style={{ bottom: 'calc(100% + 6px)' }}
-                              className="absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-white text-[#090A0E] text-[10px] font-bold font-mono shadow-lg whitespace-nowrap z-20 pointer-events-none"
+                              className="absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#11140F] dark:bg-white text-white dark:text-[#080907] text-[10px] font-bold font-mono shadow-lg whitespace-nowrap z-20 pointer-events-none"
                             >
                               {bar.value.toLocaleString()}
-                              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-white" />
+                              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-[#11140F] dark:border-t-white" />
                             </div>
                           )}
                         </div>
                       ) : (
-                        <div className="w-full max-w-[28px] sm:max-w-[34px] h-[2px] rounded-full bg-white/[0.12] group-hover:bg-white/25 transition-colors" />
+                        <div className="w-full max-w-[28px] sm:max-w-[34px] h-[2px] rounded-full bg-[#11140F]/12 dark:bg-white/[0.12] group-hover:bg-[#11140F]/25 dark:group-hover:bg-white/25 transition-colors" />
                       )}
                     </div>
                   );
@@ -992,7 +993,9 @@ export default function WorkspaceOverviewTab({
                       type="button"
                       onClick={() => setSelectedBarIndex(idx)}
                       className={`flex-1 text-center text-[10px] font-mono transition-colors cursor-pointer ${
-                        isActive ? 'text-white font-semibold' : 'text-white/40 hover:text-white/70'
+                        isActive
+                          ? 'text-[#11140F] dark:text-white font-bold'
+                          : 'text-[#11140F]/45 dark:text-white/40 hover:text-[#11140F] dark:hover:text-white/75'
                       }`}
                     >
                       {bar.month}
@@ -1006,25 +1009,25 @@ export default function WorkspaceOverviewTab({
         </div>
 
         {/* CARD B: FULLY OPERATIONAL REAL CALENDAR WIDGET (4 COLS) */}
-        <div className="lg:col-span-4 rounded-[24px] bg-[#0E1017] border border-white/[0.065] p-3.5 sm:p-4 flex flex-col justify-between shadow-[0_20px_45px_rgba(0,0,0,0.65)] min-h-[250px] lg:min-h-0 relative overflow-hidden">
+        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative overflow-hidden transition-colors">
           
-          {/* Calendar Month Header with Working Navigation */}
+          {/* Calendar Month Header */}
           <div className="flex items-center justify-between shrink-0">
             <button
               type="button"
               onClick={() => setCalendarMonthOffset((prev) => prev - 1)}
-              className="p-1 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[#11140F]/5 dark:hover:bg-white/5 text-[#11140F]/50 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white transition-colors cursor-pointer"
               title="Previous Month"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <h3 className="text-xs font-bold text-white tracking-wide">
+            <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-wide">
               {calendarMonthLabel}
             </h3>
             <button
               type="button"
               onClick={() => setCalendarMonthOffset((prev) => prev + 1)}
-              className="p-1 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[#11140F]/5 dark:hover:bg-white/5 text-[#11140F]/50 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white transition-colors cursor-pointer"
               title="Next Month"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -1033,8 +1036,7 @@ export default function WorkspaceOverviewTab({
 
           {/* Calendar Day Grid */}
           <div className="space-y-0.5 py-0.5">
-            {/* Weekdays */}
-            <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[9px] font-mono text-white/35 uppercase font-semibold">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[9px] font-mono text-[#11140F]/45 dark:text-white/40 uppercase font-semibold">
               <span>M</span>
               <span>T</span>
               <span>W</span>
@@ -1044,23 +1046,16 @@ export default function WorkspaceOverviewTab({
               <span>S</span>
             </div>
 
-            {/* Complete Day Cells Grid with Authentic Diagonal Hatching on Boundary Days */}
             <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[10px] font-mono">
-              {/* Leading days from previous month */}
               {calendarGrid.leadingDays.map((d) => (
                 <div
                   key={d.dateStr}
-                  style={{
-                    backgroundImage:
-                      'repeating-linear-gradient(45deg, rgba(255,255,255,0.05), rgba(255,255,255,0.05) 1.5px, transparent 1.5px, transparent 5px)',
-                  }}
-                  className="h-5 sm:h-6 rounded-md text-white/25 flex items-center justify-center text-[9.5px]"
+                  className="h-5 sm:h-6 rounded-md text-[#11140F]/25 dark:text-white/25 bg-[#F4F6F2]/70 dark:bg-white/[0.02] flex items-center justify-center text-[9.5px]"
                 >
                   {d.day}
                 </div>
               ))}
 
-              {/* Real active days of currently viewed month */}
               {calendarGrid.monthDays.map((d) => {
                 const isSelected =
                   selectedCalendarDate.year === d.year &&
@@ -1072,10 +1067,10 @@ export default function WorkspaceOverviewTab({
                   return (
                     <div
                       key={d.dateStr}
-                      className="h-5 sm:h-6 rounded-lg bg-[#4E82EE] text-white flex flex-col items-center justify-center font-bold text-[10px] shadow-md cursor-pointer transition-all scale-105"
+                      className="h-5 sm:h-6 rounded-lg bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] flex flex-col items-center justify-center font-bold text-[10px] shadow-sm cursor-pointer transition-all scale-105"
                     >
                       <span>{d.day}</span>
-                      <span className="w-1 h-1 bg-white rounded-full mt-0.5" />
+                      <span className="w-1 h-1 bg-white dark:bg-[#080907] rounded-full mt-0.5" />
                     </div>
                   );
                 }
@@ -1090,25 +1085,20 @@ export default function WorkspaceOverviewTab({
                         day: d.day,
                       })
                     }
-                    className="h-5 sm:h-6 rounded-md text-white/70 hover:bg-white/10 hover:text-white flex flex-col items-center justify-center cursor-pointer transition-all text-[10px] relative group"
+                    className="h-5 sm:h-6 rounded-md text-[#11140F]/75 dark:text-white/75 hover:bg-[#11140F]/8 dark:hover:bg-white/10 hover:text-[#11140F] dark:hover:text-white flex flex-col items-center justify-center cursor-pointer transition-all text-[10px] relative group"
                   >
                     <span>{d.day}</span>
                     {hasScans && (
-                      <span className="w-1 h-1 bg-emerald-400 rounded-full mt-0.5 shadow-[0_0_4px_rgba(52,211,153,0.8)]" />
+                      <span className="w-1 h-1 bg-[#2F6B4F] dark:bg-[#34D399] rounded-full mt-0.5" />
                     )}
                   </div>
                 );
               })}
 
-              {/* Trailing days from next month */}
               {calendarGrid.trailingDays.map((d) => (
                 <div
                   key={d.dateStr}
-                  style={{
-                    backgroundImage:
-                      'repeating-linear-gradient(45deg, rgba(255,255,255,0.05), rgba(255,255,255,0.05) 1.5px, transparent 1.5px, transparent 5px)',
-                  }}
-                  className="h-5 sm:h-6 rounded-md text-white/25 flex items-center justify-center text-[9.5px]"
+                  className="h-5 sm:h-6 rounded-md text-[#11140F]/25 dark:text-white/25 bg-[#F4F6F2]/70 dark:bg-white/[0.02] flex items-center justify-center text-[9.5px]"
                 >
                   {d.day}
                 </div>
@@ -1116,27 +1106,27 @@ export default function WorkspaceOverviewTab({
             </div>
           </div>
 
-          {/* Bottom Inset Stat Box: Real Scan Volume for Selected Date */}
-          <div className="p-2 sm:p-2.5 rounded-xl bg-[#141720] border border-white/[0.06] flex items-center justify-between shrink-0 mt-1">
+          {/* Bottom Inset Stat Box */}
+          <div className="p-2 sm:p-2.5 rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.07] flex items-center justify-between shrink-0 mt-1">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/25 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
                 <BarChart3 className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[9px] font-mono text-white/40 uppercase block leading-none truncate">
+                <span className="text-[9px] font-mono text-[#11140F]/50 dark:text-white/45 uppercase block leading-none truncate">
                   {selectedDayTelemetry.dateFormatted.toUpperCase()} VELOCITY
                 </span>
-                <span className="text-base sm:text-lg font-black text-white tracking-tight font-mono block leading-tight mt-0.5">
+                <span className="text-base sm:text-lg font-black text-[#11140F] dark:text-white tracking-tight font-mono block leading-tight mt-0.5">
                   {selectedDayTelemetry.count} {selectedDayTelemetry.count === 1 ? 'Scan' : 'Scans'}
                 </span>
                 {selectedDayTelemetry.topRoutes && (
-                  <span className="text-[9.5px] text-white/50 block truncate font-mono">
+                  <span className="text-[9.5px] text-[#11140F]/55 dark:text-white/50 block truncate font-mono">
                     {selectedDayTelemetry.topRoutes}
                   </span>
                 )}
               </div>
             </div>
-            <span className="text-[10.5px] font-mono text-emerald-400 font-bold shrink-0">
+            <span className="text-[10.5px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-bold shrink-0">
               ▲ {selectedDayTelemetry.count > 0 ? '+100%' : '0%'}
             </span>
           </div>
@@ -1145,23 +1135,22 @@ export default function WorkspaceOverviewTab({
 
       </div>
 
-      {/* 3. LOWER BENTO ROW (42% Height): COPILOT (1/3) + ECOSYSTEM DONUT (1/3) + LIVE ACTIVITY (1/3) */}
+      {/* 3. LOWER BENTO ROW: COPILOT (1/3) + ECOSYSTEM DONUT (1/3) + LIVE ACTIVITY (1/3) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 flex-1 min-h-0">
         
-        {/* CARD 1: WORKSPACE COPILOT (Interactive Q&A & Operational Assistant) */}
-        <div className="rounded-[24px] bg-[#0E1017] border border-white/[0.065] p-3.5 sm:p-4 flex flex-col justify-between shadow-[0_20px_45px_rgba(0,0,0,0.65)] min-h-[220px] lg:min-h-0 relative overflow-hidden">
+        {/* CARD 1: WORKSPACE COPILOT */}
+        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           
-          {/* Header */}
-          <div className="flex items-center justify-between shrink-0 pb-2 border-b border-white/[0.05]">
+          <div className="flex items-center justify-between shrink-0 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+              <div className="w-6 h-6 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/25 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399]">
                 <Sparkles className="w-3.5 h-3.5" />
               </div>
               <div className="flex items-center gap-1.5">
-                <h3 className="text-xs font-bold text-white tracking-tight">
+                <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
                   Workspace Copilot
                 </h3>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" title="Online" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" title="Online" />
               </div>
             </div>
 
@@ -1170,7 +1159,7 @@ export default function WorkspaceOverviewTab({
                 <button
                   type="button"
                   onClick={() => setCopilotChat([])}
-                  className="px-2 py-0.5 rounded-md text-[10px] text-white/40 hover:text-white hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-md text-[10px] text-[#11140F]/55 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1"
                   title="Clear conversation"
                 >
                   <RotateCcw className="w-2.5 h-2.5" />
@@ -1180,7 +1169,7 @@ export default function WorkspaceOverviewTab({
               <button
                 type="button"
                 onClick={() => onNavigateSection('analyst')}
-                className="p-1 rounded-md text-white/40 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                className="p-1 rounded-md text-[#11140F]/50 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 title="Open Full AI Campaign Analyst"
               >
                 <Maximize2 className="w-3 h-3" />
@@ -1188,19 +1177,17 @@ export default function WorkspaceOverviewTab({
             </div>
           </div>
 
-          {/* Interactive Chat Stream & Quick Inquiries */}
-          <div className={`flex-1 min-h-[140px] max-h-[230px] my-2 overflow-y-auto scroll-smooth pr-1.5 space-y-2.5 scrollbar-thin scrollbar-thumb-white/10 ${
+          <div className={`flex-1 min-h-[140px] max-h-[230px] my-2 overflow-y-auto scroll-smooth pr-1.5 space-y-2.5 ${
             copilotChat.length === 0 ? 'flex flex-col justify-end' : ''
           }`}>
             {copilotChat.length === 0 ? (
               <div className="space-y-2 py-1">
-                <p className="text-[11px] text-white/70 leading-relaxed font-normal">
+                <p className="text-[11.5px] text-[#11140F]/75 dark:text-white/70 leading-relaxed font-normal">
                   {dynamicAiSynthesis}
                 </p>
 
-                {/* Instant Tap Prompt Pills (Clean, no emojis) */}
                 <div className="pt-1">
-                  <span className="text-[9.5px] uppercase tracking-wider font-mono text-white/35 block mb-1.5">
+                  <span className="text-[9.5px] uppercase tracking-wider font-mono text-[#11140F]/45 dark:text-white/40 block mb-1.5">
                     Quick Inquiries
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -1214,7 +1201,7 @@ export default function WorkspaceOverviewTab({
                         key={pill.label}
                         type="button"
                         onClick={() => sendCopilotPrompt(pill.query)}
-                        className="px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-purple-500/15 border border-white/[0.06] hover:border-purple-500/30 text-[10.5px] text-white/75 hover:text-purple-200 transition-all cursor-pointer whitespace-nowrap active:scale-95"
+                        className="px-2.5 py-1 rounded-full bg-[#F4F6F2] dark:bg-white/[0.05] hover:bg-[#34D399]/15 border border-[#11140F]/10 dark:border-white/[0.08] hover:border-[#2F6B4F]/40 dark:hover:border-[#34D399]/40 text-[10.5px] text-[#11140F]/80 dark:text-white/80 hover:text-[#11140F] dark:hover:text-[#34D399] transition-all cursor-pointer whitespace-nowrap active:scale-95"
                       >
                         {pill.label}
                       </button>
@@ -1232,8 +1219,8 @@ export default function WorkspaceOverviewTab({
                     <div
                       className={`max-w-[88%] text-[11px] leading-relaxed rounded-2xl px-3 py-1.5 ${
                         msg.role === 'user'
-                          ? 'bg-purple-600/25 border border-purple-500/30 text-purple-100 rounded-br-xs'
-                          : 'bg-[#141720] border border-white/[0.08] text-white/90 rounded-bl-xs'
+                          ? 'bg-[#2F6B4F] dark:bg-[#34D399]/20 border border-[#2F6B4F] dark:border-[#34D399]/35 text-white dark:text-[#34D399] rounded-br-xs'
+                          : 'bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.08] text-[#11140F] dark:text-white/90 rounded-bl-xs'
                       }`}
                     >
                       {msg.text}
@@ -1243,8 +1230,8 @@ export default function WorkspaceOverviewTab({
 
                 {copilotLoading && (
                   <div className="flex justify-start">
-                    <div className="bg-[#141720] border border-white/[0.08] rounded-2xl rounded-bl-xs px-3 py-1.5 text-[11px] text-white/50 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-ping" />
+                    <div className="bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.08] rounded-2xl rounded-bl-xs px-3 py-1.5 text-[11px] text-[#11140F]/60 dark:text-white/55 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-ping" />
                       <span>Analyzing live network...</span>
                     </div>
                   </div>
@@ -1254,19 +1241,18 @@ export default function WorkspaceOverviewTab({
             )}
           </div>
 
-          {/* Interactive Input Bar */}
           <form onSubmit={handleCopilotSubmit} className="relative shrink-0 pt-1">
             <input
               type="text"
               value={copilotInput}
               onChange={(e) => setCopilotInput(e.target.value)}
               placeholder="Ask Copilot about links, scans, or leads..."
-              className="w-full pl-3.5 pr-8 py-2 text-xs rounded-xl bg-[#141720] border border-white/[0.08] text-white placeholder:text-white/40 focus:outline-none focus:border-purple-500/40 focus:ring-1 focus:ring-purple-500/20 transition-all shadow-inner"
+              className="w-full pl-3.5 pr-8 py-2 text-xs rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/[0.08] text-[#11140F] dark:text-white placeholder:text-[#11140F]/45 dark:placeholder:text-white/40 focus:outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399] transition-all"
             />
             <button
               type="submit"
               disabled={!copilotInput.trim() || copilotLoading}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-white/50 hover:text-purple-300 disabled:opacity-20 transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#11140F]/55 dark:text-white/50 hover:text-[#2F6B4F] dark:hover:text-[#34D399] disabled:opacity-20 transition-colors cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
             </button>
@@ -1274,32 +1260,26 @@ export default function WorkspaceOverviewTab({
 
         </div>
 
-        {/* CARD 2: ECOSYSTEM SERVICE DISTRIBUTION (SEGMENTED DONUT - 100% REAL SERVICES) */}
-        <div className="rounded-[24px] bg-[#0E1017] border border-white/[0.065] p-3.5 sm:p-5 flex flex-col justify-between shadow-[0_20px_45px_rgba(0,0,0,0.65)] min-h-[220px] lg:min-h-0 relative overflow-hidden">
+        {/* CARD 2: ECOSYSTEM SERVICE DISTRIBUTION */}
+        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           
-          {/* Header */}
-          <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-white/[0.04]">
+          <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
-              <h3 className="text-xs font-bold text-white tracking-tight">
+              <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
                 Service Distribution
               </h3>
-              <span className="text-[9.5px] font-mono text-white/40">
+              <span className="text-[9.5px] font-mono text-[#11140F]/45 dark:text-white/40">
                 (Ecosystem)
               </span>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-[#141720] border border-white/[0.06] text-[9.5px] text-white/60">
+            <span className="px-2 py-0.5 rounded-full bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.08] text-[9.5px] text-[#11140F]/65 dark:text-white/60">
               Last 30 Days ▾
             </span>
           </div>
 
-          {/* Donut Chart & Real Legend Row */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 py-1 flex-1 min-h-0">
-            
-            {/* SVG Segmented Donut with Dynamic Tooltip */}
             <div className="relative w-26 h-26 sm:w-32 sm:h-32 shrink-0 flex items-center justify-center my-0.5 sm:my-0">
-              
-              {/* Floating Tooltip Pill pointing to Top Service */}
-              <div className="absolute -top-1 right-0 z-10 px-2 py-0.5 rounded-full bg-[#1E2029] border border-white/10 text-[8.5px] font-semibold text-white shadow-lg whitespace-nowrap flex items-center gap-1.5">
+              <div className="absolute -top-1 right-0 z-10 px-2 py-0.5 rounded-full bg-[#11140F] dark:bg-[#1A2018] border border-white/10 text-[8.5px] font-semibold text-white shadow-md whitespace-nowrap flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: topService.color }} />
                 <span>{topService.name} ({topService.percentage}%)</span>
               </div>
@@ -1310,7 +1290,8 @@ export default function WorkspaceOverviewTab({
                     cx="50"
                     cy="50"
                     r="36"
-                    stroke="#1C1F2B"
+                    stroke="currentColor"
+                    className="text-[#11140F]/10 dark:text-white/10"
                     strokeWidth="11"
                     fill="none"
                   />
@@ -1332,45 +1313,41 @@ export default function WorkspaceOverviewTab({
                 )}
               </svg>
 
-              {/* Center Metrics: Total Real Assets */}
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-sm sm:text-base font-extrabold text-white tracking-tight leading-none font-mono">
+                <span className="text-sm sm:text-base font-extrabold text-[#11140F] dark:text-white tracking-tight leading-none font-mono">
                   {totalAssetsCount}
                 </span>
-                <span className="text-[8px] font-mono text-white/40 uppercase mt-0.5">
+                <span className="text-[8px] font-mono text-[#11140F]/50 dark:text-white/40 uppercase mt-0.5">
                   TOTAL ASSETS
                 </span>
               </div>
             </div>
 
-            {/* Real Service Legend List (2-col grid on mobile, 1-col list on tablet/desktop) */}
             <div className="grid grid-cols-2 sm:grid-cols-1 gap-1 text-[10px] w-full sm:flex-1 sm:min-w-0 pr-1">
               {distributionData.map((d) => (
                 <button
                   key={d.name}
                   type="button"
                   onClick={() => onNavigateSection(d.code)}
-                  className="flex items-center justify-between gap-1.5 w-full text-left hover:bg-white/5 px-2 py-1 rounded-lg transition-colors cursor-pointer group bg-white/[0.02] sm:bg-transparent border border-white/[0.03] sm:border-transparent"
+                  className="flex items-center justify-between gap-1.5 w-full text-left hover:bg-[#F4F6F2] dark:hover:bg-white/5 px-2 py-1 rounded-lg transition-colors cursor-pointer group"
                   title={`Navigate to ${d.name} (${d.rawCount} assets, ${d.scans} scans)`}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-                    <span className="text-white/70 group-hover:text-white truncate text-[10px]">
+                    <span className="text-[#11140F]/75 dark:text-white/75 group-hover:text-[#11140F] dark:group-hover:text-white truncate text-[10px]">
                       {d.name}
                     </span>
                   </div>
-                  <span className="font-mono text-white/40 group-hover:text-white text-[9.5px] shrink-0">
+                  <span className="font-mono text-[#11140F]/50 dark:text-white/45 group-hover:text-[#11140F] dark:group-hover:text-white text-[9.5px] shrink-0">
                     {d.percentage}%
                   </span>
                 </button>
               ))}
             </div>
-
           </div>
 
-          {/* Bottom Note */}
-          <div className="pt-1.5 border-t border-white/5 flex items-start gap-1 text-[9px] text-white/40 leading-snug shrink-0">
-            <Info className="w-3 h-3 text-white/40 shrink-0 mt-0.5" />
+          <div className="pt-1.5 border-t border-[#11140F]/8 dark:border-white/[0.06] flex items-start gap-1 text-[9px] text-[#11140F]/55 dark:text-white/45 leading-snug shrink-0">
+            <Info className="w-3 h-3 shrink-0 mt-0.5" />
             <span>
               {distributionData[0]?.name || 'Dynamic QR Links'} and {distributionData[1]?.name || 'Branded Shorteners'} drive {topTwoServicesPct}% of all {totalScansVolume} scans recorded across your endpoints.
             </span>
@@ -1378,24 +1355,23 @@ export default function WorkspaceOverviewTab({
 
         </div>
 
-        {/* CARD 3: REAL LIVE TELEMETRY & SUBSCRIBER STREAM (100% REAL DATABASE EVENTS) */}
-        <div className="rounded-[24px] bg-[#0E1017] border border-white/[0.065] p-3.5 sm:p-5 flex flex-col justify-between shadow-[0_20px_45px_rgba(0,0,0,0.65)] min-h-[220px] lg:min-h-0 relative overflow-hidden">
+        {/* CARD 3: REAL LIVE TELEMETRY & SUBSCRIBER STREAM */}
+        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           
-          {/* Header */}
-          <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-white/[0.04]">
+          <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <button
               type="button"
               onClick={() => onNavigateSection('analyst')}
-              className="flex items-center gap-1.5 text-xs font-bold text-white hover:text-emerald-400 tracking-tight transition-colors cursor-pointer text-left"
+              className="flex items-center gap-1.5 text-xs font-bold text-[#11140F] dark:text-white hover:text-[#2F6B4F] dark:hover:text-[#34D399] tracking-tight transition-colors cursor-pointer text-left"
               title="Open full Telemetry Hub & Campaign Analytics"
             >
-              <span>Live Routing Telemetry & Leads</span>
+              <span>Live Routing Telemetry &amp; Leads</span>
               <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
             </button>
             <button
               type="button"
               onClick={() => onNavigateSection('analyst')}
-              className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-emerald-500/20 text-white/60 hover:text-emerald-300 flex items-center gap-1 transition-colors cursor-pointer text-[10px] font-mono"
+              className="px-2 py-0.5 rounded-md bg-[#F4F6F2] dark:bg-white/5 hover:bg-[#34D399]/20 text-[#11140F]/70 dark:text-white/60 hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 transition-colors cursor-pointer text-[10px] font-mono"
               title="Launch full telemetry hub"
             >
               <span>Open Hub</span>
@@ -1403,32 +1379,29 @@ export default function WorkspaceOverviewTab({
             </button>
           </div>
 
-          {/* Routing Health Score Segmented Meter */}
           <div className="flex items-center justify-between gap-3 py-1.5 shrink-0">
-            <span className="text-[11px] text-white/70 font-medium">
+            <span className="text-[11px] text-[#11140F]/70 dark:text-white/70 font-medium">
               Routing Health Score
             </span>
             <div className="flex items-center gap-2 flex-1 max-w-[140px]">
-              <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full bg-emerald-400 rounded-full transition-all duration-500"
+                  className="h-full bg-[#2F6B4F] dark:bg-[#34D399] rounded-full transition-all duration-500"
                   style={{ width: `${healthScore}%` }}
                 />
               </div>
-              <span className="text-xs font-bold text-emerald-400 font-mono shrink-0">
+              <span className="text-xs font-bold text-[#2F6B4F] dark:text-[#34D399] font-mono shrink-0">
                 {healthScore}%
               </span>
             </div>
           </div>
 
-          {/* Real Live Activity Rows from Database (Clean 2-line layout that never truncates or cramps) */}
           <div className="space-y-1.5 py-1">
             {filteredFeed.map((row) => (
               <div
                 key={row.id}
-                className="p-2 sm:p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] transition-colors min-w-0"
+                className="p-2 sm:p-2.5 rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/6 dark:border-white/[0.06] hover:bg-[#EAECE6] dark:hover:bg-[#1C2318] transition-colors min-w-0"
               >
-                {/* Line 1: Badge + Title + Time */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
@@ -1445,18 +1418,17 @@ export default function WorkspaceOverviewTab({
                       />
                       <span>{row.status}</span>
                     </span>
-                    <span className="text-[11.5px] text-white/90 font-medium truncate block" title={row.tooltip || row.title}>
+                    <span className="text-[11.5px] text-[#11140F] dark:text-white/90 font-medium truncate block" title={row.tooltip || row.title}>
                       {row.title}
                     </span>
                   </div>
 
-                  <span className="text-[10px] text-white/40 shrink-0 font-mono whitespace-nowrap">
+                  <span className="text-[10px] text-[#11140F]/50 dark:text-white/45 shrink-0 font-mono whitespace-nowrap">
                     {row.time}
                   </span>
                 </div>
 
-                {/* Line 2: Subtext + Meta details with comfortable room */}
-                <div className="flex items-center justify-between gap-2 mt-1 text-[10px] text-white/45 pl-0.5">
+                <div className="flex items-center justify-between gap-2 mt-1 text-[10px] text-[#11140F]/55 dark:text-white/45 pl-0.5">
                   <span className="truncate">{row.subtext}</span>
                   <span className="font-mono truncate text-right max-w-[150px]" title={row.meta}>
                     {row.meta}
@@ -1466,19 +1438,18 @@ export default function WorkspaceOverviewTab({
             ))}
           </div>
 
-          {/* Bottom Link (Unblurred for Ultra) */}
-          <div className="pt-1.5 border-t border-white/5 flex items-center justify-between shrink-0">
+          <div className="pt-1.5 border-t border-[#11140F]/8 dark:border-white/[0.06] flex items-center justify-between shrink-0">
             <button
               type="button"
               onClick={() => onNavigateSection('analyst')}
-              className="text-[10.5px] text-emerald-400 hover:text-emerald-300 font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[10.5px] text-[#2F6B4F] dark:text-[#34D399] hover:underline font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>View all telemetry logs & leads</span>
+              <span>View all telemetry logs &amp; leads</span>
               <ArrowUpRight className="w-3 h-3" />
             </button>
 
-            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-bold border border-purple-500/30">
-              ULTRA TELEMETRY
+            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] font-bold border border-[#2F6B4F]/20 dark:border-[#34D399]/30">
+              {userTier.toUpperCase()} TELEMETRY
             </span>
           </div>
 
@@ -1486,43 +1457,43 @@ export default function WorkspaceOverviewTab({
 
       </div>
 
-      {/* 4. FLEET QUICK-ACCESS STRIP (BENTO EXPANSION - 100% REAL LIVE COUNTS) */}
-      <div className="hidden xl:flex items-center justify-between gap-2 px-3 py-1 rounded-xl bg-[#0E1017] border border-white/[0.04] text-[10px] text-white/50 shrink-0">
+      {/* 4. FLEET QUICK-ACCESS STRIP */}
+      <div className="hidden xl:flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.06] text-[10px] text-[#11140F]/65 dark:text-white/55 shrink-0">
         <div className="flex items-center gap-4">
-          <span className="font-mono text-white/30 uppercase tracking-wider font-semibold">Active Fleet:</span>
-          <button type="button" onClick={() => onNavigateSection('vcard')} className="hover:text-emerald-400 flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span className="font-mono text-[#11140F]/45 dark:text-white/35 uppercase tracking-wider font-semibold">Active Fleet:</span>
+          <button type="button" onClick={() => onNavigateSection('vcard')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
             <span>vCards ({vcards.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('links')} className="hover:text-blue-400 flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+          <button type="button" onClick={() => onNavigateSection('links')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
             <span>Dynamic QR ({links.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('shortener')} className="hover:text-amber-400 flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+          <button type="button" onClick={() => onNavigateSection('shortener')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
             <span>Shorteners ({shorteners.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('mailing')} className="hover:text-teal-400 flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
+          <button type="button" onClick={() => onNavigateSection('mailing')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
             <span>VIP Leads ({totalSubscribers})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('menu')} className="hover:text-purple-400 flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+          <button type="button" onClick={() => onNavigateSection('menu')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
             <span>Menus ({menus.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('wifi')} className="hover:text-orange-400 flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+          <button type="button" onClick={() => onNavigateSection('wifi')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
             <span>Wi-Fi ({wifis.length})</span>
           </button>
         </div>
 
         <div className="flex items-center gap-3 font-mono text-[9.5px]">
-          <span className="flex items-center gap-1 text-emerald-400">
+          <span className="flex items-center gap-1 text-[#2F6B4F] dark:text-[#34D399]">
             <Database className="w-3 h-3" />
             <span>Neon S3 Edge: 0ms</span>
           </span>
-          <span className="text-white/20">|</span>
-          <span className="text-purple-400 font-bold">Tier: ULTRA</span>
+          <span className="text-[#11140F]/20 dark:text-white/20">|</span>
+          <span className="text-[#11140F] dark:text-white font-bold uppercase">Tier: {userTier}</span>
         </div>
       </div>
 

@@ -6,7 +6,6 @@ import PlatformToolsSection from './landing/PlatformToolsSection';
 import StudioAndAnalyticsSection from './landing/StudioAndAnalyticsSection';
 import IndustryPlaybooksSection from './landing/IndustryPlaybooksSection';
 import ComparisonSection from './landing/ComparisonSection';
-import DomainFeatureComparisonMatrix from './DomainFeatureComparisonMatrix';
 import ClosingCtaSection from './landing/ClosingCtaSection';
 
 export type MicroSaasTab = 'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi';
@@ -26,14 +25,13 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
   };
 
   return (
-    <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-hidden transition-colors duration-200 selection:bg-[#34D399] selection:text-[#080907]">
+    <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-hidden transition-colors duration-200 font-sans selection:bg-[#34D399] selection:text-[#080907]">
       <HeroSection onOpenWorkspace={handleOpenWorkspace} />
       <RoutingEngineSection />
       <PlatformToolsSection onOpenWorkspace={handleOpenWorkspace} />
       <StudioAndAnalyticsSection />
       <IndustryPlaybooksSection />
       <ComparisonSection />
-      <DomainFeatureComparisonMatrix />
       <ClosingCtaSection onOpenWorkspace={handleOpenWorkspace} />
     </div>
   );

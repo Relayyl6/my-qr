@@ -11,15 +11,19 @@ import {
 
 interface ThemeSoundControlsProps {
   compact?: boolean;
+  showSound?: boolean;
 }
 
 const THEME_MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { id: 'light', label: 'Light', icon: Sun },
-  { id: 'dark', label: 'Dark', icon: Moon },
-  { id: 'system', label: 'Auto', icon: Laptop },
+  { id: 'light', label: 'Light mode', icon: Sun },
+  { id: 'dark', label: 'Dark mode', icon: Moon },
+  { id: 'system', label: 'Auto (System)', icon: Laptop },
 ];
 
-export default function ThemeSoundControls({ compact = false }: ThemeSoundControlsProps) {
+export default function ThemeSoundControls({
+  compact = false,
+  showSound = true,
+}: ThemeSoundControlsProps) {
   const [theme, setTheme] = useState<ThemeMode>('system');
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -79,12 +83,12 @@ export default function ThemeSoundControls({ compact = false }: ThemeSoundContro
 
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      {/* Desktop: Segmented Light / Dark / Auto Toggle */}
+      {/* Desktop: Icon-Only Segmented Light / Dark / Auto Toggle */}
       {!compact && (
         <div
           role="group"
           aria-label="Theme mode"
-          className="hidden sm:flex items-center h-9 p-0.5 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] shadow-2xs"
+          className="hidden sm:flex items-center h-9 p-1 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] shadow-2xs gap-0.5"
         >
           {THEME_MODES.map((m) => {
             const Icon = m.icon;
@@ -94,17 +98,16 @@ export default function ThemeSoundControls({ compact = false }: ThemeSoundContro
                 key={m.id}
                 type="button"
                 onClick={() => handleSelectTheme(m.id)}
-                title={`${m.label} theme`}
-                aria-label={`${m.label} theme`}
+                title={m.label}
+                aria-label={m.label}
                 aria-pressed={active}
-                className={`h-7 px-2 rounded-full flex items-center justify-center gap-1 text-[11px] font-medium transition-all cursor-pointer ${
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs font-semibold'
-                    : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+                    ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs'
+                    : 'text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden xl:inline">{m.label}</span>
               </button>
             );
           })}
@@ -119,30 +122,32 @@ export default function ThemeSoundControls({ compact = false }: ThemeSoundContro
         aria-label={`Switch theme (current: ${activeLabel})`}
         className={`${
           compact ? 'flex' : 'flex sm:hidden'
-        } items-center justify-center w-9 h-9 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] text-[#11140F] dark:text-white hover:bg-white dark:hover:bg-white/12 transition-colors cursor-pointer shrink-0`}
+        } items-center justify-center w-9 h-9 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] text-[#11140F] dark:text-white hover:bg-[#F4F6F2] dark:hover:bg-[#1A1F17] transition-colors cursor-pointer shrink-0`}
       >
         <ActiveIcon className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399]" />
       </button>
 
-      {/* Tactile Sound Effects Toggle */}
-      <button
-        type="button"
-        onClick={handleToggleSound}
-        title={soundEnabled ? 'UI Sound Effects: On' : 'UI Sound Effects: Off'}
-        aria-label={soundEnabled ? 'Disable UI sound effects' : 'Enable UI sound effects'}
-        aria-pressed={mounted && soundEnabled}
-        className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all cursor-pointer shrink-0 ${
-          mounted && soundEnabled
-            ? 'border-[#2F6B4F]/40 dark:border-[#34D399]/45 bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399]'
-            : 'border-[#11140F]/12 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white hover:bg-white dark:hover:bg-white/12'
-        }`}
-      >
-        {mounted && soundEnabled ? (
-          <Volume2 className="w-4 h-4" />
-        ) : (
-          <VolumeX className="w-4 h-4" />
-        )}
-      </button>
+      {/* Optional Tactile Sound Effects Toggle (Hidden when moved into profile dropdown) */}
+      {showSound && (
+        <button
+          type="button"
+          onClick={handleToggleSound}
+          title={soundEnabled ? 'UI Sound Effects: On' : 'UI Sound Effects: Off'}
+          aria-label={soundEnabled ? 'Disable UI sound effects' : 'Enable UI sound effects'}
+          aria-pressed={mounted && soundEnabled}
+          className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all cursor-pointer shrink-0 ${
+            mounted && soundEnabled
+              ? 'border-[#2F6B4F]/40 dark:border-[#34D399]/45 bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399]'
+              : 'border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+          }`}
+        >
+          {mounted && soundEnabled ? (
+            <Volume2 className="w-4 h-4" />
+          ) : (
+            <VolumeX className="w-4 h-4" />
+          )}
+        </button>
+      )}
     </div>
   );
 }
