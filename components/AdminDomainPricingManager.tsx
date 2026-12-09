@@ -79,36 +79,71 @@ export default function AdminDomainPricingManager({
     return map;
   });
 
-  // 1-Click Auto-Ladder Generator: Starts from ₦3,000 and steps by ₦800 or ₦1,000
+  // 1-Click Auto-Ladder Generator across ALL 30 TLDs: Starts from base margin and scales cleanly by +step up to premium ceiling
   const handleGenerateLadder = (stepChoice?: number) => {
     const step = stepChoice ?? ladderStepNgn;
-    const base = ladderBaseNgn || 3000;
+    const base = Math.max(0, Number(config.budgetMarkupNgn || ladderBaseNgn || 3000));
+    const premiumCap = Math.max(base + step * 2, Number(config.premiumMarkupNgn || 8000));
 
-    // TLDs sorted by wholesale base cost
-    const newMargins: Record<string, string> = {
-      xyz: String(base),                     // ₦3,000 base
-      online: String(base),                  // ₦3,000 base
-      site: String(base),                    // ₦3,000 base
-      store: String(base + step),            // +₦800 - ₦1,000
-      com: String(base + step * 2),          // +2 steps (~₦4,800 - ₦5,000)
-      org: String(base + step * 3),          // +3 steps (~₦5,800 - ₦6,000)
-      co: String(base + step * 4),           // +4 steps (~₦6,800 - ₦7,000)
-      net: String(Math.min(8000, base + step * 4 + Math.round(step * 0.5))), // ~₦7,500
-      io: '8000',                            // Reaches ₦8,000 max for higher priced domains
-    };
+    const newMargins: Record<string, string> = {};
+    for (const tld of SUPPORTED_TLDS) {
+      const tier = getTldTier(tld);
+      const usd = WHOLESALE_USD_PRICING[tld] || 10;
+      let margin = base;
+      if (tier === 'premium') {
+        margin = tld === 'io' ? premiumCap : Math.min(premiumCap, base + step * 4);
+      } else if (tier === 'standard') {
+        // Scale commercial & developer extensions smoothly by +2*step to +4*step
+        const offset = usd >= 11 ? step * 3 : usd >= 7 ? step * 2 : Math.round(step * 1.5);
+        margin = Math.min(premiumCap, base + offset);
+      } else {
+        // Entry extensions start at base and step smoothly on higher-volume storefronts
+        const offset = usd >= 4 ? step : usd >= 2.8 ? Math.round(step * 0.5) : 0;
+        margin = Math.min(premiumCap, base + offset);
+      }
+      newMargins[tld] = String(Math.round(margin / 100) * 100);
+    }
 
+    const standardTarget = Math.min(premiumCap, base + step * 2);
     setTldMargins(newMargins);
     setConfig((prev) => ({
       ...prev,
       budgetMarkupNgn: base,
-      standardMarkupNgn: base + step * 2,
-      premiumMarkupNgn: 8000,
+      platformMarkupNgn: base,
+      standardMarkupNgn: standardTarget,
+      premiumMarkupNgn: premiumCap,
     }));
 
     setAlert({
       type: 'success',
-      text: `Progression ladder applied! Starts at ₦${base.toLocaleString()} with +₦${step.toLocaleString()} increments up to ₦8,000. Click "Save Pricing & Margins" to activate.`,
+      text: `Progression ladder applied to all ${SUPPORTED_TLDS.length} TLDs! Starts at ₦${base.toLocaleString()} with +₦${step.toLocaleString()} increments up to ₦${premiumCap.toLocaleString()}. Click "Save Pricing & Margins" to persist.`,
     });
+  };
+
+  // Propagate a tier margin edit (Budget / Standard / Premium) immediately to every matching TLD row
+  const handleTierMarkupChange = (tier: TldTier, rawVal: number) => {
+    const safeVal = Number.isFinite(rawVal) ? Math.max(0, rawVal) : 0;
+    setConfig((prev) => ({
+      ...prev,
+      ...(tier === 'budget'
+        ? { budgetMarkupNgn: safeVal, platformMarkupNgn: safeVal }
+        : tier === 'standard'
+        ? { standardMarkupNgn: safeVal }
+        : { premiumMarkupNgn: safeVal }),
+    }));
+    if (tier === 'budget') setLadderBaseNgn(safeVal || 3000);
+
+    if (safeVal > 0) {
+      setTldMargins((prev) => {
+        const next = { ...prev };
+        for (const tld of SUPPORTED_TLDS) {
+          if (getTldTier(tld) === tier) {
+            next[tld] = String(safeVal);
+          }
+        }
+        return next;
+      });
+    }
   };
 
   const handleRefreshFx = async () => {
@@ -162,12 +197,11 @@ export default function AdminDomainPricingManager({
       return;
     }
     const num = Number(valStr);
-    // If field was previously empty and browser stepped to 500 (below 4k base),
-    // initialize from defaultMargin + 500!
-    if (!tldMargins[tld] && num < 4000) {
+    // If field was previously empty and browser stepped straight to 100/500, initialize from defaultMargin + 100
+    if (!tldMargins[tld] && num < 500) {
       setTldMargins((prev) => ({
         ...prev,
-        [tld]: String(Math.max(4000, defaultMargin + 500)),
+        [tld]: String(Math.max(500, defaultMargin + 100)),
       }));
       return;
     }
@@ -223,7 +257,34 @@ export default function AdminDomainPricingManager({
 
       if (res.success && res.config) {
         setConfig(res.config);
-        setAlert({ type: 'success', text: 'Pricing engine saved! Base starts from ₦3,000 with ₦800–₦1,000 progressions active platform-wide.' });
+        const syncedMargins: Record<string, string> = {};
+        if (res.config.tldMargins) {
+          for (const [k, v] of Object.entries(res.config.tldMargins)) {
+            syncedMargins[k] = String(v);
+          }
+          setTldMargins(syncedMargins);
+        }
+        const syncedOverrides: Record<string, string> = {};
+        if (res.config.tldOverrides) {
+          for (const [k, v] of Object.entries(res.config.tldOverrides)) {
+            syncedOverrides[k] = String(v);
+          }
+        }
+        setTldOverrides(syncedOverrides);
+        const savedFx =
+          res.config.mode === 'manual_override'
+            ? res.config.manualOverrideRate
+            : res.config.bufferedRate;
+        setAlert({
+          type: 'success',
+          text: `Pricing engine saved! Base ₦${Number(
+            res.config.budgetMarkupNgn || 3000
+          ).toLocaleString()} · Standard ₦${Number(
+            res.config.standardMarkupNgn || 5500
+          ).toLocaleString()} · Premium ₦${Number(
+            res.config.premiumMarkupNgn || 8000
+          ).toLocaleString()} · FX ₦${savedFx}/$1 active platform-wide.`,
+        });
       } else {
         setAlert({ type: 'error', text: res.message || 'Failed to save configuration.' });
       }
@@ -395,12 +456,8 @@ export default function AdminDomainPricingManager({
               <input
                 type="number"
                 step="500"
-                value={config.budgetMarkupNgn || 3000}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  setConfig({ ...config, budgetMarkupNgn: val, platformMarkupNgn: val });
-                  setLadderBaseNgn(val);
-                }}
+                value={config.budgetMarkupNgn ?? 3000}
+                onChange={(e) => handleTierMarkupChange('budget', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-emerald-500"
               />
             </div>
@@ -500,8 +557,8 @@ export default function AdminDomainPricingManager({
               <input
                 type="number"
                 step="500"
-                value={config.budgetMarkupNgn || 3000}
-                onChange={(e) => setConfig({ ...config, budgetMarkupNgn: Number(e.target.value) })}
+                value={config.budgetMarkupNgn ?? 3000}
+                onChange={(e) => handleTierMarkupChange('budget', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-500/30 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-emerald-500"
               />
             </div>
@@ -525,8 +582,8 @@ export default function AdminDomainPricingManager({
               <input
                 type="number"
                 step="500"
-                value={config.standardMarkupNgn || 5500}
-                onChange={(e) => setConfig({ ...config, standardMarkupNgn: Number(e.target.value) })}
+                value={config.standardMarkupNgn ?? 5500}
+                onChange={(e) => handleTierMarkupChange('standard', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-500/30 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-blue-500"
               />
             </div>
@@ -550,8 +607,8 @@ export default function AdminDomainPricingManager({
               <input
                 type="number"
                 step="500"
-                value={config.premiumMarkupNgn || 8000}
-                onChange={(e) => setConfig({ ...config, premiumMarkupNgn: Number(e.target.value) })}
+                value={config.premiumMarkupNgn ?? 8000}
+                onChange={(e) => handleTierMarkupChange('premium', Number(e.target.value))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-500/30 bg-white dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono text-xs font-bold outline-none focus:border-purple-500"
               />
             </div>
@@ -687,15 +744,22 @@ export default function AdminDomainPricingManager({
 
                     {/* Ladder Step Indicator */}
                     <td className="py-2.5 px-3 text-xs font-mono text-[#11140F]/60 dark:text-white/60">
-                      {activeMargin === 3000 ? (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                          Base ₦3,000
-                        </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
-                          +₦{(activeMargin - 3000).toLocaleString()} step
-                        </span>
-                      )}
+                      {(() => {
+                        const baseRef = Math.max(0, Number(config.budgetMarkupNgn || 3000));
+                        const diff = activeMargin - baseRef;
+                        if (diff === 0) {
+                          return (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                              Base ₦{baseRef.toLocaleString()}
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
+                            {diff > 0 ? `+₦${diff.toLocaleString()}` : `-₦${Math.abs(diff).toLocaleString()}`} step
+                          </span>
+                        );
+                      })()}
                     </td>
 
                     {/* Added Retail Margin (Editable Input) */}
@@ -705,7 +769,7 @@ export default function AdminDomainPricingManager({
                         <input
                           type="number"
                           step="100"
-                          min="4000"
+                          min="0"
                           placeholder={String(tierDefaultMargin)}
                           value={tldMargins[tld] ?? String(tierDefaultMargin)}
                           onChange={(e) =>
@@ -718,7 +782,14 @@ export default function AdminDomainPricingManager({
 
                     {/* Storefront Retail Price */}
                     <td className="py-2.5 px-3 text-xs font-mono font-bold text-[#11140F] dark:text-white">
-                      ₦{autoRetailNgn.toLocaleString()}
+                      <div className="flex items-center gap-1.5">
+                        <span>₦{finalRetailNgn.toLocaleString()}</span>
+                        {overrideVal && overrideVal > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] uppercase font-bold">
+                            Fixed
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     {/* Fixed Retail Price Override */}

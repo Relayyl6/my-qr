@@ -48,9 +48,6 @@ export async function GET() {
     const priceMap: Record<string, number> = {};
     const tlds = SUPPORTED_TLDS.map((tld) => {
       const baseUsd =
-        (config.tldOverrides?.[tld]
-          ? Math.max(10.5, config.tldOverrides[tld] / effectiveRate)
-          : undefined) ||
         ((config as any).tldWholesaleOverrides?.[tld]) ||
         WHOLESALE_USD_PRICING[tld] ||
         10.5;

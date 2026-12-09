@@ -644,6 +644,7 @@ export default function AdminPlatformMailingList({
                 onItemsPerPageChange={setSubPerPage}
                 pageSizeOptions={[10, 25, 50]}
                 itemLabel="subscribers"
+                surface="light"
               />
             </div>
           )}
@@ -746,6 +747,7 @@ export default function AdminPlatformMailingList({
               onItemsPerPageChange={setCampPerPage}
               pageSizeOptions={[10, 25, 50]}
               itemLabel="broadcasts"
+              surface="light"
             />
           </div>
         )}

@@ -901,9 +901,6 @@ export async function renewCustomDomainOrder(orderId: string, years: number = 1)
       : effectiveConfig.bufferedRate;
   const wholesaleUsd =
     order.wholesaleUsd ||
-    (effectiveConfig.tldOverrides?.[tld]
-      ? Math.max(10.5, effectiveConfig.tldOverrides[tld] / effectiveRate)
-      : undefined) ||
     ((effectiveConfig as any).tldWholesaleOverrides?.[tld]) ||
     (WHOLESALE_USD_PRICING as any)[tld] ||
     10.5;

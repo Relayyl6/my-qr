@@ -53,9 +53,6 @@ export async function POST(req: Request) {
           : pricingConfig.bufferedRate;
       const wholesaleUsd =
         existing.wholesaleUsd ||
-        (pricingConfig.tldOverrides?.[tld]
-          ? Math.max(10.5, pricingConfig.tldOverrides[tld] / effectiveRate)
-          : undefined) ||
         ((pricingConfig as any).tldWholesaleOverrides?.[tld]) ||
         WHOLESALE_USD_PRICING[tld] ||
         10.5;
@@ -116,9 +113,6 @@ export async function POST(req: Request) {
           ? pricingConfig.manualOverrideRate
           : pricingConfig.bufferedRate;
       const wholesaleUsd =
-        (pricingConfig.tldOverrides?.[tld]
-          ? Math.max(10.5, pricingConfig.tldOverrides[tld] / effectiveRate)
-          : undefined) ||
         ((pricingConfig as any).tldWholesaleOverrides?.[tld]) ||
         WHOLESALE_USD_PRICING[tld] ||
         10.5;

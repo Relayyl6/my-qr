@@ -222,8 +222,10 @@ export async function getDomainPricingConfig(): Promise<DomainPricingConfig> {
           ...DEFAULT_TLD_MARGIN_PROGRESSION,
           ...(val.tldMargins || {}),
         },
+        tldOverrides:
+          val.tldOverrides && typeof val.tldOverrides === 'object' ? val.tldOverrides : {},
       };
-      if (!merged.budgetMarkupNgn || merged.budgetMarkupNgn < 3000) {
+      if (typeof merged.budgetMarkupNgn !== 'number' || merged.budgetMarkupNgn < 0) {
         merged.budgetMarkupNgn = 3000;
       }
       if (typeof merged.extraEmailPriceNgn !== 'number' || merged.extraEmailPriceNgn <= 0) {
