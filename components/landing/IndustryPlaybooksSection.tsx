@@ -2,8 +2,7 @@
 
 import { useState, useTransition, memo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Utensils, Package, Calendar, Building2, CheckCircle2 } from 'lucide-react';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Utensils, Package, Calendar, Building2, ArrowUpRight, Radio } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
 
 const MemoizedQRCode = memo(function MemoizedQRCode({
@@ -18,216 +17,292 @@ const MemoizedQRCode = memo(function MemoizedQRCode({
 
 type IndustryTab = 'hospitality' | 'packaging' | 'events' | 'retail';
 
-const INDUSTRIES: Record<
-  IndustryTab,
+interface IndustryPlaybook {
+  id: IndustryTab;
+  title: string;
+  shortTag: string;
+  physicalMedium: string;
+  icon: typeof Utensils;
+  headline: string;
+  description: string;
+  mockTarget: string;
+  shortCode: string;
+  steps: { trigger: string; destination: string; note: string }[];
+  kpiLabel: string;
+  kpiValue: string;
+  assuranceLabel: string;
+  assuranceValue: string;
+}
+
+const INDUSTRIES: IndustryPlaybook[] = [
   {
-    title: string;
-    badge: string;
-    icon: any;
-    headline: string;
-    description: string;
-    mockTarget: string;
-    routeRules: string[];
-    benefitLabel: string;
-    benefitValue: string;
-    secondaryBenefit: string;
-  }
-> = {
-  hospitality: {
+    id: 'hospitality',
     title: 'Hospitality & Menus',
-    badge: 'Table & Bar Media',
+    shortTag: 'Table & Bar Stands',
+    physicalMedium: 'Engraved Table Tent',
     icon: Utensils,
     headline: 'Swap lunch to dinner menus without touching your table stands.',
     description:
-      'Print metal, acrylic, or wood tabletop QR codes once. Schedule morning breakfast specials, afternoon happy hour menus, and late-night bookings automatically on a single permanent code.',
+      'Print metal, acrylic, or wood tabletop QR codes once. DynamicQR automatically rotates morning breakfast specials, afternoon happy hour menus, and evening tasting menus on a single permanent code.',
     mockTarget: 'https://bistro-modern.com/dinner-menu',
-    routeRules: [
-      '11:00 - 15:00 → Lunch Specials',
-      '15:00 - 19:00 → Cocktail Hour',
-      '19:00 - Close → Chef Tasting Menu',
+    shortCode: '/id/bistro-tables',
+    steps: [
+      { trigger: '11:00 – 15:00', destination: 'Lunch Specials Menu', note: 'Weekday daytime shift' },
+      { trigger: '15:00 – 19:00', destination: 'Cocktail & Happy Hour', note: 'Automated bar swap' },
+      { trigger: '19:00 – Close', destination: 'Chef Tasting Menu', note: 'Evening reservations' },
     ],
-    benefitLabel: 'Reprint Costs Saved',
-    benefitValue: '$1,800/yr',
-    secondaryBenefit: 'Zero menu downtime',
+    kpiLabel: 'Reprint Savings',
+    kpiValue: '$1,800/yr',
+    assuranceLabel: 'Reliability',
+    assuranceValue: 'Zero menu downtime',
   },
-  packaging: {
-    title: 'Packaging & Labels',
-    badge: 'Consumer Packaged Goods',
+  {
+    id: 'packaging',
+    title: 'Packaging & CPG',
+    shortTag: 'Sealed Cartons & Labels',
+    physicalMedium: 'Product Box Seal',
     icon: Package,
-    headline: 'Every sealed box stays connected to live product documentation.',
+    headline: 'Every sealed box stays connected to live documentation.',
     description:
-      'Once a carton or cosmetic bottle leaves the factory, you cannot reprint the code. DynamicQR lets QA and brand teams update warranty links, recalls, and batch certificates on units already on shelves.',
-    mockTarget: 'https://brand-labs.com/batch-verification-7412',
-    routeRules: [
-      'US / Canada → North America Portal',
-      'EU / UK → GDPR Compliant Spec Sheet',
-      'Mobile Scanners → Interactive Quickstart',
+      'Once product packaging leaves the warehouse, you cannot reprint the label. QA and product teams update warranty portals, batch lab certificates, and quickstart manuals on units already on retail shelves.',
+    mockTarget: 'https://brand-labs.com/batch-7412',
+    shortCode: '/id/batch-7412',
+    steps: [
+      { trigger: 'US / Canada', destination: 'North America Warranty', note: 'Geo-aware compliance' },
+      { trigger: 'EU / UK', destination: 'GDPR Spec & Safety PDF', note: 'Regional disclosure' },
+      { trigger: 'Mobile Scan', destination: 'Interactive Setup Guide', note: 'Instant onboarding' },
     ],
-    benefitLabel: 'Packaging Lifespan',
-    benefitValue: 'Indefinite',
-    secondaryBenefit: 'Instant compliance updates',
+    kpiLabel: 'Asset Lifespan',
+    kpiValue: 'Indefinite',
+    assuranceLabel: 'Compliance',
+    assuranceValue: 'Instant recall updates',
   },
-  events: {
-    title: 'Conferences & Festivals',
-    badge: 'Badges & Lanyards',
+  {
+    id: 'events',
+    title: 'Conferences & Events',
+    shortTag: 'Badges & Lanyards',
+    physicalMedium: 'Attendee Lanyard Pass',
     icon: Calendar,
-    headline: 'An attendee badge that adapts hour by hour.',
+    headline: 'An attendee lanyard that adapts hour by hour.',
     description:
-      'Before doors open, route scans to ticket check-in. During the keynote, route to live stage schedules. After closing remarks, direct attendees to slide decks and feedback forms.',
-    mockTarget: 'https://summit2026.live/schedule-now',
-    routeRules: [
-      'Day 1 09:00 → Live Stage Schedule',
-      'Day 1 18:00 → Evening Networking Mixer',
-      'Post-Event → Speaker Slides & Survey',
+      'Before doors open, route badge scans to ticket check-in. During keynotes, route to live stage schedules. After closing remarks, direct attendees straight to speaker slides and feedback forms.',
+    mockTarget: 'https://summit2026.live/schedule',
+    shortCode: '/id/summit-pass',
+    steps: [
+      { trigger: '08:00 Check-In', destination: 'Fast-Track QR Entry', note: 'Pre-keynote arrival' },
+      { trigger: '09:00 Keynote', destination: 'Live Stage Schedule', note: 'Real-time session room' },
+      { trigger: 'Post-Event', destination: 'Slides & Feedback Form', note: 'Follow-up conversion' },
     ],
-    benefitLabel: 'Badge Re-engagement',
-    benefitValue: '94.2%',
-    secondaryBenefit: '12,000+ simultaneous scans',
+    kpiLabel: 'Re-engagement',
+    kpiValue: '94.2%',
+    assuranceLabel: 'Throughput',
+    assuranceValue: '12,000+ live scans',
   },
-  retail: {
+  {
+    id: 'retail',
     title: 'Billboards & OOH',
-    badge: 'Outdoor Advertising',
+    shortTag: 'Street & Transit Media',
+    physicalMedium: 'Street Poster Unit',
     icon: Building2,
     headline: 'Route iOS to App Store and Android to Google Play from one poster.',
     description:
-      'Street media cannot ask which phone a passerby carries. DynamicQR detects the device OS at the edge and delivers the native app download immediately.',
-    mockTarget: 'https://apps.apple.com/app/fintech-pro/id9921',
-    routeRules: [
-      'Apple iOS → App Store Handoff',
-      'Android → Google Play Store',
-      'Desktop Browsers → Interactive Web Demo',
+      'Outdoor posters cannot ask which phone a passerby is carrying. DynamicQR detects the scanner operating system at the edge in under 10ms and delivers the right native app store link.',
+    mockTarget: 'https://apps.apple.com/app/fintech-pro',
+    shortCode: '/id/ooh-metro',
+    steps: [
+      { trigger: 'Apple iOS', destination: 'App Store Listing', note: 'Direct Safari handoff' },
+      { trigger: 'Android OS', destination: 'Google Play Store', note: 'Native install intent' },
+      { trigger: 'Desktop Web', destination: 'Interactive Product Demo', note: 'Widescreen fallback' },
     ],
-    benefitLabel: 'App Install Lift',
-    benefitValue: '+38%',
-    secondaryBenefit: 'Sub-10ms edge routing',
+    kpiLabel: 'Install Lift',
+    kpiValue: '+38%',
+    assuranceLabel: 'Edge Speed',
+    assuranceValue: 'Sub-10ms 307 routing',
   },
-};
+];
 
 export default function IndustryPlaybooksSection() {
-  const [activeTab, setActiveTab] = useState<IndustryTab>('hospitality');
+  const [activeId, setActiveId] = useState<IndustryTab>('hospitality');
   const [, startTransition] = useTransition();
 
-  const current = INDUSTRIES[activeTab];
+  const current = INDUSTRIES.find((item) => item.id === activeId) || INDUSTRIES[0];
 
-  const handleTab = (val: IndustryTab) => {
+  const handleSelect = (id: IndustryTab) => {
     playAudioClick();
-    startTransition(() => setActiveTab(val));
+    startTransition(() => setActiveId(id));
   };
 
   return (
     <section
       id="industries"
-      className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
+      className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
     >
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
-        <div className="space-y-3 max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-[12px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
-            <Building2 className="w-3.5 h-3.5" />
-            <span>Industry Playbooks</span>
-          </div>
-          <h2
-            className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
-            style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
-          >
-            Built for physical operations at scale.
-          </h2>
+      {/* Clean Header */}
+      <div className="max-w-3xl space-y-2.5 mb-8">
+        <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+          <Building2 className="w-3.5 h-3.5" />
+          <span>Industry Playbooks</span>
         </div>
-
-        <div className="overflow-x-auto pb-1">
-          <Tabs value={activeTab} onValueChange={(v) => handleTab(v as IndustryTab)}>
-            <TabsList className="bg-white dark:bg-[#11140F] border-[#11140F]/10 dark:border-white/10 h-auto p-1 flex-nowrap w-max">
-              {(Object.keys(INDUSTRIES) as IndustryTab[]).map((tabKey) => {
-                const ind = INDUSTRIES[tabKey];
-                const Icon = ind.icon;
-                return (
-                  <TabsTrigger key={tabKey} value={tabKey} className="text-[12.5px] px-3.5 py-2">
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{ind.title}</span>
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-          </Tabs>
-        </div>
+        <h2
+          className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-tight"
+          style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
+        >
+          Built for physical operations at scale.
+        </h2>
+        <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
+          Choose an operational environment to see how one printed asset continuously adapts to time, location, and device.
+        </p>
       </div>
 
-      <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-10 shadow-xs">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#1F563C] dark:text-[#34D399] text-[11px] font-mono font-semibold uppercase tracking-wider">
-              {current.badge}
-            </span>
-
-            <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#11140F] dark:text-white leading-snug">
-              {current.headline}
-            </h3>
-
-            <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-              {current.description}
-            </p>
-
-            <div className="space-y-2 pt-1">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#11140F]/50 dark:text-white/50 block">
-                Active Routing Rules
-              </span>
-              <ul className="space-y-2">
-                {current.routeRules.map((rule, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-center gap-2.5 text-[13px] font-mono text-[#11140F] dark:text-white/90 bg-[#F4F6F2] dark:bg-[#161B13] px-3.5 py-2.5 rounded-xl border border-[#11140F]/8 dark:border-white/8"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="pt-4 border-t border-[#11140F]/10 dark:border-white/10 grid grid-cols-2 gap-6">
-              <div>
-                <span className="text-[12px] text-[#11140F]/55 dark:text-white/55 block">
-                  {current.benefitLabel}
-                </span>
-                <span className="text-2xl sm:text-3xl font-bold text-[#11140F] dark:text-white font-mono">
-                  {current.benefitValue}
+      {/* 4-Column Interactive Selector Row (Zero Overflow or Clipped Labels) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        {INDUSTRIES.map((ind) => {
+          const Icon = ind.icon;
+          const active = ind.id === activeId;
+          return (
+            <button
+              key={ind.id}
+              type="button"
+              onClick={() => handleSelect(ind.id)}
+              className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                active
+                  ? 'bg-white dark:bg-[#161B13] border-[#2F6B4F] dark:border-[#34D399] shadow-sm'
+                  : 'bg-white/60 dark:bg-[#11140F] border-[#11140F]/10 dark:border-white/10 hover:bg-white dark:hover:bg-[#151A13]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                    active
+                      ? 'bg-[#34D399] text-[#080907]'
+                      : 'bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                <span
+                  className={`text-[12px] font-mono font-bold ${
+                    active ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'text-[#11140F]/50 dark:text-white/50'
+                  }`}
+                >
+                  {ind.kpiValue}
                 </span>
               </div>
+
               <div>
-                <span className="text-[12px] text-[#11140F]/55 dark:text-white/55 block">
-                  Operational Impact
-                </span>
-                <span className="text-base sm:text-lg font-semibold text-[#2F6B4F] dark:text-[#34D399]">
-                  {current.secondaryBenefit}
-                </span>
+                <div className="text-[14px] font-bold text-[#11140F] dark:text-white leading-snug">
+                  {ind.title}
+                </div>
+                <div className="text-[11.5px] text-[#11140F]/55 dark:text-white/50 mt-0.5">
+                  {ind.shortTag}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Clean Asymmetric Case-Study Panel */}
+      <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-xs overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Left 7 Cols: Narrative + Connected Vertical Routing Timeline */}
+          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-7">
+            <div className="space-y-4">
+              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#11140F] dark:text-white leading-snug">
+                {current.headline}
+              </h3>
+              <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
+                {current.description}
+              </p>
+            </div>
+
+            {/* Connected Vertical Routing Flow Rail */}
+            <div className="space-y-3">
+              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#11140F]/45 dark:text-white/45">
+                Automated Routing Sequence
+              </div>
+              <div className="relative pl-5 space-y-3 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-[2px] before:bg-[#11140F]/10 dark:before:bg-white/10">
+                {current.steps.map((step, idx) => (
+                  <div
+                    key={idx}
+                    className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10"
+                  >
+                    <span className="absolute -left-[19px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#34D399] ring-4 ring-white dark:ring-[#11140F]" />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0D100C] border border-[#11140F]/10 dark:border-white/10 text-[11px] font-mono font-semibold text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                        {step.trigger}
+                      </span>
+                      <span className="text-[13.5px] font-bold text-[#11140F] dark:text-white truncate">
+                        {step.destination}
+                      </span>
+                    </div>
+                    <span className="text-[11.5px] text-[#11140F]/50 dark:text-white/50 font-mono shrink-0">
+                      {step.note}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom Clean Metric Strip */}
+            <div className="pt-5 border-t border-[#11140F]/10 dark:border-white/10 flex flex-wrap items-center gap-8">
+              <div>
+                <div className="text-[11.5px] text-[#11140F]/50 dark:text-white/50">{current.kpiLabel}</div>
+                <div className="text-2xl font-bold font-mono text-[#11140F] dark:text-white">
+                  {current.kpiValue}
+                </div>
+              </div>
+              <div className="h-9 w-px bg-[#11140F]/10 dark:bg-white/10 hidden sm:block" />
+              <div>
+                <div className="text-[11.5px] text-[#11140F]/50 dark:text-white/50">{current.assuranceLabel}</div>
+                <div className="text-lg font-semibold text-[#2F6B4F] dark:text-[#34D399]">
+                  {current.assuranceValue}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#0D100C] p-6 space-y-4">
-            <div className="flex items-center justify-between text-[11px] font-mono text-[#11140F]/50 dark:text-white/50">
-              <span>PRINTED ASSET</span>
-              <span className="text-[#2F6B4F] dark:text-[#34D399] font-semibold">LIVE IN CIRCULATION</span>
+          {/* Right 5 Cols: Clean Physical Asset Display Pedestal */}
+          <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 bg-[#F4F6F2] dark:bg-[#0D100C] border-t lg:border-t-0 lg:border-l border-[#11140F]/10 dark:border-white/10 flex flex-col justify-between gap-6">
+            <div className="flex items-center justify-between text-[11px] font-mono">
+              <span className="text-[#11140F]/55 dark:text-white/55 uppercase">{current.physicalMedium}</span>
+              <span className="inline-flex items-center gap-1.5 text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+                <Radio className="w-3 h-3 animate-pulse" />
+                LIVE ASSET
+              </span>
             </div>
 
-            <div className="p-6 rounded-2xl bg-white text-[#11140F] text-center space-y-3.5 flex flex-col items-center border border-[#11140F]/10 shadow-xs">
-              <div className="p-3 bg-white rounded-xl border border-[#11140F]/10">
-                <MemoizedQRCode value={current.mockTarget} size={132} />
+            {/* Framed Print Card Stand */}
+            <div className="mx-auto w-full max-w-[290px] rounded-2xl bg-white text-[#11140F] border border-[#11140F]/10 shadow-[0_20px_45px_-15px_rgba(17,20,15,0.18)] p-6 text-center space-y-4">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#2F6B4F]">
+                {current.title}
               </div>
-              <div className="space-y-0.5">
-                <span className="text-[12px] font-bold uppercase tracking-wide block">
-                  Scan with any phone camera
-                </span>
-                <p className="text-[11px] text-[#11140F]/55 font-mono">
-                  /id/{activeTab}-fleet
+
+              <div className="inline-block p-3 rounded-xl border border-[#11140F]/10 bg-white">
+                <MemoizedQRCode value={current.mockTarget} size={148} />
+              </div>
+
+              <div className="space-y-1">
+                <div className="inline-flex items-center px-3 py-1 rounded-full bg-[#11140F] text-white text-[11px] font-mono font-semibold">
+                  {current.shortCode}
+                </div>
+                <p className="text-[11px] text-[#11140F]/55">
+                  Powered by DynamicQR
                 </p>
               </div>
             </div>
 
-            <div className="text-[11.5px] font-mono space-y-1">
-              <div className="text-[#11140F]/45 dark:text-white/45 text-[10px]">ACTIVE DESTINATION</div>
-              <div className="text-[#2F6B4F] dark:text-[#34D399] truncate font-semibold">
-                {current.mockTarget}
+            {/* Live Destination Readout Footer */}
+            <div className="rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[9.5px] font-mono uppercase text-[#11140F]/45 dark:text-white/45">
+                  Currently Routing To
+                </div>
+                <div className="text-[12px] font-mono font-semibold text-[#2F6B4F] dark:text-[#34D399] truncate">
+                  {current.mockTarget}
+                </div>
               </div>
+              <ArrowUpRight className="w-4 h-4 text-[#11140F]/45 dark:text-white/45 shrink-0" />
             </div>
           </div>
         </div>

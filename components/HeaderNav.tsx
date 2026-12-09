@@ -15,12 +15,20 @@ import {
   Search,
   Volume2,
   VolumeX,
+  Sun,
+  Moon,
+  Laptop,
 } from 'lucide-react';
 import AccountSettingsModal from './AccountSettingsModal';
 import SearchCommandModal from './SearchCommandModal';
 import ThemeSoundControls from './ThemeSoundControls';
 import { getOptimizedStorageUrl } from '@/lib/media';
-import { getStoredPreferences, saveStoredPreferences, playAudioClick } from '@/lib/theme';
+import {
+  ThemeMode,
+  getStoredPreferences,
+  saveStoredPreferences,
+  playAudioClick,
+} from '@/lib/theme';
 
 interface Props {
   user: {
@@ -35,6 +43,12 @@ interface Props {
   onTabChange?: (tab: 'workspace' | 'overview') => void;
   announcementBanner?: string | null;
 }
+
+const DROPDOWN_THEMES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
+  { id: 'light', label: 'Light mode', icon: Sun },
+  { id: 'dark', label: 'Dark mode', icon: Moon },
+  { id: 'system', label: 'Auto (System)', icon: Laptop },
+];
 
 function QrMark({ className = 'w-5 h-5', fill = 'currentColor' }: { className?: string; fill?: string }) {
   return (
@@ -66,19 +80,33 @@ export default function HeaderNav({
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const prefs = getStoredPreferences();
     setSoundEnabled(prefs.soundEffects);
+    setThemeMode(prefs.theme);
+
+    const onThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.theme) setThemeMode(detail.theme);
+    };
+
     const onPrefChange = (e: Event) => {
       const detail = (e as CustomEvent).detail;
+      if (detail?.theme) setThemeMode(detail.theme);
       if (typeof detail?.soundEffects === 'boolean') {
         setSoundEnabled(detail.soundEffects);
       }
     };
+
+    window.addEventListener('dynamicqr-theme-change', onThemeChange);
     window.addEventListener('dynamicqr-preferences-change', onPrefChange);
-    return () => window.removeEventListener('dynamicqr-preferences-change', onPrefChange);
+    return () => {
+      window.removeEventListener('dynamicqr-theme-change', onThemeChange);
+      window.removeEventListener('dynamicqr-preferences-change', onPrefChange);
+    };
   }, []);
 
   // Global keyboard shortcut for Search Spotlight (⌘K / Ctrl+K)
@@ -166,6 +194,12 @@ export default function HeaderNav({
     setAuthOpen(true);
   };
 
+  const handleSelectTheme = (nextTheme: ThemeMode) => {
+    setThemeMode(nextTheme);
+    saveStoredPreferences({ theme: nextTheme });
+    playAudioClick(false);
+  };
+
   const handleToggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
@@ -189,7 +223,7 @@ export default function HeaderNav({
 
   return (
     <>
-      <header className="relative z-50 w-full transition-colors duration-200 backdrop-blur-xl bg-white/90 dark:bg-[#0A0C09]/92 border-b border-[#11140F]/10 dark:border-white/10 text-[#11140F] dark:text-white font-sans">
+      <header className="relative z-50 w-full transition-colors duration-200 backdrop-blur-xl bg-white/95 dark:bg-[#0A0C09]/95 border-b border-[#11140F]/10 dark:border-white/10 text-[#11140F] dark:text-white font-sans">
         {/* System Broadcast Announcement */}
         {announcementBanner && (
           <div className="bg-gradient-to-r from-[#11140F] via-[#1B2B20] to-[#11140F] text-white px-4 py-1.5 text-[12px] font-medium text-center flex items-center justify-center gap-2 shrink-0">
@@ -200,10 +234,10 @@ export default function HeaderNav({
           </div>
         )}
 
-        <nav className="max-w-[1160px] mx-auto px-3 sm:px-6 md:px-8">
+        <nav className="max-w-[1380px] mx-auto px-3 sm:px-6 md:px-8">
           <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
-            {/* Left: Brand Logo & Editorial SaaS Navigation Links */}
-            <div className="flex items-center gap-2 sm:gap-5 shrink-0">
+            {/* Left: Clean Brand Logo Only */}
+            <div className="flex items-center shrink-0">
               <a
                 href="#workspace"
                 onClick={(e) => {
@@ -221,37 +255,10 @@ export default function HeaderNav({
                   DynamicQR
                 </span>
               </a>
-
-              <div className="hidden lg:flex items-center gap-0.5">
-                <a
-                  href="#routing"
-                  className="px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  Routing
-                </a>
-                <a
-                  href="#tools"
-                  className="px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  Tools
-                </a>
-                <a
-                  href="#studio"
-                  className="px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  Studio
-                </a>
-                <Link
-                  href="/pricing"
-                  className="px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  Pricing
-                </Link>
-              </div>
             </div>
 
             {/* Center: Segmented View Switch (App / Overview) */}
-            <div className="flex items-center p-0.5 sm:p-1 rounded-full border border-[#11140F]/10 dark:border-white/12 bg-[#EEF0EA]/80 dark:bg-white/[0.06] shrink-0">
+            <div className="flex items-center p-0.5 sm:p-1 rounded-full border border-[#11140F]/10 dark:border-white/15 bg-[#EEF0EA]/80 dark:bg-white/[0.06] shrink-0">
               <button
                 type="button"
                 onClick={() => handleTabClick('workspace')}
@@ -290,10 +297,10 @@ export default function HeaderNav({
               </button>
             </div>
 
-            {/* Right: Icon-Only Theme Switcher, Wider Search Bar, and Profile / Auth */}
+            {/* Right: Wider Search Bar + Profile Dropdown (Theme & Sound live inside Account Dropdown) */}
             <div className="flex items-center gap-2 shrink-0">
-              {/* When user is logged in, Sound Toggle lives cleanly inside the Profile dropdown */}
-              <ThemeSoundControls showSound={!user} />
+              {/* For signed-out visitors only, keep compact icon-only theme switcher accessible */}
+              {!user && <ThemeSoundControls showSound={false} />}
 
               {/* Wider Quick Search Spotlight Pill */}
               <button
@@ -302,16 +309,16 @@ export default function HeaderNav({
                   playAudioClick();
                   setSearchModalOpen(true);
                 }}
-                className="flex items-center justify-center lg:justify-between w-9 h-9 lg:w-[195px] xl:w-[225px] lg:px-3.5 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-2xs"
+                className="flex items-center justify-center md:justify-between w-9 h-9 md:w-[210px] lg:w-[250px] md:px-3.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-2xs"
                 title="Quick Search & Command Palette (⌘K / Ctrl+K)"
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Search className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] group-hover:scale-105 transition-transform shrink-0 stroke-[2.2]" />
-                  <span className="hidden lg:inline text-[12.5px] font-medium text-[#11140F]/55 dark:text-white/55 group-hover:text-[#11140F] dark:group-hover:text-white truncate">
+                  <span className="hidden md:inline text-[12.5px] font-medium text-[#11140F]/55 dark:text-white/55 group-hover:text-[#11140F] dark:group-hover:text-white truncate">
                     Search platform...
                   </span>
                 </span>
-                <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-mono font-medium border border-[#11140F]/12 dark:border-white/15 bg-[#F4F6F2] dark:bg-white/10 text-[#11140F]/55 dark:text-white/60 shrink-0">
+                <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-mono font-medium border border-[#11140F]/15 dark:border-white/15 bg-[#F4F6F2] dark:bg-white/10 text-[#11140F]/55 dark:text-white/60 shrink-0">
                   <span>⌘</span>K
                 </kbd>
               </button>
@@ -324,7 +331,7 @@ export default function HeaderNav({
                       playAudioClick();
                       setUserMenuOpen((prev) => !prev);
                     }}
-                    className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 w-9 h-9 sm:w-auto sm:h-9 p-0 sm:pl-1 sm:pr-3 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-2xs"
+                    className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 w-9 h-9 sm:w-auto sm:h-9 p-0 sm:pl-1 sm:pr-3 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-2xs"
                     aria-expanded={userMenuOpen}
                     aria-haspopup="true"
                     title={displayName}
@@ -344,12 +351,12 @@ export default function HeaderNav({
                       )}
                     </div>
 
-                    <span className="hidden md:inline text-[12.5px] font-semibold tracking-tight max-w-[110px] truncate">
+                    <span className="hidden sm:inline text-[12.5px] font-semibold tracking-tight max-w-[115px] truncate">
                       {displayName}
                     </span>
 
                     <ChevronDown
-                      className={`hidden md:inline w-3.5 h-3.5 transition-transform duration-200 ${
+                      className={`hidden sm:inline w-3.5 h-3.5 transition-transform duration-200 ${
                         userMenuOpen
                           ? 'rotate-180 text-[#2F6B4F] dark:text-[#34D399]'
                           : 'text-[#11140F]/50 dark:text-white/50'
@@ -357,9 +364,10 @@ export default function HeaderNav({
                     />
                   </button>
 
-                  {/* Solid, Opaque High-Z-Index Profile Dropdown with Sound Toggle Inside */}
+                  {/* Solid Opaque Account Dropdown: Theme Switcher + Settings + Circular Sound Toggle */}
                   {userMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-68 min-w-[264px] rounded-2xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#10130E] text-[#11140F] dark:text-white shadow-[0_24px_60px_-10px_rgba(0,0,0,0.45)] p-2 z-[100]">
+                    <div className="absolute right-0 top-full mt-2 w-[272px] rounded-2xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#10130E] text-[#11140F] dark:text-white shadow-[0_24px_60px_-10px_rgba(0,0,0,0.45)] p-2 z-[100]">
+                      {/* Identity Header */}
                       <div className="relative rounded-xl overflow-hidden mb-1.5 bg-[#11140F] border border-white/10 p-3 text-white">
                         <div className="absolute inset-0 bg-gradient-to-br from-[#2F6B4F]/45 via-[#11140F] to-[#080907] pointer-events-none" />
                         <div className="relative z-10 flex items-center gap-2.5">
@@ -390,12 +398,12 @@ export default function HeaderNav({
                         </div>
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         {isAdmin && (
                           <Link
                             href="/admin"
                             onClick={() => setUserMenuOpen(false)}
-                            className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/8 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
+                            className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
                           >
                             <div className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                               <Shield className="w-3.5 h-3.5" />
@@ -407,10 +415,10 @@ export default function HeaderNav({
                         <Link
                           href="/pricing"
                           onClick={() => setUserMenuOpen(false)}
-                          className="w-full flex items-center justify-between p-2 rounded-xl border border-[#11140F]/8 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
+                          className="w-full flex items-center justify-between p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
                         >
                           <span className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/15 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
                               <CreditCard className="w-3.5 h-3.5" />
                             </div>
                             <span className="text-[12.5px] font-semibold">Plan &amp; Billing</span>
@@ -420,52 +428,75 @@ export default function HeaderNav({
                           </span>
                         </Link>
 
-                        {/* Sound Effects Toggle Inside Profile Dropdown */}
-                        <button
-                          type="button"
-                          onClick={handleToggleSound}
-                          className="w-full flex items-center justify-between p-2 rounded-xl border border-[#11140F]/8 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all cursor-pointer text-left"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <div
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                soundEnabled
-                                  ? 'bg-[#2F6B4F]/15 dark:bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399]'
-                                  : 'bg-[#11140F]/8 dark:bg-white/10 text-[#11140F]/55 dark:text-white/55'
-                              }`}
-                            >
-                              {soundEnabled ? (
-                                <Volume2 className="w-3.5 h-3.5" />
-                              ) : (
-                                <VolumeX className="w-3.5 h-3.5" />
-                              )}
-                            </div>
-                            <span className="text-[12.5px] font-semibold">UI Sound Effects</span>
+                        {/* Appearance Theme Switcher Inside Account Dropdown */}
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13]">
+                          <span className="text-[12px] font-semibold text-[#11140F]/75 dark:text-white/75 pl-0.5">
+                            Theme
                           </span>
-                          <span
-                            className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full ${
+                          <div
+                            role="group"
+                            aria-label="Theme mode"
+                            className="flex items-center p-0.5 rounded-full border border-[#11140F]/10 dark:border-white/15 bg-white dark:bg-[#0D100C] gap-0.5"
+                          >
+                            {DROPDOWN_THEMES.map((m) => {
+                              const Icon = m.icon;
+                              const active = themeMode === m.id;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => handleSelectTheme(m.id)}
+                                  title={m.label}
+                                  aria-label={m.label}
+                                  aria-pressed={active}
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs'
+                                      : 'text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+                                  }`}
+                                >
+                                  <Icon className="w-3.5 h-3.5" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Settings + Circular Sound Toggle Side-by-Side */}
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              setAccountModalOpen(true);
+                            }}
+                            className="flex-1 flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all cursor-pointer text-left"
+                          >
+                            <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/15 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                              <Settings className="w-3.5 h-3.5" />
+                            </div>
+                            <span className="text-[12.5px] font-semibold">Settings</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleToggleSound}
+                            title={soundEnabled ? 'UI Sound Effects: ON' : 'UI Sound Effects: OFF'}
+                            aria-label={soundEnabled ? 'Disable UI sound effects' : 'Enable UI sound effects'}
+                            aria-pressed={soundEnabled}
+                            className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
                               soundEnabled
-                                ? 'bg-[#34D399]/20 text-[#1F563C] dark:text-[#34D399]'
-                                : 'bg-[#11140F]/10 dark:bg-white/10 text-[#11140F]/55 dark:text-white/55'
+                                ? 'border-[#2F6B4F]/45 dark:border-[#34D399]/50 bg-[#2F6B4F]/15 dark:bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399]'
+                                : 'border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
                             }`}
                           >
-                            {soundEnabled ? 'ON' : 'OFF'}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            setAccountModalOpen(true);
-                          }}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/8 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all cursor-pointer text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
-                            <Settings className="w-3.5 h-3.5" />
-                          </div>
-                          <span className="text-[12.5px] font-semibold">Settings</span>
-                        </button>
+                            {soundEnabled ? (
+                              <Volume2 className="w-4 h-4" />
+                            ) : (
+                              <VolumeX className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="h-px my-1.5 bg-[#11140F]/10 dark:bg-white/10" />

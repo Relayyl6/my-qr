@@ -88,7 +88,7 @@ export default function ThemeSoundControls({
         <div
           role="group"
           aria-label="Theme mode"
-          className="hidden sm:flex items-center h-9 p-1 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] shadow-2xs gap-0.5"
+          className="hidden sm:flex items-center h-9 p-1 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] shadow-2xs gap-0.5"
         >
           {THEME_MODES.map((m) => {
             const Icon = m.icon;
@@ -122,7 +122,7 @@ export default function ThemeSoundControls({
         aria-label={`Switch theme (current: ${activeLabel})`}
         className={`${
           compact ? 'flex' : 'flex sm:hidden'
-        } items-center justify-center w-9 h-9 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] text-[#11140F] dark:text-white hover:bg-[#F4F6F2] dark:hover:bg-[#1A1F17] transition-colors cursor-pointer shrink-0`}
+        } items-center justify-center w-9 h-9 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-[#11140F] dark:text-white hover:bg-[#F4F6F2] dark:hover:bg-[#1A1F17] transition-colors cursor-pointer shrink-0`}
       >
         <ActiveIcon className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399]" />
       </button>
@@ -138,7 +138,7 @@ export default function ThemeSoundControls({
           className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all cursor-pointer shrink-0 ${
             mounted && soundEnabled
               ? 'border-[#2F6B4F]/40 dark:border-[#34D399]/45 bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399]'
-              : 'border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+              : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
           }`}
         >
           {mounted && soundEnabled ? (

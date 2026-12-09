@@ -132,7 +132,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   return (
     <section
       id="tools"
-      className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
+      className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
     >
       {/* Editorial Section Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
@@ -171,14 +171,14 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                 className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 ${
                   active
                     ? 'bg-white dark:bg-[#161B13] border-[#2F6B4F]/45 dark:border-[#34D399]/50 shadow-xs'
-                    : 'bg-transparent border-[#11140F]/8 dark:border-white/8 hover:bg-white/70 dark:hover:bg-white/[0.03]'
+                    : 'bg-transparent border-[#11140F]/10 dark:border-white/10 hover:bg-white/70 dark:hover:bg-white/[0.03]'
                 }`}
               >
                 <div
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                     active
                       ? 'bg-[#34D399] text-[#080907]'
-                      : 'bg-[#11140F]/6 dark:bg-white/8 text-[#11140F]/70 dark:text-white/70'
+                      : 'bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -201,7 +201,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
         </div>
 
         {/* Right 8 Cols: Filled Real Workspace Snapshot Frame */}
-        <div className="lg:col-span-8 rounded-3xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden flex flex-col justify-between">
+        <div className="lg:col-span-8 rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden flex flex-col justify-between">
           {/* Authentic Workspace Window Top Chrome */}
           <div className="px-5 py-3.5 border-b border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#0D100C] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -264,7 +264,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                       <div className="text-[13px] font-bold text-[#11140F] dark:text-white leading-snug">
                         {item.name}
                       </div>
-                      <div className="flex items-center justify-between pt-1 border-t border-[#11140F]/8 dark:border-white/8">
+                      <div className="flex items-center justify-between pt-1 border-t border-[#11140F]/10 dark:border-white/10">
                         <span className="font-mono font-bold text-[12.5px] text-[#2F6B4F] dark:text-[#34D399]">
                           {item.price}
                         </span>
@@ -345,7 +345,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                   </span>
                 </div>
 
-                <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 divide-y divide-[#11140F]/8 dark:divide-white/8 text-[12px]">
+                <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/10 divide-y divide-[#11140F]/10 dark:divide-white/10 text-[12px]">
                   {[
                     { name: 'Leonard Oseghale', email: 'oseghaleleonard39@gmail.com', status: 'Verified', src: 'QR Table Card' },
                     { name: 'Amara K.', email: 'amara@atelier.co', status: 'Verified', src: 'Packaging Scan' },

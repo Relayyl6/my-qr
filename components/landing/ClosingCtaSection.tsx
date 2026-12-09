@@ -22,12 +22,12 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
   };
 
   return (
-    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans">
       <div
         onMouseMove={handleMouseMove}
         onMouseEnter={() => setCursor((prev) => ({ ...prev, active: true }))}
         onMouseLeave={() => setCursor((prev) => ({ ...prev, active: false }))}
-        className="relative rounded-3xl border border-[#11140F]/12 dark:border-white/12 bg-gradient-to-br from-[#E7F3EC] via-white to-[#EEF0EA] dark:from-[#101812] dark:via-[#11140F] dark:to-[#0A0D09] p-10 sm:p-14 lg:p-20 text-center overflow-hidden shadow-sm transition-shadow duration-300"
+        className="relative rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-gradient-to-br from-[#E7F3EC] via-white to-[#EEF0EA] dark:from-[#101812] dark:via-[#11140F] dark:to-[#0A0D09] p-10 sm:p-14 lg:p-20 text-center overflow-hidden shadow-sm transition-shadow duration-300"
       >
         {/* Dynamic Mouse-Following Hue-Shifting Spotlight */}
         <div

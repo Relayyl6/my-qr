@@ -152,7 +152,8 @@ function renderCompetitorCell(state: CellState) {
 
 export default function ComparisonSection() {
   return (
-    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-10 w-full border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+      <div className="max-w-[1600px] mx-auto">
       <div className="max-w-3xl space-y-2.5 mb-10">
         <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
           <ShieldCheck className="w-3.5 h-3.5" />
@@ -200,7 +201,7 @@ export default function ComparisonSection() {
             {MATRIX_ROWS.map((row) => (
               <TableRow
                 key={row.capability}
-                className="border-[#11140F]/8 dark:border-white/8 hover:bg-[#F7F8F5] dark:hover:bg-white/[0.02]"
+                className="border-[#11140F]/10 dark:border-white/10 hover:bg-[#F7F8F5] dark:hover:bg-white/[0.02]"
               >
                 <TableCell className="align-middle">
                   <div className="font-semibold text-[#11140F] dark:text-white text-[13px]">
@@ -241,6 +242,7 @@ export default function ComparisonSection() {
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
         </div>
+      </div>
       </div>
     </section>
   );

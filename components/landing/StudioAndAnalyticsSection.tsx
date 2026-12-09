@@ -16,7 +16,7 @@ export default function StudioAndAnalyticsSection() {
   return (
     <section
       id="studio"
-      className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
+      className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
     >
       {/* Editorial Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
@@ -40,8 +40,8 @@ export default function StudioAndAnalyticsSection() {
         </div>
       </div>
 
-      {/* Exact 1 Big Left Card + 2x2 Square Grid of 4 Cards on the Right with Clean Gaps */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      {/* Exact 1 Big Left Card + 2x2 Square Grid of 4 Cards on the Right with Generous Gaps */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* LEFT BIG FEATURE CARD (5 Cols, Full Height Spanning Both Right Rows) */}
         <div className="lg:col-span-5 rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-xs">
           <div className="space-y-4">
@@ -93,12 +93,12 @@ export default function StudioAndAnalyticsSection() {
         </div>
 
         {/* RIGHT 2×2 SQUARE ASSEMBLY OF 4 EQUAL CARDS (7 Cols) */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 grid-rows-2 gap-4">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 grid-rows-2 gap-5">
           {/* Square 1: Physical Print Studio */}
           <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between space-y-4 shadow-xs">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-[#11140F]/6 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#11140F]/5 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center">
                   <Printer className="w-4.5 h-4.5" />
                 </div>
                 <span className="text-[10.5px] font-mono text-[#11140F]/50 dark:text-white/50">300 DPI</span>
@@ -110,7 +110,7 @@ export default function StudioAndAnalyticsSection() {
                 1-sheet PDF posters, table tents, and clean SVG vectors with mandatory 10% quiet-zone buffers.
               </p>
             </div>
-            <div className="pt-2.5 border-t border-[#11140F]/8 dark:border-white/10 flex items-center justify-between text-[11px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+            <div className="pt-2.5 border-t border-[#11140F]/10 dark:border-white/10 flex items-center justify-between text-[11px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
               <span>SVG · PNG · PDF</span>
               <span>White-Label Ready</span>
             </div>
@@ -132,7 +132,7 @@ export default function StudioAndAnalyticsSection() {
                 Query scan velocity, peak hours, and device mix in plain English with zero-cookie telemetry.
               </p>
             </div>
-            <div className="pt-2.5 border-t border-[#11140F]/8 dark:border-white/10 flex items-center gap-1.5 text-[11px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+            <div className="pt-2.5 border-t border-[#11140F]/10 dark:border-white/10 flex items-center gap-1.5 text-[11px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>0 cookies · Daily salts</span>
             </div>
@@ -142,7 +142,7 @@ export default function StudioAndAnalyticsSection() {
           <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between space-y-4 shadow-xs">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-xl bg-[#11140F]/6 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#11140F]/5 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center">
                   <Video className="w-4.5 h-4.5" />
                 </div>
                 <span className="text-[10.5px] font-mono text-[#11140F]/50 dark:text-white/50">rrweb</span>
@@ -154,7 +154,7 @@ export default function StudioAndAnalyticsSection() {
                 Watch real visitor interactions across your storefronts, vCards, and landing pages to optimize conversion.
               </p>
             </div>
-            <div className="pt-2.5 border-t border-[#11140F]/8 dark:border-white/10 flex items-center gap-1.5 text-[11px] font-mono text-[#11140F]/60 dark:text-white/60">
+            <div className="pt-2.5 border-t border-[#11140F]/10 dark:border-white/10 flex items-center gap-1.5 text-[11px] font-mono text-[#11140F]/60 dark:text-white/60">
               <Sparkles className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
               <span>Live interaction playback</span>
             </div>
@@ -176,7 +176,7 @@ export default function StudioAndAnalyticsSection() {
                 Register or connect branded domains with automated Cloudflare Edge DNS, free SSL, and Vercel presets.
               </p>
             </div>
-            <div className="pt-2.5 border-t border-[#11140F]/8 dark:border-white/10 flex items-center justify-between text-[11px] font-mono">
+            <div className="pt-2.5 border-t border-[#11140F]/10 dark:border-white/10 flex items-center justify-between text-[11px] font-mono">
               <span className="flex items-center gap-1.5 text-[#11140F] dark:text-white truncate">
                 <Lock className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
                 qr.brand.com

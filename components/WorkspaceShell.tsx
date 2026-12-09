@@ -482,7 +482,7 @@ export default function WorkspaceShell({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <ThemeSoundControls compact />
+          <ThemeSoundControls compact showSound={false} />
           {isAdmin && (
             <>
               <Link
@@ -1176,7 +1176,7 @@ export default function WorkspaceShell({
 
             {/* Clean Pill Actions */}
             <div className="flex items-center gap-2 flex-wrap">
-              <ThemeSoundControls />
+              <ThemeSoundControls showSound={false} />
               {isAdmin && (
                 <button
                   type="button"
