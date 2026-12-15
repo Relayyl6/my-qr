@@ -176,19 +176,19 @@ export default function AdminPlatformMailingList({
   // Quick Preset Templates
   const PRESET_TEMPLATES = [
     {
-      name: '🚀 Product Release',
-      subject: 'Platform Update: New Features & Performance Upgrades',
-      body: `Hello {{first_name}},\n\nWe have just released an exciting new set of features on DynamicQR to give you even deeper scan analytics and seamless QR workflows.\n\n<b>What's New:</b>\n• Enhanced AI Scan Intelligence\n• Instant Domain Routing\n• High-Precision Print Exports\n\nLog in today to explore the updates: <a href="{{site_url}}" style="color:#2F6B4F;font-weight:700;">Open DynamicQR</a>\n\nWarm regards,\nThe DynamicQR Team`,
+      name: 'Product Release',
+      subject: 'Platform Update: New Capabilities on DynamicQR',
+      body: `Hello {{first_name}},\n\nWe just shipped a round of upgrades across DynamicQR to make routing, storefronts, and analytics faster and cleaner.\n\n<b>Highlights:</b>\n&bull; Adaptive AI Campaign Copilot &amp; Site Actions\n&bull; Faster mobile storefronts &amp; order links\n&bull; High-precision 300 DPI print exports\n\nOpen your workspace anytime: <a href="{{site_url}}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">Open DynamicQR</a>\n\nBest,\nThe DynamicQR Team`,
     },
     {
-      name: '📣 Platform Notice',
-      subject: 'Important Service Update from DynamicQR',
-      body: `Hello {{first_name}},\n\nWe are writing to share a brief operational update regarding our platform infrastructure.\n\nAll services remain fully functional with 99.9% uptime. If you notice any brief maintenance notifications, no action is needed on your dynamic links or campaigns.\n\nThank you for choosing DynamicQR.`,
+      name: 'Platform Notice',
+      subject: 'Operational Notice from DynamicQR',
+      body: `Hello {{first_name}},\n\nSharing a brief infrastructure update from DynamicQR.\n\nAll redirect edge nodes and hosted storefronts continue operating normally with no action needed on your active QR codes.\n\nThank you for building with DynamicQR.`,
     },
     {
-      name: '🎁 Special Offer',
-      subject: 'Exclusive DynamicQR Upgrade Offer (Limited Time)',
-      body: `Hello {{first_name}},\n\nFor a limited time, upgrade to DynamicQR Plus or Ultra to unlock unlimited dynamic QR links, sovereign branded custom domains, and physical print studio exports.\n\nClaim your special upgrade pricing now: <a href="{{site_url}}/pricing" style="color:#2F6B4F;font-weight:700;">View Upgrade Plans</a>\n\nBest,\nThe DynamicQR Team`,
+      name: 'Special Offer',
+      subject: 'Upgrade Offer for Your DynamicQR Workspace',
+      body: `Hello {{first_name}},\n\nUpgrade to DynamicQR Plus or Ultra to unlock custom branded domains, expanded mailing lists, and unlimited smart routing rules.\n\nReview plans here: <a href="{{site_url}}/pricing" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">View Upgrade Plans</a>\n\nBest,\nThe DynamicQR Team`,
     },
   ];
 

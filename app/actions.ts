@@ -102,7 +102,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
         if (!isAdmin && user.email && publishedActiveCount >= entitlements.link_slots) {
           sendEmail({
             to: user.email,
-            subject: `⚠️ Limit Reached: ${entitlements.link_slots}/${entitlements.link_slots} QR links used on DynamicQR`,
+            subject: `Limit Reached: ${entitlements.link_slots}/${entitlements.link_slots} QR links used on DynamicQR`,
             html: buildLimitWarningEmailHtml({
               email: user.email,
               tier: user.tier || 'free',
@@ -147,8 +147,8 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
         sendEmail({
           to: user.email,
           subject: percent >= 100
-            ? `⚠️ Limit Reached: ${newActiveCount}/${entitlements.link_slots} QR links used on DynamicQR`
-            : `⚠️ Plan Notice: You have used ${percent}% of your QR link capacity (${newActiveCount}/${entitlements.link_slots})`,
+            ? `Limit Reached: ${newActiveCount}/${entitlements.link_slots} QR links used on DynamicQR`
+            : `Plan Notice: ${percent}% of your QR link capacity used (${newActiveCount}/${entitlements.link_slots})`,
           html: buildLimitWarningEmailHtml({
             email: user.email,
             tier: user.tier || 'free',

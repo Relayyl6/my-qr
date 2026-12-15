@@ -337,7 +337,7 @@ export async function sendTestWeeklyDigestAction(): Promise<{ success: boolean; 
 
     const emailRes = await sendEmail({
       to: user.email,
-      subject: `📈 [Test Digest] Your DynamicQR Weekly Report: ${stats.totalScans} scans this week`,
+      subject: `Weekly DynamicQR Report: ${stats.totalScans} scans (Test)`,
       html: emailHtml,
     });
 

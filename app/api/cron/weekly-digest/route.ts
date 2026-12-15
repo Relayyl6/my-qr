@@ -59,7 +59,7 @@ export async function GET(request: Request) {
 
         const emailResult = await sendEmail({
           to: user.email,
-          subject: `📈 Your DynamicQR Weekly Report: ${stats.totalScans} scans this week`,
+          subject: `Weekly DynamicQR Report: ${stats.totalScans} scans this week`,
           html: emailHtml,
         });
 

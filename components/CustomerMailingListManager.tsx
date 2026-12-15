@@ -113,49 +113,43 @@ const TEMPLATES = [
   {
     id: 'modern_welcome',
     name: 'Modern Welcome',
-    subject: 'Welcome to {{list_name}}!',
-    body: `<h2 style="font-size:20px;color:#11140F;margin:0 0 14px;font-weight:700;">Welcome to {{list_name}}!</h2>
-<p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 16px;">
-  Hi {{first_name}}, thank you for scanning our QR code and connecting with us. We are delighted to have you as part of our community.
+    subject: 'Welcome to {{list_name}}',
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">Welcome to {{list_name}}</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 16px;">
+  Hi {{first_name}}, thank you for scanning our QR code and connecting with us. You're all set to hear about new releases, seasonal updates, and private invitations.
 </p>
-<div style="background:#F7F8F5;border-left:4px solid #2F6B4F;padding:14px 18px;border-radius:0 6px 6px 0;margin:18px 0;">
-  <p style="color:#11140F;font-weight:600;font-size:13.5px;margin:0 0 4px;">Exclusive Updates Ahead</p>
-  <p style="color:#4B5563;font-size:13px;margin:0;line-height:1.5;">You'll receive early access to promotions, seasonal menus, and VIP community events.</p>
+<div style="background:#F7F8F5;border:1px solid #E4E6E0;padding:14px 18px;border-radius:12px;margin:18px 0;">
+  <p style="color:#11140F;font-weight:700;font-size:13.5px;margin:0 0 4px;">What to expect</p>
+  <p style="color:#4B5563;font-size:13.5px;margin:0;line-height:1.55;">Early access to seasonal drops, curated updates, and private subscriber perks.</p>
 </div>
-<div style="text-align:center;margin:22px 0;">
-  <a href="#" style="background:#11140F;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:13px;font-weight:600;display:inline-block;">Visit Our Store</a>
+<div style="margin:22px 0;">
+  <a href="{{site_url}}" style="background:#11140F;color:#FFFFFF;text-decoration:none;padding:11px 22px;border-radius:10px;font-size:14px;font-weight:600;display:inline-block;">Visit Our Store &rarr;</a>
 </div>`,
   },
   {
     id: 'promotional_sale',
-    name: 'Flash Sale Promo',
-    subject: 'Special Offer: Save Today at {{list_name}}',
-    body: `<div style="background:#2F6B4F;color:#ffffff;padding:20px;border-radius:8px;text-align:center;margin-bottom:18px;">
-  <div style="font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;opacity:0.9;">Limited Time Special</div>
-  <h2 style="font-size:22px;font-weight:800;margin:6px 0;color:#ffffff;">Special Discount Just For You</h2>
-  <div style="font-size:13px;opacity:0.95;">Thank you for being a valued customer!</div>
-</div>
-<p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 16px;">
-  Hi {{first_name}}, show this email on your next visit or use the discount code below:
+    name: 'Seasonal Offer',
+    subject: 'A private offer from {{list_name}}',
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">A thank-you gift for our subscribers</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 16px;">
+  Hi {{first_name}}, show this email on your next visit or use the code below at checkout:
 </p>
-<div style="background:#F7F8F5;border:2px dashed #2F6B4F;border-radius:6px;padding:14px;text-align:center;margin:18px 0;">
-  <span style="font-size:11px;color:#6B7280;text-transform:uppercase;font-weight:600;letter-spacing:1px;display:block;">Discount Code</span>
-  <strong style="font-size:22px;color:#11140F;font-family:monospace;letter-spacing:2px;">VIPGUEST20</strong>
+<div style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;padding:18px;text-align:center;margin:18px 0;">
+  <span style="font-size:11px;color:#2F6B4F;text-transform:uppercase;font-weight:700;letter-spacing:0.08em;display:block;margin-bottom:4px;">Subscriber Code</span>
+  <strong style="font-size:22px;color:#11140F;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.12em;">VIPGUEST20</strong>
 </div>`,
   },
   {
     id: 'event_invite',
-    name: 'VIP Event Invite',
-    subject: "You're Invited: Special Gathering at {{list_name}}",
-    body: `<h2 style="font-size:20px;color:#11140F;margin:0 0 12px;font-weight:700;">You're Invited: Exclusive Gathering</h2>
-<p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 16px;">
+    name: 'Private Event Invite',
+    subject: "You're invited — {{list_name}}",
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">Join us this Friday</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 16px;">
   Hi {{first_name}}, we are hosting an exclusive gathering for our community members and would love to see you there.
 </p>
-<div style="background:#F7F8F5;border-left:4px solid #2F6B4F;padding:14px 18px;border-radius:0 6px 6px 0;margin:18px 0;">
-  <div style="font-size:13px;font-weight:bold;color:#11140F;margin-bottom:4px;">Date & Time</div>
-  <div style="font-size:13px;color:#4B5563;margin-bottom:10px;">This Friday at 7:00 PM</div>
-  <div style="font-size:13px;font-weight:bold;color:#11140F;margin-bottom:4px;">Location</div>
-  <div style="font-size:13px;color:#4B5563;">Main Venue Hall</div>
+<div style="background:#F7F8F5;border:1px solid #E4E6E0;padding:16px 18px;border-radius:12px;margin:18px 0;">
+  <div style="font-size:14px;color:#374151;margin-bottom:6px;"><strong style="color:#11140F;">When:</strong> This Friday at 7:00 PM</div>
+  <div style="font-size:14px;color:#374151;"><strong style="color:#11140F;">Where:</strong> Main Venue Hall</div>
 </div>`,
   },
 ];

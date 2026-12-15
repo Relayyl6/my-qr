@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Check, Sparkles, ArrowRight, Loader2, Tag, X } from 'lucide-react';
 
@@ -23,6 +23,39 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const [interval, setInterval] = useState<'month' | 'year'>('month');
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [fxRate, setFxRate] = useState<number>(1400);
+  const [activeCardIdx, setActiveCardIdx] = useState<number>(1);
+  const cardsRowRef = useRef<HTMLDivElement>(null);
+
+  const scrollToTierCard = (idx: number) => {
+    setActiveCardIdx(idx);
+    const row = cardsRowRef.current;
+    if (!row) return;
+    const card = row.children[idx] as HTMLElement | undefined;
+    if (card) {
+      row.scrollTo({
+        left: card.offsetLeft - 16,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  const handleCardsScroll = () => {
+    const row = cardsRowRef.current;
+    if (!row) return;
+    const center = row.scrollLeft + row.clientWidth / 2;
+    let closest = 0;
+    let bestDist = Infinity;
+    Array.from(row.children).forEach((child, idx) => {
+      const el = child as HTMLElement;
+      const elCenter = el.offsetLeft + el.offsetWidth / 2;
+      const dist = Math.abs(elCenter - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closest = idx;
+      }
+    });
+    setActiveCardIdx(closest);
+  };
 
   // Fetch live buffered FX rate for Paystack NGN pricing
   useEffect(() => {
@@ -161,7 +194,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const calcNgn = (usdAmount: number) => Math.ceil((usdAmount * fxRate) / 100) * 100;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-7">
       {highlightedPlan && ['pro', 'plus', 'ultra'].includes(highlightedPlan) && (
         <div className="max-w-xl mx-auto rounded-2xl border border-[#2F6B4F]/25 dark:border-[#34D399]/30 bg-[#2F6B4F]/8 dark:bg-[#34D399]/10 px-4 py-3 text-center text-xs sm:text-[13px] font-medium text-[#11140F] dark:text-white">
           <span className="font-bold uppercase text-[#2F6B4F] dark:text-[#34D399]">
@@ -262,11 +295,38 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
       </div>
 
-      {/* Grid of 4 Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+      {/* Mobile Quick-Jump Pills & Swipe Hint */}
+      <div className="flex md:hidden items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(['Free', 'Pro', 'Plus', 'Ultra'] as const).map((tierLabel, idx) => (
+            <button
+              key={tierLabel}
+              type="button"
+              onClick={() => scrollToTierCard(idx)}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeCardIdx === idx
+                  ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-2xs'
+                  : 'bg-[#EEF0EA] dark:bg-[#171D15] text-[#11140F]/80 dark:text-white/85 border border-[#11140F]/12 dark:border-white/15'
+              }`}
+            >
+              {tierLabel}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] font-mono text-[#11140F]/50 dark:text-white/50 shrink-0">
+          Swipe →
+        </span>
+      </div>
+
+      {/* Horizontal Swipe Row on Mobile, Responsive Grid on Tablet/Desktop */}
+      <div
+        ref={cardsRowRef}
+        onScroll={handleCardsScroll}
+        className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-4 md:gap-5 lg:gap-6 -mx-4 px-4 md:mx-0 md:px-0 pt-4 pb-2 md:pt-2 md:pb-0 md:grid-cols-2 lg:grid-cols-4 items-stretch [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {/* FREE PLAN */}
-        <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-7 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
-          <div className="space-y-5">
+        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+          <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Free</h3>
@@ -276,18 +336,18 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-[13px] text-[#11140F]/60 dark:text-white/60 min-h-[38px] leading-snug">
+              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
                 Personal starter for permanent links, starter vCards & 10-contact customer mailing lists.
               </p>
             </div>
 
             <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">$0</span>
+              <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">$0</span>
               <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/month</span>
             </div>
 
             {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-[#11140F]/8 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/5 p-3.5 space-y-2 text-[12px]">
+            <div className="rounded-2xl border border-[#11140F]/8 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/5 p-3 space-y-1.5 text-[11.5px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
                 <strong className="text-[#11140F] dark:text-white font-mono font-bold">5 Active</strong>
@@ -310,43 +370,35 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
             </div>
 
-            <ul className="space-y-3 text-[12.5px] text-[#11140F]/75 dark:text-white/80">
-              <li className="flex items-start gap-2.5">
+            <ul className="space-y-1.5 text-[12px] text-[#11140F]/75 dark:text-white/80">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Instant 307 fast redirects</strong> with permanent short links</span>
+                <span><strong>307 fast redirects</strong> on permanent short links</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1 Customer Mailing List</strong> with up to 10 contacts (double opt-in)</span>
+                <span><strong>1 Mailing List</strong> (10 contacts, RFC 8058 unsub)</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Starter Micro-SaaS:</strong> 1 Link Shortener, 1 Digital vCard, 1 Wi-Fi QR</span>
+                <span><strong>Starter Suite:</strong> 1 Shortener, 1 vCard, 1 Wi-Fi QR</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>300 DPI PNG downloads</strong> with high contrast quiet zones</span>
+                <span><strong>300 DPI PNG</strong> exports with safe quiet zones</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Native 1-click unsubscribe</strong> RFC 8058 compliant headers</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1 Mobile Landing Page</strong> with curated WCAG palettes</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1-Year Domain Registration</strong> &amp; 1 business email alias</span>
+                <span><strong>1 Mobile Landing Page</strong> + domain eligibility</span>
               </li>
             </ul>
           </div>
 
-          <div className="pt-8">
+          <div className="pt-5">
             <button
               onClick={() => handleCheckout('free')}
               disabled={current === 'free'}
-              className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 py-3 text-[13.5px] font-semibold text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 py-2.5 text-[13.5px] font-semibold text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {current === 'free' ? 'Current Plan' : 'Select Free'}
             </button>
@@ -354,14 +406,14 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* PRO PLAN (Featured / Most Popular) */}
-        <div className="rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-6 sm:p-7 flex flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/20">
+        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-5 sm:p-6 flex flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/20">
           {/* Most Popular Badge */}
           <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap z-10 px-3.5 py-0.5 rounded-full bg-[#11140F] dark:bg-[#34D399] text-[#96A689] dark:text-[#11140F] text-[10.5px] font-mono font-bold uppercase tracking-wider shadow-sm border border-white/20 flex items-center gap-1.5">
             <Sparkles className="w-3 h-3 text-[#96A689] dark:text-[#11140F]" />
             Most Popular
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Pro</h3>
@@ -371,14 +423,14 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-[13px] text-[#11140F]/60 dark:text-white/60 min-h-[38px] leading-snug">
+              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
                 For businesses needing smart scheduled routing, menus, forms & 50-contact mailing lists.
               </p>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
+                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
                   ${interval === 'year' ? proAnnualMonthly.discounted : proMonthly.discounted}
                 </span>
                 {(interval === 'year' ? proAnnualMonthly.isDiscounted : proMonthly.isDiscounted) && (
@@ -402,7 +454,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             </div>
 
             {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-[#2F6B4F]/20 dark:border-[#34D399]/30 bg-[#2F6B4F]/5 dark:bg-[#34D399]/10 p-3.5 space-y-2 text-[12px]">
+            <div className="rounded-2xl border border-[#2F6B4F]/20 dark:border-[#34D399]/30 bg-[#2F6B4F]/5 dark:bg-[#34D399]/10 p-3 space-y-1.5 text-[11.5px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
                 <strong className="text-[#2F6B4F] dark:text-[#34D399] font-mono font-bold">50 Active</strong>
@@ -425,47 +477,35 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
             </div>
 
-            <ul className="space-y-3 text-[12.5px] text-[#11140F]/85 dark:text-white/90">
-              <li className="flex items-start gap-2.5">
+            <ul className="space-y-1.5 text-[12px] text-[#11140F]/85 dark:text-white/90">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Autonomous Ingress Matrix</strong> (Time-of-day scheduled switching)</span>
+                <span><strong>Schedule &amp; OS Routing</strong> (Time slots + iOS/Android)</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>AI Device Routing</strong> (iOS vs Android app store redirects)</span>
+                <span><strong>2 Mailing Lists</strong> (50 contacts, merge tags)</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>2 Customer Mailing Lists</strong> (up to 50 subscribers, merge tags)</span>
+                <span><strong>Business Profiles &amp; Storefronts</strong> + order cart</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Micro-SaaS Suite:</strong> Business Profiles, Lookbooks, Menus &amp; Forms</span>
+                <span><strong>Print Studio &amp; AI Campaign Analyst</strong> copilot</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Configurable Print Studio:</strong> Slugs, vanity words & color presets</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Real-time Diurnal Heatmap</strong> (Peak hourly scanner diagnosis)</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>3 Mobile Landing Pages</strong> with AI copy generation</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>2-Year Domain Bundle</strong> with 5% multi-year discount</span>
+                <span><strong>3 Landing Pages</strong> + 2-year domain savings (5%)</span>
               </li>
             </ul>
           </div>
 
-          <div className="pt-8">
+          <div className="pt-5">
             <button
               onClick={() => handleCheckout('pro')}
               disabled={current === 'pro' || loadingPlan === 'pro'}
-              className="w-full rounded-xl bg-[#11140F] dark:bg-[#34D399] py-3 text-[13.5px] font-semibold text-white dark:text-[#11140F] hover:bg-[#2A2E25] dark:hover:bg-[#34D399]/90 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
+              className="w-full rounded-xl bg-[#11140F] dark:bg-[#34D399] py-2.5 text-[13.5px] font-semibold text-white dark:text-[#11140F] hover:bg-[#2A2E25] dark:hover:bg-[#34D399]/90 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
             >
               {loadingPlan === 'pro' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -482,8 +522,8 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* PLUS PLAN */}
-        <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-7 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
-          <div className="space-y-5">
+        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+          <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Plus</h3>
@@ -493,14 +533,14 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-[13px] text-[#11140F]/60 dark:text-white/60 min-h-[38px] leading-snug">
+              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
                 For scaling brands wanting custom domains, event tickets & 100-contact campaigns.
               </p>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
+                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
                   ${interval === 'year' ? plusAnnualMonthly.discounted : plusMonthly.discounted}
                 </span>
                 {(interval === 'year' ? plusAnnualMonthly.isDiscounted : plusMonthly.isDiscounted) && (
@@ -524,7 +564,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             </div>
 
             {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-blue-50/50 dark:bg-blue-950/20 p-3.5 space-y-2 text-[12px]">
+            <div className="rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-blue-50/50 dark:bg-blue-950/20 p-3 space-y-1.5 text-[11.5px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
                 <strong className="text-blue-900 dark:text-blue-300 font-mono font-bold">500 Active</strong>
@@ -547,51 +587,35 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
             </div>
 
-            <ul className="space-y-3 text-[12.5px] text-[#11140F]/85 dark:text-white/90">
-              <li className="flex items-start gap-2.5">
+            <ul className="space-y-1.5 text-[12px] text-[#11140F]/85 dark:text-white/90">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1 Custom Branded Domain</strong> (Zero DynamicQR watermark)</span>
+                <span><strong>1 Custom Branded Domain</strong> (Zero watermark)</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>5 Customer Mailing Lists</strong> (up to 100 subscribers)</span>
+                <span><strong>5 Mailing Lists</strong> (100 contacts) + 10 storefronts</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Extended Micro-SaaS:</strong> 10 Menus, 10 Forms, 10 Event Tickets, 15 Coupons</span>
+                <span><strong>Geo-Country Routing</strong> + scan webhook streams</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Geo-Country Routing</strong> (Redirect scans by visitor nation)</span>
+                <span><strong>Vector SVG Exports</strong> &amp; AI QR Art Studio</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Vector SVG Exports</strong> with CMYK physical printer profiles</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Webhook Ingress Stream</strong> (Pipe scans to external CRMs)</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>10 Mobile Landing Pages</strong> with 6 WCAG AA curated palettes</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Instant 1-Click Bio &amp; vCard Page</strong> with lead capture</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>2–3 Year Domain Bundles</strong> with up to 10% discount</span>
+                <span><strong>10 Landing Pages</strong> + 2–3 yr domain savings (10%)</span>
               </li>
             </ul>
           </div>
 
-          <div className="pt-8">
+          <div className="pt-5">
             <button
               onClick={() => handleCheckout('plus')}
               disabled={current === 'plus' || loadingPlan === 'plus'}
-              className="w-full rounded-xl border border-[#11140F]/20 dark:border-white/20 bg-white dark:bg-white/5 py-3 text-[13.5px] font-semibold text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
+              className="w-full rounded-xl border border-[#11140F]/20 dark:border-white/20 bg-white dark:bg-white/5 py-2.5 text-[13.5px] font-semibold text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
             >
               {loadingPlan === 'plus' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -608,8 +632,8 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* ULTRA PLAN */}
-        <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-7 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
-          <div className="space-y-5">
+        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+          <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Ultra</h3>
@@ -619,14 +643,14 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-[13px] text-[#11140F]/60 dark:text-white/60 min-h-[38px] leading-snug">
+              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
                 For high-volume enterprises, agencies & max 500-contact mailing lists.
               </p>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
+                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
                   ${interval === 'year' ? ultraAnnualMonthly.discounted : ultraMonthly.discounted}
                 </span>
                 {(interval === 'year' ? ultraAnnualMonthly.isDiscounted : ultraMonthly.isDiscounted) && (
@@ -650,7 +674,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             </div>
 
             {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-purple-100 dark:border-purple-500/20 bg-purple-50/50 dark:bg-purple-950/20 p-3.5 space-y-2 text-[12px]">
+            <div className="rounded-2xl border border-purple-100 dark:border-purple-500/20 bg-purple-50/50 dark:bg-purple-950/20 p-3 space-y-1.5 text-[11.5px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
                 <strong className="text-purple-900 dark:text-purple-300 font-mono font-bold">Unlimited</strong>
@@ -673,55 +697,35 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
             </div>
 
-            <ul className="space-y-3 text-[12.5px] text-[#11140F]/85 dark:text-white/90">
-              <li className="flex items-start gap-2.5">
+            <ul className="space-y-1.5 text-[12px] text-[#11140F]/85 dark:text-white/90">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Unlimited</strong> Active Links, Scans & Custom Domains</span>
+                <span><strong>Unlimited</strong> Links, Scans, Domains &amp; Bio Pages</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>10 Customer Mailing Lists</strong> (up to 500 contacts, Gmail maximum)</span>
+                <span><strong>10 Mailing Lists</strong> (500 contacts, Gmail max)</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Complete 10 Micro-SaaS Ecosystem</strong> with unlimited modules</span>
+                <span><strong>Unlimited Routing Matrix</strong> + REST API &amp; 99.99% SLA</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>AI QR Art Studio</strong> (Diffusion-style neural scannability)</span>
+                <span><strong>AI QR Art Studio</strong> &amp; Unlimited Landing Pages</span>
               </li>
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Programmatic REST API & Scan Webhooks</strong> (120+ req/min)</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Dedicated 99.99% Enterprise SLA</strong> & Priority 1h Slack lead</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Wildcard Catch-All Email Routing</strong> (*@yourbrand.com)</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Automated Deliverability Shield</strong> (SPF + DMARC quarantine)</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Unlimited Instant Bio Pages</strong> with live RFC 6350 vCard &amp; CRM leads</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Unlimited Mobile Landing Pages</strong> + Fast /r/ redirect tracking</span>
+                <span><strong>Catch-All Email Routing</strong> + SPF/DMARC Shield</span>
               </li>
             </ul>
           </div>
 
-          <div className="pt-8">
+          <div className="pt-5">
             <button
               onClick={() => handleCheckout('ultra')}
               disabled={current === 'ultra' || loadingPlan === 'ultra'}
-              className="w-full rounded-xl border border-[#11140F]/20 dark:border-white/20 bg-white dark:bg-white/5 py-3 text-[13.5px] font-semibold text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
+              className="w-full rounded-xl border border-[#11140F]/20 dark:border-white/20 bg-white dark:bg-white/5 py-2.5 text-[13.5px] font-semibold text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
             >
               {loadingPlan === 'ultra' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

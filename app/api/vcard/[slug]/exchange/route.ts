@@ -98,58 +98,60 @@ export async function POST(
     });
 
     try {
-      const { sendEmail } = await import("@/lib/email/send");
+      const { sendEmail, renderEmailLayout, escapeEmailHtml } = await import("@/lib/email/send");
 
       // 1. Notify vCard Owner of the new lead
       if (cardOwnerUser?.email) {
         await sendEmail({
           to: cardOwnerUser.email,
-          subject: `🎉 New Connection: ${firstName || email} connected via your vCard "${item.title}"`,
-          html: `
-            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;">
-              <div style="font-size:11px;font-weight:700;color:#2F6B4F;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">New Contact Lead</div>
-              <h2 style="margin:0 0 12px 0;color:#11140f;font-size:20px;">Someone shared their details with you!</h2>
-              <p style="color:#4b5563;font-size:14px;line-height:1.6;margin:0 0 20px 0;">
-                A contact just scanned your digital business card <strong>"${item.title}"</strong> and submitted their contact information:
+          subject: `New Connection: ${firstName || email} shared contact details via "${item.title}"`,
+          html: renderEmailLayout({
+            brandName: item.title,
+            eyebrow: "New Lead",
+            title: "Someone exchanged details with you",
+            preheader: `${firstName || email} connected via your digital vCard`,
+            bodyHtml: `
+              <p style="margin:0 0 18px;color:#374151;">
+                A visitor connected through your digital business card <strong>${escapeEmailHtml(item.title)}</strong>.
               </p>
-              <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px;margin-bottom:20px;">
-                <p style="margin:0 0 8px 0;font-size:14px;color:#111827;"><strong>Full Name:</strong> ${firstName || "Not provided"}</p>
-                <p style="margin:0 0 8px 0;font-size:14px;color:#111827;"><strong>Email Address:</strong> <a href="mailto:${email}" style="color:#2F6B4F;font-weight:600;">${email}</a></p>
-                ${phone ? `<p style="margin:0;font-size:14px;color:#111827;"><strong>Phone Number:</strong> <a href="tel:${phone}" style="color:#2F6B4F;font-weight:600;">${phone}</a></p>` : ""}
-              </div>
-              <p style="color:#6b7280;font-size:12px;line-height:1.5;margin:0 0 16px 0;">
-                You can view and export all your captured leads directly in your <a href="${siteUrl}/#workspace" style="color:#2F6B4F;font-weight:600;">DynamicQR Workspace</a>.
-              </p>
-            </div>
-          `,
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;">
+                <tr>
+                  <td style="padding:16px 18px;font-size:14px;line-height:1.7;color:#374151;">
+                    <div><strong style="color:#11140F;">Name:</strong> ${escapeEmailHtml(firstName || "Not provided")}</div>
+                    <div><strong style="color:#11140F;">Email:</strong> <a href="mailto:${escapeEmailHtml(email)}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${escapeEmailHtml(email)}</a></div>
+                    ${phone ? `<div><strong style="color:#11140F;">Phone:</strong> <a href="tel:${escapeEmailHtml(phone)}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${escapeEmailHtml(phone)}</a></div>` : ""}
+                  </td>
+                </tr>
+              </table>
+            `,
+            ctaLabel: "View Leads in Workspace",
+            ctaUrl: `${siteUrl}/#workspace`,
+            footerHtml: `Lead alert from ${escapeEmailHtml(item.title)} &middot; <a href="${siteUrl}/#workspace" style="color:#6B7280;text-decoration:underline;">Manage vCard</a>`,
+          }),
         });
       }
 
       // 2. Send instant card & .vcf link to the visitor
       await sendEmail({
         to: email,
-        subject: `Nice connecting! Here is ${cardOwnerName}'s contact card`,
-        html: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;">
-            <div style="font-size:11px;font-weight:700;color:#2F6B4F;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Contact Exchange</div>
-            <h2 style="margin:0 0 12px 0;color:#11140f;font-size:20px;">Great connecting with you!</h2>
-            <p style="color:#4b5563;font-size:14px;line-height:1.6;margin:0 0 20px 0;">
-              You recently connected with <strong>${cardOwnerName}</strong>. Tap below to save their full contact card directly to your phone:
+        subject: `${cardOwnerName}'s contact card`,
+        html: renderEmailLayout({
+          brandName: cardOwnerName,
+          eyebrow: "Contact Card",
+          title: `Nice connecting, ${firstName ? firstName : "here's my contact card"}`,
+          preheader: `Save ${cardOwnerName}'s contact details directly to your phone`,
+          bodyHtml: `
+            <p style="margin:0 0 14px;color:#374151;">
+              Thanks for connecting with <strong>${escapeEmailHtml(cardOwnerName)}</strong>. Tap below to save their contact file directly to your phone, or open their live digital profile anytime:
             </p>
-            <div style="text-align:center;margin:24px 0;">
-              <a href="${vcfDownloadUrl}" style="display:inline-block;background:#2F6B4F;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-                Save ${cardOwnerName}'s Contact to Phone (.vcf)
-              </a>
-            </div>
-            <p style="text-align:center;font-size:13px;color:#6b7280;margin:0 0 20px 0;">
-              Or view the live digital profile: <a href="${vcardUrl}" style="color:#2F6B4F;font-weight:600;">${vcardUrl}</a>
+            <p style="margin:0;font-size:13.5px;color:#6B7280;">
+              Live card: <a href="${vcardUrl}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${escapeEmailHtml(vcardUrl)}</a>
             </p>
-            <hr style="border:none;border-top:1px solid #f3f4f6;margin:20px 0;" />
-            <p style="font-size:11px;color:#9ca3af;text-align:center;margin:0;">
-              Powered by <a href="${siteUrl}" style="color:#6b7280;text-decoration:underline;font-weight:700;">Dynamic QR</a>
-            </p>
-          </div>
-        `,
+          `,
+          ctaLabel: `Save ${cardOwnerName} (.vcf)`,
+          ctaUrl: vcfDownloadUrl,
+          footerHtml: `Powered by <a href="${siteUrl}" style="color:#374151;text-decoration:underline;font-weight:600;">Dynamic QR</a>`,
+        }),
       });
     } catch (mailErr) {
       console.warn("[vCard Exchange Mailer Warning]:", mailErr);

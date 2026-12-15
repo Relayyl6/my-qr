@@ -135,6 +135,118 @@ export async function sendEmail({
  * Builds HTML template for immediate Customer Mailing List Subscription (no confirmation click required).
  * Carries customer's business name and content, with stout "Powered by Dynamic QR" mention (NO link to our platform).
  */
+export function escapeEmailHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Shared clean editorial email wrapper tested for Gmail, Apple Mail, and Outlook.
+ */
+export function renderEmailLayout({
+  brandName = "DynamicQR",
+  eyebrow,
+  title,
+  preheader,
+  bodyHtml,
+  ctaLabel,
+  ctaUrl,
+  footerHtml,
+  accentColor = "#2F6B4F",
+}: {
+  brandName?: string;
+  eyebrow?: string;
+  title?: string;
+  preheader?: string;
+  bodyHtml: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  footerHtml: string;
+  accentColor?: string;
+}): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  ${title ? `<title>${escapeEmailHtml(title)}</title>` : ""}
+</head>
+<body style="margin:0;padding:0;background-color:#F3F4F1;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#11140F;">
+  ${
+    preheader
+      ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeEmailHtml(preheader)}</div>`
+      : ""
+  }
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F3F4F1;">
+    <tr>
+      <td align="center" style="padding:32px 14px;">
+        <table role="presentation" width="580" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;width:100%;background-color:#FFFFFF;border:1px solid #E4E6E0;border-radius:16px;overflow:hidden;">
+          <!-- Header -->
+          <tr>
+            <td style="padding:22px 28px 18px;border-bottom:1px solid #ECEEE9;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background-color:${accentColor};vertical-align:middle;margin-right:8px;"></span>
+                    <span style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#11140F;vertical-align:middle;">${escapeEmailHtml(brandName)}</span>
+                  </td>
+                  ${
+                    eyebrow
+                      ? `<td align="right" style="vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${accentColor};">${escapeEmailHtml(eyebrow)}</td>`
+                      : ""
+                  }
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Content -->
+          <tr>
+            <td style="padding:28px 28px 26px;font-size:15px;line-height:1.65;color:#374151;">
+              ${
+                title
+                  ? `<h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#11140F;">${escapeEmailHtml(title)}</h1>`
+                  : ""
+              }
+              ${bodyHtml}
+              ${
+                ctaLabel && ctaUrl
+                  ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
+                      <tr>
+                        <td style="border-radius:10px;background-color:#11140F;">
+                          <a href="${ctaUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">
+                            ${escapeEmailHtml(ctaLabel)} &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>`
+                  : ""
+              }
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 28px;background-color:#FAFAF8;border-top:1px solid #ECEEE9;font-size:12px;line-height:1.6;color:#6B7280;">
+              ${footerHtml}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Builds HTML template for immediate Customer Mailing List Subscription (no confirmation click required).
+ * Carries customer's business name and content, with clean "Powered by Dynamic QR" footer.
+ */
 export function buildCustomerSubscriptionConfirmedEmailHtml({
   businessName,
   unsubscribeUrl,
@@ -144,51 +256,36 @@ export function buildCustomerSubscriptionConfirmedEmailHtml({
   unsubscribeUrl: string;
   firstName?: string;
 }): string {
-  const greeting = firstName ? `Hi ${firstName},` : "Hello,";
-  return `<!doctype html>
-<html>
-<body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><td align="center" style="padding:24px 12px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0"
-             style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;border:1px solid #e5e7eb;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-        <tr><td style="padding:28px 28px 12px;color:#11140f;">
-          <div style="font-size:18px;font-weight:700;color:#11140f;margin-bottom:16px;">
-            ${businessName}
-          </div>
-          <h1 style="font-size:20px;font-weight:700;color:#11140f;margin:0 0 12px;">
-            You're subscribed
-          </h1>
-          <p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 16px;">
-            ${greeting} you are now subscribed to receive updates, exclusive offers, and announcements from <strong>${businessName}</strong>.
-          </p>
-          <p style="color:#6b7280;font-size:13px;line-height:1.5;margin:0;">
-            No further action is required — you are fully confirmed.
-          </p>
-        </td></tr>
-        <tr><td style="padding:20px 28px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee;background:#fafafa;">
-          <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:11px;letter-spacing:0.5px;">
-            Powered by <a href="${APP_URL}" target="_blank" rel="noopener noreferrer" style="color:#11140f;text-decoration:underline;font-weight:700;">Dynamic QR</a>
-          </div>
-          You are receiving this email because you subscribed to updates from ${businessName}.<br>
-          <a href="${unsubscribeUrl}" style="color:#666666;text-decoration:underline;">Unsubscribe</a>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+  const greeting = firstName ? `Hi ${escapeEmailHtml(firstName)},` : "Hello,";
+  return renderEmailLayout({
+    brandName: businessName,
+    eyebrow: "Subscribed",
+    title: "You are on the list",
+    preheader: `Confirmed subscription to ${businessName}`,
+    bodyHtml: `
+      <p style="margin:0 0 14px;color:#374151;">
+        ${greeting} thanks for signing up for updates from <strong>${escapeEmailHtml(businessName)}</strong>.
+      </p>
+      <p style="margin:0;color:#6B7280;font-size:14px;">
+        Your email is confirmed. We will only send curated updates, announcements, and relevant offers.
+      </p>
+    `,
+    footerHtml: `
+      <div style="font-weight:600;color:#374151;margin-bottom:4px;">
+        Powered by <a href="${APP_URL}" target="_blank" rel="noopener noreferrer" style="color:#11140F;text-decoration:underline;">Dynamic QR</a>
+      </div>
+      You received this confirmation because you subscribed to ${escapeEmailHtml(businessName)}. &middot;
+      <a href="${unsubscribeUrl}" style="color:#6B7280;text-decoration:underline;">Unsubscribe</a>
+    `,
+  });
 }
 
 /**
  * Builds HTML template for Newsletter Double Opt-In Verification (Legacy fallback)
  */
 export function buildDoubleOptInEmailHtml({
-  confirmUrl,
   unsubscribeUrl,
-  siteUrl = APP_URL,
   businessName = "DynamicQR",
-  businessAddress = "San Francisco, CA & Lagos, NG",
 }: {
   confirmUrl: string;
   unsubscribeUrl: string;
@@ -196,42 +293,14 @@ export function buildDoubleOptInEmailHtml({
   businessName?: string;
   businessAddress?: string;
 }): string {
-  return `<!doctype html>
-<html>
-<body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><td align="center" style="padding:24px 12px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0"
-             style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;border:1px solid #e5e7eb;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
-        <tr><td style="padding:28px 28px 12px;font-size:15px;line-height:1.6;color:#111111;">
-          <div style="font-size:18px;font-weight:800;color:#11140f;margin-bottom:16px;">
-            ${businessName}
-          </div>
-          <h1 style="font-size:20px;font-weight:700;color:#11140f;margin:0 0 14px;">
-            Subscription Confirmed
-          </h1>
-          <p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 20px;">
-            You are now subscribed to receive updates from ${businessName}.
-          </p>
-        </td></tr>
-        <tr><td style="padding:20px 28px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee;background:#fafafa;">
-          <div style="margin-bottom:10px;font-size:11px;font-weight:700;color:#374151;letter-spacing:0.5px;">
-            Powered by <a href="${APP_URL}" target="_blank" rel="noopener noreferrer" style="color:#11140f;text-decoration:underline;font-weight:700;">Dynamic QR</a>
-          </div>
-          You're receiving this because you subscribed to ${businessName}.<br>
-          <a href="${unsubscribeUrl}" style="color:#666666;text-decoration:underline;">Unsubscribe</a>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+  return buildCustomerSubscriptionConfirmedEmailHtml({
+    businessName,
+    unsubscribeUrl,
+  });
 }
 
 /**
- * Builds standard 600px table layout for broadcast campaigns.
- * For customer campaigns: carries customer name + stout "Powered by Dynamic QR" mention (NO link to platform).
- * For platform campaigns: standard DynamicQR header and links to APP_URL.
+ * Builds clean 580px editorial layout for broadcast campaigns.
  */
 export function buildBroadcastEmailHtml({
   body,
@@ -252,116 +321,104 @@ export function buildBroadcastEmailHtml({
 }): string {
   const isCustomer = isCustomerBroadcast || showPoweredBy || (businessName !== "DynamicQR" && businessName !== "");
 
-  return `<!doctype html>
-<html>
-<body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><td align="center" style="padding:24px 12px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0"
-             style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;border:1px solid #e5e7eb;overflow:hidden;">
-        <tr><td style="padding:28px 28px 8px;font-size:15px;line-height:1.6;color:#111111;">
-          ${body}
-        </td></tr>
-        <tr><td style="padding:20px 28px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee;background:#fafafa;">
-          ${
-            isCustomer
-              ? `<div style="margin-bottom:10px;font-size:11px;font-weight:700;color:#374151;letter-spacing:0.5px;">
-                   Powered by <a href="${APP_URL}" target="_blank" rel="noopener noreferrer" style="color:#11140f;text-decoration:underline;font-weight:700;">Dynamic QR</a>
-                 </div>
-                 You are receiving this update from ${businessName}.<br>`
-              : `You are receiving this update from <a href="${siteUrl}" style="color:#666666;">DynamicQR</a>.<br>
-                 DynamicQR, ${businessAddress}<br>`
-          }
-          <a href="${unsubscribeUrl}" style="color:#666666;text-decoration:underline;">Unsubscribe</a>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+  return renderEmailLayout({
+    brandName: businessName || "DynamicQR",
+    eyebrow: isCustomer ? "Update" : "Newsletter",
+    bodyHtml: `<div style="font-size:15px;line-height:1.68;color:#1F2937;">${body}</div>`,
+    footerHtml: isCustomer
+      ? `<div style="font-weight:600;color:#374151;margin-bottom:4px;">
+           Powered by <a href="${APP_URL}" target="_blank" rel="noopener noreferrer" style="color:#11140F;text-decoration:underline;">Dynamic QR</a>
+         </div>
+         Sent by ${escapeEmailHtml(businessName)}. &middot; <a href="${unsubscribeUrl}" style="color:#6B7280;text-decoration:underline;">Unsubscribe</a>`
+      : `Sent by <a href="${siteUrl}" style="color:#374151;text-decoration:underline;">DynamicQR</a> (${escapeEmailHtml(businessAddress)}). &middot; <a href="${unsubscribeUrl}" style="color:#6B7280;text-decoration:underline;">Unsubscribe</a>`,
+  });
 }
 
 /**
- * Pre-built Designer Templates for Customer Mailing Lists
+ * Pre-built clean editorial templates for Customer Mailing Lists
  */
 export const PREBUILT_EMAIL_TEMPLATES = {
   modern_welcome: {
     name: "Modern Welcome Letter",
-    subject: "Welcome to {{list_name}}!",
-    body: `<h2 style="font-size:22px;color:#11140F;margin:0 0 16px;font-weight:700;">Welcome to {{list_name}}!</h2>
-<p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 16px;">
-  Hi {{first_name}}, thank you for scanning our QR code and connecting with us. We are delighted to have you as part of our community.
+    subject: "Welcome to {{list_name}}",
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">Welcome to {{list_name}}</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 14px;">
+  Hi {{first_name}}, thank you for connecting with us. You're all set to hear about new releases, seasonal updates, and private invitations.
 </p>
-<p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 24px;">
-  You'll be the first to receive special promotions, secret menu releases, and priority invitations.
+<p style="color:#6B7280;font-size:14px;line-height:1.6;margin:0 0 22px;">
+  Feel free to reply directly to this message anytime if we can help with anything.
 </p>
-<div style="text-align:left;margin:24px 0;">
-  <a href="{{site_url}}" style="display:inline-block;background:#11140F;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;">
-    Visit Our Website &rarr;
+<div>
+  <a href="{{site_url}}" style="display:inline-block;background:#11140F;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:10px;">
+    Visit Storefront &rarr;
   </a>
 </div>`,
   },
   promotional_sale: {
-    name: "Flash Sale & Promo Offer",
-    subject: "Exclusive Offer: Save Today at {{list_name}}",
-    body: `<div style="background:#2F6B4F;color:#ffffff;padding:24px;border-radius:10px;text-align:center;margin-bottom:20px;">
-  <div style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;opacity:0.9;">Limited Time Special</div>
-  <h2 style="font-size:26px;font-weight:800;margin:8px 0;color:#ffffff;">Special Discount Just For You</h2>
-  <div style="font-size:14px;opacity:0.95;">Thank you for being a valued customer!</div>
-</div>
-<p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 16px;">
-  Hi {{first_name}}, show this email on your next visit or use the discount code below online:
+    name: "Seasonal Offer",
+    subject: "A private offer from {{list_name}}",
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">A thank-you gift for our subscribers</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 18px;">
+  Hi {{first_name}}, enjoy 20% off on your next order with the code below:
 </p>
-<div style="background:#F7F8F5;border:2px dashed #2F6B4F;border-radius:8px;padding:16px;text-align:center;margin:20px 0;">
-  <span style="font-size:11px;color:#6B7280;text-transform:uppercase;font-weight:600;letter-spacing:1px;display:block;">Discount Code</span>
-  <strong style="font-size:24px;color:#11140F;font-family:monospace;letter-spacing:2px;">VIPGUEST20</strong>
-</div>
-<p style="color:#6B7280;font-size:13px;line-height:1.5;">Valid for one week from send date. Cannot be combined with other discounts.</p>`,
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 18px;">
+  <tr>
+    <td align="center" style="padding:18px 16px;">
+      <div style="font-size:11px;color:#2F6B4F;text-transform:uppercase;font-weight:700;letter-spacing:0.08em;margin-bottom:6px;">Subscriber Code</div>
+      <div style="font-size:22px;color:#11140F;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:0.12em;">VIPGUEST20</div>
+    </td>
+  </tr>
+</table>
+<p style="color:#6B7280;font-size:13.5px;line-height:1.55;margin:0;">Valid through the end of this week.</p>`,
   },
   event_invite: {
-    name: "VIP Event Invitation",
-    subject: "You're Invited: Special Gathering at {{list_name}}",
-    body: `<h2 style="font-size:22px;color:#11140F;margin:0 0 12px;font-weight:700;">You're Invited: Exclusive Gathering</h2>
-<p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 20px;">
-  Hi {{first_name}}, we're hosting an exclusive event for our loyal community members and would love to see you there.
+    name: "Private Event Invitation",
+    subject: "You're invited — {{list_name}}",
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">Join us this Friday</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 18px;">
+  Hi {{first_name}}, we're hosting a private session for our community members and would love to see you there.
 </p>
-<div style="background:#F7F8F5;border-left:4px solid #2F6B4F;padding:16px 20px;border-radius:0 8px 8px 0;margin:20px 0;">
-  <div style="font-size:14px;font-weight:bold;color:#11140F;margin-bottom:4px;">📅 Date & Time</div>
-  <div style="font-size:14px;color:#4B5563;margin-bottom:12px;">This Friday at 7:00 PM</div>
-  <div style="font-size:14px;font-weight:bold;color:#11140F;margin-bottom:4px;">📍 Location</div>
-  <div style="font-size:14px;color:#4B5563;">Main Venue Hall</div>
-</div>
-<div style="margin:24px 0;">
-  <a href="{{site_url}}" style="display:inline-block;background:#2F6B4F;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;">
-    RSVP / Reserve Your Spot &rarr;
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 22px;">
+  <tr>
+    <td style="padding:16px 18px;font-size:14px;color:#374151;line-height:1.6;">
+      <div style="margin-bottom:6px;"><strong style="color:#11140F;">When:</strong> Friday at 7:00 PM</div>
+      <div><strong style="color:#11140F;">Where:</strong> Main Venue Hall</div>
+    </td>
+  </tr>
+</table>
+<div>
+  <a href="{{site_url}}" style="display:inline-block;background:#2F6B4F;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:10px;">
+    Confirm Attendance &rarr;
   </a>
 </div>`,
   },
   weekly_digest: {
-    name: "Newsletter Digest",
-    subject: "The Latest News & Updates from {{list_name}}",
-    body: `<h2 style="font-size:22px;color:#11140F;margin:0 0 16px;font-weight:700;">What's New at {{list_name}}</h2>
-<p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 20px;">
-  Hi {{first_name}}, here are this week's highlights and behind-the-scenes updates:
+    name: "Clean Digest",
+    subject: "Updates from {{list_name}}",
+    body: `<h2 style="font-size:21px;color:#11140F;margin:0 0 12px;font-weight:700;letter-spacing:-0.02em;">This week's highlights</h2>
+<p style="color:#374151;font-size:15px;line-height:1.65;margin:0 0 18px;">
+  Hi {{first_name}}, a quick look at what's new with us:
 </p>
-<div style="margin-bottom:16px;">
-  <strong style="color:#11140F;font-size:15px;">✨ 1. New Menu & Product Additions</strong>
-  <p style="color:#4B5563;font-size:14px;line-height:1.5;margin:4px 0 0;">We've added brand new seasonal items curated specifically for this month.</p>
-</div>
-<div style="margin-bottom:16px;">
-  <strong style="color:#11140F;font-size:15px;">🚀 2. Extended Weekend Hours</strong>
-  <p style="color:#4B5563;font-size:14px;line-height:1.5;margin:4px 0 0;">Starting next Saturday, we'll be open late until 11:00 PM.</p>
-</div>
-<div style="margin-bottom:20px;">
-  <strong style="color:#11140F;font-size:15px;">💬 3. Community Feedback</strong>
-  <p style="color:#4B5563;font-size:14px;line-height:1.5;margin:4px 0 0;">We read every note you send us. Reply to this email anytime with suggestions!</p>
-</div>`,
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #ECEEE9;margin:0 0 18px;">
+  <tr>
+    <td style="padding:14px 0;border-bottom:1px solid #ECEEE9;">
+      <div style="font-size:14.5px;font-weight:700;color:#11140F;margin-bottom:3px;">1. New seasonal additions</div>
+      <div style="font-size:14px;color:#4B5563;line-height:1.55;">Freshly curated items are now live in our catalog.</div>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:14px 0;border-bottom:1px solid #ECEEE9;">
+      <div style="font-size:14.5px;font-weight:700;color:#11140F;margin-bottom:3px;">2. Extended weekend hours</div>
+      <div style="font-size:14px;color:#4B5563;line-height:1.55;">Open until 11:00 PM starting this Saturday.</div>
+    </td>
+  </tr>
+</table>
+<p style="color:#6B7280;font-size:13.5px;line-height:1.55;margin:0;">Have questions or requests? Reply directly to this email anytime.</p>`,
   },
 };
 
 /**
  * Dispatches welcome / subscription confirmed email to a new platform subscriber.
- * Confirmed immediately with zero confirmation friction.
  */
 export async function sendPlatformSubscriptionConfirmedEmail({
   email,
@@ -372,37 +429,23 @@ export async function sendPlatformSubscriptionConfirmedEmail({
 }): Promise<{ success: boolean; error?: string }> {
   const unsubscribeUrl = `${APP_URL}/api/newsletter/unsubscribe?token=${token}`;
 
-  const html = `<!doctype html>
-<html>
-<body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><td align="center" style="padding:24px 12px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0"
-             style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;border:1px solid #e5e7eb;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-        <tr><td style="padding:28px 28px 12px;color:#11140f;">
-          <div style="font-size:18px;font-weight:700;color:#11140f;margin-bottom:14px;">
-            DynamicQR
-          </div>
-          <h1 style="font-size:20px;font-weight:700;color:#11140f;margin:0 0 12px;">
-            Welcome to DynamicQR
-          </h1>
-          <p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 16px;">
-            You are now subscribed to receive DynamicQR product announcements, dynamic routing insights, and feature updates.
-          </p>
-          <div style="margin:20px 0;">
-            <a href="${APP_URL}/product-tour?tour=true" style="background:#11140F;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:12px 24px;border-radius:6px;display:inline-block;">
-              Explore Features &rarr;
-            </a>
-          </div>
-        </td></tr>
-        <tr><td style="padding:18px 28px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee;background:#fafafa;">
-          DynamicQR • Sent to ${email} • <a href="${unsubscribeUrl}" style="color:#666666;text-decoration:underline;">Unsubscribe</a>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+  const html = renderEmailLayout({
+    brandName: "DynamicQR",
+    eyebrow: "Newsletter",
+    title: "Welcome to DynamicQR updates",
+    preheader: "Product updates and smart routing notes from DynamicQR",
+    bodyHtml: `
+      <p style="margin:0 0 14px;color:#374151;">
+        You're subscribed to DynamicQR product notes, edge routing improvements, and major feature releases.
+      </p>
+      <p style="margin:0;color:#6B7280;font-size:14px;">
+        We send concise updates only when there is something genuinely useful to share.
+      </p>
+    `,
+    ctaLabel: "Explore Platform Tour",
+    ctaUrl: `${APP_URL}/product-tour?tour=true`,
+    footerHtml: `Sent to ${escapeEmailHtml(email)} &middot; <a href="${unsubscribeUrl}" style="color:#6B7280;text-decoration:underline;">Unsubscribe</a>`,
+  });
 
   return await sendEmail({
     to: email,
@@ -699,69 +742,58 @@ export function buildLimitWarningEmailHtml({
   resetDate?: string;
 }): string {
   const isCapped = percentUsed >= 100;
-  const badgeColor = isCapped ? "#DC2626" : "#D97706";
-  const badgeText = isCapped ? "Capacity Reached (100%)" : `Limit Warning (${percentUsed}%)`;
+  const accentColor = isCapped ? "#DC2626" : "#B45309";
+  const pct = Math.min(100, Math.max(0, percentUsed));
 
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Usage Alert: DynamicQR Plan Limits</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #EEF0EA; margin: 0; padding: 40px 20px;">
-  <div style="max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid rgba(17,20,15,0.1); overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
-    <div style="background: #11140F; padding: 30px; text-align: left;">
-      <span style="font-family: monospace; font-size: 11px; color: ${badgeColor}; text-transform: uppercase; letter-spacing: 1.5px; font-weight: bold; background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 999px;">
-        ${badgeText}
-      </span>
-      <h1 style="color: #ffffff; font-size: 22px; margin: 12px 0 0; font-weight: 700;">
-        ${isCapped ? "Your plan limit has been reached" : "You're approaching your monthly limit"}
-      </h1>
-    </div>
-
-    <div style="padding: 32px; color: #11140F;">
-      <p style="font-size: 15px; line-height: 1.6; margin: 0 0 20px; color: #374151;">
-        Hi there, you have used <strong>${used} of ${limit} ${metricName}</strong> on your <strong>${tier.toUpperCase()}</strong> plan (${percentUsed}% capacity).
+  return renderEmailLayout({
+    brandName: "DynamicQR",
+    eyebrow: isCapped ? "Limit Reached" : `${pct}% Used`,
+    accentColor,
+    title: isCapped
+      ? `You reached your ${metricName} limit`
+      : `Approaching your ${metricName} limit`,
+    preheader: `${used} of ${limit} ${metricName} used on your ${tier.toUpperCase()} plan`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;color:#374151;">
+        Your <strong>${escapeEmailHtml(tier.toUpperCase())}</strong> workspace has used <strong>${escapeEmailHtml(String(used))} of ${escapeEmailHtml(String(limit))} ${escapeEmailHtml(metricName)}</strong> (${pct}%).
       </p>
 
-      <div style="background: #F7F8F5; border: 1px solid rgba(17,20,15,0.08); border-radius: 12px; padding: 18px 20px; margin-bottom: 24px;">
-        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 8px;">
-          <span>${metricName}</span>
-          <span>${used} / ${limit}</span>
-        </div>
-        <div style="background: rgba(17,20,15,0.1); border-radius: 999px; height: 8px; overflow: hidden;">
-          <div style="background: ${badgeColor}; width: ${Math.min(100, percentUsed)}%; height: 100%;"></div>
-        </div>
-        ${
-          resetDate
-            ? `<div style="font-size: 12px; color: #6B7280; margin-top: 10px;">📅 Monthly counter resets on <strong>${resetDate}</strong>.</div>`
-            : ""
-        }
-      </div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 20px;">
+        <tr>
+          <td style="padding:16px 18px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:10px;">
+              <tr>
+                <td style="font-size:13px;font-weight:600;color:#11140F;">${escapeEmailHtml(metricName)}</td>
+                <td align="right" style="font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;color:${accentColor};">${escapeEmailHtml(String(used))} / ${escapeEmailHtml(String(limit))}</td>
+              </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#E4E6E0;border-radius:999px;height:8px;overflow:hidden;">
+              <tr>
+                <td width="${pct}%" style="background:${accentColor};height:8px;border-radius:999px;font-size:0;line-height:0;">&nbsp;</td>
+                <td width="${Math.max(0, 100 - pct)}%" style="font-size:0;line-height:0;">&nbsp;</td>
+              </tr>
+            </table>
+            ${
+              resetDate
+                ? `<div style="font-size:12.5px;color:#6B7280;margin-top:10px;">Resets automatically on <strong>${escapeEmailHtml(resetDate)}</strong>.</div>`
+                : ""
+            }
+          </td>
+        </tr>
+      </table>
 
-      <p style="font-size: 14px; color: #4B5563; line-height: 1.5; margin: 0 0 24px;">
+      <p style="margin:0;color:#4B5563;font-size:14px;">
         ${
           isCapped
-            ? "To create more links and prevent scan interruptions, upgrade to the next tier or archive previous unused links."
-            : "Upgrade now to ensure your printed marketing flyers and customer traffic never hit a redirect limit."
+            ? "Existing published codes keep redirecting normally. Upgrade your plan or archive older links to publish new slots."
+            : "Upgrade anytime to unlock higher monthly volume and keep campaigns scaling cleanly."
         }
       </p>
-
-      <div style="text-align: center;">
-        <a href="${APP_URL}/pricing" style="display: inline-block; background: #11140F; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 14px 28px; border-radius: 8px;">
-          View Upgrade Options &rarr;
-        </a>
-      </div>
-    </div>
-
-    <div style="background: #FAFAFA; border-top: 1px solid #EEEEEE; padding: 18px 30px; text-align: center; font-size: 12px; color: #9CA3AF;">
-      DynamicQR • Sent to ${email} • <a href="${APP_URL}/pricing" style="color: #6B7280;">Manage Plan</a>
-    </div>
-  </div>
-</body>
-</html>
-  `;
+    `,
+    ctaLabel: "View Upgrade Options",
+    ctaUrl: `${APP_URL}/pricing`,
+    footerHtml: `DynamicQR &middot; Sent to ${escapeEmailHtml(email)} &middot; <a href="${APP_URL}/pricing" style="color:#6B7280;text-decoration:underline;">Manage Plan</a>`,
+  });
 }
 
 /**
@@ -781,62 +813,45 @@ export function buildWeeklyDigestEmailHtml({
   const recListHtml = recommendations
     .map(
       (r) =>
-        `<li style="margin-bottom: 8px; color: #374151; font-size: 14px;"><strong>•</strong> ${r}</li>`
+        `<tr><td style="padding:10px 0;border-bottom:1px solid #ECEEE9;font-size:14px;line-height:1.55;color:#374151;"><span style="color:#2F6B4F;font-weight:700;margin-right:8px;">&bull;</span>${escapeEmailHtml(r)}</td></tr>`
     )
     .join("");
 
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Your Weekly DynamicQR Intelligence Report</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #EEF0EA; margin: 0; padding: 40px 20px;">
-  <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid rgba(17,20,15,0.1); overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
-    <div style="background: #11140F; padding: 32px 32px 28px; text-align: left;">
-      <span style="font-family: monospace; font-size: 11px; color: #96A689; text-transform: uppercase; letter-spacing: 1.5px; font-weight: bold;">Weekly Performance Report</span>
-      <h1 style="color: #ffffff; font-size: 24px; margin: 8px 0 0; font-weight: 700; letter-spacing: -0.5px;">Your QR Performance</h1>
-    </div>
-    
-    <div style="padding: 32px;">
-      <div style="background: #F7F8F5; border-radius: 12px; padding: 16px 20px; border: 1px solid rgba(17,20,15,0.06); margin-bottom: 24px;">
-        <div style="font-size: 11px; text-transform: uppercase; color: #6B7280; font-weight: 600; letter-spacing: 1px;">7-Day Scans Logged</div>
-        <div style="font-size: 32px; font-weight: 800; color: #11140F; margin-top: 4px;">${totalScans.toLocaleString()}</div>
-      </div>
+  return renderEmailLayout({
+    brandName: "DynamicQR",
+    eyebrow: "Weekly Digest",
+    title: "Your 7-day campaign snapshot",
+    preheader: `${totalScans.toLocaleString()} scans recorded across your links this week`,
+    bodyHtml: `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 22px;">
+        <tr>
+          <td style="padding:16px 18px;">
+            <div style="font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.08em;color:#6B7280;font-weight:700;">7-Day Verified Scans</div>
+            <div style="font-size:30px;font-weight:800;letter-spacing:-0.02em;color:#11140F;margin-top:4px;">${totalScans.toLocaleString()}</div>
+          </td>
+        </tr>
+      </table>
 
-      <div style="margin-bottom: 28px;">
-        <h3 style="font-size: 14px; text-transform: uppercase; color: #2F6B4F; font-weight: 700; letter-spacing: 0.8px; margin: 0 0 8px;">AI Campaign Analysis</h3>
-        <p style="font-size: 14.5px; line-height: 1.6; color: #1F2937; margin: 0;">${summary}</p>
+      <div style="margin:0 0 22px;">
+        <div style="font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.08em;color:#2F6B4F;font-weight:700;margin-bottom:8px;">AI Summary</div>
+        <p style="margin:0;color:#374151;">${escapeEmailHtml(summary)}</p>
       </div>
 
       ${
         recommendations.length > 0
-          ? `
-      <div style="margin-bottom: 32px; background: #F9FAFB; border-radius: 12px; padding: 20px; border: 1px solid #E5E7EB;">
-        <h4 style="font-size: 13px; text-transform: uppercase; color: #4B5563; font-weight: 700; margin: 0 0 12px;">Strategic Next Steps</h4>
-        <ul style="list-style: none; padding: 0; margin: 0;">
-          ${recListHtml}
-        </ul>
-      </div>
-      `
+          ? `<div style="margin:0 0 6px;">
+              <div style="font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.08em;color:#6B7280;font-weight:700;margin-bottom:6px;">Recommended Next Steps</div>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #ECEEE9;">
+                ${recListHtml}
+              </table>
+            </div>`
           : ""
       }
-
-      <div style="text-align: center; padding-top: 8px;">
-        <a href="${APP_URL}/#workspace" style="display: inline-block; background: #11140F; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 14px 28px; border-radius: 8px;">
-          Open DynamicQR Workspace &rarr;
-        </a>
-      </div>
-    </div>
-
-    <div style="background: #FAFAFA; border-top: 1px solid #EEEEEE; padding: 20px 32px; text-align: center; font-size: 12px; color: #9CA3AF;">
-      DynamicQR • One code, printed once. Routed as long as it needs to be.
-    </div>
-  </div>
-</body>
-</html>
-  `;
+    `,
+    ctaLabel: "Open Workspace",
+    ctaUrl: `${APP_URL}/#workspace`,
+    footerHtml: `DynamicQR &middot; Weekly report sent to ${escapeEmailHtml(email)}`,
+  });
 }
 
 /**
@@ -849,56 +864,33 @@ export function buildMonthlyResetEmailHtml({
   email: string;
   tier: string;
 }): string {
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Your Monthly Limits Have Reset</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #EEF0EA; margin: 0; padding: 40px 20px;">
-  <div style="max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid rgba(17,20,15,0.1); overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
-    <div style="background: #11140F; padding: 32px; text-align: left;">
-      <span style="font-family: monospace; font-size: 11px; color: #2F6B4F; text-transform: uppercase; letter-spacing: 1.5px; font-weight: bold; background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 999px;">
-        1st of the Month Reset
-      </span>
-      <h1 style="color: #ffffff; font-size: 24px; margin: 12px 0 0; font-weight: 700;">
-        Your limits have been refreshed!
-      </h1>
-    </div>
-
-    <div style="padding: 32px; color: #11140F;">
-      <p style="font-size: 15px; line-height: 1.6; margin: 0 0 20px; color: #374151;">
-        Welcome to a new month! Your <strong>${tier.toUpperCase()}</strong> plan usage counters have officially reset back to zero.
+  return renderEmailLayout({
+    brandName: "DynamicQR",
+    eyebrow: "Monthly Reset",
+    title: "Your monthly quotas refreshed",
+    preheader: `Your ${tier.toUpperCase()} monthly scan and AI counters reset to zero`,
+    bodyHtml: `
+      <p style="margin:0 0 18px;color:#374151;">
+        Your <strong>${escapeEmailHtml(tier.toUpperCase())}</strong> plan monthly usage counters have reset for the new billing cycle.
       </p>
 
-      <div style="background: #F7F8F5; border: 1px solid rgba(17,20,15,0.08); border-radius: 12px; padding: 18px 20px; margin-bottom: 24px;">
-        <div style="margin-bottom: 10px; font-size: 13px; font-weight: 600; color: #2F6B4F;">
-          ✓ Redirect scans refreshed
-        </div>
-        <div style="font-size: 13px; font-weight: 600; color: #2F6B4F;">
-          ✓ Monthly AI compute budget renewed
-        </div>
-      </div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 18px;">
+        <tr>
+          <td style="padding:16px 18px;font-size:14px;color:#11140F;line-height:1.7;">
+            <div><strong style="color:#2F6B4F;">&#10003;</strong> Monthly scan allowance refreshed</div>
+            <div><strong style="color:#2F6B4F;">&#10003;</strong> Monthly AI compute budget renewed</div>
+          </td>
+        </tr>
+      </table>
 
-      <p style="font-size: 14px; color: #4B5563; line-height: 1.5; margin: 0 0 24px;">
-        All your active printed QR codes and destination routing rules remain permanently live and active. If you need more link slots, you can archive old campaigns or upgrade at any time.
+      <p style="margin:0;color:#6B7280;font-size:14px;">
+        All published QR codes and routing rules continue resolving normally without changes.
       </p>
-
-      <div style="text-align: center;">
-        <a href="${APP_URL}/#workspace" style="display: inline-block; background: #11140F; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 14px 28px; border-radius: 8px;">
-          Go to Workspace &rarr;
-        </a>
-      </div>
-    </div>
-
-    <div style="background: #FAFAFA; border-top: 1px solid #EEEEEE; padding: 18px 30px; text-align: center; font-size: 12px; color: #9CA3AF;">
-      DynamicQR • Sent to ${email} • <a href="${APP_URL}/pricing" style="color: #6B7280;">Manage Subscription</a>
-    </div>
-  </div>
-</body>
-</html>
-  `;
+    `,
+    ctaLabel: "Go to Workspace",
+    ctaUrl: `${APP_URL}/#workspace`,
+    footerHtml: `DynamicQR &middot; Sent to ${escapeEmailHtml(email)} &middot; <a href="${APP_URL}/pricing" style="color:#6B7280;text-decoration:underline;">Manage Subscription</a>`,
+  });
 }
 
 /**
@@ -911,57 +903,30 @@ export function buildWelcomeEmailHtml({
   email: string;
   name?: string;
 }): string {
-  const greeting = name ? `Hi ${name},` : "Hi there,";
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Welcome to DynamicQR</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #EEF0EA; margin: 0; padding: 40px 20px;">
-  <div style="max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 20px; border: 1px solid rgba(17,20,15,0.1); overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
-    <div style="background: #11140F; padding: 32px; text-align: left;">
-      <span style="font-family: monospace; font-size: 11px; color: #96A689; text-transform: uppercase; letter-spacing: 1.5px; font-weight: bold;">
-        Welcome to DynamicQR
-      </span>
-      <h1 style="color: #ffffff; font-size: 24px; margin: 10px 0 0; font-weight: 700;">
-        One code, printed once.
-      </h1>
-    </div>
-
-    <div style="padding: 32px; color: #11140F;">
-      <p style="font-size: 15px; line-height: 1.6; margin: 0 0 16px; color: #374151;">
-        ${greeting} thank you for creating your DynamicQR account! You'll never have to worry about broken printed flyers, outdated event brochures, or reprinting expensive materials again.
+  const greeting = name ? `Hi ${escapeEmailHtml(name)},` : "Hi there,";
+  return renderEmailLayout({
+    brandName: "DynamicQR",
+    eyebrow: "Welcome",
+    title: "Your workspace is ready",
+    preheader: "Create permanent QR codes you can reroute anytime",
+    bodyHtml: `
+      <p style="margin:0 0 18px;color:#374151;">
+        ${greeting} thanks for joining DynamicQR. Print a code once and update destinations, smart routes, or storefronts anytime from your workspace.
       </p>
 
-      <div style="background: #F7F8F5; border: 1px solid rgba(17,20,15,0.08); border-radius: 14px; padding: 20px; margin: 24px 0;">
-        <div style="font-size: 13px; font-weight: 700; color: #11140F; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
-          🚀 Quick-Start Checklist:
-        </div>
-        <div style="margin-bottom: 10px; font-size: 13.5px; line-height: 1.5; color: #374151;">
-          <strong>1. Create your dynamic link:</strong> Choose a memorable short code and set today's destination URL.
-        </div>
-        <div style="margin-bottom: 10px; font-size: 13.5px; line-height: 1.5; color: #374151;">
-          <strong>2. Export print-ready PNG:</strong> High-contrast 1024×1024px assets with 10% quiet-zone buffers ready for 300 DPI physical prints.
-        </div>
-        <div style="font-size: 13.5px; line-height: 1.5; color: #374151;">
-          <strong>3. Update anytime:</strong> Whenever your campaign changes, edit the destination in your workspace. Every flyer out in the world updates immediately!
-        </div>
-      </div>
-
-      <div style="text-align: center; margin-top: 28px;">
-        <a href="${APP_URL}/#workspace" style="display: inline-block; background: #11140F; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 14px 28px; border-radius: 8px;">
-          Open Your Workspace &rarr;
-        </a>
-      </div>
-    </div>
-
-    <div style="background: #FAFAFA; border-top: 1px solid #EEEEEE; padding: 18px 30px; text-align: center; font-size: 12px; color: #9CA3AF;">
-      DynamicQR • Sent to ${email} • <a href="${APP_URL}/privacy" style="color: #6B7280;">Privacy Policy</a>
-    </div>
-  </div>
-</body>
-</html>
-  `;
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;">
+        <tr>
+          <td style="padding:16px 18px;">
+            <div style="font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.08em;color:#2F6B4F;font-weight:700;margin-bottom:10px;">Three Ways to Start</div>
+            <div style="font-size:14px;color:#374151;line-height:1.6;margin-bottom:8px;"><strong style="color:#11140F;">1. Create a dynamic link:</strong> Pick a clean short code and set your live destination.</div>
+            <div style="font-size:14px;color:#374151;line-height:1.6;margin-bottom:8px;"><strong style="color:#11140F;">2. Export for print:</strong> Download crisp PNG, SVG, or 300 DPI print sheets with safe quiet zones.</div>
+            <div style="font-size:14px;color:#374151;line-height:1.6;"><strong style="color:#11140F;">3. Update anytime:</strong> Switch URLs, add OS/time rules, or launch a storefront or vCard without reprinting.</div>
+          </td>
+        </tr>
+      </table>
+    `,
+    ctaLabel: "Open Workspace",
+    ctaUrl: `${APP_URL}/#workspace`,
+    footerHtml: `DynamicQR &middot; Sent to ${escapeEmailHtml(email)} &middot; <a href="${APP_URL}/privacy" style="color:#6B7280;text-decoration:underline;">Privacy Policy</a>`,
+  });
 }

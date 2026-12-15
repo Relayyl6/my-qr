@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       if (u.email) {
         await sendEmail({
           to: u.email,
-          subject: "🎉 Your DynamicQR monthly limits have been reset!",
+          subject: "Your DynamicQR monthly quotas have reset",
           html: buildMonthlyResetEmailHtml({
             email: u.email,
             tier: u.tier || "free",

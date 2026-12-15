@@ -126,61 +126,67 @@ export async function POST(
     }
 
     if (orderEmailEnabled && destinationEmail) {
+      const { sendEmail, renderEmailLayout } = await import('@/lib/email/send');
       const rowsHtml = orderRecord.items
         .map(
           (it) => `
           <tr>
-            <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;vertical-align:top;">
-              <div style="font-weight:700;color:#11140F;font-size:13.5px;">${escapeHtml(it.title)}</div>
-              ${it.subtitle ? `<div style="color:#4b5563;font-size:12px;margin-top:2px;">${escapeHtml(it.subtitle)}</div>` : ''}
-              ${it.description && it.description !== it.subtitle ? `<div style="color:#6b7280;font-size:11.5px;margin-top:2px;">${escapeHtml(it.description)}</div>` : ''}
+            <td style="padding:12px 14px;border-bottom:1px solid #ECEEE9;vertical-align:top;">
+              <div style="font-weight:700;color:#11140F;font-size:14px;">${escapeHtml(it.title)}</div>
+              ${it.subtitle ? `<div style="color:#4B5563;font-size:12.5px;margin-top:2px;">${escapeHtml(it.subtitle)}</div>` : ''}
+              ${it.description && it.description !== it.subtitle ? `<div style="color:#6B7280;font-size:12px;margin-top:2px;">${escapeHtml(it.description)}</div>` : ''}
             </td>
-            <td style="padding:10px 8px;border-bottom:1px solid #e5e7eb;text-align:center;font-weight:700;color:#11140F;font-size:13px;white-space:nowrap;">×${it.qty}</td>
-            <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:700;color:#11140F;font-size:13px;white-space:nowrap;">${escapeHtml(it.lineTotalFormatted || it.price || '—')}</td>
+            <td style="padding:12px 10px;border-bottom:1px solid #ECEEE9;text-align:center;font-weight:600;color:#374151;font-size:13px;white-space:nowrap;">&times;${it.qty}</td>
+            <td style="padding:12px 14px;border-bottom:1px solid #ECEEE9;text-align:right;font-weight:700;color:#11140F;font-size:13.5px;white-space:nowrap;">${escapeHtml(it.lineTotalFormatted || it.price || '—')}</td>
           </tr>`
         )
         .join('');
 
-      const html = `
-        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:620px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;">
-          <div style="font-size:11px;font-weight:700;color:#2F6B4F;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">New Storefront Order • ${escapeHtml(orderId)}</div>
-          <h2 style="margin:0 0 8px 0;color:#11140f;font-size:20px;">New Order for ${escapeHtml(item.title)}</h2>
-          <p style="color:#4b5563;font-size:13px;line-height:1.5;margin:0 0 14px 0;">
-            A customer just submitted an itemized order via <a href="${profileUrl}" style="color:#2F6B4F;font-weight:600;">${escapeHtml(profileUrl)}</a>.
+      const html = renderEmailLayout({
+        brandName: item.title,
+        eyebrow: `Order ${orderId}`,
+        title: `New order for ${item.title}`,
+        preheader: `${orderRecord.itemCount} item(s) · ${orderRecord.formattedTotal || 'Quote'} from ${customerName}`,
+        bodyHtml: `
+          <p style="margin:0 0 18px;color:#374151;">
+            A customer submitted an order from <a href="${profileUrl}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${escapeHtml(profileUrl)}</a>.
           </p>
 
-          <div style="margin-bottom:18px;">
-            <a href="${orderUrl}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#2F6B4F;color:#ffffff;font-weight:700;font-size:13px;text-decoration:none;">
-              Open &amp; Manage Order ${escapeHtml(orderId)} →
-            </a>
-          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 18px;">
+            <tr>
+              <td style="padding:14px 16px;font-size:13.5px;line-height:1.65;color:#374151;">
+                <div><strong style="color:#11140F;">Customer:</strong> ${escapeHtml(customerName)}</div>
+                <div><strong style="color:#11140F;">Phone / WhatsApp:</strong> ${escapeHtml(customerPhone)}</div>
+                ${customerEmail ? `<div><strong style="color:#11140F;">Email:</strong> ${escapeHtml(customerEmail)}</div>` : ''}
+                <div><strong style="color:#11140F;">Fulfillment:</strong> ${fulfillmentType === 'pickup' ? 'Store Pickup' : 'Delivery'}</div>
+                ${fulfillmentType === 'delivery' && deliveryAddress ? `<div><strong style="color:#11140F;">Delivery Address:</strong> ${escapeHtml(deliveryAddress)}</div>` : ''}
+                ${notes ? `<div><strong style="color:#11140F;">Notes:</strong> ${escapeHtml(notes)}</div>` : ''}
+              </td>
+            </tr>
+          </table>
 
-          <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin-bottom:18px;">
-            <p style="margin:0 0 6px 0;font-size:13px;color:#111827;"><strong>Customer:</strong> ${escapeHtml(customerName)}</p>
-            <p style="margin:0 0 6px 0;font-size:13px;color:#111827;"><strong>Phone / WhatsApp:</strong> ${escapeHtml(customerPhone)}</p>
-            ${customerEmail ? `<p style="margin:0 0 6px 0;font-size:13px;color:#111827;"><strong>Email:</strong> ${escapeHtml(customerEmail)}</p>` : ''}
-            <p style="margin:0 0 6px 0;font-size:13px;color:#111827;"><strong>Fulfillment:</strong> ${fulfillmentType === 'pickup' ? 'Store Pickup' : 'Delivery'}</p>
-            ${fulfillmentType === 'delivery' && deliveryAddress ? `<p style="margin:0 0 6px 0;font-size:13px;color:#111827;"><strong>Delivery Address:</strong> ${escapeHtml(deliveryAddress)}</p>` : ''}
-            ${notes ? `<p style="margin:0;font-size:13px;color:#111827;"><strong>Customer Notes:</strong> ${escapeHtml(notes)}</p>` : ''}
-          </div>
-
-          <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-bottom:16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #E4E6E0;border-radius:12px;overflow:hidden;border-collapse:separate;border-spacing:0;margin:0 0 16px;">
             <thead>
-              <tr style="background:#f3f4f6;">
-                <th style="padding:10px 12px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#4b5563;">Item &amp; Details</th>
-                <th style="padding:10px 8px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#4b5563;">Qty</th>
-                <th style="padding:10px 12px;text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#4b5563;">Subtotal</th>
+              <tr style="background:#F7F8F5;">
+                <th style="padding:10px 14px;text-align:left;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.06em;color:#6B7280;border-bottom:1px solid #E4E6E0;">Item</th>
+                <th style="padding:10px 10px;text-align:center;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.06em;color:#6B7280;border-bottom:1px solid #E4E6E0;">Qty</th>
+                <th style="padding:10px 14px;text-align:right;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:0.06em;color:#6B7280;border-bottom:1px solid #E4E6E0;">Subtotal</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;background:#11140F;color:#ffffff;padding:14px 18px;border-radius:12px;">
-            <span style="font-size:13px;font-weight:600;">Total (${orderRecord.itemCount} ${orderRecord.itemCount === 1 ? 'item' : 'items'})</span>
-            <span style="font-size:18px;font-weight:800;margin-left:12px;">${escapeHtml(orderRecord.formattedTotal || 'Quote / Custom')}</span>
-          </div>
-        </div>
-      `;
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#11140F;border-radius:12px;">
+            <tr>
+              <td style="padding:14px 18px;font-size:13.5px;font-weight:600;color:#D1D5DB;">Total (${orderRecord.itemCount} ${orderRecord.itemCount === 1 ? 'item' : 'items'})</td>
+              <td align="right" style="padding:14px 18px;font-size:18px;font-weight:800;color:#FFFFFF;">${escapeHtml(orderRecord.formattedTotal || 'Quote / Custom')}</td>
+            </tr>
+          </table>
+        `,
+        ctaLabel: `Open Order ${orderId}`,
+        ctaUrl: orderUrl,
+        footerHtml: `Order notification from ${escapeHtml(item.title)} &middot; <a href="${profileUrl}" style="color:#6B7280;text-decoration:underline;">View Storefront</a>`,
+      });
 
       const res = await sendEmail({
         to: destinationEmail,

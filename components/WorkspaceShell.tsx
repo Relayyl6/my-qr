@@ -483,60 +483,60 @@ export default function WorkspaceShell({
         style={{
           top: 'var(--announcement-bar-height, 0px)',
         }}
-        className="md:hidden sticky z-40 w-full bg-white/90 dark:bg-[#0D0F0C]/90 backdrop-blur-md border-b border-[#11140F]/10 dark:border-white/10 px-4 py-3 flex items-center justify-between"
+        className="md:hidden sticky z-40 w-full bg-white/95 dark:bg-[#0D0F0C]/95 backdrop-blur-md border-b border-[#11140F]/10 dark:border-white/10 px-4 py-3.5 flex items-center justify-between gap-2"
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#11140F]/5 dark:bg-white/5 text-[#11140F] dark:text-white hover:bg-[#11140F]/10 cursor-pointer"
+            className="min-w-[46px] min-h-[46px] inline-flex items-center justify-center rounded-xl bg-[#11140F]/6 dark:bg-white/8 text-[#11140F] dark:text-white hover:bg-[#11140F]/10 cursor-pointer shrink-0"
             aria-label="Open navigation menu"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-6 h-6" />
           </button>
           <button
             type="button"
             onClick={() => handleSelectSection('links')}
-            className="flex items-center gap-2 cursor-pointer text-left"
+            className="flex items-center gap-2.5 cursor-pointer text-left min-w-0"
           >
-            <div className="w-7 h-7 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F]">
+            <div className="w-8 h-8 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F] shrink-0">
               <QrMark className="w-4 h-4" fill="currentColor" />
             </div>
-            <span className="font-bold text-base tracking-tight text-[#11140F] dark:text-white">DynamicQR</span>
+            <span className="font-bold text-[17px] tracking-tight text-[#11140F] dark:text-white truncate">DynamicQR</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2 shrink-0">
           <ThemeSoundControls compact showSound={false} />
           {isAdmin && (
             <>
               <Link
                 href="/admin"
-                className="px-2 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 shadow-2xs hover:bg-emerald-500/20 transition-colors"
+                className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 shadow-2xs hover:bg-emerald-500/20 transition-colors"
                 title="Super-Admin Sovereign Console"
               >
-                <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-[10px] font-mono uppercase font-bold hidden xs:inline">Admin</span>
+                <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-[11px] font-mono uppercase font-bold hidden xs:inline">Admin</span>
               </Link>
               <button
                 type="button"
                 onClick={() => setShowPromoModalPreview(true)}
-                className="p-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-xs font-semibold text-[#11140F] dark:text-white flex items-center gap-1"
+                className="min-w-[38px] min-h-[38px] p-2 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-xs font-semibold text-[#11140F] dark:text-white flex items-center gap-1"
                 title="Preview Entry Promo Modal"
               >
-                <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                <Eye className="w-4 h-4 text-emerald-600" />
                 <span className="hidden sm:inline">Modal</span>
               </button>
             </>
           )}
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-500/20">
+          <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-500/20">
             {tierName}
           </span>
           {user && (
             <button
               type="button"
               onClick={() => setShowAccountModal(true)}
-              className="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-[#11140F] text-white flex items-center justify-center text-[11px] font-bold shrink-0 shadow-xs ring-1 ring-[#11140F]/10 dark:ring-white/10 cursor-pointer"
+              className="w-9 h-9 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-[#11140F] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs ring-1 ring-[#11140F]/10 dark:ring-white/10 cursor-pointer"
               title="Account Settings"
             >
               {userAvatar ? (
@@ -939,21 +939,22 @@ export default function WorkspaceShell({
           onClick={() => setMobileDrawerOpen(false)}
         >
           <div
-            className="w-72 bg-[#F4F5F1] dark:bg-[#0D0F0C] h-full shadow-2xl p-4 flex flex-col justify-between border-r border-[#11140F]/10 dark:border-white/10 animate-in slide-in-from-left duration-200"
+            className="w-80 max-w-[88vw] bg-[#F4F5F1] dark:bg-[#0D0F0C] h-full shadow-2xl p-4 sm:p-5 flex flex-col justify-between border-r border-[#11140F]/10 dark:border-white/10 animate-in slide-in-from-left duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-4 flex-1 overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-[#11140F]/10 dark:border-white/10">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F]">
                     <QrMark className="w-4 h-4" fill="currentColor" />
                   </div>
-                  <span className="text-sm font-bold text-[#11140F] dark:text-white">Workspace Services</span>
+                  <span className="text-base font-bold text-[#11140F] dark:text-white">Workspace Services</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5"
+                  aria-label="Close navigation menu"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -963,7 +964,7 @@ export default function WorkspaceShell({
               <button
                 type="button"
                 onClick={handleCreateNewClick}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold flex items-center justify-center gap-2 shadow-xs"
+                className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs"
               >
                 <Plus className="w-4 h-4 text-emerald-400 dark:text-[#2F6B4F]" />
                 <span>New QR Code</span>
@@ -976,13 +977,13 @@ export default function WorkspaceShell({
                     setShowPromoModalPreview(true);
                     setMobileDrawerOpen(false);
                   }}
-                  className="w-full py-2 px-3 rounded-xl border border-dashed border-[#11140F]/20 dark:border-white/20 bg-white/50 text-xs font-semibold text-[#11140F] dark:text-white flex items-center justify-between"
+                  className="w-full min-h-[44px] py-2.5 px-3.5 rounded-xl border border-dashed border-[#11140F]/20 dark:border-white/20 bg-white/50 text-[13.5px] font-semibold text-[#11140F] dark:text-white flex items-center justify-between"
                 >
-                  <div className="flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-emerald-600" />
                     <span>Test Promo Modal</span>
                   </div>
-                  <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 uppercase font-bold">
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 uppercase font-bold">
                     Preview
                   </span>
                 </button>
@@ -990,7 +991,7 @@ export default function WorkspaceShell({
 
               {navSections.map((group, idx) => (
                 <div key={idx} className="space-y-1">
-                  <div className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#11140F]/40 dark:text-white/40 px-2">
+                  <div className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#11140F]/45 dark:text-white/45 px-2.5 pt-1">
                     {group.group}
                   </div>
                   {group.items.map((item: { id: WorkspaceSection; label: string; icon: any; badge?: string }) => {
@@ -1001,16 +1002,16 @@ export default function WorkspaceShell({
                         key={item.id}
                         type="button"
                         onClick={() => handleSelectSection(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                        className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-all ${
                           isActive
                             ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold'
-                            : 'text-[#11140F]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/5'
+                            : 'text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5'
                         }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0 opacity-80" />
+                        <Icon className="w-[18px] h-[18px] shrink-0 opacity-85" />
                         <span className="truncate flex-1 text-left">{item.label}</span>
                         {item.badge && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md font-mono font-medium opacity-75">
+                          <span className="text-[11px] px-2 py-0.5 rounded-md font-mono font-medium opacity-75">
                             {item.badge}
                           </span>
                         )}
@@ -1021,15 +1022,15 @@ export default function WorkspaceShell({
               ))}
 
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-1">
-                <div className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#11140F]/40 dark:text-white/40 px-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#11140F]/45 dark:text-white/45 px-2.5">
                   ALTERNATE NAVIGATION
                 </div>
                 <Link
                   href="/pricing"
                   onClick={() => setMobileDrawerOpen(false)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#11140F]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
                 >
-                  <CreditCard className="w-4 h-4 text-blue-500" />
+                  <CreditCard className="w-[18px] h-[18px] text-blue-500" />
                   <span>Pricing Plans</span>
                 </Link>
                 <button
@@ -1038,29 +1039,29 @@ export default function WorkspaceShell({
                     setMobileDrawerOpen(false);
                     setShowBulkModal(true);
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#11140F]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-left cursor-pointer"
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-left cursor-pointer"
                 >
-                  <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <Layers className="w-[18px] h-[18px] text-purple-600 dark:text-purple-400" />
                   <span>Bulk Import (AI)</span>
                 </button>
                 <Link
                   href="/product-tour?tour=true"
                   onClick={() => setMobileDrawerOpen(false)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#11140F]/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-left"
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-left"
                 >
-                  <Compass className="w-4 h-4 text-emerald-500" />
+                  <Compass className="w-[18px] h-[18px] text-emerald-500" />
                   <span>Product Tour</span>
                 </Link>
               </div>
 
               {isAdmin && (
                 <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-1">
-                  <div className="text-[10px] font-mono uppercase tracking-wider font-bold text-emerald-600 dark:text-emerald-400 px-2 flex items-center justify-between">
+                  <div className="text-[11px] font-mono uppercase tracking-wider font-bold text-emerald-600 dark:text-emerald-400 px-2.5 flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <Shield className="w-3 h-3" />
+                      <Shield className="w-3.5 h-3.5" />
                       ADMIN SOVEREIGNTY
                     </span>
-                    <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
                       PROD
                     </span>
                   </div>
@@ -1068,13 +1069,13 @@ export default function WorkspaceShell({
                   <Link
                     href="/admin"
                     onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all"
+                    className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all"
                   >
                     <div className="flex items-center gap-3">
-                      <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <Shield className="w-[18px] h-[18px] text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span className="truncate">Admin Console</span>
                     </div>
-                    <span className="text-[8.5px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
+                    <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
                       SUPER
                     </span>
                   </Link>
@@ -1082,27 +1083,27 @@ export default function WorkspaceShell({
                   <Link
                     href="/admin/ai-usage"
                     onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-purple-700 dark:text-purple-400 hover:bg-purple-500/10 transition-all"
+                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium text-purple-700 dark:text-purple-400 hover:bg-purple-500/10 transition-all"
                   >
-                    <Activity className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <Activity className="w-[18px] h-[18px] text-purple-600 dark:text-purple-400 shrink-0" />
                     <span className="truncate">AI Telemetry</span>
                   </Link>
 
                   <Link
                     href="/admin/analytics"
                     onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 transition-all"
+                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 transition-all"
                   >
-                    <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <TrendingUp className="w-[18px] h-[18px] text-blue-600 dark:text-blue-400 shrink-0" />
                     <span className="truncate">Analytics Hub</span>
                   </Link>
 
                   <Link
                     href="/admin/sessions"
                     onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-500/10 transition-all"
+                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-500/10 transition-all"
                   >
-                    <Video className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <Video className="w-[18px] h-[18px] text-rose-600 dark:text-rose-400 shrink-0" />
                     <span className="truncate">Session Replay</span>
                   </Link>
                 </div>
@@ -1117,9 +1118,9 @@ export default function WorkspaceShell({
                     setMobileDrawerOpen(false);
                     setShowAccountModal(true);
                   }}
-                  className="flex items-center gap-2 min-w-0 cursor-pointer text-left"
+                  className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
                 >
-                  <div className="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-[#11140F] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
+                  <div className="w-9 h-9 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-[#11140F] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
                     {userAvatar ? (
                       <img
                         src={getOptimizedStorageUrl(userAvatar)}
@@ -1132,14 +1133,14 @@ export default function WorkspaceShell({
                       userInitial
                     )}
                   </div>
-                  <div className="text-xs font-bold text-[#11140F] dark:text-white truncate">
+                  <div className="text-[13.5px] font-bold text-[#11140F] dark:text-white truncate">
                     {userName}
                   </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => signOut()}
-                  className="p-1 text-xs font-medium text-red-500 flex items-center gap-1 cursor-pointer"
+                  className="min-h-[40px] px-2.5 text-[13px] font-semibold text-red-500 flex items-center gap-1.5 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Log out</span>

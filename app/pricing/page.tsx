@@ -127,21 +127,21 @@ export default async function PricingPage({
         </nav>
       </div>
 
-      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 md:px-8 pt-12 sm:pt-16 pb-24 space-y-16 flex-1 w-full">
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 md:px-8 pt-6 sm:pt-10 pb-12 sm:pb-16 space-y-8 sm:space-y-12 flex-1 w-full">
         {/* Header Title */}
-        <div className="text-center max-w-2xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#1F563C] dark:text-[#34D399] text-[11.5px] font-mono uppercase tracking-wider font-semibold">
-            <Sparkles className="w-3.5 h-3.5" />
+        <div className="text-center max-w-2xl mx-auto space-y-2.5 sm:space-y-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#1F563C] dark:text-[#34D399] text-[11px] font-mono uppercase tracking-wider font-semibold">
+            <Sparkles className="w-3 h-3" />
             Simple, Transparent Pricing
           </div>
           <h1
-            className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
+            className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Predictable plans for growing campaigns.
           </h1>
-          <p className="text-[15px] sm:text-[16.5px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
-            Every plan includes sub-10ms 307 redirects, 300 DPI print-ready vector exports, and built-in AI routing credits.
+          <p className="text-[13.5px] sm:text-[15.5px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
+            Every plan includes sub-10ms 307 redirects, 300 DPI print exports, and built-in AI routing credits.
           </p>
         </div>
 
@@ -149,65 +149,82 @@ export default async function PricingPage({
         <PricingTable currentTier={currentTier} isLoggedIn={!!user} />
 
         {/* Trust & Guarantee Banner */}
-        <div className="max-w-3xl mx-auto rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
+        <div className="max-w-3xl mx-auto rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-3.5 text-center sm:text-left shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
-          <div className="space-y-1">
-            <h4 className="font-semibold text-[15px] text-[#11140F] dark:text-white">Cancel or switch plans anytime</h4>
-            <p className="text-[13.5px] text-[#11140F]/65 dark:text-white/70">
-              No long-term contracts. Your active printed QR codes never break if you downgrade — they seamlessly remain live on your permanent short links.
+          <div className="space-y-0.5">
+            <h4 className="font-semibold text-[14px] text-[#11140F] dark:text-white">Cancel or switch plans anytime</h4>
+            <p className="text-[13px] text-[#11140F]/65 dark:text-white/70">
+              No long-term contracts. Your active printed QR codes keep working seamlessly on their permanent short links even if you switch tiers.
             </p>
           </div>
         </div>
 
-        {/* Master 100+ Feature Matrix Comparison */}
-        <div id="matrix" className="pt-6 space-y-6">
-          <div className="text-center max-w-xl mx-auto space-y-2">
-            <h2
-              className="text-2xl sm:text-3xl font-bold tracking-tight text-[#11140F] dark:text-white"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              Complete Capability Matrix
-            </h2>
-            <p className="text-[14px] text-[#11140F]/65 dark:text-white/70">
-              Deep-dive into every routing rule, security control, hosted app, and print standard.
-            </p>
+        {/* Master Feature Matrix (Collapsible so /pricing stays compact on mobile & desktop) */}
+        <details id="matrix" className="group rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white/80 dark:bg-[#11140F]/80 p-4 sm:p-6 shadow-xs">
+          <summary className="list-none cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2
+                className="text-lg sm:text-xl font-bold tracking-tight text-[#11140F] dark:text-white"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Compare All 100+ Capabilities by Tier
+              </h2>
+              <p className="text-[12.5px] text-[#11140F]/60 dark:text-white/65">
+                Inspect every routing rule, security control, hosted app, and print standard.
+              </p>
+            </div>
+            <span className="inline-flex items-center justify-center min-h-[38px] px-4 py-1.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/5 text-[12.5px] font-semibold text-[#11140F] dark:text-white shrink-0 self-start sm:self-auto">
+              <span className="group-open:hidden">Show Full Matrix</span>
+              <span className="hidden group-open:inline">Hide Full Matrix</span>
+            </span>
+          </summary>
+
+          <div className="pt-5">
+            <ComprehensiveFeatureMatrix />
           </div>
+        </details>
 
-          <ComprehensiveFeatureMatrix />
-        </div>
-
-        {/* FAQ Section */}
-        <div className="max-w-3xl mx-auto pt-8 space-y-6">
+        {/* Compact Collapsible FAQ Section */}
+        <div className="max-w-3xl mx-auto pt-2 space-y-3">
           <h2
-            className="text-2xl font-bold tracking-tight text-center text-[#11140F] dark:text-white"
+            className="text-xl sm:text-2xl font-bold tracking-tight text-center text-[#11140F] dark:text-white"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Frequently Asked Questions
           </h2>
 
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 space-y-2 shadow-xs">
-              <h3 className="font-semibold text-[15px] text-[#11140F] dark:text-white">What happens if I update a QR destination URL?</h3>
-              <p className="text-[14px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
-                The QR matrix never changes because people scan your permanent short URL (`/id/shortcode`). When someone scans your printed asset, our edge router immediately redirects them to your updated destination in under 10ms.
+          <div className="space-y-2">
+            <details className="group rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] px-5 py-3.5 shadow-xs">
+              <summary className="font-semibold text-[14px] text-[#11140F] dark:text-white cursor-pointer list-none flex items-center justify-between gap-2">
+                <span>What happens if I update a QR destination URL?</span>
+                <span className="text-[#11140F]/45 dark:text-white/45 group-open:rotate-45 transition-transform text-lg leading-none">+</span>
+              </summary>
+              <p className="text-[13px] text-[#11140F]/65 dark:text-white/70 leading-relaxed pt-2">
+                The QR matrix never changes because people scan your permanent short URL (`/id/shortcode`). Our edge router redirects scanners to your updated destination in under 10ms.
               </p>
-            </div>
+            </details>
 
-            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 space-y-2 shadow-xs">
-              <h3 className="font-semibold text-[15px] text-[#11140F] dark:text-white">How does AI credit budgeting work?</h3>
-              <p className="text-[14px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
-                Every plan includes a generous monthly AI compute allowance for smart routing rules, QR art synthesis, and campaign insights.
+            <details className="group rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] px-5 py-3.5 shadow-xs">
+              <summary className="font-semibold text-[14px] text-[#11140F] dark:text-white cursor-pointer list-none flex items-center justify-between gap-2">
+                <span>How does AI credit budgeting work?</span>
+                <span className="text-[#11140F]/45 dark:text-white/45 group-open:rotate-45 transition-transform text-lg leading-none">+</span>
+              </summary>
+              <p className="text-[13px] text-[#11140F]/65 dark:text-white/70 leading-relaxed pt-2">
+                Every plan includes a monthly AI compute allowance for smart routing rules, QR art synthesis, and campaign insights.
               </p>
-            </div>
+            </details>
 
-            <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 space-y-2 shadow-xs">
-              <h3 className="font-semibold text-[15px] text-[#11140F] dark:text-white">Can I print codes on physical materials at 300 DPI?</h3>
-              <p className="text-[14px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
-                Yes. DynamicQR exports 1080×1350px high-contrast posters, clean vector SVGs, and 1024×1024px PNG assets with exact 10% quiet-zone buffers ready for offset printing, table tents, and billboards.
+            <details className="group rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] px-5 py-3.5 shadow-xs">
+              <summary className="font-semibold text-[14px] text-[#11140F] dark:text-white cursor-pointer list-none flex items-center justify-between gap-2">
+                <span>Can I print codes on physical materials at 300 DPI?</span>
+                <span className="text-[#11140F]/45 dark:text-white/45 group-open:rotate-45 transition-transform text-lg leading-none">+</span>
+              </summary>
+              <p className="text-[13px] text-[#11140F]/65 dark:text-white/70 leading-relaxed pt-2">
+                Yes. DynamicQR exports 1080×1350px high-contrast posters, clean vector SVGs, and 1024×1024px PNG assets with 10% quiet-zone buffers ready for physical printing.
               </p>
-            </div>
+            </details>
           </div>
         </div>
       </main>

@@ -809,32 +809,33 @@ export async function submitDomainContactInquiry(
 
     const ownerEmail = order?.userEmail;
     if (ownerEmail) {
-      const { sendEmail } = await import('@/lib/email/send');
+      const { sendEmail, renderEmailLayout, escapeEmailHtml } = await import('@/lib/email/send');
       await sendEmail({
         to: ownerEmail,
         replyTo: email.trim().toLowerCase(),
-        subject: `New Lead Inquiry on ${cleanDomain} from ${name.trim()}`,
+        subject: `New Inquiry on ${cleanDomain} from ${name.trim()}`,
         text: `You have received a new contact inquiry through ${cleanDomain}:\n\nFrom: ${name.trim()} <${email.trim()}>\nPhone / WhatsApp: ${phone?.trim() || 'N/A'}\nMessage:\n${message?.trim() || 'No message provided.'}\n\nReply directly to this email to respond to ${name.trim()}.`,
-        html: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff;">
-            <div style="margin-bottom: 16px;">
-              <span style="font-size: 13px; font-weight: 700; color: #059669; background: #ecfdf5; padding: 4px 10px; border-radius: 9999px;">
-                ${cleanDomain} Brand Hub
-              </span>
+        html: renderEmailLayout({
+          brandName: cleanDomain,
+          eyebrow: 'Inquiry',
+          title: `New message via ${cleanDomain}`,
+          preheader: `From ${name.trim()} (${email.trim()})`,
+          bodyHtml: `
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F8F5;border:1px solid #E4E6E0;border-radius:12px;margin:0 0 18px;">
+              <tr>
+                <td style="padding:16px 18px;font-size:14px;line-height:1.7;color:#374151;">
+                  <div><strong style="color:#11140F;">From:</strong> ${escapeEmailHtml(name.trim())}</div>
+                  <div><strong style="color:#11140F;">Email:</strong> <a href="mailto:${escapeEmailHtml(email.trim())}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${escapeEmailHtml(email.trim())}</a></div>
+                  <div><strong style="color:#11140F;">Phone / WhatsApp:</strong> ${phone?.trim() ? `<a href="https://wa.me/${phone.replace(/\D/g, '')}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${escapeEmailHtml(phone.trim())}</a>` : 'Not provided'}</div>
+                </td>
+              </tr>
+            </table>
+            <div style="border-left:3px solid #2F6B4F;padding:10px 14px;background:#FAFAF8;font-size:14.5px;line-height:1.6;color:#1F2937;">
+              ${escapeEmailHtml(message?.trim() || 'No message provided.').replace(/\n/g, '<br/>')}
             </div>
-            <h2 style="color: #111827; font-size: 19px; font-weight: 700; margin: 0 0 16px 0;">New Contact Inquiry</h2>
-            <div style="background: #f9fafb; padding: 16px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; color: #374151;">
-              <p style="margin: 0 0 8px 0;"><strong>Name:</strong> ${name.trim()}</p>
-              <p style="margin: 0 0 8px 0;"><strong>Email:</strong> <a href="mailto:${email.trim()}" style="color: #059669;">${email.trim()}</a></p>
-              <p style="margin: 0 0 8px 0;"><strong>Phone / WhatsApp:</strong> ${phone?.trim() ? `<a href="https://wa.me/${phone.replace(/\\D/g, '')}" style="color: #059669;">${phone.trim()}</a>` : 'Not provided'}</p>
-              <p style="margin: 0 0 6px 0;"><strong>Message:</strong></p>
-              <div style="padding: 12px; background: #ffffff; border-left: 3px solid #059669; border-radius: 4px; color: #1f2937;">
-                ${(message?.trim() || 'No message provided.').replace(/\\n/g, '<br/>')}
-              </div>
-            </div>
-            <p style="font-size: 12.5px; color: #6b7280; margin: 0;">You can click reply to respond directly to ${name.trim()}.</p>
-          </div>
-        `,
+          `,
+          footerHtml: `Reply directly to respond to ${escapeEmailHtml(name.trim())}.`,
+        }),
       });
     }
   } catch (err) {
