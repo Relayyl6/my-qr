@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import Stripe from 'stripe';
+import { TIER_CONFIGS } from '@/lib/ai/flags';
 
 /**
  * Helper to cancel Stripe subscription if user has an active billing relationship
@@ -152,13 +153,9 @@ export async function reactivateAccount(userId: string): Promise<{
   // Re-create baseline AI credit if missing
   const existingCredit = await prisma.aiCredit.findUnique({ where: { userId } });
   if (!existingCredit) {
-    const defaultLimits: Record<string, number> = {
-      free: 0.5,
-      pro: 5.0,
-      plus: 15.0,
-      ultra: 50.0,
-    };
-    const monthlyLimitUsd = defaultLimits[user.tier] || 0.5;
+    const monthlyLimitUsd =
+      TIER_CONFIGS[(user.tier || 'free').toLowerCase()]?.monthlyLimitUsd ??
+      TIER_CONFIGS.free.monthlyLimitUsd;
     await prisma.aiCredit.create({
       data: {
         userId,

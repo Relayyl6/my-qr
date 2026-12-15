@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { TIER_PRICING } from "@/lib/plans";
+import { TIER_PRICING, PLANS as PLAN_ENTITLEMENTS } from "@/lib/plans";
 
 // Initialize Stripe client. Falls back cleanly if key is not yet set in .env
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder_key", {
@@ -24,7 +24,7 @@ export const PLANS: Record<string, PlanDetails> = {
     name: "Pro",
     monthlyPrice: TIER_PRICING.pro.monthlyUsd,
     yearlyPrice: TIER_PRICING.pro.yearlyUsd,
-    monthlyAiBudget: 5.0,
+    monthlyAiBudget: PLAN_ENTITLEMENTS.pro.ai_budget_usd,
     maxLinks: 50,
     priceIdMonthly: process.env.STRIPE_PRICE_PRO_MONTHLY,
     priceIdYearly: process.env.STRIPE_PRICE_PRO_YEARLY,
@@ -34,7 +34,7 @@ export const PLANS: Record<string, PlanDetails> = {
     name: "Plus",
     monthlyPrice: TIER_PRICING.plus.monthlyUsd,
     yearlyPrice: TIER_PRICING.plus.yearlyUsd,
-    monthlyAiBudget: 15.0,
+    monthlyAiBudget: PLAN_ENTITLEMENTS.plus.ai_budget_usd,
     maxLinks: 500,
     priceIdMonthly: process.env.STRIPE_PRICE_PLUS_MONTHLY,
     priceIdYearly: process.env.STRIPE_PRICE_PLUS_YEARLY,
@@ -44,7 +44,7 @@ export const PLANS: Record<string, PlanDetails> = {
     name: "Ultra",
     monthlyPrice: TIER_PRICING.ultra.monthlyUsd,
     yearlyPrice: TIER_PRICING.ultra.yearlyUsd,
-    monthlyAiBudget: 50.0,
+    monthlyAiBudget: PLAN_ENTITLEMENTS.ultra.ai_budget_usd,
     maxLinks: 999999,
     priceIdMonthly: process.env.STRIPE_PRICE_ULTRA_MONTHLY,
     priceIdYearly: process.env.STRIPE_PRICE_ULTRA_YEARLY,

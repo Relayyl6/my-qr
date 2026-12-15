@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { PLANS as PLAN_ENTITLEMENTS } from "@/lib/plans";
 
 export type AIFeatureName =
   | "route-resolver"
@@ -22,35 +23,35 @@ export interface TierConfig {
 export const TIER_CONFIGS: Record<string, TierConfig> = {
   free: {
     name: "Free",
-    monthlyLimitUsd: 0.50, // ~1,500 operations on Gemini Flash
+    monthlyLimitUsd: PLAN_ENTITLEMENTS.free.ai_budget_usd, // $0.25 (~750 operations on Gemini Flash)
     rateLimitPerMinute: 10,
     level: 1,
     description: "Personal starter with essential AI shortcodes & enrichment",
   },
   pro: {
     name: "Pro",
-    monthlyLimitUsd: 5.00, // ~15,000 operations
+    monthlyLimitUsd: PLAN_ENTITLEMENTS.pro.ai_budget_usd, // $1.50 (~4,500 operations on Gemini Flash)
     rateLimitPerMinute: 30,
     level: 2,
     description: "Power users with conditional routing, campaign analytics & landing pages",
   },
   plus: {
     name: "Plus",
-    monthlyLimitUsd: 15.00, // ~45,000 operations
+    monthlyLimitUsd: PLAN_ENTITLEMENTS.plus.ai_budget_usd, // $4.50 (~13,500 operations on Gemini Flash)
     rateLimitPerMinute: 60,
     level: 3,
     description: "Growing brands & marketing teams with AI QR Art Studio & higher limits",
   },
   premium: {
     name: "Plus",
-    monthlyLimitUsd: 15.00,
+    monthlyLimitUsd: PLAN_ENTITLEMENTS.plus.ai_budget_usd,
     rateLimitPerMinute: 60,
     level: 3,
     description: "Legacy alias for Plus",
   },
   ultra: {
     name: "Ultra",
-    monthlyLimitUsd: 50.00, // ~150,000+ operations
+    monthlyLimitUsd: PLAN_ENTITLEMENTS.ultra.ai_budget_usd, // $9.00 (~27,000 operations on Gemini Flash)
     rateLimitPerMinute: 120,
     level: 4,
     description: "Agencies & enterprise workloads with maximum throughput & limits",

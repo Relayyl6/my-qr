@@ -82,7 +82,7 @@ export async function runAI<T>(opts: {
   }
 
   // 4. Dynamic Cost budget guard per tier
-  const tierLimit = access.tierConfig?.monthlyLimitUsd ?? 5.00;
+  const tierLimit = access.tierConfig?.monthlyLimitUsd ?? 0.25;
   if (opts.userId) {
     try {
       const userRecord = await prisma.user.findUnique({
@@ -308,7 +308,7 @@ export async function runAI<T>(opts: {
         create: {
           userId: validUserId,
           usedThisMonth: usage.costUsd,
-          monthlyLimitUsd: access.tierConfig?.monthlyLimitUsd ?? 5.00,
+          monthlyLimitUsd: access.tierConfig?.monthlyLimitUsd ?? 0.25,
         },
         update: {
           usedThisMonth: { increment: usage.costUsd },

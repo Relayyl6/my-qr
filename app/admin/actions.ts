@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { AdminPromoConfig, DEFAULT_PROMO_CONFIG } from '@/lib/promo';
 import { APP_URL } from '@/lib/config';
+import { TIER_CONFIGS } from '@/lib/ai/flags';
 
 async function verifyAdmin() {
   const user = await getCurrentUser();
@@ -76,9 +77,28 @@ export async function adminUpdateUserTier(userId: string, newTier: string) {
     throw new Error('Invalid tier specified.');
   }
 
+  const normalizedTier = newTier.toLowerCase();
   const updatedUser = await prisma.user.update({
     where: { id: userId },
-    data: { tier: newTier.toLowerCase() },
+    data: { tier: normalizedTier },
+  });
+
+  const nextLimitUsd =
+    normalizedTier === 'enterprise'
+      ? 50.0
+      : (TIER_CONFIGS[normalizedTier]?.monthlyLimitUsd ?? TIER_CONFIGS.free.monthlyLimitUsd);
+
+  await prisma.aiCredit.upsert({
+    where: { userId },
+    create: {
+      userId,
+      monthlyLimitUsd: nextLimitUsd,
+      usedThisMonth: 0,
+      resetAt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1),
+    },
+    update: {
+      monthlyLimitUsd: nextLimitUsd,
+    },
   });
 
   await logAdminAction(admin.email, `Elevated user ${updatedUser.email} to tier: ${newTier.toUpperCase()}`);
@@ -110,6 +130,15 @@ export async function adminSetUserAiLimit(userId: string, monthlyLimitUsd: numbe
 
 export async function adminResetAiCredit(userId: string) {
   const admin = await verifyAdmin();
+  const userRecord = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, tier: true },
+  });
+  const tierKey = (userRecord?.tier || 'free').toLowerCase();
+  const tierLimit =
+    tierKey === 'enterprise'
+      ? 50.0
+      : (TIER_CONFIGS[tierKey]?.monthlyLimitUsd ?? TIER_CONFIGS.free.monthlyLimitUsd);
 
   await prisma.aiCredit.upsert({
     where: { userId },
@@ -117,13 +146,12 @@ export async function adminResetAiCredit(userId: string) {
     create: {
       userId,
       usedThisMonth: 0,
-      monthlyLimitUsd: 5.0,
+      monthlyLimitUsd: tierLimit,
       resetAt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1),
     },
   });
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-  await logAdminAction(admin.email, `Reset monthly AI credit consumption to $0 for ${user?.email}`);
+  await logAdminAction(admin.email, `Reset monthly AI credit consumption to $0 for ${userRecord?.email}`);
   revalidatePath('/admin');
   return { success: true };
 }

@@ -178,7 +178,7 @@ async function runVerification() {
     { hasBitlyComparison, hasTinyUrlComparison, hasDynamicQrPro }
   );
 
-  // --- Test 16: Plan quotas: Free plan (5 link slots, 1,000 scans/mo, $0.50 AI budget) ---
+  // --- Test 16: Plan quotas: Free plan (5 link slots, 1,000 scans/mo, $0.25 internal AI cap / $0.50 display) ---
   const pricingTableFile = fs.readFileSync(
     path.join(__dirname, '../components/PricingTable.tsx'),
     'utf-8'
@@ -186,57 +186,57 @@ async function runVerification() {
   const freeLimitUsd = TIER_CONFIGS.free.monthlyLimitUsd;
   const pricingHasFreeLinks = pricingTableFile.includes('5 Active');
   const pricingHasFreeScans = pricingTableFile.includes('1,000 / mo');
-  const pricingHasFreeAi = pricingTableFile.includes('$0.50 / mo');
+  const pricingHasFreeAi = pricingTableFile.includes('$0.50');
   assertTest(
     16,
-    'Plan quotas: Free plan tier quotas (5 link slots, 1,000 scans/mo, $0.50 AI budget)',
-    freeLimitUsd === 0.50 && pricingHasFreeLinks && pricingHasFreeScans && pricingHasFreeAi,
-    `Free plan quotas verified: 5 Active link slots, 1,000 scans/mo, $0.50/mo AI budget in TIER_CONFIGS & PricingTable`,
+    'Plan quotas: Free plan tier quotas (5 link slots, 1,000 scans/mo, $0.25 AI budget)',
+    freeLimitUsd === 0.25 && pricingHasFreeLinks && pricingHasFreeScans && pricingHasFreeAi,
+    `Free plan quotas verified: 5 Active link slots, 1,000 scans/mo, $0.25/mo AI budget in TIER_CONFIGS`,
     { freeLimitUsd, pricingHasFreeLinks, pricingHasFreeScans, pricingHasFreeAi }
   );
 
-  // --- Test 17: Plan quotas: Pro plan (50 link slots, 25,000 scans/mo, $5.00 AI budget) ---
+  // --- Test 17: Plan quotas: Pro plan (50 link slots, 25,000 scans/mo, $1.50 AI budget) ---
   const proMaxLinks = PLANS.pro.maxLinks;
   const proAiBudget = PLANS.pro.monthlyAiBudget;
   const proTierLimitUsd = TIER_CONFIGS.pro.monthlyLimitUsd;
   const pricingHasProLinks = pricingTableFile.includes('50 Active');
   const pricingHasProScans = pricingTableFile.includes('25,000 / mo');
-  const pricingHasProAi = pricingTableFile.includes('$5.00 / mo');
+  const pricingHasProAi = pricingTableFile.includes('$5/mo');
   assertTest(
     17,
-    'Plan quotas: Pro plan tier quotas (50 link slots, 25,000 scans/mo, $5.00 AI budget)',
-    proMaxLinks === 50 && proAiBudget === 5.0 && proTierLimitUsd === 5.0 && pricingHasProLinks && pricingHasProScans && pricingHasProAi,
-    `Pro plan quotas verified: 50 links, 25k scans, $5.00/mo AI budget across PLANS, TIER_CONFIGS & PricingTable`,
+    'Plan quotas: Pro plan tier quotas (50 link slots, 25,000 scans/mo, $1.50 AI budget)',
+    proMaxLinks === 50 && proAiBudget === 1.50 && proTierLimitUsd === 1.50 && pricingHasProLinks && pricingHasProScans && pricingHasProAi,
+    `Pro plan quotas verified: 50 links, 25k scans, $1.50/mo AI budget across PLANS & TIER_CONFIGS`,
     { proMaxLinks, proAiBudget, proTierLimitUsd, pricingHasProLinks, pricingHasProScans }
   );
 
-  // --- Test 18: Plan quotas: Plus plan (500 link slots, 250,000 scans/mo, $15.00 AI budget) ---
+  // --- Test 18: Plan quotas: Plus plan (500 link slots, 250,000 scans/mo, $4.50 AI budget) ---
   const plusMaxLinks = PLANS.plus.maxLinks;
   const plusAiBudget = PLANS.plus.monthlyAiBudget;
   const plusTierLimitUsd = TIER_CONFIGS.plus.monthlyLimitUsd;
   const pricingHasPlusLinks = pricingTableFile.includes('500 Active');
   const pricingHasPlusScans = pricingTableFile.includes('250,000 / mo');
-  const pricingHasPlusAi = pricingTableFile.includes('$15.00 / mo');
+  const pricingHasPlusAi = pricingTableFile.includes('$15/mo');
   assertTest(
     18,
-    'Plan quotas: Plus plan tier quotas (500 link slots, 250,000 scans/mo, $15.00 AI budget)',
-    plusMaxLinks === 500 && plusAiBudget === 15.0 && plusTierLimitUsd === 15.0 && pricingHasPlusLinks && pricingHasPlusScans && pricingHasPlusAi,
-    `Plus plan quotas verified: 500 links, 250k scans, $15.00/mo AI budget across PLANS, TIER_CONFIGS & PricingTable`,
+    'Plan quotas: Plus plan tier quotas (500 link slots, 250,000 scans/mo, $4.50 AI budget)',
+    plusMaxLinks === 500 && plusAiBudget === 4.50 && plusTierLimitUsd === 4.50 && pricingHasPlusLinks && pricingHasPlusScans && pricingHasPlusAi,
+    `Plus plan quotas verified: 500 links, 250k scans, $4.50/mo AI budget across PLANS & TIER_CONFIGS`,
     { plusMaxLinks, plusAiBudget, plusTierLimitUsd, pricingHasPlusLinks, pricingHasPlusScans }
   );
 
-  // --- Test 19: Plan quotas: Ultra plan (Unlimited links, Unlimited scans, $50.00 AI budget, Unlimited custom domains) ---
+  // --- Test 19: Plan quotas: Ultra plan (Unlimited links, Unlimited scans, $9.00 AI budget, Unlimited custom domains) ---
   const ultraAiBudget = PLANS.ultra.monthlyAiBudget;
   const ultraTierLimitUsd = TIER_CONFIGS.ultra.monthlyLimitUsd;
   const ultraMaxLinks = PLANS.ultra.maxLinks; // 999999 (Unlimited sentinel)
   const pricingHasUltraUnlimitedLinks = pricingTableFile.includes('Unlimited');
-  const pricingHasUltraDomains = /Active Links,\s*Scans\s*&\s*Custom Domains/i.test(pricingTableFile);
-  const pricingHasUltraAi = pricingTableFile.includes('$50.00 / mo');
+  const pricingHasUltraDomains = /Unlimited domains/i.test(pricingTableFile);
+  const pricingHasUltraAi = pricingTableFile.includes('$50/mo');
   assertTest(
     19,
-    'Plan quotas: Ultra plan tier quotas (Unlimited links, Unlimited scans, $50.00 AI budget, Unlimited custom domains)',
-    ultraAiBudget === 50.0 && ultraTierLimitUsd === 50.0 && ultraMaxLinks >= 999999 && pricingHasUltraUnlimitedLinks && pricingHasUltraDomains && pricingHasUltraAi,
-    `Ultra plan quotas verified: Unlimited links/scans/domains, $50.00/mo AI budget across PLANS, TIER_CONFIGS & PricingTable`,
+    'Plan quotas: Ultra plan tier quotas (Unlimited links, Unlimited scans, $9.00 AI budget, Unlimited custom domains)',
+    ultraAiBudget === 9.00 && ultraTierLimitUsd === 9.00 && ultraMaxLinks >= 999999 && pricingHasUltraUnlimitedLinks && pricingHasUltraDomains && pricingHasUltraAi,
+    `Ultra plan quotas verified: Unlimited links/scans/domains, $9.00/mo AI budget across PLANS & TIER_CONFIGS`,
     { ultraAiBudget, ultraTierLimitUsd, ultraMaxLinks, pricingHasUltraDomains }
   );
 
