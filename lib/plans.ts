@@ -1,5 +1,7 @@
 export type PlanTier = 'free' | 'pro' | 'plus' | 'ultra';
 
+export const TIER_ORDER: PlanTier[] = ['free', 'pro', 'plus', 'ultra'];
+
 export interface PlanEntitlements {
   name: string;
   level: number;
@@ -35,11 +37,8 @@ export interface PlanEntitlements {
 }
 
 /**
- * Entitlements calibrated strictly to personal Gmail & Nodemailer capacity (max 500 emails/day):
- * - Free: 1 list, up to 10 contacts, 2 campaigns/mo
- * - Pro: 2 lists, up to 50 contacts, 5 campaigns/mo
- * - Plus: 5 lists, up to 100 contacts, 15 campaigns/mo
- * - Ultra: 10 lists, up to 500 contacts, 30 campaigns/mo (Gmail daily ceiling)
+ * Entitlements calibrated strictly to existing codebase limits & Gmail capacity.
+ * Kept as the single source of truth for both client UIs and server enforcement.
  */
 export const PLANS: Record<PlanTier, PlanEntitlements> = {
   free: {
@@ -176,9 +175,165 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
   },
 };
 
+export type GatedFeatureKey =
+  | 'conditional_routing'
+  | 'plus_routing_rules'
+  | 'ultra_routing_rules'
+  | 'geo_referrer_routing'
+  | 'custom_domain'
+  | 'business_profile_menu'
+  | 'ai_qr_art'
+  | 'svg_export'
+  | 'pdf_print_export'
+  | 'white_label'
+  | 'landing_page'
+  | 'bulk_import'
+  | 'campaign_analyst'
+  | 'csv_export'
+  | 'link_slots'
+  | 'vcard_slots'
+  | 'shortener_slots'
+  | 'wifi_slots'
+  | 'mailing_lists';
+
+export interface FeatureRequirementSpec {
+  key: GatedFeatureKey;
+  label: string;
+  requiredTier: PlanTier;
+  summary: string;
+}
+
+/**
+ * Single authoritative plan-to-feature registry pulled directly from existing codebase checks.
+ */
+export const FEATURE_REQUIREMENTS: Record<GatedFeatureKey, FeatureRequirementSpec> = {
+  conditional_routing: {
+    key: 'conditional_routing',
+    label: 'Conditional & Schedule Routing',
+    requiredTier: 'pro',
+    summary: 'Time-slot & device OS redirect rules (up to 3 rules / 2 time slots on Pro)',
+  },
+  plus_routing_rules: {
+    key: 'plus_routing_rules',
+    label: 'Extended Routing Rules (4–10 rules / 3–5 time slots)',
+    requiredTier: 'plus',
+    summary: 'Plus supports up to 10 waterfall rules and 5 time slots',
+  },
+  ultra_routing_rules: {
+    key: 'ultra_routing_rules',
+    label: 'Unlimited Routing Rules (>10 rules / >5 time slots)',
+    requiredTier: 'ultra',
+    summary: 'Ultra unlocks unlimited waterfall rules and schedule slots',
+  },
+  geo_referrer_routing: {
+    key: 'geo_referrer_routing',
+    label: 'Country, Language & Referrer Routing',
+    requiredTier: 'plus',
+    summary: 'Geographic country, language, and traffic-source redirect rules',
+  },
+  custom_domain: {
+    key: 'custom_domain',
+    label: 'Custom Branded Domain',
+    requiredTier: 'plus',
+    summary: 'Serve links and QR codes on your own custom hostname',
+  },
+  business_profile_menu: {
+    key: 'business_profile_menu',
+    label: 'Customizable Business Profile / Catalog',
+    requiredTier: 'pro',
+    summary: 'Published storefronts, lookbooks, and digital menus',
+  },
+  ai_qr_art: {
+    key: 'ai_qr_art',
+    label: 'AI QR Art Studio',
+    requiredTier: 'plus',
+    summary: 'Custom gradient fills, artistic presets, and center emblems',
+  },
+  svg_export: {
+    key: 'svg_export',
+    label: 'Vector SVG Export',
+    requiredTier: 'plus',
+    summary: 'Infinite-scale lossless SVG graphics for print shops',
+  },
+  pdf_print_export: {
+    key: 'pdf_print_export',
+    label: 'Commercial PDF Print Export',
+    requiredTier: 'plus',
+    summary: 'Zero-margin offset print PDF templates',
+  },
+  white_label: {
+    key: 'white_label',
+    label: 'Remove DynamicQR Watermark',
+    requiredTier: 'pro',
+    summary: 'Hide DynamicQR branding on exports and hosted pages',
+  },
+  landing_page: {
+    key: 'landing_page',
+    label: 'Mobile Landing Page Builder',
+    requiredTier: 'plus',
+    summary: 'Hosted mobile showcase & Prompt-to-Page layouts',
+  },
+  bulk_import: {
+    key: 'bulk_import',
+    label: 'Bulk Link Ingestion',
+    requiredTier: 'pro',
+    summary: 'Batch CSV/text link orchestration',
+  },
+  campaign_analyst: {
+    key: 'campaign_analyst',
+    label: 'AI Campaign Analyst',
+    requiredTier: 'pro',
+    summary: 'Automated scan diagnostics and strategy actions',
+  },
+  csv_export: {
+    key: 'csv_export',
+    label: 'CSV Scan History Export',
+    requiredTier: 'pro',
+    summary: 'Download detailed scan logs as CSV',
+  },
+  link_slots: {
+    key: 'link_slots',
+    label: 'Active QR Link Limit Reached',
+    requiredTier: 'pro',
+    summary: 'Additional published QR link slots beyond your current plan',
+  },
+  vcard_slots: {
+    key: 'vcard_slots',
+    label: 'Digital vCard Limit Reached',
+    requiredTier: 'pro',
+    summary: 'Additional published vCard profiles beyond your current plan',
+  },
+  shortener_slots: {
+    key: 'shortener_slots',
+    label: 'Short Link Limit Reached',
+    requiredTier: 'pro',
+    summary: 'Additional published smart short links beyond your current plan',
+  },
+  wifi_slots: {
+    key: 'wifi_slots',
+    label: 'Wi-Fi Portal Limit Reached',
+    requiredTier: 'pro',
+    summary: 'Additional published Wi-Fi QR cards beyond your current plan',
+  },
+  mailing_lists: {
+    key: 'mailing_lists',
+    label: 'Mailing List Limit Reached',
+    requiredTier: 'pro',
+    summary: 'Additional mailing lists beyond your current plan',
+  },
+};
+
+export function normalizePlanTier(tierString?: string | null): PlanTier {
+  const normalized = (tierString || 'free').toLowerCase();
+  if (normalized === 'premium') return 'plus';
+  if (normalized === 'pro' || normalized === 'plus' || normalized === 'ultra') {
+    return normalized;
+  }
+  return 'free';
+}
+
 export function getPlanEntitlements(tierString?: string | null): PlanEntitlements {
-  const normalized = (tierString || 'free').toLowerCase() as PlanTier;
-  return PLANS[normalized] || PLANS.free;
+  return PLANS[normalizePlanTier(tierString)];
 }
 
 export function canAccessFeature(
@@ -190,4 +345,154 @@ export function canAccessFeature(
   const current = getPlanEntitlements(userTier);
   const required = PLANS[requiredTier];
   return current.level >= required.level;
+}
+
+export interface PublishRequirementEvaluation {
+  allowed: boolean;
+  currentTier: PlanTier;
+  lowestCoveringPlan: PlanTier;
+  upgradeButtonLabel: string;
+  blockers: {
+    key: GatedFeatureKey;
+    label: string;
+    requiredTier: PlanTier;
+    summary: string;
+  }[];
+}
+
+export function getLowestTierForQuota(
+  quotaSelector: (e: PlanEntitlements) => number,
+  neededTotal: number
+): PlanTier {
+  for (const tier of TIER_ORDER) {
+    if (quotaSelector(PLANS[tier]) >= neededTotal) {
+      return tier;
+    }
+  }
+  return 'ultra';
+}
+
+export function getRoutingFeatureKeys(
+  rules: Array<{ conditions?: any }> | null | undefined
+): GatedFeatureKey[] {
+  if (!rules || rules.length === 0) return [];
+  const keys: GatedFeatureKey[] = ['conditional_routing'];
+  if (rules.length > 10) {
+    keys.push('ultra_routing_rules');
+  } else if (rules.length > 3) {
+    keys.push('plus_routing_rules');
+  }
+
+  const scheduleCount = rules.filter(
+    (r) =>
+      Array.isArray(r.conditions) &&
+      r.conditions.some((c: any) => c?.type === 'schedule' || c?.type === 'timeRange')
+  ).length;
+  if (scheduleCount > 5) {
+    keys.push('ultra_routing_rules');
+  } else if (scheduleCount > 2) {
+    keys.push('plus_routing_rules');
+  }
+
+  const hasGeoOrReferrer = rules.some(
+    (r) =>
+      Array.isArray(r.conditions) &&
+      r.conditions.some(
+        (c: any) => c?.type === 'country' || c?.type === 'referrer' || c?.type === 'language'
+      )
+  );
+  if (hasGeoOrReferrer) {
+    keys.push('geo_referrer_routing');
+  }
+
+  return Array.from(new Set(keys));
+}
+
+/**
+ * Evaluate all features and optional quota counts required to publish a design.
+ * Always returns the lowest covering plan (Pro, Plus, or Ultra) across every requirement.
+ */
+export function evaluatePublishRequirements(params: {
+  userTier?: string | null;
+  isAdmin?: boolean;
+  features?: GatedFeatureKey[];
+  quotas?: {
+    key: 'link_slots' | 'vcard_slots' | 'shortener_slots' | 'wifi_slots' | 'business_profile_menu' | 'mailing_lists';
+    neededTotal: number;
+    selector: (e: PlanEntitlements) => number;
+    label?: string;
+  }[];
+}): PublishRequirementEvaluation {
+  const currentTier = normalizePlanTier(params.userTier);
+  if (params.isAdmin) {
+    return {
+      allowed: true,
+      currentTier: 'ultra',
+      lowestCoveringPlan: 'ultra',
+      upgradeButtonLabel: 'Publish',
+      blockers: [],
+    };
+  }
+
+  const blockers: PublishRequirementEvaluation['blockers'] = [];
+  const seen = new Set<string>();
+
+  for (const fKey of params.features || []) {
+    const spec = FEATURE_REQUIREMENTS[fKey];
+    if (!spec) continue;
+    if (!canAccessFeature(currentTier, spec.requiredTier, false) && !seen.has(fKey)) {
+      seen.add(fKey);
+      blockers.push({
+        key: fKey,
+        label: spec.label,
+        requiredTier: spec.requiredTier,
+        summary: spec.summary,
+      });
+    }
+  }
+
+  for (const q of params.quotas || []) {
+    const allowedCap = q.selector(PLANS[currentTier]);
+    if (q.neededTotal > allowedCap) {
+      const neededTier = getLowestTierForQuota(q.selector, q.neededTotal);
+      const spec = FEATURE_REQUIREMENTS[q.key];
+      if (!seen.has(q.key)) {
+        seen.add(q.key);
+        blockers.push({
+          key: q.key,
+          label: q.label || spec.label,
+          requiredTier: neededTier,
+          summary: `Uses ${q.neededTotal} (your ${PLANS[currentTier].name} plan includes ${allowedCap})`,
+        });
+      }
+    }
+  }
+
+  if (blockers.length === 0) {
+    return {
+      allowed: true,
+      currentTier,
+      lowestCoveringPlan: currentTier,
+      upgradeButtonLabel: 'Publish',
+      blockers: [],
+    };
+  }
+
+  let maxLevel = PLANS[currentTier].level;
+  let lowestCoveringPlan: PlanTier = currentTier;
+  for (const b of blockers) {
+    const lvl = PLANS[b.requiredTier].level;
+    if (lvl > maxLevel) {
+      maxLevel = lvl;
+      lowestCoveringPlan = b.requiredTier;
+    }
+  }
+
+  return {
+    allowed: false,
+    currentTier,
+    lowestCoveringPlan,
+    upgradeButtonLabel: `Upgrade to ${PLANS[lowestCoveringPlan].name}`,
+    blockers,
+  };
 }

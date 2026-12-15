@@ -35,6 +35,7 @@ export function getPrompt(key: string): PromptDefinition | undefined {
 
 // Auto-register built-in prompts on module initialization
 import "./campaign-analyst.v1";
+import "./campaign-copilot.v1";
 import "./campaign-orchestrator.v1";
 import "./landing-page-builder.v1";
 import "./qr-artist.v1";

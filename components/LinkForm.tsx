@@ -7,44 +7,75 @@ import { enrichUrlAction, EnrichedUrlResult } from '@/lib/ai/features/url-enrich
 import { Sparkles, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 import { playAudioClick } from '@/lib/theme';
-
-function SubmitBtn() {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="mt-2 w-full rounded-xl bg-[#11140F] dark:bg-white px-4 py-3 sm:py-3.5 text-[14px] font-medium text-white dark:text-[#11140F] transition-colors hover:bg-[#2A2E25] dark:hover:bg-white/90 disabled:opacity-50 cursor-pointer shadow-xs"
-    >
-      {pending ? 'Creating link…' : 'Create QR link'}
-    </button>
-  );
-}
+import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
+import { savePendingDraft, loadPendingDraft, clearPendingDraft, clearActiveDraftReturnTarget } from '@/lib/drafts';
+import { PublishDraftBar, PremiumTag } from './PublishDraftBar';
 
 interface LinkFormProps {
   customDomains?: { id: string; domain: string; status: string }[];
+  userTier?: string;
+  isAdmin?: boolean;
+  activePublishedLinksCount?: number;
 }
 
-export default function LinkForm({ customDomains = [] }: LinkFormProps) {
+export default function LinkForm({
+  customDomains = [],
+  userTier = 'free',
+  isAdmin = false,
+  activePublishedLinksCount = 0,
+}: LinkFormProps) {
   const [state, formAction] = useFormState(createLink, {});
   const [shortCode, setShortCode] = useState('');
   const [destinationUrl, setDestinationUrl] = useState('');
   const [label, setLabel] = useState('');
   const [selectedDomainId, setSelectedDomainId] = useState('default');
+  const [saveMode, setSaveMode] = useState<'draft' | 'publish'>('draft');
   const [origin, setOrigin] = useState('');
   const [isAiSuggested, setIsAiSuggested] = useState(false);
   const [isEnriching, setIsEnriching] = useState(false);
   const [enrichmentData, setEnrichmentData] = useState<EnrichedUrlResult | null>(null);
+  const [hydratedDraft, setHydratedDraft] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
+  const saveModeInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
+    const pending = loadPendingDraft<{
+      destinationUrl?: string;
+      shortCode?: string;
+      label?: string;
+      customDomainId?: string;
+    }>('qr_link');
+    if (pending?.payload) {
+      if (pending.payload.destinationUrl) setDestinationUrl(pending.payload.destinationUrl);
+      if (pending.payload.shortCode) setShortCode(pending.payload.shortCode);
+      if (pending.payload.label) setLabel(pending.payload.label);
+      if (pending.payload.customDomainId) setSelectedDomainId(pending.payload.customDomainId);
+      setHydratedDraft(true);
+    }
   }, []);
+
+  // Auto-save active edits to localStorage so work survives login/checkout
+  useEffect(() => {
+    if (!destinationUrl && !shortCode && !label) return;
+    savePendingDraft({
+      tool: 'qr_link',
+      section: 'links',
+      payload: {
+        destinationUrl,
+        shortCode,
+        label,
+        customDomainId: selectedDomainId,
+      },
+    });
+  }, [destinationUrl, shortCode, label, selectedDomainId]);
 
   useEffect(() => {
     if (state.success) {
       playAudioClick();
+      clearPendingDraft('qr_link');
+      clearActiveDraftReturnTarget();
       formRef.current?.reset();
       setShortCode('');
       setDestinationUrl('');
@@ -52,8 +83,30 @@ export default function LinkForm({ customDomains = [] }: LinkFormProps) {
       setSelectedDomainId('default');
       setIsAiSuggested(false);
       setEnrichmentData(null);
+      setHydratedDraft(false);
     }
   }, [state.success]);
+
+  const publishEvaluation = evaluatePublishRequirements({
+    userTier,
+    isAdmin,
+    features: (selectedDomainId !== 'default' ? ['custom_domain'] : []) as GatedFeatureKey[],
+    quotas: [
+      {
+        key: 'link_slots',
+        neededTotal: activePublishedLinksCount + 1,
+        selector: (e) => e.link_slots,
+      },
+    ],
+  });
+
+  const submitWithMode = (mode: 'draft' | 'publish') => {
+    setSaveMode(mode);
+    if (saveModeInputRef.current) {
+      saveModeInputRef.current.value = mode;
+    }
+    formRef.current?.requestSubmit();
+  };
 
   const handleEnrich = async (urlToEnrich?: string) => {
     const target = urlToEnrich || destinationUrl;
@@ -98,12 +151,26 @@ export default function LinkForm({ customDomains = [] }: LinkFormProps) {
 
   return (
     <form ref={formRef} action={formAction} className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-full">
+      <input ref={saveModeInputRef} type="hidden" name="saveMode" value={saveMode} />
+      {hydratedDraft && !state.success && (
+        <div className="rounded-xl border border-[#2F6B4F]/20 dark:border-[#34D399]/25 bg-[#2F6B4F]/5 dark:bg-[#34D399]/10 px-3 py-2 text-[12px] text-[#2F6B4F] dark:text-[#34D399] font-medium">
+          Restored your saved draft.
+        </div>
+      )}
+      {state.success && (
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[12.5px] text-emerald-700 dark:text-emerald-300 font-medium">
+          {state.published ? 'QR link published and active.' : 'Saved to drafts. Publish when ready.'}
+        </div>
+      )}
       {state.message && (
-        <div className="rounded-xl border border-[#B8842E]/30 bg-[#B8842E]/10 p-3 text-[13px] text-[#8A631F] font-medium flex items-center justify-between gap-2">
+        <div className="rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#11140F]/[0.03] dark:bg-white/[0.04] p-3 text-[12.5px] text-[#11140F]/80 dark:text-white/80 font-medium flex flex-wrap items-center justify-between gap-2">
           <span>{state.message}</span>
-          {state.message.toLowerCase().includes('upgrade') && (
-            <a href="/pricing" className="underline font-bold text-[#11140F] shrink-0 hover:opacity-80">
-              View Plans &rarr;
+          {state.requiredPlan && (
+            <a
+              href={`/pricing?plan=${encodeURIComponent(state.requiredPlan)}&returnTo=${encodeURIComponent('/#workspace?section=links')}`}
+              className="underline font-bold text-[#2F6B4F] dark:text-[#34D399] shrink-0 hover:opacity-80"
+            >
+              View {state.requiredPlan.toUpperCase()} &rarr;
             </a>
           )}
         </div>
@@ -195,9 +262,12 @@ export default function LinkForm({ customDomains = [] }: LinkFormProps) {
       {/* Custom Branded Domain Selector (if user has connected domains) */}
       {customDomains.length > 0 ? (
         <div className="w-full min-w-0">
-          <label htmlFor="customDomainId" className="block text-[13px] font-medium text-[#11140F]/70 dark:text-white/70 mb-1.5">
-            Serving Domain Prefix
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="customDomainId" className="block text-[13px] font-medium text-[#11140F]/70 dark:text-white/70">
+              Serving Domain Prefix
+            </label>
+            <PremiumTag tier="plus" label="Custom Branded Domain" />
+          </div>
           <select
             id="customDomainId"
             name="customDomainId"
@@ -295,7 +365,24 @@ export default function LinkForm({ customDomains = [] }: LinkFormProps) {
         </div>
       )}
 
-      <SubmitBtn />
+      <PublishDraftBar
+        evaluation={publishEvaluation}
+        onSaveDraft={() => submitWithMode('draft')}
+        onPublish={() => submitWithMode('publish')}
+        onBeforeUpgrade={() =>
+          savePendingDraft({
+            tool: 'qr_link',
+            section: 'links',
+            payload: {
+              destinationUrl,
+              shortCode,
+              label,
+              customDomainId: selectedDomainId,
+            },
+          })
+        }
+        returnTo="/#workspace?section=links"
+      />
     </form>
   );
 }

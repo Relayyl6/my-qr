@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { PLANS, PlanTier } from "@/lib/plans";
+import {
+  evaluatePublishRequirements,
+  getPlanEntitlements,
+  type GatedFeatureKey,
+} from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +15,7 @@ export async function GET(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const vcards = await prisma.microSaasItem.findMany({
       where: { userId: user.id, type: "vcard" },
@@ -22,7 +25,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         vcards,
-        used: vcards.length,
+        used: vcards.filter((v) => v.active).length,
+        totalCount: vcards.length,
         max: entitlements.microsaas.vcard,
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
@@ -38,23 +42,48 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
-
-    const existingCount = await prisma.microSaasItem.count({
-      where: { userId: user.id, type: "vcard" },
-    });
-
-    if (existingCount >= entitlements.microsaas.vcard) {
-      return NextResponse.json(
-        {
-          error: `vCard limit reached (${existingCount}/${entitlements.microsaas.vcard} on ${entitlements.name} plan). Upgrade your plan to create more cards.`,
-        },
-        { status: 403 }
-      );
-    }
+    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const body = await req.json();
+    const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
+    const wantsWhiteLabel = body.showBranding === false;
+
+    if (shouldPublish) {
+      const existingActiveCount = await prisma.microSaasItem.count({
+        where: { userId: user.id, type: "vcard", active: true },
+      });
+
+      const featuresUsed: GatedFeatureKey[] = [];
+      if (wantsWhiteLabel) featuresUsed.push("white_label");
+
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        features: featuresUsed,
+        quotas: [
+          {
+            key: "vcard_slots",
+            neededTotal: existingActiveCount + 1,
+            selector: (e) => e.microsaas.vcard,
+          },
+        ],
+      });
+
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(", ");
+        return NextResponse.json(
+          {
+            error: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+            requiredPlan: evalResult.lowestCoveringPlan,
+            blockers: evalResult.blockers,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const {
       firstName,
       lastName,
@@ -114,7 +143,7 @@ export async function POST(req: NextRequest) {
       avatarUrl: body.avatarUrl || null,
       logoUrl: body.logoUrl || null,
       bannerUrl: body.bannerUrl || null,
-      showBranding: entitlements.branded_footer,
+      showBranding: body.showBranding === false ? false : entitlements.branded_footer,
     };
 
     const created = await prisma.microSaasItem.create({
@@ -123,6 +152,7 @@ export async function POST(req: NextRequest) {
         type: "vcard",
         slug: baseSlug,
         title: `${firstName} ${lastName || ""}`.trim(),
+        active: shouldPublish,
         spec: specPayload,
       },
     });

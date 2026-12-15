@@ -15,8 +15,12 @@ export async function GET(
       where: { slug },
     });
 
-    if (!item || item.type !== "shortener" || !item.active) {
+    if (!item || item.type !== "shortener") {
       return NextResponse.redirect(new URL("/?error=link_not_found", req.url));
+    }
+
+    if (!item.active) {
+      return NextResponse.redirect(new URL("/preview-required", req.url));
     }
 
     const spec = (item.spec as any) || {};

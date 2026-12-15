@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { purgeOldVisitorSessions } from '@/lib/telemetry/sessionRetention';
 import crypto from 'crypto';
 
 export interface VisitPayload {
@@ -518,8 +519,13 @@ export async function upsertVisitorSession(
       return sessionId;
     }
 
-    await prisma.visitorSession.create({
-      data: {
+    await prisma.visitorSession.upsert({
+      where: { id: sessionId },
+      update: {
+        pageCount: { increment: 1 },
+        updatedAt: new Date(),
+      },
+      create: {
         id: sessionId,
         ipHash,
         country: geo.country,
@@ -543,6 +549,7 @@ export async function upsertVisitorSession(
         entryPath: (payload.path || '/').split('?')[0].slice(0, 200),
       },
     });
+    purgeOldVisitorSessions().catch(() => {});
   } catch (err) {
     console.warn('[Telemetry] upsertVisitorSession failed:', err);
   }

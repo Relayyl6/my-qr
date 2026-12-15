@@ -298,9 +298,13 @@ export default function HeaderNav({
             </div>
 
             {/* Right: Wider Search Bar + Profile Dropdown (Theme & Sound live inside Account Dropdown) */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* For signed-out visitors only, keep compact icon-only theme switcher accessible */}
-              {!user && <ThemeSoundControls showSound={false} />}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* For signed-out visitors on tablet/desktop, keep compact theme switcher accessible */}
+              {!user && (
+                <div className="hidden sm:flex">
+                  <ThemeSoundControls showSound={false} />
+                </div>
+              )}
 
               {/* Wider Quick Search Spotlight Pill */}
               <button
@@ -309,7 +313,7 @@ export default function HeaderNav({
                   playAudioClick();
                   setSearchModalOpen(true);
                 }}
-                className="flex items-center justify-center md:justify-between w-9 h-9 md:w-[210px] lg:w-[250px] md:px-3.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-2xs"
+                className="flex items-center justify-center md:justify-between min-w-[40px] h-10 md:w-[210px] lg:w-[250px] md:px-3.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-2xs"
                 title="Quick Search & Command Palette (⌘K / Ctrl+K)"
               >
                 <span className="flex items-center gap-2 min-w-0">
@@ -516,18 +520,19 @@ export default function HeaderNav({
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   <button
                     onClick={() => openAuth('login')}
-                    className="hidden sm:inline-flex rounded-full px-3.5 py-2 text-[12.5px] font-medium border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-[#1A1F17] transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex min-h-[40px] items-center rounded-full px-3.5 py-2 text-[12.5px] font-medium border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-[#11140F] dark:text-white hover:bg-[#EEF0EA] dark:hover:bg-[#1A1F17] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Log in
                   </button>
                   <button
                     onClick={() => openAuth('signup')}
-                    className="rounded-full px-4 py-2 text-[12.5px] font-semibold bg-[#34D399] text-[#080907] hover:bg-[#2EC48D] transition-colors shadow-xs cursor-pointer"
+                    className="min-h-[40px] inline-flex items-center rounded-full px-3.5 sm:px-4 py-2 text-[12px] sm:text-[12.5px] font-semibold bg-[#34D399] text-[#080907] hover:bg-[#2EC48D] transition-colors shadow-xs cursor-pointer whitespace-nowrap"
                   >
-                    Get started
+                    <span className="sm:hidden">Start</span>
+                    <span className="hidden sm:inline">Get started</span>
                   </button>
                 </div>
               )}

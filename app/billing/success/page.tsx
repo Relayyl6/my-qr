@@ -9,12 +9,15 @@ export const dynamic = "force-dynamic";
 export default async function BillingSuccessPage({
   searchParams,
 }: {
-  searchParams: { tier?: string; session_id?: string; ref?: string };
+  searchParams: { tier?: string; session_id?: string; ref?: string; returnTo?: string };
 }) {
   const user = await getCurrentUser();
   const tierParam = (searchParams.tier || "").toLowerCase();
   const requestedTier = ["pro", "plus", "ultra"].includes(tierParam) ? tierParam : "pro";
   const ref = searchParams.ref || searchParams.session_id || "";
+  const rawReturnTo = searchParams.returnTo || "";
+  const safeReturnTo =
+    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/#workspace";
 
   let verified = false;
   let verifiedTier = user?.tier || "free";
@@ -108,10 +111,20 @@ export default async function BillingSuccessPage({
 
         <div className="pt-2">
           <Link
-            href={verified ? "/" : "/pricing"}
+            href={
+              verified
+                ? safeReturnTo
+                : rawReturnTo
+                ? `/pricing?returnTo=${encodeURIComponent(safeReturnTo)}`
+                : "/pricing"
+            }
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#11140F] dark:bg-[#34D399] px-5 py-3.5 text-[14px] font-semibold text-white dark:text-[#09110D] hover:bg-[#2A2E25] dark:hover:bg-[#2EC28A] transition-colors"
           >
-            {verified ? "Launch Your Workspace" : "Return to Pricing"}
+            {verified
+              ? rawReturnTo
+                ? "Return to Your Draft & Publish"
+                : "Launch Your Workspace"
+              : "Return to Pricing"}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

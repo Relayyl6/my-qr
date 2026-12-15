@@ -287,6 +287,14 @@ export default function CustomerMailingListManager({
 
   useEffect(() => {
     loadLists();
+    if (typeof window === 'undefined') return;
+    const onCreateTool = (e: any) => {
+      if (e?.detail?.section === 'mailing') {
+        setShowCreateModal(true);
+      }
+    };
+    window.addEventListener('dqr:create-tool', onCreateTool);
+    return () => window.removeEventListener('dqr:create-tool', onCreateTool);
   }, []);
 
   // 2. Load Contacts and Campaigns when selectedListId changes
@@ -863,7 +871,7 @@ export default function CustomerMailingListManager({
           </p>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 rounded-md bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="min-h-[44px] px-4 py-2 rounded-md bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create First List</span>
@@ -900,7 +908,7 @@ export default function CustomerMailingListManager({
               <button
                 onClick={() => setShowCreateModal(true)}
                 disabled={quotas ? quotas.listsUsed >= quotas.listsMax : false}
-                className="px-3 py-1.5 rounded-md bg-white dark:bg-[#0E1017] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                className="min-h-[44px] px-3 py-1.5 rounded-md bg-white dark:bg-[#0E1017] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New List</span>
@@ -943,7 +951,7 @@ export default function CustomerMailingListManager({
                   <button
                     onClick={() => setShowAddContactModal(true)}
                     disabled={quotas ? quotas.contactsUsed >= quotas.contactsMax : false}
-                    className="px-3 py-1.5 rounded-md bg-white dark:bg-[#14161F] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="min-h-[44px] px-3 py-1.5 rounded-md bg-white dark:bg-[#14161F] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Subscriber</span>
@@ -952,7 +960,7 @@ export default function CustomerMailingListManager({
                   <button
                     onClick={() => setShowCsvModal(true)}
                     disabled={quotas ? quotas.contactsUsed >= quotas.contactsMax : false}
-                    className="px-3 py-1.5 rounded-md bg-white dark:bg-[#14161F] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="min-h-[44px] px-3 py-1.5 rounded-md bg-white dark:bg-[#14161F] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-emerald-400" />
                     <span>Import CSV</span>

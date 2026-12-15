@@ -35,6 +35,7 @@ model QrLink {
   destinationUrl String
   label          String?
   type           String         @default("redirect") // 'redirect' | 'landing-page'
+  published      Boolean        @default(true)
   isArchived     Boolean        @default(false)
   
   scanCount      Int            @default(0)

@@ -45,6 +45,11 @@ export async function GET(
     return NextResponse.redirect(new URL('/not-found', request.url));
   }
 
+  // Drafts / unpublished QR codes stay inactive until published
+  if (!link.published) {
+    return NextResponse.redirect(new URL('/preview-required', request.url));
+  }
+
   // If the owner archived the link, send to the graceful paused page
   if (link.isArchived) {
     return NextResponse.redirect(new URL('/inactive', request.url));

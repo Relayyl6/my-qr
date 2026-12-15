@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { PLANS, PlanTier } from "@/lib/plans";
+import {
+  PLANS,
+  PlanTier,
+  evaluatePublishRequirements,
+  getPlanEntitlements,
+  type GatedFeatureKey,
+} from "@/lib/plans";
 import {
   CATALOG_MODE_PRESETS,
   CATALOG_THEMES,
@@ -17,8 +23,7 @@ export async function GET(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const menus = await prisma.microSaasItem.findMany({
       where: { userId: user.id, type: "menu" },
@@ -28,7 +33,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         menus,
-        used: menus.length,
+        used: menus.filter((m) => m.active).length,
+        totalCount: menus.length,
         max: entitlements.microsaas.menu,
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
@@ -43,23 +49,48 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
-
-    const existingCount = await prisma.microSaasItem.count({
-      where: { userId: user.id, type: "menu" },
-    });
-
-    if (existingCount >= entitlements.microsaas.menu) {
-      return NextResponse.json(
-        {
-          error: `Menu limit reached (${existingCount}/${entitlements.microsaas.menu} on ${entitlements.name} plan). Upgrade to create more menus.`,
-        },
-        { status: 403 }
-      );
-    }
+    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const body = await req.json();
+    const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
+    const wantsWhiteLabel = body.showBranding === false;
+
+    if (shouldPublish) {
+      const existingActiveCount = await prisma.microSaasItem.count({
+        where: { userId: user.id, type: "menu", active: true },
+      });
+
+      const featuresUsed: GatedFeatureKey[] = [];
+      if (wantsWhiteLabel) featuresUsed.push("white_label");
+
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        features: featuresUsed,
+        quotas: [
+          {
+            key: "business_profile_menu",
+            neededTotal: existingActiveCount + 1,
+            selector: (e) => e.microsaas.menu,
+          },
+        ],
+      });
+
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(", ");
+        return NextResponse.json(
+          {
+            error: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+            requiredPlan: evalResult.lowestCoveringPlan,
+            blockers: evalResult.blockers,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const title = (body.title || "").toString().trim();
     const currency = (body.currency || "$").toString().trim();
     const customSlug = (body.slug || "").toString().trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
@@ -106,7 +137,7 @@ export async function POST(req: NextRequest) {
       logoUrl: body.logoUrl || null,
       featuredShowcase: body.featuredShowcase || buildSampleFeaturedShowcase(catalogMode, title),
       sections: sections.length > 0 ? sections : buildSampleSectionsForMode(catalogMode),
-      showBranding: entitlements.branded_footer,
+      showBranding: body.showBranding === false ? false : entitlements.branded_footer,
     };
 
     const created = await prisma.microSaasItem.create({
@@ -115,6 +146,7 @@ export async function POST(req: NextRequest) {
         type: "menu",
         slug: finalSlug,
         title,
+        active: shouldPublish,
         spec: specPayload,
       },
     });

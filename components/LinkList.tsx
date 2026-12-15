@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { deleteLink, updateLink, toggleArchiveLink, checkDestinationHealth } from '@/app/actions';
+import { deleteLink, updateLink, toggleArchiveLink, checkDestinationHealth, publishQrLink } from '@/app/actions';
 import QrCodeCard from './QrCodeCard';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import ConfirmModal from './ConfirmModal';
@@ -12,7 +12,9 @@ import AiRoutingComposer from './AiRoutingComposer';
 import QrArtStudio from './QrArtStudio';
 import LandingPageEditor from './LandingPageEditor';
 import ScanAnalyticsModal from './ScanAnalyticsModal';
-import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw, BarChart3 } from 'lucide-react';
+import { FeatureUpgradeModal, PremiumTag } from './PublishDraftBar';
+import { evaluatePublishRequirements, getRoutingFeatureKeys, type GatedFeatureKey } from '@/lib/plans';
+import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw, BarChart3, Send } from 'lucide-react';
 import { revertLinkToDirectDestinationAction } from '@/lib/ai/features/route-resolver';
 import { APP_URL } from '@/lib/config';
 import { playAudioClick } from '@/lib/theme';
@@ -23,6 +25,7 @@ interface QrLink {
   destinationUrl: string;
   label: string | null;
   type?: string;
+  published?: boolean;
   isArchived: boolean;
   scanCount: number;
   lastScannedAt: Date | null;
@@ -63,6 +66,12 @@ export default function LinkList({
   const [checkingHealthId, setCheckingHealthId] = useState<string | null>(null);
   const [revertingId, setRevertingId] = useState<string | null>(null);
   const [revertTargetId, setRevertTargetId] = useState<string | null>(null);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [linkActionError, setLinkActionError] = useState<Record<string, string>>({});
+  const [upgradePrompt, setUpgradePrompt] = useState<{
+    features: GatedFeatureKey[];
+    extraSlotNeeded?: number;
+  } | null>(null);
 
   // AI Feature Modals state
   const [activeRouterLink, setActiveRouterLink] = useState<{ link: QrLink; tab: 'schedule' | 'ai' | 'rules' } | null>(null);
@@ -216,6 +225,10 @@ export default function LinkList({
                       <span className="text-[10px] text-[#B8842E] bg-[#B8842E]/10 rounded-full px-2 py-0.5 shrink-0 font-medium">
                         Paused
                       </span>
+                    ) : link.published === false ? (
+                      <span className="text-[10px] text-[#11140F]/70 dark:text-white/75 bg-[#11140F]/[0.07] dark:bg-white/[0.1] rounded-full px-2 py-0.5 shrink-0 font-mono font-medium">
+                        Draft
+                      </span>
                     ) : (
                       <span className="text-[10px] text-[#2F6B4F] dark:text-emerald-400 bg-[#2F6B4F]/10 dark:bg-emerald-500/20 rounded-full px-2 py-0.5 shrink-0 font-medium">
                         Live
@@ -227,7 +240,41 @@ export default function LinkList({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0 text-[12px]">
+                  <div className="flex items-center gap-2.5 shrink-0 text-[12px] flex-wrap justify-end">
+                    {link.published === false && !link.isArchived && (
+                      <button
+                        type="button"
+                        disabled={publishingId === link.id}
+                        onClick={async () => {
+                          setPublishingId(link.id);
+                          setLinkActionError((prev) => ({ ...prev, [link.id]: '' }));
+                          const res = await publishQrLink(link.id);
+                          setPublishingId(null);
+                          if (!res.success) {
+                            const featuresUsed: GatedFeatureKey[] = [
+                              ...getRoutingFeatureKeys(link.routingRules),
+                            ];
+                            if (link.customDomain?.id) featuresUsed.push('custom_domain');
+                            if (link.type === 'landing-page' || link.landingPage?.published) {
+                              featuresUsed.push('landing_page');
+                            }
+                            const publishedCount = links.filter(
+                              (l) => !l.isArchived && l.published !== false && l.id !== link.id
+                            ).length;
+                            setUpgradePrompt({
+                              features: featuresUsed,
+                              extraSlotNeeded: publishedCount + 1,
+                            });
+                          } else {
+                            router.refresh();
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#2F6B4F] dark:bg-[#34D399] px-2.5 py-1 text-[11px] font-semibold text-white dark:text-[#09110D] hover:opacity-90 transition-opacity cursor-pointer"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>{publishingId === link.id ? 'Publishing…' : 'Publish'}</span>
+                      </button>
+                    )}
                     {editingId !== link.id && !link.isArchived && (
                       <button
                         onClick={() => setEditingId(link.id)}
@@ -252,9 +299,17 @@ export default function LinkList({
                   </div>
                 </div>
 
+                {linkActionError[link.id] && (
+                  <div className="mb-3 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-[#11140F]/[0.03] dark:bg-white/[0.04] px-3 py-2 text-[12px] text-[#11140F]/80 dark:text-white/80">
+                    {linkActionError[link.id]}
+                  </div>
+                )}
+
                 {/* Content: QR code on left, URL and details on right */}
                 <div className="flex items-start gap-3 sm:gap-4 min-w-0">
                   <QrCodeCard
+                    linkId={link.id}
+                    published={link.published !== false}
                     shortCode={link.shortCode}
                     label={link.label}
                     customDomain={link.customDomain?.domain}
@@ -286,8 +341,13 @@ export default function LinkList({
                     {editingId === link.id ? (
                       <form
                         action={async (formData) => {
-                          await updateLink(link.id, formData);
-                          setEditingId(null);
+                          const res = await updateLink(link.id, formData);
+                          if (!res.success && res.message) {
+                            setLinkActionError((prev) => ({ ...prev, [link.id]: res.message! }));
+                          } else {
+                            setEditingId(null);
+                            router.refresh();
+                          }
                         }}
                         className="space-y-2 w-full min-w-0"
                       >
@@ -437,9 +497,7 @@ export default function LinkList({
                           <Clock className="w-3 h-3 text-emerald-700 shrink-0" />
                           <span>Schedule Matrix</span>
                           {!isAdmin && userTier.toLowerCase() === 'free' && (
-                            <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-amber-200/80 text-amber-900 font-semibold uppercase">
-                              Pro
-                            </span>
+                            <PremiumTag tier="pro" label="Schedule Matrix" />
                           )}
                         </button>
                         <button
@@ -464,9 +522,7 @@ export default function LinkList({
                             </>
                           )}
                           {!isAdmin && userTier.toLowerCase() === 'free' && (
-                            <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-amber-200/80 text-amber-900 font-semibold uppercase">
-                              Pro
-                            </span>
+                            <PremiumTag tier="pro" label="Smart Router" />
                           )}
                         </button>
                         <button
@@ -477,9 +533,7 @@ export default function LinkList({
                           <Palette className="w-3 h-3 text-purple-600" />
                           <span>QR Art Studio</span>
                           {!isAdmin && !['plus', 'ultra'].includes(userTier.toLowerCase()) && (
-                            <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-purple-200/80 text-purple-900 font-semibold uppercase">
-                              Plus
-                            </span>
+                            <PremiumTag tier="plus" label="AI QR Art Studio" />
                           )}
                         </button>
                         <button
@@ -498,9 +552,7 @@ export default function LinkList({
                               : 'Prompt-to-Page'}
                           </span>
                           {!isAdmin && !['plus', 'ultra'].includes(userTier.toLowerCase()) && (
-                            <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-blue-200/80 text-blue-900 font-semibold uppercase">
-                              Plus
-                            </span>
+                            <PremiumTag tier="plus" label="Mobile Landing Page Builder" />
                           )}
                         </button>
                         <Link
@@ -576,6 +628,7 @@ export default function LinkList({
           <div className="w-full max-w-2xl my-auto">
             <QrArtStudio
               linkId={activeArtLink.id}
+              published={activeArtLink.published !== false}
               shortCode={activeArtLink.shortCode}
               destinationUrl={activeArtLink.destinationUrl}
               label={activeArtLink.label}
@@ -654,6 +707,26 @@ export default function LinkList({
         confirmLabel="Revert to Direct URL"
         isDestructive={false}
         loading={!!revertingId}
+      />
+
+      <FeatureUpgradeModal
+        open={Boolean(upgradePrompt)}
+        onClose={() => setUpgradePrompt(null)}
+        evaluation={evaluatePublishRequirements({
+          userTier,
+          isAdmin,
+          features: upgradePrompt?.features || [],
+          quotas: upgradePrompt?.extraSlotNeeded
+            ? [
+                {
+                  key: 'link_slots',
+                  neededTotal: upgradePrompt.extraSlotNeeded,
+                  selector: (e) => e.link_slots,
+                },
+              ]
+            : [],
+        })}
+        returnTo="/#workspace?section=links"
       />
     </div>
   );

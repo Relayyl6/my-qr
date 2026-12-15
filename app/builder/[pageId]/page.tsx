@@ -1,4 +1,6 @@
 import React from 'react';
+import { getCurrentUser } from '@/lib/auth';
+import { evaluatePublishRequirements, PLANS, PlanTier } from '@/lib/plans';
 import { prisma } from '@/lib/prisma';
 import { migrateV2 } from '@/lib/builder/migrate-v2';
 import { BuilderShell } from '@/components/builder/BuilderShell';
@@ -91,54 +93,91 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
     initialDoc = migrateV2(initialV2Page, destinationUrl);
   }
 
-  const handleSave = async (doc: any) => {
+  const currentUser = await getCurrentUser().catch(() => null);
+  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = Boolean(currentUser?.email && currentUser.email.toLowerCase() === adminEmail);
+
+  const handleSave = async (doc: any, publish: boolean = true) => {
     'use server';
     if (pageId && pageId !== 'demo') {
-      try {
-        const existing = await prisma.landingPage.findFirst({
-          where: {
-            OR: [
-              { id: pageId },
-              { qrLinkId: pageId },
-              { qrLink: { shortCode: pageId } },
-            ],
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error('Sign in required to save changes.');
+      }
+      const userIsAdmin = user.email.toLowerCase() === adminEmail;
+
+      if (publish) {
+        const evalResult = evaluatePublishRequirements({
+          userTier: user.tier,
+          isAdmin: userIsAdmin,
+          features: ['landing_page'],
+        });
+        if (!evalResult.allowed) {
+          throw new Error(`${evalResult.upgradeButtonLabel} to publish Visual Studio pages. You can Save to Draft cleanly.`);
+        }
+      }
+
+      const existing = await prisma.landingPage.findFirst({
+        where: {
+          OR: [
+            { id: pageId },
+            { qrLinkId: pageId },
+            { qrLink: { shortCode: pageId } },
+          ],
+        },
+        include: { qrLink: true },
+      });
+
+      if (existing) {
+        if (existing.qrLink.userId && existing.qrLink.userId !== user.id && !userIsAdmin) {
+          throw new Error('Access denied.');
+        }
+        if (publish && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
+          const allowedPages = PLANS[(user.tier || 'free').toLowerCase() as PlanTier]?.microsaas.landing_page ?? 1;
+          const publishedCount = await prisma.landingPage.count({
+            where: {
+              qrLink: { userId: user.id },
+              published: true,
+              id: { not: existing.id },
+            },
+          });
+          if (publishedCount >= allowedPages) {
+            throw new Error(`Published landing page limit reached (${allowedPages}). Save as draft or upgrade.`);
+          }
+        }
+        await prisma.landingPage.update({
+          where: { id: existing.id },
+          data: {
+            spec: doc as any,
+            published: publish,
           },
         });
-
-        if (existing) {
-          await prisma.landingPage.update({
-            where: { id: existing.id },
+        await prisma.qrLink.update({
+          where: { id: existing.qrLinkId },
+          data: { type: 'landing-page', published: publish },
+        });
+      } else {
+        const link = await prisma.qrLink.findFirst({
+          where: {
+            OR: [{ id: pageId }, { shortCode: pageId }],
+          },
+        });
+        if (link) {
+          if (link.userId && link.userId !== user.id && !userIsAdmin) {
+            throw new Error('Access denied.');
+          }
+          await prisma.landingPage.create({
             data: {
+              qrLinkId: link.id,
               spec: doc as any,
-              published: true,
+              published: publish,
             },
           });
           await prisma.qrLink.update({
-            where: { id: existing.qrLinkId },
-            data: { type: 'landing-page' },
+            where: { id: link.id },
+            data: { type: 'landing-page', published: publish },
           });
-        } else {
-          const link = await prisma.qrLink.findFirst({
-            where: {
-              OR: [{ id: pageId }, { shortCode: pageId }],
-            },
-          });
-          if (link) {
-            await prisma.landingPage.create({
-              data: {
-                qrLinkId: link.id,
-                spec: doc as any,
-                published: true,
-              },
-            });
-            await prisma.qrLink.update({
-              where: { id: link.id },
-              data: { type: 'landing-page' },
-            });
-          }
         }
-      } catch (err) {
-        console.error('Failed to save builder doc:', err);
       }
     }
   };
@@ -147,6 +186,8 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
     <BuilderShell
       initialDoc={initialDoc}
       pageId={pageId}
+      userTier={currentUser?.tier || 'free'}
+      isAdmin={isAdmin}
       onSave={handleSave}
     />
   );

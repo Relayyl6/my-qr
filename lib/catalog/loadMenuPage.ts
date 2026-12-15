@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -13,8 +13,12 @@ export async function buildMenuPageMetadata(slug: string, orderRef?: string) {
     where: { slug },
   });
 
-  if (!item || item.type !== 'menu') {
-    return { title: 'Menu Not Found | DynamicQR' };
+  if (!item || item.type !== 'menu' || !item.active) {
+    return {
+      title: 'Publish Required | DynamicQR',
+      description: 'This business profile is currently an unpublished draft.',
+      robots: { index: false, follow: false },
+    };
   }
 
   const spec = (item.spec as any) || {};
@@ -89,8 +93,12 @@ export async function loadMenuPageData(slug: string, options?: { skipScan?: bool
   const currentUser = await getCurrentUser().catch(() => null);
   const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
 
+  if (!item.active && !isOwner) {
+    redirect('/preview-required');
+  }
+
   let ssrHitStatus: ScanRecordStatus = 'ignored';
-  if (!options?.skipScan) {
+  if (!options?.skipScan && item.active) {
     try {
       ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
     } catch {}

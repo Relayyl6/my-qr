@@ -27,9 +27,16 @@ import {
 } from '@/lib/qr/qrShapeEngine';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 
+import { downloadProtectedQr } from '@/lib/qr/downloadProtectedQr';
+import { FeatureUpgradeModal, PremiumTag } from '@/components/PublishDraftBar';
+import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
+
 interface ExportCustomizerModalProps {
   isOpen: boolean;
   onClose: () => void;
+  linkId?: string;
+  microSaasId?: string;
+  published?: boolean;
   shortCode: string;
   label?: string | null;
   url: string;
@@ -42,6 +49,9 @@ export type LayoutMode = 'zero-margin' | 'minimal' | 'compact-card' | 'poster';
 export default function ExportCustomizerModal({
   isOpen,
   onClose,
+  linkId,
+  microSaasId,
+  published = true,
   shortCode,
   label,
   url,
@@ -49,9 +59,15 @@ export default function ExportCustomizerModal({
   isAdmin = false,
 }: ExportCustomizerModalProps) {
   const tier = userTier.toLowerCase();
-  const canWhiteLabel = isAdmin || ['plus', 'ultra'].includes(tier);
+  const canWhiteLabel = isAdmin || ['pro', 'plus', 'ultra'].includes(tier);
   const canExportSvg = isAdmin || ['plus', 'ultra'].includes(tier);
   const canPrintPdf = isAdmin || ['plus', 'ultra'].includes(tier);
+  const isDraft = published === false;
+  const previewValue = isDraft
+    ? `${typeof window !== 'undefined' ? window.location.origin : ''}/preview-required`
+    : url;
+  const [upgradeModalFeatures, setUpgradeModalFeatures] = useState<GatedFeatureKey[] | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('minimal');
   const [showTitle, setShowTitle] = useState(true);
@@ -167,7 +183,7 @@ export default function ExportCustomizerModal({
     // In-memory mathematical QR code geometry rendering with selected shapes & center photo
     const centerFraction = centerImage ? 0.24 : 0;
     const drawMatrix = (destX: number, destY: number, destSize: number) => {
-      drawStyledQrOnCanvas(ctx, url, destX, destY, destSize, {
+      drawStyledQrOnCanvas(ctx, previewValue, destX, destY, destSize, {
         shape: qrShape,
         errorCorrectionLevel: 'H',
         fgColor,
@@ -175,7 +191,24 @@ export default function ExportCustomizerModal({
         excavateCenterFraction: centerFraction,
       });
 
-      if (centerImage) {
+      if (isDraft) {
+        ctx.save();
+        ctx.translate(destX + destSize / 2, destY + destSize / 2);
+        ctx.rotate(-0.42);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.fillRect(-destSize * 0.34, -26, destSize * 0.68, 52);
+        ctx.strokeStyle = 'rgba(17, 20, 15, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-destSize * 0.34, -26, destSize * 0.68, 52);
+        ctx.fillStyle = '#11140F';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 28px monospace';
+        ctx.fillText('PREVIEW', 0, 0);
+        ctx.restore();
+      }
+
+      if (centerImage && !isDraft) {
         const img = new Image();
         img.onload = () => {
           drawCenterImageOnCanvas(ctx, img, destX, destY, destSize, centerFraction, centerCrop);
@@ -277,113 +310,95 @@ export default function ExportCustomizerModal({
     }
   };
 
-  const handleDownloadPng = () => {
-    const canvas = previewCanvasRef.current;
-    if (!canvas) return;
+  const handleDownloadPng = async () => {
+    setExportNotice(null);
+    if (isDraft) {
+      setExportNotice('Publish this draft first to download its live scannable PNG.');
+      return;
+    }
+    if (!showWatermark && !canWhiteLabel) {
+      setUpgradeModalFeatures(['white_label']);
+      return;
+    }
 
-    const link = document.createElement('a');
-    link.download = `qr-${safeName}-${layoutMode}${isTransparent ? '-transparent' : ''}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    const res = await downloadProtectedQr({
+      linkId,
+      microSaasId,
+      value: linkId || microSaasId ? undefined : url,
+      format: 'png',
+      filename: `qr-${safeName}-${layoutMode}${isTransparent ? '-transparent' : ''}.png`,
+      shape: qrShape,
+      size: 1080,
+      margin: layoutMode === 'zero-margin' ? 0 : 2,
+      level: 'H',
+      fgColor,
+      bgColor: isTransparent ? 'transparent' : '#FFFFFF',
+      isWhiteLabel: !showWatermark,
+    });
+    if (!res.ok) {
+      if (res.requiredPlan) setUpgradeModalFeatures(['white_label']);
+      else setExportNotice(res.error || 'Publish required before exporting.');
+    }
   };
 
   const handleDownloadSvg = async () => {
+    setExportNotice(null);
     if (!canExportSvg) {
-      alert('Vector SVG lossless print export is a Plus & Ultra plan feature. Please upgrade to download infinite-scale SVG graphics for commercial print shops.');
+      setUpgradeModalFeatures(['svg_export']);
       return;
     }
-    try {
-      const margin = layoutMode === 'zero-margin' ? 0 : 2;
-      const svgString = generateStyledVectorSvg(url, {
-        errorCorrectionLevel: 'H',
-        margin,
-        fgColor,
-        bgColor: isTransparent ? 'transparent' : '#FFFFFF',
-        title: customTitle || shortCode,
-        description: `Generated by DynamicQR • Redirects to ${url}`,
-        shape: qrShape,
-        excavateCenterFraction: centerImage ? 0.24 : 0,
-        centerImage: centerImage
-          ? { href: centerImage, fraction: 0.24, crop: centerCrop }
-          : null,
-      });
-      downloadSvgFile(`qr-${safeName}.svg`, svgString);
-    } catch (err) {
-      console.error('Failed to export vector SVG:', err);
+    if (isDraft) {
+      setExportNotice('Publish this draft first to download Vector SVG.');
+      return;
+    }
+    const res = await downloadProtectedQr({
+      linkId,
+      microSaasId,
+      value: linkId || microSaasId ? undefined : url,
+      format: 'svg',
+      filename: `qr-${safeName}.svg`,
+      shape: qrShape,
+      margin: layoutMode === 'zero-margin' ? 0 : 2,
+      level: 'H',
+      fgColor,
+      bgColor: isTransparent ? 'transparent' : '#FFFFFF',
+      isWhiteLabel: !showWatermark,
+    });
+    if (!res.ok) {
+      if (res.requiredPlan) setUpgradeModalFeatures(['svg_export']);
+      else setExportNotice(res.error || 'Publish required before exporting.');
     }
   };
 
-  // Tight PDF Print: Zero Wasted Margins
-  const handlePrintTightPdf = () => {
+  // Tight PDF Export via protected server generator
+  const handlePrintTightPdf = async () => {
+    setExportNotice(null);
     if (!canPrintPdf) {
-      alert('Offset print PDF templates and zero-margin printing are locked to Plus & Ultra plans. Please upgrade to export ready-to-print commercial sheets.');
+      setUpgradeModalFeatures(['pdf_print_export']);
       return;
     }
-    const canvas = previewCanvasRef.current;
-    if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/png');
-
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) return;
-
-    doc.open();
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>QR Code - ${shortCode}</title>
-          <style>
-            @page {
-              size: auto;
-              margin: 0;
-            }
-            * {
-              margin: 0;
-              padding: 0;
-              box-sizing: border-box;
-            }
-            body {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              width: 100vw;
-              height: 100vh;
-              background: #FFFFFF;
-              overflow: hidden;
-            }
-            img {
-              max-width: 90%;
-              max-height: 90%;
-              object-fit: contain;
-            }
-          </style>
-        </head>
-        <body>
-          <img src="${dataUrl}" alt="QR Code" />
-        </body>
-      </html>
-    `);
-    doc.close();
-
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => {
-        try {
-          document.body.removeChild(iframe);
-        } catch {}
-      }, 2000);
-    }, 250);
+    if (isDraft) {
+      setExportNotice('Publish this draft first to download Commercial PDF.');
+      return;
+    }
+    const res = await downloadProtectedQr({
+      linkId,
+      microSaasId,
+      value: linkId || microSaasId ? undefined : url,
+      format: 'pdf',
+      filename: `qr-${safeName}-print.pdf`,
+      shape: qrShape,
+      size: 1080,
+      margin: layoutMode === 'zero-margin' ? 0 : 2,
+      level: 'H',
+      fgColor,
+      bgColor: '#FFFFFF',
+      isWhiteLabel: !showWatermark,
+    });
+    if (!res.ok) {
+      if (res.requiredPlan) setUpgradeModalFeatures(['pdf_print_export']);
+      else setExportNotice(res.error || 'Publish required before exporting.');
+    }
   };
 
   if (!isOpen) return null;
@@ -575,23 +590,19 @@ export default function ExportCustomizerModal({
                 <label className="flex items-center justify-between text-[12.5px] font-medium text-[#11140F] dark:text-white cursor-pointer">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span>Display "DynamicQR" Watermark Branding</span>
-                    {!canWhiteLabel && (
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 font-bold">
-                        Plus for 100% White-Label
-                      </span>
-                    )}
+                    {!canWhiteLabel && <PremiumTag tier="pro" label="White-label" />}
                   </div>
                   <input
                     type="checkbox"
                     checked={showWatermark}
                     onChange={(e) => {
                       if (!canWhiteLabel) {
-                        alert('Zero-watermark white-labeling is reserved for Plus and Ultra plans. Please upgrade to remove DynamicQR branding.');
+                        setUpgradeModalFeatures(['white_label']);
                         return;
                       }
                       setShowWatermark(e.target.checked);
                     }}
-                    disabled={!canWhiteLabel || layoutMode === 'zero-margin' || layoutMode === 'minimal'}
+                    disabled={layoutMode === 'zero-margin' || layoutMode === 'minimal'}
                     className="w-4 h-4 rounded text-emerald-600 cursor-pointer disabled:opacity-40"
                   />
                 </label>
@@ -749,51 +760,61 @@ export default function ExportCustomizerModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-3 border-t border-[#11140F]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="pt-3 border-t border-[#11140F]/10 dark:border-white/10 space-y-2 shrink-0">
+          {exportNotice && (
+            <div className="rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#11140F]/[0.03] dark:bg-white/[0.04] px-3 py-2 text-[12px] text-[#11140F]/80 dark:text-white/80">
+              {exportNotice}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-[12px] text-[#11140F]/60 dark:text-white/55">
-            <span>Tight die-cut asset ready for download.</span>
+            <span>{isDraft ? 'Draft preview protected.' : 'Tight die-cut asset ready for download.'}</span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={handlePrintTightPdf}
-              className="px-3.5 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12.5px] font-semibold hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12.5px] font-semibold hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-2xs"
             >
               <Printer className="w-3.5 h-3.5 text-[#34D399]" />
               <span>Save Tight PDF</span>
-              {!canPrintPdf && (
-                <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-bold uppercase">
-                  Plus
-                </span>
-              )}
+              {!canPrintPdf && <PremiumTag tier="plus" label="Commercial PDF" />}
             </button>
 
             <button
               type="button"
               onClick={handleDownloadSvg}
-              className="px-3.5 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12.5px] font-semibold hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12.5px] font-semibold hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-2xs"
             >
               <FileCode className="w-3.5 h-3.5 text-[#34D399]" />
               <span>Vector SVG</span>
-              {!canExportSvg && (
-                <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-bold uppercase">
-                  Plus
-                </span>
-              )}
+              {!canExportSvg && <PremiumTag tier="plus" label="Vector SVG" />}
             </button>
 
             <button
               type="button"
               onClick={handleDownloadPng}
-              className="px-4 py-2 rounded-xl bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] text-[12.5px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] text-[12.5px] font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-sm"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download {tier === 'free' ? 'Standard PNG' : '300 DPI PNG'}</span>
+              <span>Download PNG</span>
             </button>
+          </div>
           </div>
         </div>
       </div>
+
+      <FeatureUpgradeModal
+        open={Boolean(upgradeModalFeatures)}
+        onClose={() => setUpgradeModalFeatures(null)}
+        evaluation={evaluatePublishRequirements({
+          userTier,
+          isAdmin,
+          features: upgradeModalFeatures || [],
+        })}
+        returnTo="/#workspace?section=links"
+      />
     </div>
   );
 }

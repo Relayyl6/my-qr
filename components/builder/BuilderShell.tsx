@@ -27,14 +27,25 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
+import { evaluatePublishRequirements } from '@/lib/plans';
+import { savePendingDraft } from '@/lib/drafts';
+import { FeatureUpgradeModal } from '@/components/PublishDraftBar';
 
 interface BuilderShellProps {
   initialDoc: Doc;
   pageId: string;
-  onSave?: (doc: Doc) => Promise<void>;
+  userTier?: string;
+  isAdmin?: boolean;
+  onSave?: (doc: Doc, publish?: boolean) => Promise<void>;
 }
 
-export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) {
+export function BuilderShell({
+  initialDoc,
+  pageId,
+  userTier = 'free',
+  isAdmin = false,
+  onSave,
+}: BuilderShellProps) {
   // Initialize zustand store
   const useStore = React.useMemo(() => createBuilderStore(initialDoc), [initialDoc]);
 
@@ -78,6 +89,15 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
   const [isPrompting, setIsPrompting] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [modalTitle, setModalTitle] = useState<string | undefined>(undefined);
+  const [modalDescription, setModalDescription] = useState<string | undefined>(undefined);
+
+  const publishEvaluation = evaluatePublishRequirements({
+    userTier,
+    isAdmin,
+    features: ['landing_page'],
+  });
 
   // Auto-fit zoom cleanly when viewport is smaller than device frame + bezel
   const fitCanvasToViewport = React.useCallback(
@@ -133,8 +153,15 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
       }
     } catch (err: any) {
       console.error('[AI Copilot Error]:', err);
-      setSaveBanner(`⚠️ AI Notice: ${err.message || 'Failed to apply design'}`);
-      setTimeout(() => setSaveBanner(null), 6000);
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('upgrade') || msg.toLowerCase().includes('requires')) {
+        setModalTitle('AI Copilot Requires an Upgrade');
+        setModalDescription(msg);
+        setShowUpgradeModal(true);
+      } else {
+        setSaveBanner(`AI Notice: ${msg || 'Failed to apply design'}`);
+        setTimeout(() => setSaveBanner(null), 6000);
+      }
     } finally {
       setIsPrompting(false);
     }
@@ -439,12 +466,46 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
     }
   };
 
+  const handleSaveDraft = async () => {
+    setIsPublishing(true);
+    setSaveBanner(null);
+    try {
+      savePendingDraft({
+        tool: 'landing_page',
+        itemId: pageId,
+        section: 'links',
+        payload: doc,
+      });
+      if (onSave) {
+        await onSave(doc, false);
+      }
+      setSaveBanner('Draft saved! Publish anytime.');
+    } catch (err: any) {
+      setSaveBanner(err.message || 'Failed to save draft.');
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
   const handleSavePublish = async () => {
+    if (!publishEvaluation.allowed) {
+      savePendingDraft({
+        tool: 'landing_page',
+        itemId: pageId,
+        section: 'links',
+        payload: doc,
+      });
+      setModalTitle(undefined);
+      setModalDescription('Save your visual canvas as a draft now, or upgrade to Plus to publish it live.');
+      setShowUpgradeModal(true);
+      return;
+    }
+
     setIsPublishing(true);
     setSaveBanner(null);
     try {
       if (onSave) {
-        await onSave(doc);
+        await onSave(doc, true);
       }
       setSaveBanner('Page published successfully!');
     } catch (err: any) {
@@ -584,20 +645,38 @@ export function BuilderShell({ initialDoc, pageId, onSave }: BuilderShellProps) 
             <span className="hidden xs:inline">{ui.mode === 'preview' ? 'Edit' : 'Preview'}</span>
           </button>
 
-          {/* Save & Publish Button */}
+          {/* Save to Draft & Publish */}
           <button
+            type="button"
+            onClick={handleSaveDraft}
+            disabled={isPublishing}
+            className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 min-h-[38px] rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-medium text-[11.5px] sm:text-[12px] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          >
+            <span>Save Draft</span>
+          </button>
+          <button
+            type="button"
             onClick={handleSavePublish}
             disabled={isPublishing}
-            className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11.5px] sm:text-[12.5px] transition-all shadow-md cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 min-h-[38px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11.5px] sm:text-[12.5px] transition-all shadow-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isPublishing ? (
               <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" />
             ) : (
               <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             )}
-            <span className="sm:hidden">{isPublishing ? '...' : 'Publish'}</span>
-            <span className="hidden sm:inline">{isPublishing ? 'Publishing...' : 'Save & Publish'}</span>
+            <span>{isPublishing ? 'Saving...' : 'Publish'}</span>
           </button>
+
+          <FeatureUpgradeModal
+            open={showUpgradeModal}
+            onClose={() => setShowUpgradeModal(false)}
+            evaluation={publishEvaluation}
+            title={modalTitle}
+            description={modalDescription}
+            onSaveDraft={handleSaveDraft}
+            returnTo={`/builder/${encodeURIComponent(pageId)}`}
+          />
         </div>
       </header>
 

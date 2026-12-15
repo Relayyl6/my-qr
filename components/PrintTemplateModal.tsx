@@ -62,6 +62,9 @@ import Link from 'next/link';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  linkId?: string;
+  microSaasId?: string;
+  published?: boolean;
   shortCode: string;
   label?: string | null;
   url: string;
@@ -428,6 +431,9 @@ function drawCenterQrBadge(
 export default function PrintTemplateModal({
   isOpen,
   onClose,
+  linkId: _linkId,
+  microSaasId: _microSaasId,
+  published = true,
   shortCode,
   label,
   url,
@@ -642,7 +648,8 @@ export default function PrintTemplateModal({
 
   const tier = userTier.toLowerCase();
   const canCustomizeElements = true; // Drag & drop and colors allowed for all users as requested
-  const canWhiteLabel = isAdmin || ['plus', 'ultra'].includes(tier);
+  const canWhiteLabel = isAdmin || ['pro', 'plus', 'ultra'].includes(tier);
+  const isDraft = published === false;
 
   // Find active icon definition
   const activeIconDef: IconItem | null =
@@ -670,6 +677,10 @@ export default function PrintTemplateModal({
 
   // Single-page isolated print routine: guarantees 1:1 WYSIWYG parity with preview
   const handlePrint = () => {
+    if (isDraft) {
+      setLockedFeatureNotice('Publish this draft first to print its live scannable sheet.');
+      return;
+    }
     const printSheet = document.getElementById('print-sheet');
     if (!printSheet) {
       window.print();
@@ -822,6 +833,10 @@ export default function PrintTemplateModal({
 
   // High-Resolution PNG Poster Download factoring in dragged coordinates & exact proportions
   const handleDownloadPoster = () => {
+    if (isDraft) {
+      setLockedFeatureNotice('Publish this draft first to download its live scannable poster.');
+      return;
+    }
     const printSheet = document.getElementById('print-sheet');
     if (!printSheet) return;
 
@@ -2136,6 +2151,7 @@ export default function PrintTemplateModal({
                       >
                         <StyledQrCode
                           value={url}
+                          isPreviewProtected={isDraft}
                           size={qrSize}
                           level="H"
                           fgColor={accentColor}
@@ -2261,6 +2277,7 @@ export default function PrintTemplateModal({
                         >
                           <StyledQrCode
                             value={url}
+                            isPreviewProtected={isDraft}
                             size={qrSize}
                             level="H"
                             fgColor={accentColor}
@@ -2371,6 +2388,7 @@ export default function PrintTemplateModal({
                         >
                           <StyledQrCode
                             value={url}
+                            isPreviewProtected={isDraft}
                             size={qrSize}
                             level="H"
                             fgColor={accentColor}

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { PLANS, PlanTier } from "@/lib/plans";
+import {
+  evaluatePublishRequirements,
+  getPlanEntitlements,
+} from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +13,7 @@ export async function GET(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const shorteners = await prisma.microSaasItem.findMany({
       where: { userId: user.id, type: "shortener" },
@@ -21,7 +23,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         shorteners,
-        used: shorteners.length,
+        used: shorteners.filter((s) => s.active).length,
+        totalCount: shorteners.length,
         max: entitlements.microsaas.shortener,
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
@@ -36,23 +39,42 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
-
-    const existingCount = await prisma.microSaasItem.count({
-      where: { userId: user.id, type: "shortener" },
-    });
-
-    if (existingCount >= entitlements.microsaas.shortener) {
-      return NextResponse.json(
-        {
-          error: `Short link limit reached (${existingCount}/${entitlements.microsaas.shortener} on ${entitlements.name} plan). Upgrade to create more links.`,
-        },
-        { status: 403 }
-      );
-    }
+    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
 
     const body = await req.json();
+    const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
+
+    if (shouldPublish) {
+      const existingActiveCount = await prisma.microSaasItem.count({
+        where: { userId: user.id, type: "shortener", active: true },
+      });
+
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        quotas: [
+          {
+            key: "shortener_slots",
+            neededTotal: existingActiveCount + 1,
+            selector: (e) => e.microsaas.shortener,
+          },
+        ],
+      });
+
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(", ");
+        return NextResponse.json(
+          {
+            error: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+            requiredPlan: evalResult.lowestCoveringPlan,
+            blockers: evalResult.blockers,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const destinationUrl = (body.destinationUrl || "").toString().trim();
     const customSlug = (body.slug || "").toString().trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
     const title = (body.title || customSlug || "Short Link").toString().trim();
@@ -105,6 +127,7 @@ export async function POST(req: NextRequest) {
         type: "shortener",
         slug: finalSlug,
         title,
+        active: shouldPublish,
         spec: specPayload,
       },
     });
@@ -168,10 +191,48 @@ export async function PUT(req: NextRequest) {
       password: password || undefined,
     };
 
+    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+    const nextActive =
+      body.saveMode === "publish"
+        ? true
+        : body.saveMode === "draft"
+        ? false
+        : existing.active;
+
+    if (nextActive) {
+      const otherActiveCount = await prisma.microSaasItem.count({
+        where: { userId: user.id, type: "shortener", active: true, id: { not: existing.id } },
+      });
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        quotas: [
+          {
+            key: "shortener_slots",
+            neededTotal: otherActiveCount + 1,
+            selector: (e) => e.microsaas.shortener,
+          },
+        ],
+      });
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(", ");
+        return NextResponse.json(
+          {
+            error: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+            requiredPlan: evalResult.lowestCoveringPlan,
+            blockers: evalResult.blockers,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const updated = await prisma.microSaasItem.update({
       where: { id: existing.id },
       data: {
         title,
+        active: nextActive,
         spec: updatedSpec,
       },
     });

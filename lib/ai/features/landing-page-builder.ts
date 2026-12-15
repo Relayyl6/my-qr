@@ -12,7 +12,7 @@ import { Page, PageSchema } from "@/lib/page/schema";
 import { migrateLegacySpec, isPageSchema } from "@/lib/page/migrate";
 import { migrateV2 } from "@/lib/builder/migrate-v2";
 import { getAIProvider } from "@/lib/ai/provider";
-import { PLANS, PlanTier } from "@/lib/plans";
+import { PLANS, PlanTier, evaluatePublishRequirements } from "@/lib/plans";
 import { runBuilderAICopilotAction } from "@/lib/builder/ai-actions";
 import "@/lib/ai/prompts/landing-page-builder.v1";
 
@@ -117,32 +117,6 @@ export async function saveLandingPageAction(
     throw new Error("Unauthorized.");
   }
 
-  const access = await assertFeatureAccess(user.id, "landing-page-builder");
-  if (!access.allowed) {
-    throw new Error(access.reason || "Saving AI Mobile Landing Pages requires a Plus or Ultra subscription.");
-  }
-
-  // Tier limits matching Pricing Table & PLANS matrix
-  const userTier = (user.tier || "free").toLowerCase();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-  const isAdmin = user.email.toLowerCase() === adminEmail;
-  const allowedPages = PLANS[userTier as PlanTier]?.microsaas.landing_page ?? 1;
-
-  if (!isAdmin && userTier !== "ultra") {
-    const existingCount = await prisma.landingPage.count({
-      where: {
-        qrLink: { userId: user.id },
-        published: true,
-        qrLinkId: { not: linkId },
-      },
-    });
-    if (existingCount >= allowedPages) {
-      throw new Error(
-        `Your ${userTier.toUpperCase()} plan includes up to ${allowedPages} published Mobile Landing Page${allowedPages > 1 ? 's' : ''}. Please upgrade your plan for more.`
-      );
-    }
-  }
-
   // Ensure link exists and belongs to user
   const link = await prisma.qrLink.findFirst({
     where: { id: linkId, userId: user.id },
@@ -152,11 +126,44 @@ export async function saveLandingPageAction(
     throw new Error("Link not found or access denied.");
   }
 
+  // Draft saves are always allowed; enforce limits when publishing
+  if (published) {
+    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+    const evalResult = evaluatePublishRequirements({
+      userTier: user.tier,
+      isAdmin,
+      features: ['landing_page'],
+    });
+    if (!evalResult.allowed) {
+      throw new Error(
+        `${evalResult.upgradeButtonLabel} to publish Mobile Landing Pages. You can still Save to Draft.`
+      );
+    }
+
+    const userTier = (user.tier || "free").toLowerCase();
+    const allowedPages = PLANS[userTier as PlanTier]?.microsaas.landing_page ?? 1;
+    if (!isAdmin && userTier !== "ultra") {
+      const existingCount = await prisma.landingPage.count({
+        where: {
+          qrLink: { userId: user.id },
+          published: true,
+          qrLinkId: { not: linkId },
+        },
+      });
+      if (existingCount >= allowedPages) {
+        throw new Error(
+          `Your ${userTier.toUpperCase()} plan includes up to ${allowedPages} published Mobile Landing Page${allowedPages > 1 ? 's' : ''}. Upgrade your plan or save as a draft.`
+        );
+      }
+    }
+  }
+
   // Update link type to landing-page and upsert landing page record
   const [updatedLink, page] = await prisma.$transaction([
     prisma.qrLink.update({
       where: { id: linkId },
-      data: { type: "landing-page" },
+      data: { type: "landing-page", published },
     }),
     prisma.landingPage.upsert({
       where: { qrLinkId: linkId },

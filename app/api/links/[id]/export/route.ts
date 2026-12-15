@@ -24,6 +24,7 @@ export async function GET(
       label: true,
       destinationUrl: true,
       userId: true,
+      published: true,
       scans: {
         orderBy: { scannedAt: 'desc' },
       },
@@ -36,6 +37,13 @@ export async function GET(
 
   if (link.userId !== user.id && !isAdmin) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  if (!link.published) {
+    return NextResponse.json(
+      { error: 'Publish this QR link before downloading scan telemetry CSV.' },
+      { status: 403 }
+    );
   }
 
   const userTier = (user.tier || 'free').toLowerCase();

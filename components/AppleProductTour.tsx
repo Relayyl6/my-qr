@@ -31,7 +31,7 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
   };
 
   return (
-    <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-hidden transition-colors duration-200 font-sans selection:bg-[#34D399] selection:text-[#080907]">
+    <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-x-clip transition-colors duration-200 font-sans selection:bg-[#34D399] selection:text-[#080907]">
       <HeroSection onOpenWorkspace={handleOpenWorkspace} />
       <RoutingEngineSection />
       <PlatformToolsSection onOpenWorkspace={handleOpenWorkspace} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import {
   addCustomDomain,
@@ -24,6 +24,9 @@ import {
   Info,
   ArrowRight,
 } from 'lucide-react';
+import { evaluatePublishRequirements } from '@/lib/plans';
+import { savePendingDraft, loadPendingDraft, clearPendingDraft } from '@/lib/drafts';
+import { PublishDraftBar, PremiumTag } from './PublishDraftBar';
 import ConfirmModal from './ConfirmModal';
 import HostingConnectionHub from './HostingConnectionHub';
 
@@ -67,12 +70,26 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
   const [deletingDomain, setDeletingDomain] = useState(false);
 
   const [state, formAction] = useFormState(addCustomDomain, {});
+  const formRef = React.useRef<HTMLFormElement>(null);
 
   const isEligible = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
+  const domainEvaluation = evaluatePublishRequirements({
+    userTier,
+    isAdmin,
+    features: ['custom_domain'],
+  });
+
+  useEffect(() => {
+    const saved = loadPendingDraft<{ domainInput?: string }>('qr_link', 'custom-domain');
+    if (saved?.payload?.domainInput && !domainInput) {
+      setDomainInput(saved.payload.domainInput);
+    }
+  }, []);
 
   // Keep domains list in sync when a new domain is added via server action
   useEffect(() => {
     if (state.success && state.domain) {
+      clearPendingDraft('qr_link', 'custom-domain');
       setDomains((prev) => {
         if (prev.some((d) => d.id === state.domain.id)) return prev;
         return [state.domain, ...prev];
@@ -162,11 +179,9 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-bold text-[15px] text-[#11140F] dark:text-white">Custom Branded Domains</h3>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[#11140F]/70 dark:text-[#34D399] font-semibold uppercase tracking-wider">
-              Plus &amp; Ultra
-            </span>
+            {!isEligible && <PremiumTag tier="plus" label="Custom Branded Domain" />}
           </div>
           <p className="text-[12.5px] text-[#11140F]/60 dark:text-white/55 mt-0.5">
             Serve QR codes and shortlinks from your own custom hostname (e.g.{' '}
@@ -186,29 +201,9 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
 
       {isOpen && (
         <div className="space-y-6 pt-4 border-t border-[#11140F]/8 dark:border-white/[0.08]">
-          {!isEligible ? (
-            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4 flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-              <div className="text-[13px] space-y-1.5">
-                <p className="font-semibold text-[#11140F] dark:text-white">Branded domains require a Plus or Ultra plan.</p>
-                <p className="text-[#11140F]/70 dark:text-white/65 text-xs">
-                  Upgrade your plan to connect custom CNAME hostnames and present your brand on every QR link.
-                </p>
-                <div className="pt-1">
-                  <a
-                    href="/pricing"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#34D399] text-[#09110D] text-xs font-bold hover:opacity-90"
-                  >
-                    <span>Upgrade to Plus</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
+          <>
               {/* Add Domain Form First (Action-First UX) */}
-              <form action={formAction} className="space-y-3">
+              <form ref={formRef} action={formAction} className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <label className="text-[13px] font-semibold text-[#11140F] dark:text-white">
                     Connect a domain you already own
@@ -228,7 +223,7 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                   </a>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="space-y-3">
                   <div className="relative flex-1 w-full flex items-center rounded-2xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 focus-within:border-[#34D399] transition-all overflow-hidden">
                     <span className="px-3.5 py-2.5 text-[13px] text-[#11140F]/50 dark:text-white/50 font-mono select-none bg-black/[0.03] dark:bg-white/[0.04] border-r border-[#11140F]/10 dark:border-white/10 shrink-0 font-medium">
                       https://
@@ -240,10 +235,34 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                       onChange={(e) => setDomainInput(e.target.value)}
                       required
                       placeholder="qr.yourbrand.com"
-                      className="w-full px-3.5 py-2.5 text-[13.5px] font-mono outline-none bg-transparent text-[#11140F] dark:text-white placeholder:text-[#11140F]/35 dark:placeholder:text-white/35"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-[13.5px] font-mono outline-none bg-transparent text-[#11140F] dark:text-white placeholder:text-[#11140F]/35 dark:placeholder:text-white/35"
                     />
                   </div>
-                  <SubmitDomainBtn />
+                  <PublishDraftBar
+                    evaluation={domainEvaluation}
+                    onSaveDraft={() => {
+                      savePendingDraft({
+                        tool: 'qr_link',
+                        itemId: 'custom-domain',
+                        section: 'domains',
+                        payload: { domainInput },
+                      });
+                      setActionMsg({ text: 'Domain draft saved. Publish anytime.', type: 'success' });
+                    }}
+                    onPublish={() => {
+                      formRef.current?.requestSubmit();
+                    }}
+                    onBeforeUpgrade={() =>
+                      savePendingDraft({
+                        tool: 'qr_link',
+                        itemId: 'custom-domain',
+                        section: 'domains',
+                        payload: { domainInput },
+                      })
+                    }
+                    publishLabel="Publish Domain"
+                    returnTo="/#workspace?section=domains"
+                  />
                 </div>
 
                 {/* Quick Example Suggestions */}
@@ -487,7 +506,6 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                 <HostingConnectionHub activeDomainName={domains[0]?.domain || 'yemuel.xyz'} />
               </div>
             </>
-          )}
         </div>
       )}
 

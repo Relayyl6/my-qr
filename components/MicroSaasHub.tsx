@@ -41,6 +41,7 @@ import {
   BarChart3,
   Gem,
   ShoppingBag,
+  MapPin,
 } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
@@ -53,7 +54,24 @@ import {
 } from '@/lib/catalog/presets';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import CustomerMailingListManager from '@/components/CustomerMailingListManager';
-import { PlanTier, PLANS } from '@/lib/plans';
+import {
+  PlanTier,
+  PLANS,
+  evaluatePublishRequirements,
+  type GatedFeatureKey,
+} from '@/lib/plans';
+import {
+  savePendingDraft,
+  loadPendingDraft,
+  clearPendingDraft,
+  clearActiveDraftReturnTarget,
+} from '@/lib/drafts';
+import { downloadProtectedQr } from '@/lib/qr/downloadProtectedQr';
+import {
+  PublishDraftBar,
+  PremiumTag,
+  FeatureUpgradeModal,
+} from '@/components/PublishDraftBar';
 import PrintTemplateModal from '@/components/PrintTemplateModal';
 import ConfirmModal from '@/components/ConfirmModal';
 import ImageUploadField from '@/components/ImageUploadField';
@@ -133,10 +151,21 @@ export default function MicroSaasHub({
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{ id: string; title: string } | null>(null);
   const [leadsModalCard, setLeadsModalCard] = useState<MicroItem | null>(null);
   const [copiedLeadKey, setCopiedLeadKey] = useState<string | null>(null);
+  const [deletingLeadKey, setDeletingLeadKey] = useState<string | null>(null);
   const [quickQrItem, setQuickQrItem] = useState<MicroItem | null>(null);
   const [analyticsItem, setAnalyticsItem] = useState<MicroItem | null>(null);
   const [showQuickQrShapes, setShowQuickQrShapes] = useState(false);
   const [quickQrShape, setQuickQrShape] = useQrShapePreference(quickQrItem?.slug);
+  const [publishingItemId, setPublishingItemId] = useState<string | null>(null);
+  const [cardUpgradePrompt, setCardUpgradePrompt] = useState<{
+    item: MicroItem;
+    neededTotal: number;
+  } | null>(null);
+
+  const vcardFormRef = React.useRef<HTMLFormElement>(null);
+  const shortenerFormRef = React.useRef<HTMLFormElement>(null);
+  const menuFormRef = React.useRef<HTMLFormElement>(null);
+  const wifiFormRef = React.useRef<HTMLFormElement>(null);
 
   // Edit form states
   const [editVcardForm, setEditVcardForm] = useState({
@@ -447,6 +476,58 @@ export default function MicroSaasHub({
     }
   };
 
+  const handleDeleteLead = async (card: MicroItem, lead: any, index: number) => {
+    const key = `del-${index}`;
+    setDeletingLeadKey(key);
+    try {
+      const res = await fetch(`/api/vcard/${encodeURIComponent(card.slug)}/exchange`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: lead?.email || '', index }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete lead');
+      const nextLeads = Array.isArray(data.leads) ? data.leads : [];
+      setVcards((prev) =>
+        prev.map((c) => (c.id === card.id ? { ...c, spec: { ...c.spec, leads: nextLeads } } : c))
+      );
+      setLeadsModalCard((prev) =>
+        prev && prev.id === card.id ? { ...prev, spec: { ...prev.spec, leads: nextLeads } } : prev
+      );
+      setSuccessMsg('Lead removed.');
+      setTimeout(() => setSuccessMsg(null), 2500);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setDeletingLeadKey(null);
+    }
+  };
+
+  const handleClearAllLeads = async (card: MicroItem) => {
+    setDeletingLeadKey('del-all');
+    try {
+      const res = await fetch(`/api/vcard/${encodeURIComponent(card.slug)}/exchange`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clearAll: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to clear leads');
+      setVcards((prev) =>
+        prev.map((c) => (c.id === card.id ? { ...c, spec: { ...c.spec, leads: [] } } : c))
+      );
+      setLeadsModalCard((prev) =>
+        prev && prev.id === card.id ? { ...prev, spec: { ...prev.spec, leads: [] } } : prev
+      );
+      setSuccessMsg('All leads cleared.');
+      setTimeout(() => setSuccessMsg(null), 2500);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setDeletingLeadKey(null);
+    }
+  };
+
   const renderVCardShowcaseSection = (
     formState: {
       showcaseEnabled: boolean;
@@ -637,9 +718,79 @@ export default function MicroSaasHub({
     </div>
   );
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onCreateTool = (e: any) => {
+      const sec = e?.detail?.section;
+      if (sec === 'vcard') {
+        handleTabChange('vcard');
+        setShowVCardModal(true);
+      } else if (sec === 'shortener') {
+        handleTabChange('shortener');
+        setShowShortenerModal(true);
+      } else if (sec === 'menu') {
+        handleTabChange('menu');
+        setShowMenuModal(true);
+      } else if (sec === 'wifi') {
+        handleTabChange('wifi');
+        setShowWifiModal(true);
+      }
+    };
+    window.addEventListener('dqr:create-tool', onCreateTool);
+    return () => window.removeEventListener('dqr:create-tool', onCreateTool);
+  }, []);
+
+  // Hydrate pending drafts saved before login or checkout
+  useEffect(() => {
+    const vDraft = loadPendingDraft<typeof vcardForm>('vcard');
+    if (vDraft?.payload) setVcardForm((p) => ({ ...p, ...vDraft.payload }));
+    const sDraft = loadPendingDraft<typeof shortenerForm>('shortener');
+    if (sDraft?.payload) setShortenerForm((p) => ({ ...p, ...sDraft.payload }));
+    const mDraft = loadPendingDraft<typeof menuForm>('menu');
+    if (mDraft?.payload) setMenuForm((p) => ({ ...p, ...mDraft.payload }));
+    const wDraft = loadPendingDraft<typeof wifiForm>('wifi');
+    if (wDraft?.payload) setWifiForm((p) => ({ ...p, ...wDraft.payload }));
+  }, []);
+
+  const publishExistingItem = async (item: MicroItem) => {
+    setPublishingItemId(item.id);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/microsaas/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ saveMode: 'publish' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 403) {
+          const list =
+            item.type === 'menu'
+              ? menus
+              : item.type === 'vcard'
+              ? vcards
+              : item.type === 'shortener'
+              ? shorteners
+              : wifis;
+          const activeCount = list.filter((x) => x.active && x.id !== item.id).length;
+          setCardUpgradePrompt({ item, neededTotal: activeCount + 1 });
+          return;
+        }
+        throw new Error(data.error || 'Failed to publish item');
+      }
+      setSuccessMsg(`${item.title || 'Item'} is now published and active.`);
+      setTimeout(() => setSuccessMsg(null), 3000);
+      fetchItems();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to publish item');
+    } finally {
+      setPublishingItemId(null);
+    }
+  };
+
   // Submit Handlers
-  const handleCreateVCard = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCreateVCard = async (saveMode: 'draft' | 'publish') => {
+    if (vcardFormRef.current && !vcardFormRef.current.reportValidity()) return;
     setActionLoading(true);
     setErrorMsg(null);
     try {
@@ -652,6 +803,7 @@ export default function MicroSaasHub({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...vcardForm,
+          saveMode,
           customLinks: cleanCustomLinks,
           showcaseEnabled: vcardForm.showcaseEnabled,
           showcaseTitle: vcardForm.showcaseTitle || 'Featured Showcase',
@@ -660,6 +812,8 @@ export default function MicroSaasHub({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create digital vCard');
+      clearPendingDraft('vcard');
+      clearActiveDraftReturnTarget();
       setShowVCardModal(false);
       setVcardForm({
         firstName: '',
@@ -687,7 +841,11 @@ export default function MicroSaasHub({
         logoUrl: '',
         bannerUrl: '',
       });
-      setSuccessMsg('Digital vCard created successfully!');
+      setSuccessMsg(
+        saveMode === 'publish'
+          ? 'Digital vCard published!'
+          : 'Digital vCard saved as draft.'
+      );
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchItems();
     } catch (err: any) {
@@ -697,18 +855,25 @@ export default function MicroSaasHub({
     }
   };
 
-  const handleCreateShortener = async (e: React.FormEvent) => {
+  const handleCreateVCard = async (e: React.FormEvent) => {
     e.preventDefault();
+    await submitCreateVCard('draft');
+  };
+
+  const submitCreateShortener = async (saveMode: 'draft' | 'publish') => {
+    if (shortenerFormRef.current && !shortenerFormRef.current.reportValidity()) return;
     setActionLoading(true);
     setErrorMsg(null);
     try {
       const res = await fetch('/api/shortener', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(shortenerForm),
+        body: JSON.stringify({ ...shortenerForm, saveMode }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create short link');
+      clearPendingDraft('shortener');
+      clearActiveDraftReturnTarget();
       setShowShortenerModal(false);
       setShortenerForm({
         title: '',
@@ -726,7 +891,11 @@ export default function MicroSaasHub({
         maxClicks: '',
         expiresAt: '',
       });
-      setSuccessMsg('Short link generated successfully!');
+      setSuccessMsg(
+        saveMode === 'publish'
+          ? 'Short link published!'
+          : 'Short link saved as draft.'
+      );
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchItems();
     } catch (err: any) {
@@ -736,18 +905,25 @@ export default function MicroSaasHub({
     }
   };
 
-  const handleCreateMenu = async (e: React.FormEvent) => {
+  const handleCreateShortener = async (e: React.FormEvent) => {
     e.preventDefault();
+    await submitCreateShortener('draft');
+  };
+
+  const submitCreateMenu = async (saveMode: 'draft' | 'publish') => {
+    if (menuFormRef.current && !menuFormRef.current.reportValidity()) return;
     setActionLoading(true);
     setErrorMsg(null);
     try {
       const res = await fetch('/api/menu', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(menuForm),
+        body: JSON.stringify({ ...menuForm, saveMode }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create digital menu');
+      if (!res.ok) throw new Error(data.error || 'Failed to create business profile');
+      clearPendingDraft('menu');
+      clearActiveDraftReturnTarget();
       setShowMenuModal(false);
       setMenuForm({
         title: '',
@@ -759,7 +935,46 @@ export default function MicroSaasHub({
         bannerUrl: '',
         logoUrl: '',
       });
-      setSuccessMsg('Catalog / Menu created successfully!');
+      setSuccessMsg(
+        saveMode === 'publish'
+          ? 'Business profile published!'
+          : 'Business profile saved as draft.'
+      );
+      setTimeout(() => setSuccessMsg(null), 3000);
+      fetchItems();
+    } catch (err: any) {
+      setErrorMsg(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCreateMenu = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCreateMenu('draft');
+  };
+
+  const submitCreateWifi = async (saveMode: 'draft' | 'publish') => {
+    if (wifiFormRef.current && !wifiFormRef.current.reportValidity()) return;
+    setActionLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/wifi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...wifiForm, saveMode }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create Wi-Fi network QR');
+      clearPendingDraft('wifi');
+      clearActiveDraftReturnTarget();
+      setShowWifiModal(false);
+      setWifiForm({ ssid: '', password: '', authType: 'WPA', location: '', welcomeMessage: '', slug: '', bannerUrl: '', logoUrl: '' });
+      setSuccessMsg(
+        saveMode === 'publish'
+          ? 'Wi-Fi access card published!'
+          : 'Wi-Fi access card saved as draft.'
+      );
       setTimeout(() => setSuccessMsg(null), 3000);
       fetchItems();
     } catch (err: any) {
@@ -771,26 +986,7 @@ export default function MicroSaasHub({
 
   const handleCreateWifi = async (e: React.FormEvent) => {
     e.preventDefault();
-    setActionLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch('/api/wifi', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(wifiForm),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create Wi-Fi network QR');
-      setShowWifiModal(false);
-      setWifiForm({ ssid: '', password: '', authType: 'WPA', location: '', welcomeMessage: '', slug: '', bannerUrl: '', logoUrl: '' });
-      setSuccessMsg('Wi-Fi access card created successfully!');
-      setTimeout(() => setSuccessMsg(null), 3000);
-      fetchItems();
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    } finally {
-      setActionLoading(false);
-    }
+    await submitCreateWifi('draft');
   };
 
   // --- EDIT HANDLERS (FULL CRUD) ---
@@ -1102,31 +1298,21 @@ export default function MicroSaasHub({
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Digital Business Cards (vCard 3.0)</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                  {vcards.length} / {entitlements.microsaas.vcard} used
+                  {vcards.filter((v) => v.active).length} / {entitlements.microsaas.vcard} published
                 </span>
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-1">
                 Modern scannable networking card. Supports one-tap RFC 6350 phone contact save and contact exchange leads.
               </p>
             </div>
-            {vcards.length < entitlements.microsaas.vcard ? (
-              <button
-                type="button"
-                onClick={() => setShowVCardModal(true)}
-                className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create vCard</span>
-              </button>
-            ) : (
-              <Link
-                href="/pricing"
-                className="py-2 px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Upgrade for More Cards</span>
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowVCardModal(true)}
+              className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create vCard</span>
+            </button>
           </div>
 
           {loading ? (
@@ -1157,10 +1343,11 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={card.id}
-                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] hover:border-[#11140F]/20 dark:hover:border-white/20 transition-all space-y-4 shadow-xs flex flex-col justify-between"
+                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] hover:border-[#2F6B4F]/35 dark:hover:border-[#34D399]/35 transition-all flex flex-col justify-between gap-4 shadow-xs"
                   >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-3.5">
+                      {/* Header */}
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           {spec.avatarUrl ? (
                             <img
@@ -1168,96 +1355,103 @@ export default function MicroSaasHub({
                               alt={card.title}
                               loading="lazy"
                               decoding="async"
-                              className="w-10 h-10 rounded-full object-cover border-2 border-emerald-500/20 shadow-2xs shrink-0 bg-black/10"
+                              className="w-11 h-11 rounded-full object-cover ring-2 ring-[#34D399]/25 shrink-0 bg-black/10"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-700 to-[#11140F] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#2F6B4F] to-[#11140F] text-white flex items-center justify-center font-bold text-sm shrink-0">
                               {card.title.charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <h4 className="text-sm font-bold text-[#11140F] dark:text-white truncate">{card.title}</h4>
-                            <p className="text-xs text-[#2F6B4F] dark:text-emerald-400 font-medium truncate">
-                              {spec.title || 'Professional'} {spec.company ? `• ${spec.company}` : ''}
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{card.title}</h4>
+                              {!card.active && (
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                                  Draft
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[12px] text-[#2F6B4F] dark:text-[#34D399] font-medium truncate">
+                              {spec.title || 'Professional'}{spec.company ? ` · ${spec.company}` : ''}
                             </p>
                           </div>
                         </div>
+
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => setAnalyticsItem(card)}
-                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer flex items-center gap-1"
-                            title="View visits & device analytics for this vCard"
+                            className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#EAECE6] dark:hover:bg-white/10 text-[#11140F]/80 dark:text-white/80 border border-[#11140F]/10 dark:border-white/10 cursor-pointer inline-flex items-center gap-1"
+                            title="View visits & device analytics"
                           >
-                            <BarChart3 className="w-2.5 h-2.5" />
+                            <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{card.scansCount === 1 ? '1 visit' : `${card.scansCount} visits`}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(card)}
-                            className="p-1 rounded-md text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 transition-colors cursor-pointer"
                             title="Reset visit counter to 0"
                           >
-                            <RotateCcw className="w-2.5 h-2.5" />
+                            <RotateCcw className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
 
-                      <div className="space-y-1 text-xs text-[#11140F]/70 dark:text-white/70">
-                        {spec.email && <div className="truncate">📧 {spec.email}</div>}
-                        {spec.phone && <div className="truncate">📞 {spec.phone}</div>}
-                        
-                        {/* Exchanged Leads Button / Counter */}
-                        {Array.isArray(spec.leads) && spec.leads.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => setLeadsModalCard(card)}
-                            className="w-full mt-2 py-1.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 text-xs font-semibold border border-emerald-200/80 transition-colors flex items-center justify-between cursor-pointer group"
-                          >
-                            <span className="flex items-center gap-1.5">
-                              <Users className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>{spec.leads.length} Contact{spec.leads.length === 1 ? '' : 's'} Exchanged</span>
-                            </span>
-                            <span className="text-[10px] font-mono font-bold text-emerald-700 group-hover:translate-x-0.5 transition-transform">
-                              View Leads →
-                            </span>
-                          </button>
-                        ) : (
-                          <div className="pt-1 flex items-center gap-1.5 text-[11px] text-[#11140F]/45 dark:text-white/40">
-                            <Users className="w-3 h-3 text-[#11140F]/40 dark:text-white/40" />
-                            <span>0 contacts exchanged yet</span>
+                      {/* Clean Contact & Route Rows */}
+                      <div className="space-y-1.5 text-[12px] text-[#11140F]/70 dark:text-white/70">
+                        {spec.email && (
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Mail className="w-3.5 h-3.5 text-[#11140F]/40 dark:text-white/40 shrink-0" />
+                            <span className="truncate">{spec.email}</span>
                           </div>
                         )}
-
-                        <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                          {entitlements.branded_footer ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 font-mono">
-                              Free: DynamicQR Watermark
-                            </span>
-                          ) : (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 font-mono">
-                              ✓ White-Label Clean
-                            </span>
-                          )}
-                          {entitlements.custom_domains > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/40 font-mono">
-                              Branded Domain
-                            </span>
-                          )}
-                        </div>
-                        <div className="truncate text-[#11140F]/50 dark:text-white/50 font-mono text-[11px] pt-0.5">
-                          URL: /c/{card.slug}
+                        {spec.phone && (
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Phone className="w-3.5 h-3.5 text-[#11140F]/40 dark:text-white/40 shrink-0" />
+                            <span className="truncate">{spec.phone}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] font-mono text-[#11140F]/50 dark:text-white/50">
+                          <span className="truncate">/c/{card.slug}</span>
+                          <span className="shrink-0">
+                            {entitlements.branded_footer ? 'Watermarked' : 'White-Label Clean'}
+                            {entitlements.custom_domains > 0 ? ' · Custom Domain' : ''}
+                          </span>
                         </div>
                       </div>
+
+                      {/* Leads Strip */}
+                      {Array.isArray(spec.leads) && spec.leads.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setLeadsModalCard(card)}
+                          className="w-full py-2 px-3 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.04] hover:bg-[#EAECE6] dark:hover:bg-white/[0.08] text-[#11140F] dark:text-white text-xs font-semibold border border-[#11140F]/10 dark:border-white/10 transition-colors flex items-center justify-between cursor-pointer group"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-[#34D399]" />
+                            <span>{spec.leads.length} Contact{spec.leads.length === 1 ? '' : 's'} Exchanged</span>
+                          </span>
+                          <span className="text-[11px] font-mono text-[#2F6B4F] dark:text-[#34D399] group-hover:translate-x-0.5 transition-transform">
+                            Manage Leads →
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="py-1.5 px-3 rounded-xl border border-dashed border-[#11140F]/10 dark:border-white/10 flex items-center gap-2 text-[11px] text-[#11140F]/45 dark:text-white/45">
+                          <Users className="w-3.5 h-3.5 shrink-0" />
+                          <span>No contacts exchanged yet</span>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="pt-3 border-t border-[#11140F]/5 dark:border-white/10 space-y-2">
+                    {/* Unified Clean Footer Actions */}
+                    <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/10 space-y-2">
                       <div className="grid grid-cols-3 gap-1.5">
                         <a
                           href={`/c/${card.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#11140F]/8 dark:border-white/10"
                           title="Open Live Card"
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -1266,16 +1460,16 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => handleCopyLink(`/c/${card.slug}`, card.id)}
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Copy Link"
                         >
-                          {copiedId === card.id ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+                          {copiedId === card.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                           <span>{copiedId === card.id ? 'Copied' : 'Share'}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEditVcard(card)}
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Edit vCard"
                         >
                           <Pencil className="w-3.5 h-3.5 shrink-0" />
@@ -1283,29 +1477,39 @@ export default function MicroSaasHub({
                         </button>
                       </div>
                       <div className="flex items-center gap-1.5">
+                        {!card.active && (
+                          <button
+                            type="button"
+                            disabled={publishingItemId === card.id}
+                            onClick={() => publishExistingItem(card)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            {publishingItemId === card.id ? 'Publishing…' : 'Publish'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setAnalyticsItem(card)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           title="View Scan & Visit Analytics"
                         >
-                          <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                          <BarChart3 className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                           <span>Stats</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPrintVcard(card)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           title="Print QR Card"
                         >
-                          <Printer className="w-3.5 h-3.5 shrink-0" />
+                          <Printer className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                           <span>Print</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteConfirmTarget({ id: card.id, title: card.title || 'Digital Card' })}
                           disabled={actionLoading}
-                          className="p-2 text-red-500/75 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-red-500/20 shrink-0"
+                          className="min-w-[36px] min-h-[36px] p-2 text-[#11140F]/45 dark:text-white/45 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl transition-colors cursor-pointer border border-[#11140F]/10 dark:border-white/10 hover:border-red-500/25 shrink-0 flex items-center justify-center"
                           title="Delete Card"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1328,7 +1532,7 @@ export default function MicroSaasHub({
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Branded Link Shortener (307 Engine)</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                  {shorteners.length} / {entitlements.microsaas.shortener} used
+                  {shorteners.filter((s) => s.active).length} / {entitlements.microsaas.shortener} published
                 </span>
                 <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
                   <BarChart3 className="w-3 h-3" />
@@ -1339,24 +1543,14 @@ export default function MicroSaasHub({
                 Bitly-style high-speed redirects. Supports UTM campaign auto-tagging and device OS routing (iOS vs Android).
               </p>
             </div>
-            {shorteners.length < entitlements.microsaas.shortener ? (
-              <button
-                type="button"
-                onClick={() => setShowShortenerModal(true)}
-                className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create Short Link</span>
-              </button>
-            ) : (
-              <Link
-                href="/pricing"
-                className="py-2 px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Upgrade for More Links</span>
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowShortenerModal(true)}
+              className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create Short Link</span>
+            </button>
           </div>
 
           {loading ? (
@@ -1389,15 +1583,22 @@ export default function MicroSaasHub({
                   return (
                     <div
                       key={link.id}
-                      className="p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] space-y-3 overflow-hidden shadow-xs"
+                      className="p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] space-y-3 overflow-hidden shadow-xs"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold text-sm text-[#11140F] dark:text-white truncate">{link.title}</div>
-                          <div className="font-mono text-xs text-[#2F6B4F] dark:text-emerald-400 font-semibold truncate">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-bold text-sm text-[#11140F] dark:text-white truncate">{link.title}</span>
+                            {!link.active && (
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                                Draft
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-xs text-[#2F6B4F] dark:text-[#34D399] font-semibold truncate">
                             /s/{link.slug}
                           </div>
-                          <div className="font-mono text-[11px] text-[#11140F]/55 dark:text-white/55 truncate mt-0.5">
+                          <div className="font-mono text-[11px] text-[#11140F]/50 dark:text-white/50 truncate mt-0.5">
                             {spec.destinationUrl}
                           </div>
                         </div>
@@ -1405,29 +1606,29 @@ export default function MicroSaasHub({
                           <button
                             type="button"
                             onClick={() => setAnalyticsItem(link)}
-                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-[#F4F6F2] dark:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 border border-[#11140F]/10 dark:border-white/10 inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <BarChart3 className="w-2.5 h-2.5" />
+                            <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{link.scansCount} clicks</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(link)}
-                            className="p-1 rounded-md text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 cursor-pointer"
                             title="Reset click count to 0"
                           >
-                            <RotateCcw className="w-2.5 h-2.5" />
+                            <RotateCcw className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-[#11140F]/5 dark:border-white/10 space-y-1.5">
+                      <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/10 space-y-2">
                         <div className="grid grid-cols-3 gap-1.5">
                           <a
                             href={`/s/${link.slug}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 border border-transparent dark:border-white/10"
+                            className="min-h-[36px] px-2 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 border border-[#11140F]/8 dark:border-white/10"
                           >
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                             <span>Open</span>
@@ -1435,49 +1636,59 @@ export default function MicroSaasHub({
                           <button
                             type="button"
                             onClick={() => handleCopyLink(`/s/${link.slug}`, link.id)}
-                            className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-transparent dark:border-white/10"
+                            className="min-h-[36px] px-2 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           >
-                            {copiedId === link.id ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+                            {copiedId === link.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                             <span>{copiedId === link.id ? 'Copied' : 'Copy'}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleOpenEditShortener(link)}
-                            className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-transparent dark:border-white/10"
+                            className="min-h-[36px] px-2 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           >
                             <Pencil className="w-3.5 h-3.5 shrink-0" />
                             <span>Edit</span>
                           </button>
                         </div>
                         <div className="flex items-center gap-1.5">
+                          {!link.active && (
+                            <button
+                              type="button"
+                              disabled={publishingItemId === link.id}
+                              onClick={() => publishExistingItem(link)}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              {publishingItemId === link.id ? 'Publishing…' : 'Publish'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setQuickQrItem(link)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-transparent dark:border-white/10"
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           >
-                            <QrCode className="w-3.5 h-3.5 shrink-0" />
+                            <QrCode className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>QR</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setAnalyticsItem(link)}
-                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                            className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           >
-                            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                            <BarChart3 className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>Stats</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setPrintLink(link)}
-                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
+                            className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           >
-                            <Printer className="w-3.5 h-3.5 shrink-0" />
+                            <Printer className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>Print</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteConfirmTarget({ id: link.id, title: link.title || 'Short Link' })}
-                            className="p-2 rounded-lg text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer shrink-0"
+                            className="min-w-[36px] min-h-[36px] p-2 rounded-xl text-[#11140F]/45 dark:text-white/45 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 border border-[#11140F]/10 dark:border-white/10 hover:border-red-500/25 cursor-pointer shrink-0 flex items-center justify-center"
                             title="Delete Link"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1648,67 +1859,28 @@ export default function MicroSaasHub({
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Customizable Business Profiles</h3>
                 {entitlements.microsaas.menu > 0 ? (
                   <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                    {menus.length} / {entitlements.microsaas.menu} used
+                    {menus.filter((m) => m.active).length} / {entitlements.microsaas.menu} published
                   </span>
                 ) : (
-                  <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
-                    Pro & Above
-                  </span>
+                  <PremiumTag tier="pro" label="Business Profile" />
                 )}
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">
-                Build customizable storefronts, jewelry lookbooks, product catalogs, or digital menus with featured photos, galleries, and live front-view editing.
+                Build customizable storefronts, jewelry lookbooks, product catalogs, or digital menus with live front-view editing.
               </p>
             </div>
 
-            {entitlements.microsaas.menu > 0 ? (
-              menus.length < entitlements.microsaas.menu ? (
-                <button
-                  type="button"
-                  onClick={() => setShowMenuModal(true)}
-                  className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>New Business Profile</span>
-                </button>
-              ) : (
-                <Link
-                  href="/pricing"
-                  className="py-2 px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Upgrade for More Profiles</span>
-                </Link>
-              )
-            ) : (
-              <Link
-                href="/pricing"
-                className="py-2 px-4 rounded-xl bg-[#2F6B4F] text-white text-xs font-semibold hover:bg-[#24523C] transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Upgrade to Pro to Unlock</span>
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowMenuModal(true)}
+              className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Business Profile</span>
+            </button>
           </div>
 
-          {entitlements.microsaas.menu === 0 ? (
-            <div className="py-10 text-center border border-amber-200 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-500/10 rounded-2xl p-6 space-y-4">
-              <Sparkles className="w-10 h-10 mx-auto text-amber-600/70 dark:text-amber-400" />
-              <div>
-                <h4 className="text-base font-bold text-[#11140F] dark:text-white">Business Profile Builder is a Pro Feature</h4>
-                <p className="text-xs text-[#11140F]/70 dark:text-white/70 max-w-md mx-auto mt-1">
-                  Jewelry studios, retail brands, and restaurants create customizable storefront profiles with featured showcases, collections, and instant QR access.
-                </p>
-              </div>
-              <Link
-                href="/pricing"
-                className="py-2.5 px-5 rounded-xl bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-[#2EC28A] inline-flex items-center gap-2 shadow-sm transition-all"
-              >
-                <span>View Pro Plan Upgrade Options</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          ) : loading ? (
+          {loading ? (
             <div className="py-12 text-center text-xs text-[#11140F]/50 dark:text-white/50 flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-[#2F6B4F] dark:text-emerald-400" />
               <span>Loading business profiles...</span>
@@ -1737,14 +1909,21 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={menu.id}
-                    className="p-5 rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] hover:border-[#11140F]/20 dark:hover:border-white/20 transition-all space-y-4 shadow-xs flex flex-col justify-between overflow-hidden"
+                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] hover:border-[#2F6B4F]/35 dark:hover:border-[#34D399]/35 transition-all flex flex-col justify-between gap-4 shadow-xs overflow-hidden"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-sm font-bold text-[#11140F] dark:text-white truncate">{menu.title}</h4>
-                          <p className="text-xs text-[#2F6B4F] dark:text-emerald-400 font-medium truncate">
-                            {sectionsCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'Collections' : 'Menu Categories'} • Currency: {spec.currency || '$'}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{menu.title}</h4>
+                            {!menu.active && (
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                                Draft
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[12px] text-[#2F6B4F] dark:text-[#34D399] font-medium truncate">
+                            {sectionsCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'Collections' : 'Categories'} · {spec.currency || '$'}
                           </p>
                           {spec.subtitle && (
                             <p className="text-[11px] text-[#11140F]/55 dark:text-white/55 truncate mt-0.5">
@@ -1756,52 +1935,39 @@ export default function MicroSaasHub({
                           <button
                             type="button"
                             onClick={() => setAnalyticsItem(menu)}
-                            className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 cursor-pointer flex items-center gap-1"
+                            className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#EAECE6] dark:hover:bg-white/10 text-[#11140F]/80 dark:text-white/80 border border-[#11140F]/10 dark:border-white/10 cursor-pointer inline-flex items-center gap-1"
                             title="View scan & device analytics"
                           >
-                            <BarChart3 className="w-2.5 h-2.5" />
+                            <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{menu.scansCount === 1 ? '1 scan' : `${menu.scansCount} scans`}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(menu)}
-                            className="p-1 rounded-full text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 transition-colors cursor-pointer"
                             title="Reset scan counter to 0"
                           >
-                            <RotateCcw className="w-2.5 h-2.5" />
+                            <RotateCcw className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
 
-                      <div className="space-y-1 text-xs text-[#11140F]/70 dark:text-white/70">
-                        <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-[#34D399]/10 text-emerald-700 dark:text-[#34D399] border border-emerald-200 dark:border-[#34D399]/25 font-mono">
-                            ✓ {spec.catalogMode === 'jewelry' ? 'Jewelry Lookbook' : spec.catalogMode === 'retail' ? 'Product Catalog' : spec.catalogMode === 'custom' ? 'Custom Showcase' : 'Pro Contactless Menu'}
-                          </span>
-                          {spec.featuredShowcase?.enabled && (
-                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/25 font-mono">
-                              ★ Spotlight
-                            </span>
-                          )}
-                          {entitlements.custom_domains > 0 && (
-                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/25 font-mono">
-                              Branded Domain
-                            </span>
-                          )}
-                        </div>
-                        <div className="truncate text-[#11140F]/50 dark:text-white/50 font-mono text-[11px] pt-1">
-                          URL: /m/{menu.slug}
-                        </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#11140F]/50 dark:text-white/50">
+                        <span className="truncate">/m/{menu.slug}</span>
+                        <span className="truncate shrink-0">
+                          {spec.catalogMode === 'jewelry' ? 'Lookbook' : spec.catalogMode === 'retail' ? 'Catalog' : spec.catalogMode === 'custom' ? 'Showcase' : 'Menu'}
+                          {spec.featuredShowcase?.enabled ? ' · Spotlight' : ''}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-[#11140F]/5 dark:border-white/10 space-y-2">
+                    <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/10 space-y-2">
                       <div className="grid grid-cols-3 gap-1.5">
                         <a
                           href={`/m/${menu.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-1.5 rounded-full bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#11140F]/8 dark:border-white/10"
                           title="Open Live Page"
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -1810,16 +1976,16 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => handleCopyLink(`/m/${menu.slug}`, menu.id)}
-                          className="px-2 py-1.5 rounded-full bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Copy Link"
                         >
-                          {copiedId === menu.id ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+                          {copiedId === menu.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                           <span>{copiedId === menu.id ? 'Copied' : 'Share'}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEditMenu(menu)}
-                          className="px-2 py-1.5 rounded-full bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Edit Catalog & Collections"
                         >
                           <Pencil className="w-3.5 h-3.5 shrink-0" />
@@ -1828,29 +1994,39 @@ export default function MicroSaasHub({
                       </div>
 
                       <div className="flex items-center gap-1.5">
+                        {!menu.active && (
+                          <button
+                            type="button"
+                            disabled={publishingItemId === menu.id}
+                            onClick={() => publishExistingItem(menu)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            {publishingItemId === menu.id ? 'Publishing…' : 'Publish'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setAnalyticsItem(menu)}
-                          className="flex-1 px-2.5 py-1.5 rounded-full bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           title="View Scan Analytics"
                         >
-                          <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                          <BarChart3 className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                           <span>Stats</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPrintMenu(menu)}
-                          className="flex-1 px-2.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           title="Print Stand / Table Tent QR"
                         >
-                          <Printer className="w-3.5 h-3.5 shrink-0" />
+                          <Printer className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                           <span>Print</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteConfirmTarget({ id: menu.id, title: menu.title || 'Business Profile' })}
                           disabled={actionLoading}
-                          className="p-2 rounded-full text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-transparent hover:border-red-500/20 shrink-0"
+                          className="min-w-[36px] min-h-[36px] p-2 rounded-xl text-[#11140F]/45 dark:text-white/45 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-[#11140F]/10 dark:border-white/10 hover:border-red-500/25 shrink-0 flex items-center justify-center"
                           title="Delete Profile"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1873,31 +2049,21 @@ export default function MicroSaasHub({
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Dynamic Guest Wi-Fi Sharing</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                  {wifis.length} / {entitlements.microsaas.wifi} used
+                  {wifis.filter((w) => w.active).length} / {entitlements.microsaas.wifi} published
                 </span>
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">
                 Camera auto-connect QR codes for cafes, hotels, and offices. Update network passwords without reprinting physical flyers.
               </p>
             </div>
-            {wifis.length < entitlements.microsaas.wifi ? (
-              <button
-                type="button"
-                onClick={() => setShowWifiModal(true)}
-                className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create Wi-Fi QR</span>
-              </button>
-            ) : (
-              <Link
-                href="/pricing"
-                className="py-2 px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Upgrade for More Networks</span>
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowWifiModal(true)}
+              className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create Wi-Fi QR</span>
+            </button>
           </div>
 
           {loading ? (
@@ -1928,74 +2094,83 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={wifi.id}
-                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] hover:border-[#11140F]/20 dark:hover:border-white/20 transition-all space-y-4 shadow-xs flex flex-col justify-between overflow-hidden"
+                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] hover:border-[#2F6B4F]/35 dark:hover:border-[#34D399]/35 transition-all flex flex-col justify-between gap-4 shadow-xs overflow-hidden"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <Wifi className="w-4 h-4 text-[#2F6B4F] dark:text-emerald-400 shrink-0" />
-                            <h4 className="text-sm font-bold text-[#11140F] dark:text-white truncate">{spec.ssid || wifi.title}</h4>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-[#34D399]/12 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                              <Wifi className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{spec.ssid || wifi.title}</h4>
+                                {!wifi.active && (
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                                    Draft
+                                  </span>
+                                )}
+                              </div>
+                              {spec.location ? (
+                                <p className="text-xs text-[#11140F]/55 dark:text-white/55 truncate flex items-center gap-1">
+                                  <MapPin className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{spec.location}</span>
+                                </p>
+                              ) : (
+                                <p className="text-xs text-[#2F6B4F] dark:text-[#34D399] font-mono">
+                                  {spec.authType || 'WPA'} Network
+                                </p>
+                              )}
+                            </div>
                           </div>
-                          {spec.location && (
-                            <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5 truncate">📍 {spec.location}</p>
-                          )}
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => setAnalyticsItem(wifi)}
-                            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 cursor-pointer flex items-center gap-1"
+                            className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-[#F4F6F2] dark:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 border border-[#11140F]/10 dark:border-white/10 cursor-pointer inline-flex items-center gap-1"
                             title="View Wi-Fi scan analytics"
                           >
-                            <BarChart3 className="w-2.5 h-2.5" />
+                            <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{wifi.scansCount || 0} scans</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResetScans(wifi)}
-                            className="p-1 rounded-md text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 transition-colors cursor-pointer"
                             title="Reset scan counter to 0"
                           >
-                            <RotateCcw className="w-2.5 h-2.5" />
+                            <RotateCcw className="w-3 h-3" />
                           </button>
-                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">
-                            {spec.authType || 'WPA'}
-                          </span>
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-xl bg-[#F7F8F5] dark:bg-white/[0.04] border border-[#11140F]/5 dark:border-white/10 text-xs space-y-1">
-                        <div className="text-[11px] text-[#11140F]/60 dark:text-white/60">Password:</div>
-                        <div className="font-mono font-bold text-[#11140F] dark:text-white select-all">
-                          {spec.password ? '••••••••••••' : '(No Password / Open)'}
-                        </div>
+                      <div className="px-3 py-2 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/8 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-1.5 text-[#11140F]/60 dark:text-white/60">
+                          <Key className="w-3.5 h-3.5 shrink-0" />
+                          <span className="font-mono font-semibold text-[#11140F] dark:text-white select-all">
+                            {spec.password ? '••••••••••••' : 'Open Network'}
+                          </span>
+                        </span>
+                        <span className="text-[10px] font-mono text-[#11140F]/50 dark:text-white/50">
+                          {spec.authType || 'WPA'}
+                        </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                        {entitlements.branded_footer ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-mono">
-                            Free: DynamicQR Watermark
-                          </span>
-                        ) : (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-mono">
-                            ✓ White-Label Clean
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-xs text-[#11140F]/50 dark:text-white/50 font-mono pt-1">
-                        URL: /w/{wifi.slug}
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#11140F]/50 dark:text-white/50">
+                        <span className="truncate">/w/{wifi.slug}</span>
+                        <span className="shrink-0">{entitlements.branded_footer ? 'Watermarked' : 'White-Label Clean'}</span>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-[#11140F]/5 dark:border-white/10 space-y-2">
+                    <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/10 space-y-2">
                       <div className="grid grid-cols-3 gap-1.5">
                         <a
                           href={`/w/${wifi.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#11140F]/8 dark:border-white/10"
                           title="Open Wi-Fi Page"
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -2004,16 +2179,16 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() => handleCopyLink(`/w/${wifi.slug}`, wifi.id)}
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Copy Link"
                         >
-                          {copiedId === wifi.id ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+                          {copiedId === wifi.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                           <span>{copiedId === wifi.id ? 'Copied' : 'Share'}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEditWifi(wifi)}
-                          className="px-2 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-transparent dark:border-white/10"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Edit Wi-Fi Network"
                         >
                           <Pencil className="w-3.5 h-3.5 shrink-0" />
@@ -2022,29 +2197,39 @@ export default function MicroSaasHub({
                       </div>
 
                       <div className="flex items-center gap-1.5">
+                        {!wifi.active && (
+                          <button
+                            type="button"
+                            disabled={publishingItemId === wifi.id}
+                            onClick={() => publishExistingItem(wifi)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            {publishingItemId === wifi.id ? 'Publishing…' : 'Publish'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setAnalyticsItem(wifi)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-sky-200 dark:border-sky-500/30"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           title="View Wi-Fi Scan Analytics"
                         >
-                          <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                          <BarChart3 className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                           <span>Stats</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPrintWifi(wifi)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-500/30"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/12 dark:border-white/12"
                           title="Print Wi-Fi QR Card"
                         >
-                          <Printer className="w-3.5 h-3.5 shrink-0" />
+                          <Printer className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
                           <span>Print</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteConfirmTarget({ id: wifi.id, title: wifi.title || 'Wi-Fi Network' })}
                           disabled={actionLoading}
-                          className="p-2 rounded-lg text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-transparent hover:border-red-500/20 shrink-0"
+                          className="min-w-[36px] min-h-[36px] p-2 rounded-xl text-[#11140F]/45 dark:text-white/45 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer border border-[#11140F]/10 dark:border-white/10 hover:border-red-500/25 shrink-0 flex items-center justify-center"
                           title="Delete Network"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -2083,7 +2268,7 @@ export default function MicroSaasHub({
               </button>
             </div>
 
-            <form onSubmit={handleCreateVCard} className="space-y-4">
+            <form ref={vcardFormRef} onSubmit={handleCreateVCard} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">First Name *</label>
@@ -2362,21 +2547,35 @@ export default function MicroSaasHub({
                 />
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10">
+              <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#11140F]/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setShowVCardModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-5 py-2.5 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {actionLoading ? 'Creating...' : 'Create Digital vCard'}
-                </button>
+                <PublishDraftBar
+                  evaluation={evaluatePublishRequirements({
+                    userTier,
+                    isAdmin,
+                    quotas: [
+                      {
+                        key: 'vcard_slots',
+                        neededTotal: vcards.filter((v) => v.active).length + 1,
+                        selector: (e) => e.microsaas.vcard,
+                      },
+                    ],
+                  })}
+                  onSaveDraft={() => submitCreateVCard('draft')}
+                  onPublish={() => submitCreateVCard('publish')}
+                  onBeforeUpgrade={() =>
+                    savePendingDraft({ tool: 'vcard', section: 'vcard', payload: vcardForm })
+                  }
+                  isSavingDraft={actionLoading}
+                  isPublishing={actionLoading}
+                  returnTo="/#workspace?section=vcard"
+                />
               </div>
             </form>
           </div>
@@ -2407,7 +2606,7 @@ export default function MicroSaasHub({
               </button>
             </div>
 
-            <form onSubmit={handleCreateShortener} className="space-y-4">
+            <form ref={shortenerFormRef} onSubmit={handleCreateShortener} className="space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Destination URL *</label>
@@ -2651,21 +2850,35 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#11140F]/10 dark:border-white/10">
+              <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#11140F]/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setShowShortenerModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-5 py-2.5 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {actionLoading ? 'Creating...' : 'Create Short Link'}
-                </button>
+                <PublishDraftBar
+                  evaluation={evaluatePublishRequirements({
+                    userTier,
+                    isAdmin,
+                    quotas: [
+                      {
+                        key: 'shortener_slots',
+                        neededTotal: shorteners.filter((s) => s.active).length + 1,
+                        selector: (e) => e.microsaas.shortener,
+                      },
+                    ],
+                  })}
+                  onSaveDraft={() => submitCreateShortener('draft')}
+                  onPublish={() => submitCreateShortener('publish')}
+                  onBeforeUpgrade={() =>
+                    savePendingDraft({ tool: 'shortener', section: 'shortener', payload: shortenerForm })
+                  }
+                  isSavingDraft={actionLoading}
+                  isPublishing={actionLoading}
+                  returnTo="/#workspace?section=shortener"
+                />
               </div>
             </form>
           </div>
@@ -2696,7 +2909,7 @@ export default function MicroSaasHub({
               </button>
             </div>
 
-            <form onSubmit={handleCreateMenu} className="space-y-4">
+            <form ref={menuFormRef} onSubmit={handleCreateMenu} className="space-y-4">
               {/* Industry / Business Type Preset */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Profile Type / Industry Preset</label>
@@ -2852,21 +3065,35 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10">
+              <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#11140F]/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setShowMenuModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-5 py-2.5 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {actionLoading ? 'Creating...' : 'Create Business Profile'}
-                </button>
+                <PublishDraftBar
+                  evaluation={evaluatePublishRequirements({
+                    userTier,
+                    isAdmin,
+                    quotas: [
+                      {
+                        key: 'business_profile_menu',
+                        neededTotal: menus.filter((m) => m.active).length + 1,
+                        selector: (e) => e.microsaas.menu,
+                      },
+                    ],
+                  })}
+                  onSaveDraft={() => submitCreateMenu('draft')}
+                  onPublish={() => submitCreateMenu('publish')}
+                  onBeforeUpgrade={() =>
+                    savePendingDraft({ tool: 'menu', section: 'menu', payload: menuForm })
+                  }
+                  isSavingDraft={actionLoading}
+                  isPublishing={actionLoading}
+                  returnTo="/#workspace?section=menu"
+                />
               </div>
             </form>
           </div>
@@ -2897,7 +3124,7 @@ export default function MicroSaasHub({
               </button>
             </div>
 
-            <form onSubmit={handleCreateWifi} className="space-y-4">
+            <form ref={wifiFormRef} onSubmit={handleCreateWifi} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Wi-Fi Network SSID *</label>
                 <input
@@ -2981,21 +3208,35 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10">
+              <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#11140F]/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setShowWifiModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 text-xs font-semibold text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-5 py-2.5 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {actionLoading ? 'Creating...' : 'Create Wi-Fi QR'}
-                </button>
+                <PublishDraftBar
+                  evaluation={evaluatePublishRequirements({
+                    userTier,
+                    isAdmin,
+                    quotas: [
+                      {
+                        key: 'wifi_slots',
+                        neededTotal: wifis.filter((w) => w.active).length + 1,
+                        selector: (e) => e.microsaas.wifi,
+                      },
+                    ],
+                  })}
+                  onSaveDraft={() => submitCreateWifi('draft')}
+                  onPublish={() => submitCreateWifi('publish')}
+                  onBeforeUpgrade={() =>
+                    savePendingDraft({ tool: 'wifi', section: 'wifi', payload: wifiForm })
+                  }
+                  isSavingDraft={actionLoading}
+                  isPublishing={actionLoading}
+                  returnTo="/#workspace?section=wifi"
+                />
               </div>
             </form>
           </div>
@@ -3701,6 +3942,8 @@ export default function MicroSaasHub({
         <PrintTemplateModal
           isOpen={!!printVcard}
           onClose={() => setPrintVcard(null)}
+          microSaasId={printVcard.id}
+          published={printVcard.active}
           shortCode={printVcard.slug}
           label={printVcard.title}
           url={`${typeof window !== 'undefined' ? window.location.origin : APP_URL}/c/${printVcard.slug}`}
@@ -3719,6 +3962,8 @@ export default function MicroSaasHub({
         <PrintTemplateModal
           isOpen={!!printLink}
           onClose={() => setPrintLink(null)}
+          microSaasId={printLink.id}
+          published={printLink.active}
           shortCode={printLink.slug}
           label={printLink.title}
           url={`${typeof window !== 'undefined' ? window.location.origin : APP_URL}/s/${printLink.slug}`}
@@ -3737,6 +3982,8 @@ export default function MicroSaasHub({
         <PrintTemplateModal
           isOpen={!!printMenu}
           onClose={() => setPrintMenu(null)}
+          microSaasId={printMenu.id}
+          published={printMenu.active}
           shortCode={printMenu.slug}
           label={printMenu.title}
           url={`${typeof window !== 'undefined' ? window.location.origin : APP_URL}/m/${printMenu.slug}`}
@@ -3755,6 +4002,8 @@ export default function MicroSaasHub({
         <PrintTemplateModal
           isOpen={!!printWifi}
           onClose={() => setPrintWifi(null)}
+          microSaasId={printWifi.id}
+          published={printWifi.active}
           shortCode={printWifi.slug}
           label={printWifi.spec?.ssid || printWifi.title}
           url={`${typeof window !== 'undefined' ? window.location.origin : APP_URL}/w/${printWifi.slug}`}
@@ -3822,18 +4071,29 @@ export default function MicroSaasHub({
             <div className="flex-1 overflow-y-auto space-y-3">
               {Array.isArray(leadsModalCard.spec?.leads) && leadsModalCard.spec.leads.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between pb-1">
+                  <div className="flex items-center justify-between gap-2 pb-1">
                     <span className="text-xs font-semibold text-[#11140F] dark:text-white">
                       {leadsModalCard.spec.leads.length} Contact{leadsModalCard.spec.leads.length === 1 ? '' : 's'} Captured
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => exportLeadsCsv(leadsModalCard)}
-                      className="px-3 py-1.5 rounded-xl bg-[#11140F] dark:bg-emerald-600 dark:hover:bg-emerald-500 hover:bg-[#2A2E25] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Export CSV</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={deletingLeadKey !== null}
+                        onClick={() => handleClearAllLeads(leadsModalCard)}
+                        className="px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer border border-red-200/70 dark:border-red-800/40 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{deletingLeadKey === 'del-all' ? 'Clearing…' : 'Clear All'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => exportLeadsCsv(leadsModalCard)}
+                        className="px-3 py-1.5 rounded-xl bg-[#11140F] dark:bg-emerald-600 dark:hover:bg-emerald-500 hover:bg-[#2A2E25] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export CSV</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="divide-y divide-gray-100 dark:divide-white/10 border border-gray-200 dark:border-white/10 rounded-2xl overflow-hidden">
@@ -3861,15 +4121,31 @@ export default function MicroSaasHub({
                                 })}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadLeadVcf(lead, leadsModalCard.title)}
-                              className="px-2.5 py-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 rounded-lg flex items-center gap-1.5 cursor-pointer self-start sm:self-auto border border-purple-200 dark:border-purple-800/40"
-                              title="Download contact card (.vcf) to import into phone contacts"
-                            >
-                              <Download className="w-3 h-3" />
-                              <span>Save Contact (.vcf)</span>
-                            </button>
+                            <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadLeadVcf(lead, leadsModalCard.title)}
+                                className="px-2.5 py-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 rounded-lg flex items-center gap-1.5 cursor-pointer border border-purple-200 dark:border-purple-800/40"
+                                title="Download contact card (.vcf) to import into phone contacts"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Save Contact (.vcf)</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingLeadKey !== null}
+                                onClick={() => handleDeleteLead(leadsModalCard, lead, idx)}
+                                className="p-1.5 text-red-500/80 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer border border-red-200/60 dark:border-red-800/40 disabled:opacity-50"
+                                title="Delete Lead"
+                                aria-label={`Delete lead ${leadName}`}
+                              >
+                                {deletingLeadKey === `del-${idx}` ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
                           </div>
 
                           <div className="text-xs text-gray-600 dark:text-white/70 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 flex-wrap">
@@ -4032,6 +4308,7 @@ export default function MicroSaasHub({
               <StyledQrCode
                 id={`quick-qr-svg-${quickQrItem.id}`}
                 value={`${APP_URL}/s/${quickQrItem.slug}`}
+                isPreviewProtected={!quickQrItem.active}
                 size={200}
                 level="H"
                 includeMargin={true}
@@ -4040,7 +4317,9 @@ export default function MicroSaasHub({
             </div>
 
             <p className="text-[11px] text-[#11140F]/60 dark:text-white/60 truncate max-w-full px-2 font-mono">
-              → {quickQrItem.spec?.destinationUrl || APP_URL}
+              {quickQrItem.active
+                ? `→ ${quickQrItem.spec?.destinationUrl || APP_URL}`
+                : 'Publish this draft to activate its live scan destination'}
             </p>
 
             {/* Toggle QR Shape Customizer */}
@@ -4068,30 +4347,22 @@ export default function MicroSaasHub({
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  const svgEl = document.getElementById(`quick-qr-svg-${quickQrItem.id}`);
-                  if (!svgEl) return;
-                  const svgData = new XMLSerializer().serializeToString(svgEl);
-                  const canvas = document.createElement('canvas');
-                  canvas.width = 1000;
-                  canvas.height = 1000;
-                  const ctx = canvas.getContext('2d');
-                  const img = new Image();
-                  img.onload = () => {
-                    if (ctx) {
-                      ctx.fillStyle = '#ffffff';
-                      ctx.fillRect(0, 0, 1000, 1000);
-                      ctx.drawImage(img, 0, 0, 1000, 1000);
-                      const pngUrl = canvas.toDataURL('image/png');
-                      const dl = document.createElement('a');
-                      dl.download = `qr-${quickQrItem.slug}.png`;
-                      dl.href = pngUrl;
-                      dl.click();
-                    }
-                  };
-                  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+                onClick={async () => {
+                  const res = await downloadProtectedQr({
+                    microSaasId: quickQrItem.id,
+                    format: 'png',
+                    filename: `qr-${quickQrItem.slug}.png`,
+                    shape: quickQrShape,
+                    size: 1000,
+                    margin: 2,
+                    level: 'H',
+                  });
+                  if (!res.ok) {
+                    setErrorMsg(res.error || 'Publish this draft before exporting PNG.');
+                    setQuickQrItem(null);
+                  }
                 }}
-                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download PNG</span>
@@ -4099,7 +4370,7 @@ export default function MicroSaasHub({
               <button
                 type="button"
                 onClick={() => handleCopyLink(`/s/${quickQrItem.slug}`, quickQrItem.id)}
-                className="px-3 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 {copiedId === quickQrItem.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedId === quickQrItem.id ? 'Copied' : 'Copy URL'}</span>
@@ -4108,6 +4379,39 @@ export default function MicroSaasHub({
           </div>
         </div>
       )}
+
+      <FeatureUpgradeModal
+        open={Boolean(cardUpgradePrompt)}
+        onClose={() => setCardUpgradePrompt(null)}
+        evaluation={evaluatePublishRequirements({
+          userTier,
+          isAdmin,
+          quotas: cardUpgradePrompt
+            ? [
+                {
+                  key:
+                    cardUpgradePrompt.item.type === 'menu'
+                      ? 'business_profile_menu'
+                      : cardUpgradePrompt.item.type === 'vcard'
+                      ? 'vcard_slots'
+                      : cardUpgradePrompt.item.type === 'shortener'
+                      ? 'shortener_slots'
+                      : 'wifi_slots',
+                  neededTotal: cardUpgradePrompt.neededTotal,
+                  selector: (e) =>
+                    cardUpgradePrompt.item.type === 'menu'
+                      ? e.microsaas.menu
+                      : cardUpgradePrompt.item.type === 'vcard'
+                      ? e.microsaas.vcard
+                      : cardUpgradePrompt.item.type === 'shortener'
+                      ? e.microsaas.shortener
+                      : e.microsaas.wifi,
+                },
+              ]
+            : [],
+        })}
+        returnTo={`/#workspace?section=${cardUpgradePrompt?.item.type || activeTab}`}
+      />
     </div>
   );
 }

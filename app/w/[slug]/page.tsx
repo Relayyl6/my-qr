@@ -1,6 +1,7 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
 import { APP_URL } from '@/lib/config';
 import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
 import WifiInteractiveView from '@/components/WifiInteractiveView';
@@ -19,8 +20,12 @@ export async function generateMetadata({
     where: { slug },
   });
 
-  if (!item || item.type !== 'wifi') {
-    return { title: 'Wi-Fi Network Not Found | DynamicQR' };
+  if (!item || item.type !== 'wifi' || !item.active) {
+    return {
+      title: 'Publish Required | DynamicQR',
+      description: 'This Wi-Fi QR code is currently an unpublished draft.',
+      robots: { index: false, follow: false },
+    };
   }
 
   const spec = (item.spec as any) || {};
@@ -82,10 +87,19 @@ export default async function WifiPublicPage({
     notFound();
   }
 
+  const currentUser = await getCurrentUser().catch(() => null);
+  const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
+
+  if (!item.active && !isOwner) {
+    redirect('/preview-required');
+  }
+
   let ssrHitStatus: ScanRecordStatus = 'ignored';
-  try {
-    ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
-  } catch {}
+  if (item.active) {
+    try {
+      ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
+    } catch {}
+  }
 
   const spec = (item.spec as any) || {};
 

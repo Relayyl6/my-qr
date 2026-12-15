@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { PLANS, PlanTier } from "@/lib/plans";
+import {
+  evaluatePublishRequirements,
+  getPlanEntitlements,
+  type GatedFeatureKey,
+} from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +14,7 @@ export async function GET(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const wifis = await prisma.microSaasItem.findMany({
       where: { userId: user.id, type: "wifi" },
@@ -21,7 +24,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         wifis,
-        used: wifis.length,
+        used: wifis.filter((w) => w.active).length,
+        totalCount: wifis.length,
         max: entitlements.microsaas.wifi,
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
@@ -36,23 +40,48 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const userTier = (user.tier || "free").toLowerCase() as PlanTier;
-    const entitlements = PLANS[userTier] || PLANS.free;
-
-    const existingCount = await prisma.microSaasItem.count({
-      where: { userId: user.id, type: "wifi" },
-    });
-
-    if (existingCount >= entitlements.microsaas.wifi) {
-      return NextResponse.json(
-        {
-          error: `Wi-Fi network limit reached (${existingCount}/${entitlements.microsaas.wifi} on ${entitlements.name} plan). Upgrade to add more networks.`,
-        },
-        { status: 403 }
-      );
-    }
+    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+    const entitlements = getPlanEntitlements(user.tier);
 
     const body = await req.json();
+    const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
+    const wantsWhiteLabel = body.showBranding === false;
+
+    if (shouldPublish) {
+      const existingActiveCount = await prisma.microSaasItem.count({
+        where: { userId: user.id, type: "wifi", active: true },
+      });
+
+      const featuresUsed: GatedFeatureKey[] = [];
+      if (wantsWhiteLabel) featuresUsed.push("white_label");
+
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        features: featuresUsed,
+        quotas: [
+          {
+            key: "wifi_slots",
+            neededTotal: existingActiveCount + 1,
+            selector: (e) => e.microsaas.wifi,
+          },
+        ],
+      });
+
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(", ");
+        return NextResponse.json(
+          {
+            error: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+            requiredPlan: evalResult.lowestCoveringPlan,
+            blockers: evalResult.blockers,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const ssid = (body.ssid || "").toString().trim();
     const password = (body.password || "").toString().trim();
     const authType = (body.authType || "WPA").toString().trim().toUpperCase(); // 'WPA' | 'WEP' | 'nopass'
@@ -85,7 +114,7 @@ export async function POST(req: NextRequest) {
       bannerUrl: body.bannerUrl || null,
       logoUrl: body.logoUrl || null,
       wifiQrString,
-      showBranding: entitlements.branded_footer,
+      showBranding: body.showBranding === false ? false : entitlements.branded_footer,
     };
 
     const created = await prisma.microSaasItem.create({
@@ -94,6 +123,7 @@ export async function POST(req: NextRequest) {
         type: "wifi",
         slug: finalSlug,
         title: ssid,
+        active: shouldPublish,
         spec: specPayload,
       },
     });

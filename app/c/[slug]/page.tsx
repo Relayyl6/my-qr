@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -21,8 +21,12 @@ export async function generateMetadata({
     where: { slug },
   });
 
-  if (!item || item.type !== 'vcard') {
-    return { title: 'Contact Not Found | DynamicQR' };
+  if (!item || item.type !== 'vcard' || !item.active) {
+    return {
+      title: 'Publish Required | DynamicQR',
+      description: 'This QR code is currently an unpublished draft.',
+      robots: { index: false, follow: false },
+    };
   }
 
   const spec = (item.spec as any) || {};
@@ -91,11 +95,17 @@ export default async function VCardPublicPage({
   const currentUser = await getCurrentUser().catch(() => null);
   const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
 
+  if (!item.active && !isOwner) {
+    redirect('/preview-required');
+  }
+
   // Record scan telemetry (device, geo, referrer, timestamp)
   let ssrHitStatus: ScanRecordStatus = 'ignored';
-  try {
-    ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
-  } catch {}
+  if (item.active) {
+    try {
+      ssrHitStatus = await recordMicroSaasScanStatus(item, headers());
+    } catch {}
+  }
 
   const spec = (item.spec as any) || {};
   const rawImage = spec.avatarUrl || spec.logoUrl || spec.bannerUrl;

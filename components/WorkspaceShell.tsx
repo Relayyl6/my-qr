@@ -41,9 +41,11 @@ import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
 import NameLaunchService from './NameLaunchService';
 import ThemeSoundControls from './ThemeSoundControls';
+import NewToolDropdown from './NewToolDropdown';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { signOut } from '@/app/auth-actions';
 import { getStoredPreferences } from '@/lib/theme';
+import { getActiveDraftReturnTarget } from '@/lib/drafts';
 
 export type WorkspaceSection =
   | 'all'
@@ -214,7 +216,14 @@ export default function WorkspaceShell({
       }
     }
 
-    // 2. If not specified in URL, check localStorage for remembered location
+    // 2. Check active draft return target, then remembered section
+    if (!targetSection) {
+      const draftReturn = getActiveDraftReturnTarget();
+      if (draftReturn?.section && VALID_SECTIONS.includes(draftReturn.section as WorkspaceSection)) {
+        targetSection = draftReturn.section as WorkspaceSection;
+      }
+    }
+
     if (!targetSection) {
       try {
         const saved = localStorage.getItem(storageSectionKey) as WorkspaceSection | null;
@@ -287,6 +296,22 @@ export default function WorkspaceShell({
     setMobileDrawerOpen(false);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleCreateToolFromHeader = (section: string) => {
+    setMobileDrawerOpen(false);
+    if (section === 'bulk') {
+      setShowBulkModal(true);
+      return;
+    }
+    if (VALID_SECTIONS.includes(section as WorkspaceSection)) {
+      handleSelectSection(section as WorkspaceSection);
+    }
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('dqr:create-tool', { detail: { section } }));
+      }, 60);
     }
   };
 
@@ -464,7 +489,7 @@ export default function WorkspaceShell({
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="p-2 rounded-xl bg-[#11140F]/5 dark:bg-white/5 text-[#11140F] dark:text-white hover:bg-[#11140F]/10 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#11140F]/5 dark:bg-white/5 text-[#11140F] dark:text-white hover:bg-[#11140F]/10 cursor-pointer"
             aria-label="Open navigation menu"
           >
             <Menu className="w-5 h-5" />
@@ -1157,56 +1182,50 @@ export default function WorkspaceShell({
         )}
         {/* Unified Contextual Page Header (Consistent across all sidebar menu pages) */}
         {activeSection !== 'overview' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#11140F]/10 dark:border-white/[0.08]">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-[#11140F]/10 dark:border-white/[0.08]">
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#11140F]/45 dark:text-white/45">
                 <span>Workspace</span>
                 <span>/</span>
-                <span className="text-[#2F6B4F] dark:text-[#34D399]">
+                <span className="text-[#2F6B4F] dark:text-[#34D399] truncate">
                   {activeMeta.breadcrumb}
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white mt-0.5">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white mt-0.5 truncate">
                 {activeMeta.title}
               </h1>
-              <p className="text-xs sm:text-[13px] text-[#11140F]/60 dark:text-white/55 mt-0.5">
+              <p className="text-xs sm:text-[13px] text-[#11140F]/60 dark:text-white/55 mt-0.5 line-clamp-2">
                 {activeMeta.subtitle}
               </p>
             </div>
 
-            {/* Clean Pill Actions */}
-            <div className="flex items-center gap-2 flex-wrap">
+            {/* Compact, content-sized >=44px Actions */}
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
               <ThemeSoundControls showSound={false} />
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => setShowPromoModalPreview(true)}
-                  className="px-3.5 py-1.5 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/[0.03] dark:hover:bg-white/[0.08] text-xs font-medium text-[#11140F]/80 dark:text-white/85 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/[0.03] dark:hover:bg-white/[0.08] text-xs font-medium text-[#11140F]/80 dark:text-white/85 transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   title="Test Promotional Entry Popup"
                 >
-                  <Eye className="w-3.5 h-3.5 text-[#34D399]" />
+                  <Eye className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
                   <span>Preview Promo</span>
                 </button>
               )}
 
-              {activeSection !== 'links' && (
-                <button
-                  type="button"
-                  onClick={handleCreateNewClick}
-                  className="px-4 py-1.5 rounded-full bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>New QR Link</span>
-                </button>
-              )}
+              <NewToolDropdown
+                activeSection={activeSection}
+                onCreateTool={handleCreateToolFromHeader}
+              />
 
               {activeSection !== 'all' && (
                 <button
                   type="button"
                   onClick={() => handleSelectSection('all')}
-                  className="px-3.5 py-1.5 rounded-full border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-[#11140F]/80 dark:text-white/85 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-all cursor-pointer flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-[#11140F]/80 dark:text-white/85 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  <LayoutDashboard className="w-3.5 h-3.5 text-[#34D399]" />
+                  <LayoutDashboard className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
                   <span>All Tools</span>
                 </button>
               )}

@@ -60,7 +60,14 @@ function QrMark({ className = 'w-6 h-6', fill = '#11140F' }: { className?: strin
   );
 }
 
-export default async function PricingPage() {
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ returnTo?: string }> | { returnTo?: string };
+}) {
+  const resolvedParams = searchParams ? await Promise.resolve(searchParams) : {};
+  const rawReturnTo = typeof resolvedParams.returnTo === 'string' ? resolvedParams.returnTo : '';
+  const backHref = rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '/';
   const user = await getCurrentUser();
   const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
   const isAdmin = !!(user && user.email.toLowerCase() === adminEmail);
@@ -109,11 +116,11 @@ export default async function PricingPage() {
             <div className="flex items-center gap-3">
               <ThemeSoundControls />
               <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 text-[13.5px] text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white font-medium transition-colors"
+                href={backHref}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-2 text-[13.5px] text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white font-medium transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span className="hidden xs:inline">Back to home</span>
+                <span className="hidden sm:inline">{backHref === '/' ? 'Back to home' : 'Back to draft'}</span>
               </Link>
             </div>
           </div>

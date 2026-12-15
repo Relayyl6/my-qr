@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { ArrowLeft, Video, Eye } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import SessionReplayList from '@/components/SessionReplayList';
+import {
+  purgeOldVisitorSessions,
+  SESSION_REPLAY_RETENTION_LIMIT,
+} from '@/lib/telemetry/sessionRetention';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +19,11 @@ export default async function AdminSessionsPage() {
     redirect('/');
   }
 
+  await purgeOldVisitorSessions(SESSION_REPLAY_RETENTION_LIMIT);
+
   const sessions = await prisma.visitorSession.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 250,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: SESSION_REPLAY_RETENTION_LIMIT,
     select: {
       id: true,
       country: true,
@@ -77,8 +83,7 @@ export default async function AdminSessionsPage() {
             Visitor Session Replay
           </h1>
           <p className="text-[14px] text-[#11140F]/60 mt-1 max-w-[70ch]">
-            Full DOM session recordings of visitor activity. Click any session to replay it.
-            Passwords are masked. Geographic data via precision lookup.
+            Full DOM session recordings of visitor activity. Retains the last {SESSION_REPLAY_RETENTION_LIMIT} sessions in DB; older recordings are auto-purged. Passwords are masked.
           </p>
         </div>
 

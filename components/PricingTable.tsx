@@ -18,6 +18,8 @@ interface AppliedPromo {
 
 function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const searchParams = useSearchParams();
+  const returnTo = searchParams.get('returnTo') || '';
+  const highlightedPlan = (searchParams.get('plan') || '').toLowerCase();
   const [interval, setInterval] = useState<'month' | 'year'>('month');
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [fxRate, setFxRate] = useState<number>(1400);
@@ -90,13 +92,13 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
 
   const handleCheckout = async (planId: string) => {
     if (planId === 'free') {
-      window.location.href = '/';
+      window.location.href = returnTo || '/';
       return;
     }
 
     if (!isLoggedIn) {
-      alert(`Please sign in to your DynamicQR account to activate the ${planId.toUpperCase()} plan.`);
-      window.location.href = '/#workspace';
+      const target = returnTo && returnTo.startsWith('/') ? returnTo : '/#workspace';
+      window.location.href = target;
       return;
     }
 
@@ -109,6 +111,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
           planId,
           interval,
           promoCode: appliedPromo?.code || undefined,
+          returnTo: returnTo && returnTo.startsWith('/') ? returnTo : undefined,
         }),
       });
 
@@ -159,6 +162,14 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
 
   return (
     <div className="space-y-8">
+      {highlightedPlan && ['pro', 'plus', 'ultra'].includes(highlightedPlan) && (
+        <div className="max-w-xl mx-auto rounded-2xl border border-[#2F6B4F]/25 dark:border-[#34D399]/30 bg-[#2F6B4F]/8 dark:bg-[#34D399]/10 px-4 py-3 text-center text-xs sm:text-[13px] font-medium text-[#11140F] dark:text-white">
+          <span className="font-bold uppercase text-[#2F6B4F] dark:text-[#34D399]">
+            {highlightedPlan} Plan Recommended
+          </span>{' '}
+          to publish your saved draft. Your draft stays safe and will reopen after checkout.
+        </div>
+      )}
       {/* Dynamic Promo Code Bar */}
       <div className="max-w-xl mx-auto p-3.5 sm:p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-xs">
         {appliedPromo ? (

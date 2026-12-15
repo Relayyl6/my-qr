@@ -1,7 +1,8 @@
 'use client';
 
-import React, { forwardRef, useId, useMemo } from 'react';
+import React, { forwardRef, useEffect, useId, useMemo, useState } from 'react';
 import { generateQrPaths, QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
+import { APP_URL } from '@/lib/config';
 
 export interface StyledQrCodeProps {
   value: string;
@@ -21,6 +22,8 @@ export interface StyledQrCodeProps {
     excavate?: boolean;
     crop?: QrCenterImageCrop;
   };
+  /** When true, never encodes the real payload — encodes /preview-required with a clear "PREVIEW" watermark across the code */
+  isPreviewProtected?: boolean;
   id?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -39,6 +42,7 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
     includeMargin = false,
     shape,
     imageSettings,
+    isPreviewProtected = false,
     id,
     className,
     style,
@@ -47,6 +51,15 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
 ) {
   const gradId = useId().replace(/:/g, '');
   const clipId = `${gradId}-clip`;
+  const [origin, setOrigin] = useState(APP_URL);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
+
+  const effectiveValue = isPreviewProtected ? `${origin}/preview-required` : value;
   const hasGradient = Boolean(gradientColors && gradientColors.length >= 2);
   const crop = imageSettings?.crop || 'square';
 
@@ -57,13 +70,13 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
 
   const paths = useMemo(
     () =>
-      generateQrPaths(value, {
+      generateQrPaths(effectiveValue, {
         shape,
         errorCorrectionLevel: level,
         margin: includeMargin ? 2 : 0,
         excavateCenterFraction: excavateFraction,
       }),
-    [value, shape, level, includeMargin, excavateFraction]
+    [effectiveValue, shape, level, includeMargin, excavateFraction]
   );
 
   const primaryFill = hasGradient ? `url(#${gradId})` : fgColor;
@@ -74,6 +87,9 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
   const imgHScale = imageSettings && size ? (imageSettings.height / size) * paths.numModules : 0;
   const imgX = (paths.totalSize - imgWScale) / 2;
   const imgY = (paths.totalSize - imgHScale) / 2;
+
+  const cx = paths.totalSize / 2;
+  const cy = paths.totalSize / 2;
 
   return (
     <svg
@@ -87,7 +103,7 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
       className={className}
       style={style}
       role="img"
-      aria-label="QR Code"
+      aria-label={isPreviewProtected ? 'QR Code Preview' : 'QR Code'}
     >
       {(hasGradient || (imageSettings?.src && crop !== 'square')) && (
         <defs>
@@ -135,6 +151,30 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
           preserveAspectRatio="xMidYMid slice"
           clipPath={crop !== 'square' ? `url(#${clipId})` : undefined}
         />
+      )}
+      {isPreviewProtected && (
+        <g transform={`rotate(-24 ${cx} ${cy})`} pointerEvents="none">
+          <rect
+            x={paths.totalSize * 0.14}
+            y={cy - paths.totalSize * 0.1}
+            width={paths.totalSize * 0.72}
+            height={paths.totalSize * 0.2}
+            rx={paths.totalSize * 0.04}
+            fill="rgba(17, 20, 15, 0.72)"
+          />
+          <text
+            x={cx}
+            y={cy + paths.totalSize * 0.032}
+            textAnchor="middle"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            fontWeight="800"
+            fontSize={paths.totalSize * 0.105}
+            letterSpacing={paths.totalSize * 0.012}
+            fill="#FFFFFF"
+          >
+            PREVIEW
+          </text>
+        </g>
       )}
     </svg>
   );

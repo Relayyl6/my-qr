@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { getLandingPageByShortCode } from "@/lib/ai/features/landing-page-builder";
 import { RenderPage } from "@/lib/page/render";
@@ -18,7 +18,13 @@ export async function generateMetadata({
   params: { shortCode: string };
 }): Promise<Metadata> {
   const result = await getLandingPageByShortCode(params.shortCode);
-  if (!result) return { title: "Page Not Found — DynamicQR" };
+  if (!result || !result.link.published || !result.landingPage.published) {
+    return {
+      title: "Publish Required — DynamicQR",
+      description: "This mobile page is currently an unpublished draft.",
+      robots: { index: false, follow: false },
+    };
+  }
 
   const page = migrateLegacySpec(result.spec, result.link.destinationUrl);
   const pageTitle = `${page.brand.name} | DynamicQR`;
@@ -70,8 +76,8 @@ export default async function LandingViewPage({
 }) {
   const result = await getLandingPageByShortCode(params.shortCode);
 
-  if (!result || !result.landingPage.published) {
-    notFound();
+  if (!result || !result.link.published || !result.landingPage.published) {
+    redirect('/preview-required');
   }
 
   // Record direct visits to /page/[shortCode]; 10s cross-instance DB dedupe prevents double counting /id/ -> /page/ redirects

@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  evaluatePublishRequirements,
+  type GatedFeatureKey,
+} from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -94,10 +98,95 @@ export async function PATCH(
       nextSpec = { ...existingSpec, scanEvents: [] };
     }
 
+    const nextActive =
+      body.saveMode === "publish"
+        ? true
+        : body.saveMode === "draft"
+        ? false
+        : body.active !== undefined
+        ? Boolean(body.active)
+        : item.active;
+
+    // Enforce plan entitlements when publishing or updating an active published item
+    if (nextActive && item.userId) {
+      const owner = await prisma.user.findUnique({
+        where: { id: item.userId },
+        select: { tier: true, email: true },
+      });
+      const effectiveTier = owner?.tier || user.tier;
+      const otherActiveCount = await prisma.microSaasItem.count({
+        where: {
+          userId: item.userId,
+          type: item.type,
+          active: true,
+          id: { not: item.id },
+        },
+      });
+
+      const mergedSpec = nextSpec ?? existingSpec;
+      const featuresUsed: GatedFeatureKey[] = [];
+      if (mergedSpec?.showBranding === false) {
+        featuresUsed.push("white_label");
+      }
+
+      const quotas: Parameters<typeof evaluatePublishRequirements>[0]["quotas"] = [];
+      if (item.type === "menu") {
+        quotas.push({
+          key: "business_profile_menu",
+          neededTotal: otherActiveCount + 1,
+          selector: (e) => e.microsaas.menu,
+        });
+      } else if (item.type === "vcard") {
+        quotas.push({
+          key: "vcard_slots",
+          neededTotal: otherActiveCount + 1,
+          selector: (e) => e.microsaas.vcard,
+        });
+      } else if (item.type === "wifi") {
+        quotas.push({
+          key: "wifi_slots",
+          neededTotal: otherActiveCount + 1,
+          selector: (e) => e.microsaas.wifi,
+        });
+      } else if (item.type === "shortener") {
+        quotas.push({
+          key: "shortener_slots",
+          neededTotal: otherActiveCount + 1,
+          selector: (e) => e.microsaas.shortener,
+        });
+      }
+
+      const evalResult = evaluatePublishRequirements({
+        userTier: effectiveTier,
+        isAdmin,
+        features: featuresUsed,
+        quotas,
+      });
+
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(", ");
+        return NextResponse.json(
+          {
+            error: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+            requiredPlan: evalResult.lowestCoveringPlan,
+            blockers: evalResult.blockers,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const updated = await prisma.microSaasItem.update({
       where: { id },
       data: {
-        active: body.active !== undefined ? Boolean(body.active) : undefined,
+        active:
+          body.saveMode === "publish"
+            ? true
+            : body.saveMode === "draft"
+            ? false
+            : body.active !== undefined
+            ? Boolean(body.active)
+            : undefined,
         title: body.title ? String(body.title).trim() : undefined,
         spec: nextSpec,
         scansCount: typeof body.scansCount === 'number' ? Math.max(0, Math.floor(body.scansCount)) : undefined,

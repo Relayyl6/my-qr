@@ -2,29 +2,36 @@
 
 import { useRef, useState, useEffect } from 'react';
 import { Download, ChevronDown, FileImage, FileCode, Printer, Sliders, Crop } from 'lucide-react';
-import { downloadSvgFile, generateCleanVectorSvg } from '@/lib/qr/exportVector';
 import PrintTemplateModal from '@/components/PrintTemplateModal';
 import ExportCustomizerModal from '@/components/ExportCustomizerModal';
 import StyledQrCode from '@/components/StyledQrCode';
-import { drawStyledQrOnCanvas } from '@/lib/qr/qrShapeEngine';
+import { FeatureUpgradeModal, PremiumTag } from '@/components/PublishDraftBar';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
+import { downloadProtectedQr } from '@/lib/qr/downloadProtectedQr';
+import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
 import { APP_URL } from '@/lib/config';
 import { getStoredPreferences, playAudioClick } from '@/lib/theme';
 
 interface Props {
+  linkId?: string;
+  microSaasId?: string;
   shortCode: string;
   label?: string | null;
   customDomain?: string | null;
   userTier?: string;
   isAdmin?: boolean;
+  published?: boolean;
 }
 
 export default function QrCodeCard({
+  linkId,
+  microSaasId,
   shortCode,
   label,
   customDomain,
   userTier = 'free',
   isAdmin = false,
+  published = true,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -33,6 +40,8 @@ export default function QrCodeCard({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [upgradeModalFeatures, setUpgradeModalFeatures] = useState<GatedFeatureKey[] | null>(null);
   const [qrShape] = useQrShapePreference(shortCode);
 
   useEffect(() => {
@@ -51,156 +60,66 @@ export default function QrCodeCard({
     ? `https://${customDomain}/id/${shortCode}`
     : (origin ? `${origin}/id/${shortCode}` : `${APP_URL}/id/${shortCode}`);
   const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
+  const isDraft = published === false;
   const canExportSvg = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
 
-  // 0. Quick Raw Zero-Margin PNG (pure die-cut QR code, zero padding, zero text)
-  const handleDownloadRawPng = async () => {
+  const runServerExport = async (
+    format: 'png' | 'svg',
+    filename: string,
+    opts?: { margin?: number }
+  ) => {
     setIsMenuOpen(false);
     playAudioClick();
-    const precision = getStoredPreferences().qrPrecision || 'H';
-    try {
-      const offscreen = document.createElement('canvas');
-      offscreen.width = 1024;
-      offscreen.height = 1024;
-      const ctx = offscreen.getContext('2d');
-      if (!ctx) return;
-      drawStyledQrOnCanvas(ctx, url, 0, 0, 1024, {
-        shape: qrShape,
-        errorCorrectionLevel: precision,
-        fgColor: '#11140F',
-        bgColor: '#FFFFFF',
-        margin: 0,
-      });
-      const link = document.createElement('a');
-      link.href = offscreen.toDataURL('image/png');
-      link.download = `qr-${safeName}-zero-margin.png`;
-      link.click();
-    } catch (err) {
-      console.error('Failed to export raw QR PNG:', err);
-    }
-  };
+    setExportNotice(null);
 
-  // 1. High-Resolution 300 DPI Poster PNG Export
-  const handleDownloadPng = () => {
-    setIsMenuOpen(false);
-    const canvasWidth = 1080;
-    const canvasHeight = 1350;
-
-    const offscreen = document.createElement('canvas');
-    offscreen.width = canvasWidth;
-    offscreen.height = canvasHeight;
-    const ctx = offscreen.getContext('2d');
-    if (!ctx) return;
-
-    // Fill clean background
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-    // Subtle border outline
-    ctx.strokeStyle = 'rgba(17, 20, 15, 0.08)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(40, 40, canvasWidth - 80, canvasHeight - 80);
-
-    // Header Label / Title
-    const displayName = label?.trim() || `/${shortCode}`;
-    ctx.fillStyle = '#11140F';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 48px system-ui, -apple-system, sans-serif';
-
-    const maxChars = 32;
-    const truncatedTitle = displayName.length > maxChars ? `${displayName.slice(0, maxChars)}…` : displayName;
-    ctx.fillText(truncatedTitle, canvasWidth / 2, 130);
-
-    if (label?.trim()) {
-      ctx.fillStyle = 'rgba(17, 20, 15, 0.55)';
-      ctx.font = '500 28px monospace';
-      ctx.fillText(`/id/${shortCode}`, canvasWidth / 2, 185);
-    }
-
-    // QR Code in Center
-    const qrSize = 740;
-    const qrX = (canvasWidth - qrSize) / 2;
-    const qrY = 240;
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.06)';
-    ctx.shadowBlur = 30;
-    ctx.shadowOffsetY = 10;
-    ctx.fillRect(qrX - 20, qrY - 20, qrSize + 40, qrSize + 40);
-    ctx.shadowColor = 'transparent';
-
-    // Direct mathematical QR geometry rendering with selected shapes (Zero DOM dependency)
-    const precision = getStoredPreferences().qrPrecision || 'H';
-    drawStyledQrOnCanvas(ctx, url, qrX, qrY, qrSize, {
-      shape: qrShape,
-      errorCorrectionLevel: precision,
-      fgColor: '#11140F',
-      margin: 0,
-    });
-
-    // Pill URL Button
-    const pillWidth = 580;
-    const pillHeight = 70;
-    const pillX = (canvasWidth - pillWidth) / 2;
-    const pillY = 1060;
-
-    ctx.fillStyle = '#11140F';
-    const radius = 35;
-    ctx.beginPath();
-    ctx.moveTo(pillX + radius, pillY);
-    ctx.lineTo(pillX + pillWidth - radius, pillY);
-    ctx.quadraticCurveTo(pillX + pillWidth, pillY, pillX + pillWidth, pillY + radius);
-    ctx.lineTo(pillX + pillWidth, pillY + pillHeight - radius);
-    ctx.quadraticCurveTo(pillX + pillWidth, pillY + pillHeight, pillX + pillWidth - radius, pillY + pillHeight);
-    ctx.lineTo(pillX + radius, pillY + pillHeight);
-    ctx.quadraticCurveTo(pillX, pillY + pillHeight, pillX, pillY + pillHeight - radius);
-    ctx.lineTo(pillX, pillY + radius);
-    ctx.quadraticCurveTo(pillX, pillY, pillX + radius, pillY);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 26px monospace';
-    const cleanUrl = url.replace(/^https?:\/\//, '');
-    ctx.fillText(cleanUrl, canvasWidth / 2, pillY + pillHeight / 2);
-
-    ctx.fillStyle = 'rgba(17, 20, 15, 0.45)';
-    ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-    ctx.fillText('SCAN WITH CAMERA TO OPEN', canvasWidth / 2, 1190);
-
-    ctx.fillStyle = 'rgba(17, 20, 15, 0.3)';
-    ctx.font = '500 16px system-ui, -apple-system, sans-serif';
-    ctx.fillText('DynamicQR • Intelligent Physical Redirects', canvasWidth / 2, 1235);
-
-    const link = document.createElement('a');
-    link.href = offscreen.toDataURL('image/png');
-    link.download = `qr-${safeName}.png`;
-    link.click();
-  };
-
-  // 2. Pure Vector SVG Export
-  const handleDownloadSvg = async () => {
-    setIsMenuOpen(false);
-    if (!canExportSvg) {
-      alert('Vector SVG lossless print export is a Plus & Ultra plan feature. Please upgrade to download infinite-scale SVG graphics for commercial print shops.');
+    if (format === 'svg' && !canExportSvg) {
+      setUpgradeModalFeatures(['svg_export']);
       return;
     }
-    try {
-      playAudioClick();
-      const precision = getStoredPreferences().qrPrecision || 'H';
-      const svgString = await generateCleanVectorSvg(url, {
-        errorCorrectionLevel: precision,
-        margin: 2,
-        fgColor: '#11140F',
-        bgColor: '#FFFFFF',
-        title: label || shortCode,
-        shape: qrShape,
-      });
-      downloadSvgFile(`qr-${safeName}.svg`, svgString);
-    } catch (err) {
-      console.error('Failed to export vector SVG:', err);
+
+    if (isDraft) {
+      setExportNotice('Publish this draft to download its live scannable QR code.');
+      return;
     }
+
+    const precision = getStoredPreferences().qrPrecision || 'H';
+    const result = await downloadProtectedQr({
+      linkId,
+      microSaasId,
+      value: linkId || microSaasId ? undefined : url,
+      customDomain,
+      format,
+      filename,
+      shape: qrShape,
+      size: 1024,
+      margin: opts?.margin ?? 2,
+      level: precision,
+      fgColor: '#11140F',
+      bgColor: '#FFFFFF',
+    });
+
+    if (!result.ok) {
+      if (result.requiredPlan) {
+        setUpgradeModalFeatures(format === 'svg' ? ['svg_export'] : []);
+      } else {
+        setExportNotice(result.error || 'Publish this QR code before exporting.');
+      }
+    }
+  };
+
+  // 0. Quick Raw Zero-Margin PNG (server-enforced)
+  const handleDownloadRawPng = () => {
+    void runServerExport('png', `qr-${safeName}-zero-margin.png`, { margin: 0 });
+  };
+
+  // 1. High-Resolution PNG Export (server-enforced)
+  const handleDownloadPng = () => {
+    void runServerExport('png', `qr-${safeName}.png`, { margin: 3 });
+  };
+
+  // 2. Pure Vector SVG Export (server-enforced + plan-checked)
+  const handleDownloadSvg = () => {
+    void runServerExport('svg', `qr-${safeName}.svg`, { margin: 2 });
   };
 
   // 3. Print Templates Dialog
@@ -217,7 +136,7 @@ export default function QrCodeCard({
           className="shrink-0 rounded-lg border border-[#11140F]/10 bg-white p-1.5 sm:p-2 shadow-xs relative"
           title={`Scan for /id/${shortCode}`}
         >
-          <StyledQrCode value={url} size={68} level="H" shape={qrShape} />
+          <StyledQrCode value={url} size={68} level="H" shape={qrShape} isPreviewProtected={isDraft} />
         </div>
 
         <span
@@ -295,11 +214,7 @@ export default function QrCodeCard({
                     <div className="text-[9px] text-[#11140F]/50 dark:text-white/50">Infinite scale for print</div>
                   </div>
                 </div>
-                {!canExportSvg && (
-                  <span className="text-[9.5px] font-mono px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 font-bold uppercase">
-                    Plus
-                  </span>
-                )}
+                {!canExportSvg && <PremiumTag tier="plus" label="Vector SVG" />}
               </button>
 
               <button
@@ -315,12 +230,20 @@ export default function QrCodeCard({
             </div>
           )}
         </div>
+        {exportNotice && (
+          <p className="text-[10px] text-center text-[#11140F]/70 dark:text-white/70 max-w-[110px] leading-tight">
+            {exportNotice}
+          </p>
+        )}
       </div>
 
-      {/* Export & Print Customizer Modal (Remove details, zero margin, tight PDF) */}
+      {/* Export & Print Customizer Modal */}
       <ExportCustomizerModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
+        linkId={linkId}
+        microSaasId={microSaasId}
+        published={!isDraft}
         shortCode={shortCode}
         label={label}
         url={url}
@@ -332,11 +255,25 @@ export default function QrCodeCard({
       <PrintTemplateModal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
+        linkId={linkId}
+        microSaasId={microSaasId}
+        published={!isDraft}
         shortCode={shortCode}
         label={label}
         url={url}
         userTier={userTier}
         isAdmin={isAdmin}
+      />
+
+      <FeatureUpgradeModal
+        open={Boolean(upgradeModalFeatures)}
+        onClose={() => setUpgradeModalFeatures(null)}
+        evaluation={evaluatePublishRequirements({
+          userTier,
+          isAdmin,
+          features: upgradeModalFeatures || [],
+        })}
+        returnTo="/#workspace?section=links"
       />
     </>
   );

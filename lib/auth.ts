@@ -60,28 +60,42 @@ export async function getSessionUserId(): Promise<string | null> {
 export async function getCurrentUser() {
   const userId = await getSessionUserId();
   if (!userId) return null;
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, email: true, name: true, tier: true, stripeCustomerId: true, isDeactivated: true },
-    });
-    if (user) {
-      const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-      if (user.email.toLowerCase() === adminEmail) {
-        user.tier = 'ultra';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, name: true, tier: true, stripeCustomerId: true, isDeactivated: true },
+      });
+      if (user) {
+        const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+        if (user.email.toLowerCase() === adminEmail) {
+          user.tier = 'ultra';
+        }
+        try {
+          const avatarRecord = await prisma.aiCache.findUnique({
+            where: { key: `user_avatar_${user.id}` },
+          });
+          const avatarUrl = (avatarRecord?.value as any)?.avatarUrl || null;
+          return { ...user, avatarUrl };
+        } catch {
+          return { ...user, avatarUrl: null };
+        }
       }
-      try {
-        const avatarRecord = await prisma.aiCache.findUnique({
-          where: { key: `user_avatar_${user.id}` },
-        });
-        const avatarUrl = (avatarRecord?.value as any)?.avatarUrl || null;
-        return { ...user, avatarUrl };
-      } catch {
-        return { ...user, avatarUrl: null };
+      return user;
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      const isTransientConn =
+        attempt === 0 &&
+        (error?.code === 'P1017' ||
+          error?.code === 'P1001' ||
+          msg.includes('closed the connection') ||
+          msg.includes('ConnectionReset'));
+      if (isTransientConn) {
+        await new Promise((r) => setTimeout(r, 250));
+        continue;
       }
+      return null;
     }
-    return user;
-  } catch (error) {
-    return null;
   }
+  return null;
 }

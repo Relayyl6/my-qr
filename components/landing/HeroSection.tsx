@@ -44,13 +44,13 @@ function HeroCloud({
 
 export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
   return (
-    <section className="relative w-full min-h-[100svh] flex flex-col justify-between overflow-hidden pt-20 sm:pt-24 lg:pt-24 bg-gradient-to-b from-[#BCE0F4] via-[#DCEEF8] to-[#ECF4EE] dark:from-[#081318] dark:via-[#0A130F] dark:to-[#080907] transition-colors duration-300 font-sans">
+    <section className="relative w-full min-h-[100svh] flex flex-col justify-between overflow-hidden pt-16 sm:pt-20 bg-gradient-to-b from-[#BCE0F4] via-[#DCEEF8] to-[#F7F8F5] dark:from-[#081318] dark:via-[#0A130F] dark:to-[#080907] transition-colors duration-300 font-sans">
       {/* Soft Sky Atmospheric Glow */}
       <div
-        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[360px] rounded-full blur-[110px] opacity-40 dark:opacity-25"
+        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[380px] rounded-full blur-[110px] opacity-40 dark:opacity-25"
         style={{
           background:
-            'radial-gradient(circle, rgba(255,255,255,0.65) 0%, rgba(52,211,153,0.22) 48%, transparent 78%)',
+            'radial-gradient(circle, rgba(255,255,255,0.68) 0%, rgba(52,211,153,0.22) 48%, transparent 78%)',
         }}
       />
 
@@ -59,34 +59,34 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
         {/* Top-left cumulus bank */}
         <HeroCloud
           id="tl"
-          className="animate-hero-cloud absolute top-[72px] sm:top-[78px] -left-12 sm:left-[2%] lg:left-[5%] w-48 sm:w-72 lg:w-88 opacity-90"
+          className="animate-hero-cloud absolute top-[68px] sm:top-[76px] -left-12 sm:left-[2%] lg:left-[5%] w-48 sm:w-72 lg:w-88 opacity-90"
         />
         {/* Top-right sunlit cloud */}
         <HeroCloud
           id="tr"
           flip
-          className="animate-hero-cloud-slow absolute top-[68px] sm:top-[74px] -right-14 sm:right-[1%] lg:right-[4%] w-52 sm:w-80 lg:w-96 opacity-90"
+          className="animate-hero-cloud-slow absolute top-[64px] sm:top-[72px] -right-14 sm:right-[1%] lg:right-[4%] w-52 sm:w-80 lg:w-96 opacity-90"
         />
-        {/* Mid-left lower drift behind card edge */}
+        {/* Mid-left lower drift */}
         <HeroCloud
           id="ml"
           flip
-          className="animate-hero-cloud-slow hidden sm:block absolute top-[38%] md:top-[36%] left-[-3%] lg:left-[2%] w-64 md:w-80 lg:w-[360px] opacity-75"
+          className="animate-hero-cloud-slow hidden sm:block absolute top-[34%] md:top-[32%] left-[-3%] lg:left-[2%] w-64 md:w-80 lg:w-[360px] opacity-80"
         />
         {/* Mid-right cloud behind card/hills horizon */}
         <HeroCloud
           id="mr"
-          className="animate-hero-cloud absolute top-[43%] sm:top-[35%] right-[-10%] sm:right-[-2%] lg:right-[2%] w-44 sm:w-72 lg:w-[340px] opacity-75"
+          className="animate-hero-cloud absolute top-[36%] sm:top-[31%] right-[-10%] sm:right-[-2%] lg:right-[2%] w-44 sm:w-72 lg:w-[340px] opacity-80"
         />
         {/* Soft distant cloud haze hovering right above the hills */}
         <HeroCloud
           id="hb"
-          className="hidden md:block absolute top-[50%] left-[22%] w-[420px] opacity-55"
+          className="hidden md:block absolute top-[44%] left-[24%] w-[420px] opacity-55"
         />
       </div>
 
-      {/* Centered Editorial Headline + Dual Pill CTA Lockup (sits cleanly in the upper sky) */}
-      <div className="relative z-20 max-w-[1080px] w-full mx-auto px-4 sm:px-6 md:px-8 text-center pb-4 sm:pb-6">
+      {/* Vertically & Horizontally Centered Headline + Dual Pill CTA Lockup */}
+      <div className="relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
         <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
           <h1
             className="text-[2.1rem] sm:text-[3.1rem] lg:text-[3.65rem] font-bold tracking-[-0.035em] leading-[1.06] text-[#11140F] dark:text-white"
@@ -107,7 +107,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
                 playAudioClick();
                 onOpenWorkspace();
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#34D399] hover:bg-[#29C58D] text-[#080907] font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 py-2.5 sm:py-3 shadow-md shadow-emerald-600/15 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[#34D399] hover:bg-[#29C58D] text-[#080907] font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 py-2.5 sm:py-3 shadow-md shadow-emerald-600/15 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
             >
               <span>Start for free</span>
               <ArrowRight className="w-4 h-4" />
@@ -116,7 +116,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
             <a
               href="#tools"
               onClick={() => playAudioClick()}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#11140F] dark:bg-white text-white dark:text-[#080907] hover:bg-[#23281F] dark:hover:bg-[#EEF0EA] font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 py-2.5 sm:py-3 shadow-md transition-all cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[#11140F] dark:bg-white text-white dark:text-[#080907] hover:bg-[#23281F] dark:hover:bg-[#EEF0EA] font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 py-2.5 sm:py-3 shadow-md transition-all cursor-pointer"
             >
               <span>Explore all tools</span>
             </a>
@@ -125,10 +125,10 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
       </div>
 
       {/* Bottom Composition anchored to viewport base: Dashboard Tucked Inside Lush Rolling Green Hills */}
-      <div className="relative mt-auto pt-3 sm:pt-5 lg:pt-6 w-full overflow-hidden">
-        {/* Workspace Overview Screenshot (z-10, bottom nestled cleanly behind the green hills) */}
-        <div className="relative z-10 max-w-[820px] xl:max-w-[900px] mx-auto px-4 sm:px-6 md:px-8">
-          <div className="rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/15 bg-[#0A0C09] shadow-[0_26px_80px_-15px_rgba(17,20,15,0.35)] dark:shadow-[0_30px_90px_-15px_rgba(0,0,0,0.9)] overflow-hidden">
+      <div className="relative z-20 w-full mt-auto overflow-hidden shrink-0 pt-2">
+        {/* Workspace Overview Screenshot (z-10, grows upward above mountain horizon without pushing hills down) */}
+        <div className="relative z-10 max-w-[920px] xl:max-w-[1040px] mx-auto px-4 sm:px-6 md:px-8 pb-6 sm:pb-10 lg:pb-14">
+          <div className="rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 bg-[#0A0C09] shadow-[0_32px_95px_-12px_rgba(17,20,15,0.42)] dark:shadow-[0_36px_110px_-10px_rgba(0,0,0,0.95)] overflow-hidden max-h-[210px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[385px] xl:max-h-[415px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/workspace-overview-real.jpg"
@@ -140,8 +140,8 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
           </div>
         </div>
 
-        {/* Lush Rolling Green Hills PNG Overlapping the Lower Half of the Dashboard (z-20, always visible on initial screen) */}
-        <div className="relative z-20 w-full -mt-[78px] sm:-mt-[155px] md:-mt-[210px] lg:-mt-[255px] xl:-mt-[275px] pointer-events-none select-none leading-none">
+        {/* Lush Rolling Green Hills PNG Pinned to Viewport Bottom + Seamless Linear Fade */}
+        <div className="pointer-events-none select-none absolute inset-x-0 bottom-0 z-20 leading-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/hero-hills.png"
@@ -149,7 +149,11 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
             aria-hidden="true"
             loading="eager"
             decoding="async"
-            className="w-full min-h-[175px] sm:min-h-[225px] md:min-h-0 md:max-h-[300px] lg:max-h-[325px] block object-cover object-top dark:brightness-[0.55] dark:contrast-[1.08]"
+            className="w-full h-[175px] sm:h-[235px] md:h-[275px] lg:h-[310px] xl:h-[340px] block object-cover object-bottom dark:brightness-[0.76] dark:contrast-[1.08]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-28 md:h-36 bg-gradient-to-b from-transparent via-[#F7F8F5]/75 to-[#F7F8F5] dark:via-[#080907]/75 dark:to-[#080907]"
           />
         </div>
       </div>

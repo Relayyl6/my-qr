@@ -8,6 +8,9 @@ import {
   revertLinkToDirectDestinationAction,
 } from '@/lib/ai/features/route-resolver';
 import { CompiledRule } from '@/lib/routing/types';
+import { evaluatePublishRequirements, getRoutingFeatureKeys } from '@/lib/plans';
+import { savePendingDraft } from '@/lib/drafts';
+import { PublishDraftBar } from './PublishDraftBar';
 import {
   Sparkles,
   Loader2,
@@ -490,17 +493,39 @@ export default function AiRoutingComposer({
     }
   };
 
-  const handleDeployRules = async () => {
-    if (isFreeTier) {
-      setStatusMessage('Conditional routing rules are a Pro feature. Please upgrade your plan to deploy routing rules.');
-      return;
-    }
+  const routingFeatures = getRoutingFeatureKeys(compiledRules);
+  const routingEvaluation = evaluatePublishRequirements({
+    userTier,
+    isAdmin,
+    features: routingFeatures,
+  });
 
+  const handleSaveDraftRules = async () => {
     setSaving(true);
     setStatusMessage(null);
     try {
-      await saveRoutingRulesAction(linkId, compiledRules);
-      setStatusMessage('Rules successfully deployed! Physical QR scans will now automatically route according to your ingress matrix.');
+      await saveRoutingRulesAction(linkId, compiledRules, { saveMode: 'draft' });
+      savePendingDraft({
+        tool: 'routing',
+        itemId: linkId,
+        section: 'links',
+        payload: { shortCode, rules: compiledRules },
+      });
+      setStatusMessage('Routing configuration saved as a draft.');
+      onRulesUpdated?.();
+    } catch (err: any) {
+      setStatusMessage(err.message || 'Failed to save draft rules.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeployRules = async () => {
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      await saveRoutingRulesAction(linkId, compiledRules, { saveMode: 'publish' });
+      setStatusMessage('Rules published! QR scans now route automatically.');
       onRulesUpdated?.();
       setTimeout(() => {
         onClose?.();
@@ -732,36 +757,35 @@ export default function AiRoutingComposer({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-start gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={handleRevertToDirect}
             disabled={saving}
             title={`Clear all routing rules and route straight to ${defaultDestination}`}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11.5px] font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+            className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11.5px] font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <RotateCcw className="w-3 h-3" />
-            <span>Revert to Direct URL</span>
+            <span>Revert to Direct</span>
           </button>
           {compiledRules.length > 0 && (
-            <button
-              type="button"
-              onClick={handleDeployRules}
-              disabled={saving || isFreeTier}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer shrink-0"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Deploying…
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Deploy Matrix
-                </>
-              )}
-            </button>
+            <PublishDraftBar
+              evaluation={routingEvaluation}
+              onSaveDraft={handleSaveDraftRules}
+              onPublish={handleDeployRules}
+              onBeforeUpgrade={() =>
+                savePendingDraft({
+                  tool: 'routing',
+                  itemId: linkId,
+                  section: 'links',
+                  payload: { shortCode, rules: compiledRules },
+                })
+              }
+              isSavingDraft={saving}
+              isPublishing={saving}
+              publishLabel="Publish Matrix"
+              returnTo="/#workspace?section=links"
+            />
           )}
         </div>
       </div>
@@ -771,30 +795,6 @@ export default function AiRoutingComposer({
         {/* TAB 1: AUTONOMOUS INGRESS MATRIX (Time & Day Scheduling) */}
         {activeTab === 'schedule' && (
           <div className="space-y-4">
-            {/* Free Tier Lock Banner */}
-            {isFreeTier && (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-900 flex items-center justify-center shrink-0 mt-0.5">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div className="space-y-1 text-[12.5px] flex-1">
-                  <h4 className="font-bold text-amber-950">Autonomous Ingress Scheduling is a Pro Feature</h4>
-                  <p className="text-amber-800/80 leading-relaxed">
-                    Auto-switching destination URLs by hour and day of week is available on Pro ($6/mo), Plus, and Ultra plans. Never touch your printed acrylic table tents or posters again when menus and promotions change.
-                  </p>
-                  <div className="pt-2">
-                    <Link
-                      href="/pricing"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-900 text-white font-semibold text-[11.5px] hover:bg-amber-950 transition-colors"
-                    >
-                      <span>Upgrade to Pro ($6/mo)</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Autonomous Schedule Quick Assistant */}
             <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

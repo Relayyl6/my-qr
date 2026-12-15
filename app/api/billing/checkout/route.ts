@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
     const planId = (body.planId || "pro").toLowerCase();
     const interval = body.interval === "year" ? "year" : "month";
     const promoCodeStr = (body.promoCode || "").toString().trim().toUpperCase();
+    const returnTo =
+      typeof body.returnTo === "string" && body.returnTo.startsWith("/") && !body.returnTo.startsWith("//")
+        ? body.returnTo
+        : "";
 
     const plan = PLANS[planId];
     if (!plan) {
@@ -87,7 +91,9 @@ export async function POST(req: NextRequest) {
           amount: amountKobo,
           currency: "NGN",
           reference,
-          callback_url: `${origin}/billing/success?tier=${planId}&ref=${reference}&session_id=${reference}`,
+          callback_url: `${origin}/billing/success?tier=${planId}&ref=${reference}&session_id=${reference}${
+            returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""
+          }`,
           metadata: {
             userId: user.id,
             planId,

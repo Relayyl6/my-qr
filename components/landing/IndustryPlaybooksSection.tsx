@@ -2,7 +2,15 @@
 
 import { useState, useTransition, memo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Utensils, Package, Calendar, Building2, ArrowUpRight, Radio } from 'lucide-react';
+import {
+  Utensils,
+  Package,
+  Calendar,
+  Building2,
+  ArrowUpRight,
+  Radio,
+  Wrench,
+} from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
 
 const MemoizedQRCode = memo(function MemoizedQRCode({
@@ -28,6 +36,7 @@ interface IndustryPlaybook {
   mockTarget: string;
   shortCode: string;
   steps: { trigger: string; destination: string; note: string }[];
+  toolsUsed: { name: string; role: string }[];
   kpiLabel: string;
   kpiValue: string;
   assuranceLabel: string;
@@ -51,6 +60,12 @@ const INDUSTRIES: IndustryPlaybook[] = [
       { trigger: '15:00 – 19:00', destination: 'Cocktail & Happy Hour', note: 'Automated bar swap' },
       { trigger: '19:00 – Close', destination: 'Chef Tasting Menu', note: 'Evening reservations' },
     ],
+    toolsUsed: [
+      { name: 'Business Profiles', role: 'Live storefront menu & WhatsApp cart' },
+      { name: 'Guest Wi-Fi QR', role: 'One-scan WPA2 table connectivity' },
+      { name: 'Mailing Lists', role: 'VIP opt-in & automated broadcasts' },
+      { name: 'Print Studio', role: '300 DPI table tents & white-label PDF' },
+    ],
     kpiLabel: 'Reprint Savings',
     kpiValue: '$1,800/yr',
     assuranceLabel: 'Reliability',
@@ -71,6 +86,12 @@ const INDUSTRIES: IndustryPlaybook[] = [
       { trigger: 'US / Canada', destination: 'North America Warranty', note: 'Geo-aware compliance' },
       { trigger: 'EU / UK', destination: 'GDPR Spec & Safety PDF', note: 'Regional disclosure' },
       { trigger: 'Mobile Scan', destination: 'Interactive Setup Guide', note: 'Instant onboarding' },
+    ],
+    toolsUsed: [
+      { name: 'Bulk Import (CSV)', role: 'Generate 1,000+ SKU & lot codes at once' },
+      { name: 'Dynamic QR Links', role: 'Country & device-aware compliance redirects' },
+      { name: 'AI Prompt-to-Page', role: 'Generate mobile manuals without code' },
+      { name: 'Session Replays', role: 'Inspect onboarding drop-offs in real time' },
     ],
     kpiLabel: 'Asset Lifespan',
     kpiValue: 'Indefinite',
@@ -93,6 +114,12 @@ const INDUSTRIES: IndustryPlaybook[] = [
       { trigger: '09:00 Keynote', destination: 'Live Stage Schedule', note: 'Real-time session room' },
       { trigger: 'Post-Event', destination: 'Slides & Feedback Form', note: 'Follow-up conversion' },
     ],
+    toolsUsed: [
+      { name: 'Digital vCards', role: '1-tap .vcf badges & social linktrees' },
+      { name: 'Guest Wi-Fi QR', role: 'Instant venue network access on lanyards' },
+      { name: 'Customer Mailing Lists', role: 'Sponsor lead capture & post-event campaigns' },
+      { name: 'Campaign Analyst', role: 'Query keynote & booth traffic with AI' },
+    ],
     kpiLabel: 'Re-engagement',
     kpiValue: '94.2%',
     assuranceLabel: 'Throughput',
@@ -113,6 +140,12 @@ const INDUSTRIES: IndustryPlaybook[] = [
       { trigger: 'Apple iOS', destination: 'App Store Listing', note: 'Direct Safari handoff' },
       { trigger: 'Android OS', destination: 'Google Play Store', note: 'Native install intent' },
       { trigger: 'Desktop Web', destination: 'Interactive Product Demo', note: 'Widescreen fallback' },
+    ],
+    toolsUsed: [
+      { name: 'Smart Link Shortener', role: 'Branded /s/ links with OS detection & UTMs' },
+      { name: 'NameLaunch Domains', role: 'Custom go.brand.com DNS & free TLS' },
+      { name: 'AI QR Art Studio', role: 'High-contrast billboard gradients & emblems' },
+      { name: 'AI Smart Router', role: 'Compile time, city & OS routing from prompts' },
     ],
     kpiLabel: 'Install Lift',
     kpiValue: '+38%',
@@ -150,7 +183,7 @@ export default function IndustryPlaybooksSection() {
           Built for physical operations at scale.
         </h2>
         <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-          Choose an operational environment to see how one printed asset continuously adapts to time, location, and device.
+          Choose an industry workflow to see how Dynamic QR Links, Business Profiles, vCards, Guest Wi-Fi, Shorteners, Mailing Lists, and Bulk CSV operate together.
         </p>
       </div>
 
@@ -239,6 +272,29 @@ export default function IndustryPlaybooksSection() {
                     <span className="text-[11.5px] text-[#11140F]/50 dark:text-white/50 font-mono shrink-0">
                       {step.note}
                     </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Connected Platform Tools Used */}
+            <div className="space-y-2.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+                <Wrench className="w-3.5 h-3.5" />
+                <span>Platform Tools Used in This Workflow</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {current.toolsUsed.map((tool) => (
+                  <div
+                    key={tool.name}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10"
+                  >
+                    <div className="text-[12.5px] font-bold text-[#11140F] dark:text-white">
+                      {tool.name}
+                    </div>
+                    <div className="text-[11px] text-[#11140F]/60 dark:text-white/60 leading-snug">
+                      {tool.role}
+                    </div>
                   </div>
                 ))}
               </div>

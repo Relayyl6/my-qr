@@ -1,10 +1,44 @@
-import { ImageResponse } from 'next/og';
+import type { ReactElement } from 'react';
+import { PNG } from 'pngjs';
 import { prisma } from '@/lib/prisma';
 import { getOptimizedStorageUrl } from '@/lib/media';
 
 export const runtime = 'nodejs';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
+
+function createFallbackOgPng(): Response {
+  const png = new PNG({ width: 1200, height: 630 });
+  for (let y = 0; y < 630; y += 1) {
+    for (let x = 0; x < 1200; x += 1) {
+      const idx = (1200 * y + x) << 2;
+      const isBorder = x < 6 || x >= 1194 || y < 6 || y >= 624;
+      png.data[idx] = isBorder ? 16 : 9;
+      png.data[idx + 1] = isBorder ? 185 : 10;
+      png.data[idx + 2] = isBorder ? 129 : 14;
+      png.data[idx + 3] = 255;
+    }
+  }
+  const buffer = PNG.sync.write(png);
+  return new Response(new Uint8Array(buffer), {
+    headers: {
+      'Content-Type': 'image/png',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+async function renderOgResponse(node: ReactElement): Promise<Response> {
+  if (process.platform === 'win32') {
+    return createFallbackOgPng();
+  }
+  try {
+    const { ImageResponse } = await import('next/og');
+    return new ImageResponse(node, { ...size });
+  } catch {
+    return createFallbackOgPng();
+  }
+}
 
 export default async function Image({
   params,
@@ -18,7 +52,34 @@ export default async function Image({
     where: { slug },
   });
 
-  const title = item?.title || 'Digital Business Card';
+  if (!item || item.type !== 'vcard' || !item.active) {
+    return renderOgResponse(
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#090A0E',
+          color: '#ffffff',
+          fontFamily: 'sans-serif',
+          padding: '60px',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ fontSize: '28px', fontWeight: 800, color: '#34D399', marginBottom: '12px' }}>
+          DynamicQR Preview
+        </div>
+        <div style={{ fontSize: '42px', fontWeight: 900 }}>
+          Publish to activate this code
+        </div>
+      </div>
+    );
+  }
+
+  const title = item.title || 'Digital Business Card';
   const spec = (item?.spec as any) || {};
   const jobTitle = spec.title || '';
   const company = spec.company || '';
@@ -27,9 +88,8 @@ export default async function Image({
   const avatarUrl = rawAvatar ? getOptimizedStorageUrl(rawAvatar) : null;
   const accentColor = spec.accentColor || '#10B981';
 
-  return new ImageResponse(
-    (
-      <div
+  return renderOgResponse(
+    <div
         style={{
           width: '100%',
           height: '100%',
@@ -163,7 +223,5 @@ export default async function Image({
           </span>
         </div>
       </div>
-    ),
-    { ...size }
   );
 }

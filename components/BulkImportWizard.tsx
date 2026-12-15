@@ -19,6 +19,9 @@ import {
   Lock,
 } from 'lucide-react';
 import AiProgressTracker from '@/components/AiProgressTracker';
+import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
+import { savePendingDraft } from '@/lib/drafts';
+import { PublishDraftBar, PremiumTag } from '@/components/PublishDraftBar';
 
 interface BulkImportWizardProps {
   userTier?: string;
@@ -86,66 +89,6 @@ export default function BulkImportWizard({
   onClose,
 }: BulkImportWizardProps) {
   const isEligible = isAdmin || ['pro', 'plus', 'ultra'].includes(userTier.toLowerCase());
-
-  if (!isEligible) {
-    return (
-      <div className="bg-white dark:bg-[#101211] text-[#11140F] dark:text-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-[#11140F]/10 dark:border-white/12 space-y-6 animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between pb-4 border-b border-[#11140F]/10 dark:border-white/10">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-[16px] text-[#11140F] dark:text-white">Bulk Link Ingestion</h3>
-              <span className="text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-[#34D399] uppercase tracking-wider">
-                Pro &amp; Higher
-              </span>
-            </div>
-          </div>
-          {onClose && (
-            <button onClick={onClose} className="p-1.5 rounded-lg text-[#11140F]/50 dark:text-white/50 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer">
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <p className="text-[13.5px] text-[#11140F]/70 dark:text-white/65 leading-relaxed">
-            Automatically cluster CSV or text link batches into organized campaigns with semantic shortcodes and instant deployment.
-          </p>
-          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-4 space-y-2 text-[12.5px]">
-            <p className="font-semibold text-[#11140F] dark:text-white">Included on Pro, Plus &amp; Ultra Plans:</p>
-            <ul className="space-y-1 list-disc pl-4 text-[#11140F]/75 dark:text-white/75">
-              <li>Up to 50 active links on Pro, 500 on Plus, unlimited on Ultra</li>
-              <li>Batch CSV and plain text paste ingestion</li>
-              <li>Automated campaign naming &amp; tag classification</li>
-              <li>Instant 1-click batch generation</li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="pt-2 flex items-center justify-end gap-3">
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-[13px] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-            >
-              Close
-            </button>
-          )}
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#34D399] text-[#09110D] text-[13px] font-bold hover:opacity-90 transition-opacity shadow-xs cursor-pointer"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            <span>Upgrade to Pro</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const [rawText, setRawText] = useState(PRESET_BATCHES[0].text);
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -184,6 +127,32 @@ export default function BulkImportWizard({
     setLoading(false);
   };
 
+  const totalItemsInBatch = orchestrated
+    ? orchestrated.campaigns.reduce((sum, c) => sum + c.items.length, 0)
+    : getParsedItems().length;
+
+  const bulkEvaluation = evaluatePublishRequirements({
+    userTier,
+    isAdmin,
+    features: ['bulk_import'] as GatedFeatureKey[],
+    quotas: [
+      {
+        key: 'link_slots',
+        neededTotal: totalItemsInBatch,
+        selector: (e) => e.link_slots,
+      },
+    ],
+  });
+
+  const handleSaveDraft = () => {
+    savePendingDraft({
+      tool: 'qr_link',
+      section: 'links',
+      payload: { bulkRawText: rawText, orchestrated },
+    });
+    setStatusMsg('Bulk campaign batch saved as draft.');
+  };
+
   const handleApply = async () => {
     if (!orchestrated) return;
     setApplying(true);
@@ -209,11 +178,14 @@ export default function BulkImportWizard({
             <Layers className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399]" />
           </div>
           <div>
-            <h3 className="text-[15px] font-bold text-[#11140F] dark:text-white">
-              Bulk Import &amp; Campaign Builder
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-[15px] font-bold text-[#11140F] dark:text-white">
+                Bulk Import &amp; Campaign Builder
+              </h3>
+              {!isEligible && <PremiumTag tier="pro" label="Bulk Link Ingestion" />}
+            </div>
             <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
-              Paste URLs or CSV lines to organize, slugify, and bulk-deploy
+              Paste URLs or CSV lines to organize, slugify, and deploy
             </p>
           </div>
         </div>
@@ -334,33 +306,24 @@ export default function BulkImportWizard({
               </div>
             ))}
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setOrchestrated(null)}
-                className="text-[12px] text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white underline cursor-pointer"
+                className="min-h-[44px] inline-flex items-center text-[12.5px] text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white underline cursor-pointer self-start"
               >
                 ← Back to editor
               </button>
 
-              <button
-                type="button"
-                onClick={handleApply}
-                disabled={applying}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] text-[12.5px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {applying ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Deploying links…
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    Apply &amp; Deploy All QR Codes
-                  </>
-                )}
-              </button>
+              <PublishDraftBar
+                evaluation={bulkEvaluation}
+                onSaveDraft={handleSaveDraft}
+                onPublish={handleApply}
+                onBeforeUpgrade={handleSaveDraft}
+                isPublishing={applying}
+                publishLabel="Publish All"
+                returnTo="/#workspace?section=links"
+              />
             </div>
           </div>
         )}

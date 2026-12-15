@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAppUrl } from "@/lib/config";
 
@@ -160,5 +161,73 @@ export async function POST(
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to exchange contact" }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ slug: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { slug } = await params;
+    const item = await prisma.microSaasItem.findUnique({ where: { slug } });
+    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+
+    if (!item || item.type !== "vcard" || (item.userId !== user.id && !isAdmin)) {
+      return NextResponse.json({ error: "vCard not found or access denied" }, { status: 404 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const clearAll = body.clearAll === true;
+    const targetEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const targetIndex = typeof body.index === "number" ? body.index : -1;
+
+    const spec = (item.spec as any) || {};
+    const existingLeads: any[] = Array.isArray(spec.leads) ? spec.leads : [];
+
+    let updatedLeads: any[];
+    if (clearAll) {
+      updatedLeads = [];
+    } else if (targetEmail) {
+      updatedLeads = existingLeads.filter(
+        (l: any, i: number) =>
+          (typeof l?.email === "string" ? l.email.toLowerCase() : "") !== targetEmail &&
+          i !== targetIndex
+      );
+    } else if (targetIndex >= 0 && targetIndex < existingLeads.length) {
+      updatedLeads = existingLeads.filter((_: any, i: number) => i !== targetIndex);
+    } else {
+      return NextResponse.json({ error: "Missing lead identifier" }, { status: 400 });
+    }
+
+    await prisma.$executeRaw`
+      UPDATE "MicroSaasItem"
+      SET "spec" = jsonb_set(COALESCE("spec"::jsonb, '{}'::jsonb), '{leads}', ${JSON.stringify(updatedLeads)}::jsonb, true),
+          "updatedAt" = NOW()
+      WHERE "id" = ${item.id}
+    `;
+
+    // Remove mirrored CRM contacts tagged to this vCard exchange if present
+    if (clearAll) {
+      await prisma.customerMailContact
+        .deleteMany({ where: { userId: item.userId, source: `vcard_exchange:${slug}` } })
+        .catch(() => {});
+    } else if (targetEmail) {
+      await prisma.customerMailContact
+        .deleteMany({
+          where: { userId: item.userId, source: `vcard_exchange:${slug}`, email: targetEmail },
+        })
+        .catch(() => {});
+    }
+
+    return NextResponse.json({ ok: true, leads: updatedLeads });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || "Failed to delete lead" }, { status: 500 });
   }
 }

@@ -10,6 +10,9 @@ import {
   saveLandingPageAction,
   revertLandingPageAction,
 } from '@/lib/ai/features/landing-page-builder';
+import { evaluatePublishRequirements } from '@/lib/plans';
+import { savePendingDraft } from '@/lib/drafts';
+import { PublishDraftBar, PremiumTag } from '@/components/PublishDraftBar';
 import {
   Sparkles,
   Loader2,
@@ -184,8 +187,14 @@ export default function PageEditor({
     }
   };
 
-  const handleSave = async (forcePublish = false) => {
-    if (!forcePublish && remainingPlaceholders.length > 0) {
+  const pageEvaluation = evaluatePublishRequirements({
+    userTier,
+    isAdmin,
+    features: ['landing_page'],
+  });
+
+  const handleSave = async (forcePublish = false, asDraft = false) => {
+    if (!asDraft && !forcePublish && remainingPlaceholders.length > 0) {
       setShowPlaceholderWarning(true);
       return;
     }
@@ -195,18 +204,28 @@ export default function PageEditor({
     setStatusMessage(null);
 
     try {
-      // Validate with Zod before saving
       const validated = PageSchema.parse({
         ...page,
         cta: {
           ...page.cta,
-          url: destinationUrl, // Absolute code guarantee
+          url: destinationUrl,
         },
       });
 
-      await saveLandingPageAction(linkId, validated, true);
-      setIsActive(true);
-      setStatusMessage({ text: 'Page published live! Visitors to this QR code will now see this micro-page.', type: 'success' });
+      await saveLandingPageAction(linkId, validated, !asDraft);
+      savePendingDraft({
+        tool: 'landing_page',
+        itemId: linkId,
+        section: 'links',
+        payload: validated,
+      });
+      setIsActive(!asDraft);
+      setStatusMessage({
+        text: asDraft
+          ? 'Page saved as a draft. Publish anytime to go live.'
+          : 'Page published live! Visitors to this QR code will now see this micro-page.',
+        type: 'success',
+      });
       onSaved?.();
     } catch (err: any) {
       setStatusMessage({
@@ -244,11 +263,12 @@ export default function PageEditor({
             <Smartphone className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-bold text-[17px]">Micro-Landing Page Engine</h2>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold uppercase">
                 v2 Single-Column
               </span>
+              {!isEligible && <PremiumTag tier="plus" label="Mobile Landing Page" />}
             </div>
             <p className="text-[12px] opacity-60">
               Templates first • AI copy assist • 480px WCAG AA responsive layout
@@ -256,44 +276,49 @@ export default function PageEditor({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2 flex-wrap">
           {isActive && (
             <button
               onClick={handleRevert}
               disabled={isReverting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 text-[12.5px] font-medium hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 text-[12.5px] font-medium hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Undo2 className="w-3.5 h-3.5" />
-              <span>{isReverting ? 'Reverting...' : 'Revert to Redirect'}</span>
+              <span>{isReverting ? 'Reverting...' : 'Revert'}</span>
             </button>
           )}
 
           <Link
             href={`/builder/${linkId}`}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[12.5px] font-semibold transition-colors cursor-pointer"
-            title="Open in Framer-style visual builder canvas with Mobile, Tablet, and Desktop windows"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            title="Open in visual builder canvas"
           >
             <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>Visual Studio (v3)</span>
+            <span>Visual Studio</span>
           </Link>
 
-          <button
-            onClick={() => handleSave(false)}
-            disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[13px] font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-          >
-            {isSaving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4" />
-            )}
-            <span>{isSaving ? 'Publishing...' : 'Save & Publish'}</span>
-          </button>
+          <PublishDraftBar
+            evaluation={pageEvaluation}
+            onSaveDraft={() => handleSave(true, true)}
+            onPublish={() => handleSave(false, false)}
+            onBeforeUpgrade={() =>
+              savePendingDraft({
+                tool: 'landing_page',
+                itemId: linkId,
+                section: 'links',
+                payload: page,
+              })
+            }
+            isSavingDraft={isSaving}
+            isPublishing={isSaving}
+            returnTo="/#workspace?section=links"
+          />
 
           {onClose && (
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg opacity-50 hover:opacity-100 hover:bg-[#11140F]/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl opacity-60 hover:opacity-100 hover:bg-[#11140F]/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Close"
             >
               <X className="w-5 h-5" />
             </button>

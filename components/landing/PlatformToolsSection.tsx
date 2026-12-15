@@ -172,9 +172,9 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
       </div>
 
       {/* Balanced 12-Col Directory + Real Live Screenshot Frame */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left 4 Cols: Vertical Tool Selector */}
-        <div className="lg:col-span-4 flex flex-col gap-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 4 Cols: Vertical Tool Selector (sticky within PlatformToolsSection only) */}
+        <div className="lg:col-span-4 lg:sticky lg:top-24 lg:self-start flex flex-col gap-2">
           {PLATFORM_TOOLS.map((tool) => {
             const Icon = tool.icon;
             const active = tool.id === activeId;

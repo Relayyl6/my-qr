@@ -6,6 +6,12 @@ import { prisma } from '@/lib/prisma';
 import { normalizeUrl } from '@/lib/normalizeUrl';
 import { getCurrentUser } from '@/lib/auth';
 import { sendEmail, buildLimitWarningEmailHtml } from '@/lib/email/send';
+import {
+  evaluatePublishRequirements,
+  getPlanEntitlements,
+  getRoutingFeatureKeys,
+  type GatedFeatureKey,
+} from '@/lib/plans';
 
 // Prevent overriding application routes
 const reservedCodes = ['api', 'id', 'admin', '_next', 'favicon.ico', 'login', 'signup', 'inactive'];
@@ -25,6 +31,8 @@ const linkSchema = z.object({
 
 export type ActionState = {
   success?: boolean;
+  published?: boolean;
+  requiredPlan?: string;
   errors?: Record<string, string[]>;
   message?: string;
 };
@@ -47,62 +55,70 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
   }
 
   const { shortCode, destinationUrl, label, customDomainId } = validated.data;
+  const saveMode = formData.get('saveMode') === 'publish' ? 'publish' : 'draft';
+  const shouldPublish = saveMode === 'publish';
 
   try {
     const normalizedUrl = normalizeUrl(destinationUrl);
-    // Check active link limit based on subscription tier
-    const tier = (user.tier || 'free').toLowerCase();
-    const linkLimits: Record<string, number> = {
-      free: 5,
-      pro: 50,
-      plus: 500,
-      ultra: 999999,
-    };
     const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
+    const entitlements = getPlanEntitlements(user.tier);
 
-    if (!isAdmin) {
-      const maxAllowed = linkLimits[tier] ?? 5;
-      const activeCount = await prisma.qrLink.count({
-        where: { userId: user.id, isArchived: false },
-      });
-
-      if (activeCount >= maxAllowed) {
-        // Asynchronously notify user via Nodemailer
-        if (user.email) {
-          sendEmail({
-            to: user.email,
-            subject: `⚠️ Limit Reached: ${maxAllowed}/${maxAllowed} QR links used on DynamicQR`,
-            html: buildLimitWarningEmailHtml({
-              email: user.email,
-              tier: user.tier || 'free',
-              metricName: 'Active QR Links',
-              used: activeCount,
-              limit: maxAllowed,
-              percentUsed: 100,
-            }),
-          }).catch((err) => console.error('[Limit Email Notification Error]:', err));
-        }
-
-        return {
-          message: `You have reached your limit of ${maxAllowed} active links on the ${(user.tier || 'Free').toUpperCase()} plan. You can delete or archive previous unused links to free up slots immediately, or upgrade for higher limits.`,
-        };
-      }
-    }
-
-    // Custom domain gating: Plus & Ultra only
+    // Ownership check on custom domain regardless of draft/publish
     if (customDomainId && customDomainId !== 'default') {
-      const allowedDomainTiers = ['plus', 'ultra'];
-      if (!isAdmin && !allowedDomainTiers.includes(tier)) {
-        return {
-          message: 'Custom Branded Domains require a Plus or Ultra plan. Please upgrade to route links on custom domains.',
-        };
-      }
       const domain = await prisma.customDomain.findFirst({
         where: { id: customDomainId, userId: user.id },
       });
       if (!domain) {
         return { message: 'Custom domain not found or access denied.' };
+      }
+    }
+
+    // Plan gating applies ONLY when publishing; anyone can Save to Draft freely
+    if (shouldPublish) {
+      const publishedActiveCount = await prisma.qrLink.count({
+        where: { userId: user.id, isArchived: false, published: true },
+      });
+
+      const featuresUsed: GatedFeatureKey[] = [];
+      if (customDomainId && customDomainId !== 'default') {
+        featuresUsed.push('custom_domain');
+      }
+
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        features: featuresUsed,
+        quotas: [
+          {
+            key: 'link_slots',
+            neededTotal: publishedActiveCount + 1,
+            selector: (e) => e.link_slots,
+          },
+        ],
+      });
+
+      if (!evalResult.allowed) {
+        if (!isAdmin && user.email && publishedActiveCount >= entitlements.link_slots) {
+          sendEmail({
+            to: user.email,
+            subject: `⚠️ Limit Reached: ${entitlements.link_slots}/${entitlements.link_slots} QR links used on DynamicQR`,
+            html: buildLimitWarningEmailHtml({
+              email: user.email,
+              tier: user.tier || 'free',
+              metricName: 'Active QR Links',
+              used: publishedActiveCount,
+              limit: entitlements.link_slots,
+              percentUsed: 100,
+            }),
+          }).catch((err) => console.error('[Limit Email Notification Error]:', err));
+        }
+
+        const reasons = evalResult.blockers.map((b) => b.label).join(', ');
+        return {
+          requiredPlan: evalResult.lowestCoveringPlan,
+          message: `${evalResult.upgradeButtonLabel} to publish (${reasons}). You can still Save to Draft.`,
+        };
       }
     }
 
@@ -117,29 +133,28 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
         destinationUrl: normalizedUrl,
         label: label || null,
         userId: user.id,
+        published: shouldPublish,
         customDomainId: customDomainId && customDomainId !== 'default' ? customDomainId : null,
       },
     });
 
-    // If approaching or at limit (>= 80%), dispatch a notification email
-    if (!isAdmin && user.email) {
-      const maxAllowed = linkLimits[tier] ?? 5;
+    if (shouldPublish && !isAdmin && user.email && entitlements.link_slots < 100000) {
       const newActiveCount = await prisma.qrLink.count({
-        where: { userId: user.id, isArchived: false },
+        where: { userId: user.id, isArchived: false, published: true },
       });
-      const percent = Math.round((newActiveCount / maxAllowed) * 100);
+      const percent = Math.round((newActiveCount / entitlements.link_slots) * 100);
       if (percent >= 80) {
         sendEmail({
           to: user.email,
           subject: percent >= 100
-            ? `⚠️ Limit Reached: ${newActiveCount}/${maxAllowed} QR links used on DynamicQR`
-            : `⚠️ Plan Notice: You have used ${percent}% of your QR link capacity (${newActiveCount}/${maxAllowed})`,
+            ? `⚠️ Limit Reached: ${newActiveCount}/${entitlements.link_slots} QR links used on DynamicQR`
+            : `⚠️ Plan Notice: You have used ${percent}% of your QR link capacity (${newActiveCount}/${entitlements.link_slots})`,
           html: buildLimitWarningEmailHtml({
             email: user.email,
             tier: user.tier || 'free',
             metricName: 'Active QR Links',
             used: newActiveCount,
-            limit: maxAllowed,
+            limit: entitlements.link_slots,
             percentUsed: percent,
           }),
         }).catch((err) => console.error('[Limit Email Notification Error]:', err));
@@ -147,7 +162,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
     }
 
     revalidatePath('/');
-    return { success: true };
+    return { success: true, published: shouldPublish };
   } catch (error) {
     return { message: 'Database error: Failed to create link.' };
   }
@@ -163,20 +178,141 @@ export async function updateLink(id: string, formData: FormData): Promise<Action
   if (!destinationUrl) return { message: 'URL is required' };
 
   try {
-    const link = await prisma.qrLink.findUnique({ where: { id } });
+    const link = await prisma.qrLink.findUnique({
+      where: { id },
+      include: { routingRules: true, landingPage: true },
+    });
     if (!link || (link.userId && link.userId !== user.id)) {
       return { message: 'Link not found or access denied.' };
     }
 
+    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+    const rawSaveMode = formData.get('saveMode') as string | null;
+    const nextPublished =
+      rawSaveMode === 'publish' ? true : rawSaveMode === 'draft' ? false : link.published;
+
+    // Enforce plan requirements when publishing OR modifying an already-published link
+    if (nextPublished) {
+      const featuresUsed: GatedFeatureKey[] = [...getRoutingFeatureKeys(link.routingRules)];
+      if (link.customDomainId) featuresUsed.push('custom_domain');
+      if (link.type === 'landing-page' || link.landingPage?.published) featuresUsed.push('landing_page');
+
+      const publishedOtherCount = await prisma.qrLink.count({
+        where: { userId: user.id, isArchived: false, published: true, id: { not: id } },
+      });
+      const evalResult = evaluatePublishRequirements({
+        userTier: user.tier,
+        isAdmin,
+        features: featuresUsed,
+        quotas: [
+          {
+            key: 'link_slots',
+            neededTotal: publishedOtherCount + 1,
+            selector: (e) => e.link_slots,
+          },
+        ],
+      });
+      if (!evalResult.allowed) {
+        const reasons = evalResult.blockers.map((b) => b.label).join(', ');
+        return {
+          requiredPlan: evalResult.lowestCoveringPlan,
+          message: `${evalResult.upgradeButtonLabel} required (${reasons}).`,
+        };
+      }
+    }
+
     await prisma.qrLink.update({
       where: { id },
-      data: { destinationUrl: normalizeUrl(destinationUrl) },
+      data: {
+        destinationUrl: normalizeUrl(destinationUrl),
+        published: nextPublished,
+      },
     });
 
     revalidatePath('/');
-    return { success: true };
+    return { success: true, published: nextPublished };
   } catch (error) {
     return { message: 'Database error: Failed to update link.' };
+  }
+}
+
+export async function publishQrLink(id: string): Promise<ActionState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { message: 'You must be signed in to publish links.' };
+  }
+
+  try {
+    const link = await prisma.qrLink.findUnique({
+      where: { id },
+      include: { routingRules: true, landingPage: true },
+    });
+    if (!link || (link.userId && link.userId !== user.id)) {
+      return { message: 'Link not found or access denied.' };
+    }
+
+    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const isAdmin = user.email.toLowerCase() === adminEmail;
+
+    const featuresUsed: GatedFeatureKey[] = [...getRoutingFeatureKeys(link.routingRules)];
+    if (link.customDomainId) featuresUsed.push('custom_domain');
+    if (link.type === 'landing-page' || link.landingPage?.published) featuresUsed.push('landing_page');
+
+    const publishedOtherCount = await prisma.qrLink.count({
+      where: { userId: user.id, isArchived: false, published: true, id: { not: id } },
+    });
+
+    const evalResult = evaluatePublishRequirements({
+      userTier: user.tier,
+      isAdmin,
+      features: featuresUsed,
+      quotas: [
+        {
+          key: 'link_slots',
+          neededTotal: publishedOtherCount + 1,
+          selector: (e) => e.link_slots,
+        },
+      ],
+    });
+
+    if (!evalResult.allowed) {
+      const reasons = evalResult.blockers.map((b) => b.label).join(', ');
+      return {
+        requiredPlan: evalResult.lowestCoveringPlan,
+        message: `${evalResult.upgradeButtonLabel} to publish (${reasons}).`,
+      };
+    }
+
+    await prisma.qrLink.update({
+      where: { id },
+      data: { published: true },
+    });
+
+    revalidatePath('/');
+    revalidatePath(`/id/${link.shortCode}`);
+    return { success: true, published: true };
+  } catch {
+    return { message: 'Database error: Failed to publish link.' };
+  }
+}
+
+export async function unpublishQrLink(id: string): Promise<ActionState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { message: 'You must be signed in to save links as draft.' };
+  }
+  try {
+    const link = await prisma.qrLink.findUnique({ where: { id } });
+    if (!link || (link.userId && link.userId !== user.id)) {
+      return { message: 'Link not found or access denied.' };
+    }
+    await prisma.qrLink.update({ where: { id }, data: { published: false } });
+    revalidatePath('/');
+    revalidatePath(`/id/${link.shortCode}`);
+    return { success: true, published: false };
+  } catch {
+    return { message: 'Database error: Failed to move link to draft.' };
   }
 }
 
