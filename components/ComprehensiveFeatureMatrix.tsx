@@ -17,6 +17,7 @@ import {
   Mail,
   Layers,
 } from 'lucide-react';
+import { TIER_PRICING } from '@/lib/plans';
 
 export interface FeatureItem {
   name: string;
@@ -1370,7 +1371,7 @@ export default function ComprehensiveFeatureMatrix() {
 
           <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-500/30 text-emerald-900 dark:text-emerald-200 flex sm:flex-col justify-between sm:justify-start items-center sm:items-start gap-1">
             <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-emerald-800 dark:text-emerald-300">
-              DynamicQR Pro ($5/mo)
+              DynamicQR Pro (${TIER_PRICING.pro.monthlyUsd}/mo)
             </span>
             <span className="font-medium text-[#11140F] dark:text-white text-right sm:text-left text-[11px]">
               50 links &middot; 300 DPI vectors &middot; Smart routing &middot; Domains
@@ -1459,15 +1460,15 @@ export default function ComprehensiveFeatureMatrix() {
                 </th>
                 <th className="py-3.5 px-4 text-center text-[12px] font-bold text-[#2F6B4F] dark:text-[#34D399] uppercase tracking-wider w-32 bg-[#2F6B4F]/5 dark:bg-[#34D399]/10">
                   Pro
-                  <span className="block text-[11px] font-normal text-[#2F6B4F]/70 dark:text-[#34D399]/80 font-mono lowercase">$6/mo</span>
+                  <span className="block text-[11px] font-normal text-[#2F6B4F]/70 dark:text-[#34D399]/80 font-mono lowercase">${TIER_PRICING.pro.monthlyUsd}/mo</span>
                 </th>
                 <th className="py-3.5 px-4 text-center text-[12px] font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider w-32 bg-blue-50/50 dark:bg-blue-950/30">
                   Plus
-                  <span className="block text-[11px] font-normal text-blue-800/70 dark:text-blue-300/75 font-mono lowercase">$13/mo</span>
+                  <span className="block text-[11px] font-normal text-blue-800/70 dark:text-blue-300/75 font-mono lowercase">${TIER_PRICING.plus.monthlyUsd}/mo</span>
                 </th>
                 <th className="py-3.5 px-4 text-center text-[12px] font-bold text-purple-900 dark:text-purple-300 uppercase tracking-wider w-36 bg-purple-50/50 dark:bg-purple-950/30">
                   Ultra
-                  <span className="block text-[11px] font-normal text-purple-800/70 dark:text-purple-300/75 font-mono lowercase">$21/mo</span>
+                  <span className="block text-[11px] font-normal text-purple-800/70 dark:text-purple-300/75 font-mono lowercase">${TIER_PRICING.ultra.monthlyUsd}/mo</span>
                 </th>
               </tr>
             </thead>

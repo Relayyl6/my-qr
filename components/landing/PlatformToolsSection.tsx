@@ -116,16 +116,16 @@ const PLATFORM_TOOLS: PlatformTool[] = [
   {
     id: 'pages',
     name: 'AI Prompt-to-Page Builder',
-    shortDesc: 'Prompt-generated mobile landing pages + 1-click revert',
-    addressBar: 'dynamicqr.co/page/yemuel-studio',
-    badgeLabel: 'Live AI Page',
+    shortDesc: 'Visual canvas editor, layers & prompt-driven layout edits',
+    addressBar: 'dynamicqr.co/builder/yemuel-studio',
+    badgeLabel: 'Visual AI Builder',
     icon: LayoutTemplate,
-    headline: 'Generate hosted mobile landing pages behind any QR code.',
+    headline: 'Prompt and visually refine hosted landing pages behind any QR code.',
     mockUrl: 'https://dynamicqr.co/page/yemuel-studio',
-    screenshot: '/images/tool-pages.png',
-    screenshotAlt: 'Yemuel Creative Studio AI-generated landing page powered by DynamicQR',
+    screenshot: '/images/tool-visual-builder.jpg',
+    screenshotAlt: 'DynamicQR Visual Builder with layers sidebar, live desktop canvas, section inspector, and AI prompt bar',
     imageClass: 'object-cover object-top',
-    stageBgClass: 'bg-[#0D1321]',
+    stageBgClass: 'bg-[#090B0E]',
   },
 ];
 

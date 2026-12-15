@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Check, Sparkles, ArrowRight, Loader2, Tag, X } from 'lucide-react';
+import { TIER_PRICING } from '@/lib/plans';
 
 interface PricingTableProps {
   currentTier: string;
@@ -170,25 +171,24 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
       const discounted = Number((base * (1 - appliedPromo.value / 100)).toFixed(2));
       return { discounted, isDiscounted: true };
     }
-    const discounted = Math.max(1, base - appliedPromo.value);
+    const discounted = Math.max(1, Number((base - appliedPromo.value).toFixed(2)));
     return { discounted, isDiscounted: true };
   };
 
-  // Prices with $1 markup across paid tiers
-  // Pro: $6/mo, $5/mo annual ($60/yr)
-  const proMonthly = calcPrice(6);
-  const proAnnualMonthly = calcPrice(5);
-  const proAnnualTotal = calcPrice(60);
+  const formatUsd = (amount: number) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2));
 
-  // Plus: $13/mo, $11/mo annual ($132/yr)
-  const plusMonthly = calcPrice(13);
-  const plusAnnualMonthly = calcPrice(11);
-  const plusAnnualTotal = calcPrice(132);
+  // Prices sourced from TIER_PRICING
+  const proMonthly = calcPrice(TIER_PRICING.pro.monthlyUsd);
+  const proAnnualMonthly = calcPrice(TIER_PRICING.pro.yearlyMonthlyUsd);
+  const proAnnualTotal = calcPrice(TIER_PRICING.pro.yearlyUsd);
 
-  // Ultra: $21/mo, $17/mo annual ($212/yr)
-  const ultraMonthly = calcPrice(21);
-  const ultraAnnualMonthly = calcPrice(17);
-  const ultraAnnualTotal = calcPrice(212);
+  const plusMonthly = calcPrice(TIER_PRICING.plus.monthlyUsd);
+  const plusAnnualMonthly = calcPrice(TIER_PRICING.plus.yearlyMonthlyUsd);
+  const plusAnnualTotal = calcPrice(TIER_PRICING.plus.yearlyUsd);
+
+  const ultraMonthly = calcPrice(TIER_PRICING.ultra.monthlyUsd);
+  const ultraAnnualMonthly = calcPrice(TIER_PRICING.ultra.yearlyMonthlyUsd);
+  const ultraAnnualTotal = calcPrice(TIER_PRICING.ultra.yearlyUsd);
 
   // Naira conversions rounded to 100 NGN
   const calcNgn = (usdAmount: number) => Math.ceil((usdAmount * fxRate) / 100) * 100;
@@ -419,18 +419,18 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
-                  ${interval === 'year' ? proAnnualMonthly.discounted : proMonthly.discounted}
+                  ${formatUsd(interval === 'year' ? proAnnualMonthly.discounted : proMonthly.discounted)}
                 </span>
                 {(interval === 'year' ? proAnnualMonthly.isDiscounted : proMonthly.isDiscounted) && (
                   <span className="text-base line-through text-[#11140F]/40 dark:text-white/40 font-medium">
-                    ${interval === 'year' ? '5' : '6'}
+                    ${formatUsd(interval === 'year' ? TIER_PRICING.pro.yearlyMonthlyUsd : TIER_PRICING.pro.monthlyUsd)}
                   </span>
                 )}
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-[#2F6B4F] dark:text-[#34D399]">
                 ₦{calcNgn(interval === 'year' ? proAnnualTotal.discounted : proMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                {interval === 'year' && ` · $${proAnnualTotal.discounted}/yr`}
+                {interval === 'year' && ` · $${formatUsd(proAnnualTotal.discounted)}/yr`}
               </p>
             </div>
 
@@ -510,18 +510,18 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
-                  ${interval === 'year' ? plusAnnualMonthly.discounted : plusMonthly.discounted}
+                  ${formatUsd(interval === 'year' ? plusAnnualMonthly.discounted : plusMonthly.discounted)}
                 </span>
                 {(interval === 'year' ? plusAnnualMonthly.isDiscounted : plusMonthly.isDiscounted) && (
                   <span className="text-base line-through text-[#11140F]/40 dark:text-white/40 font-medium">
-                    ${interval === 'year' ? '11' : '13'}
+                    ${formatUsd(interval === 'year' ? TIER_PRICING.plus.yearlyMonthlyUsd : TIER_PRICING.plus.monthlyUsd)}
                   </span>
                 )}
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-blue-700 dark:text-blue-300">
                 ₦{calcNgn(interval === 'year' ? plusAnnualTotal.discounted : plusMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                {interval === 'year' && ` · $${plusAnnualTotal.discounted}/yr`}
+                {interval === 'year' && ` · $${formatUsd(plusAnnualTotal.discounted)}/yr`}
               </p>
             </div>
 
@@ -601,18 +601,18 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
-                  ${interval === 'year' ? ultraAnnualMonthly.discounted : ultraMonthly.discounted}
+                  ${formatUsd(interval === 'year' ? ultraAnnualMonthly.discounted : ultraMonthly.discounted)}
                 </span>
                 {(interval === 'year' ? ultraAnnualMonthly.isDiscounted : ultraMonthly.isDiscounted) && (
                   <span className="text-base line-through text-[#11140F]/40 dark:text-white/40 font-medium">
-                    ${interval === 'year' ? '17' : '21'}
+                    ${formatUsd(interval === 'year' ? TIER_PRICING.ultra.yearlyMonthlyUsd : TIER_PRICING.ultra.monthlyUsd)}
                   </span>
                 )}
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-purple-700 dark:text-purple-300">
                 ₦{calcNgn(interval === 'year' ? ultraAnnualTotal.discounted : ultraMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                {interval === 'year' && ` · $${ultraAnnualTotal.discounted}/yr`}
+                {interval === 'year' && ` · $${formatUsd(ultraAnnualTotal.discounted)}/yr`}
               </p>
             </div>
 

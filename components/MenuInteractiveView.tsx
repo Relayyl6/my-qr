@@ -35,6 +35,7 @@ import CatalogFrontEditorModal, {
 } from './CatalogFrontEditorModal';
 import CatalogOrdersModal, { type CatalogPickerItem } from './CatalogOrdersModal';
 import AuthModal from './AuthModal';
+import PublicDynamicQrFooter from './PublicDynamicQrFooter';
 import type { StoreOrderRecord } from '@/lib/catalog/orders';
 import {
   CATALOG_MODE_PRESETS,
@@ -1553,7 +1554,7 @@ export default function MenuInteractiveView(props: MenuProps) {
 
       {/* Footer */}
       {showBranding && (
-        <footer className="text-center pt-10 mt-auto">
+        <div className="text-center pt-8">
           <div className="inline-flex items-center gap-2">
             <a
               href={APP_URL}
@@ -1585,8 +1586,22 @@ export default function MenuInteractiveView(props: MenuProps) {
               </button>
             )}
           </div>
-        </footer>
+        </div>
       )}
+
+      <PublicDynamicQrFooter
+        targetType="menu"
+        targetSlug={props.slug || itemId || 'storefront'}
+        targetTitle={catalog.title}
+        isLight={!isDarkCanvas}
+        workspaceSection="menu"
+        refTag="storefront"
+        pagePath={`/m/${props.slug || ''}`}
+        extraBottomPadding={Boolean(
+          (catalog.enableCart || catalog.enableWishlist) &&
+            (cartStats.units > 0 || wishlist.length > 0)
+        )}
+      />
 
       {/* Floating Mobile Cart & Wishlist Dock (slides drawer in from left cleanly) */}
       {(catalog.enableCart || catalog.enableWishlist) &&

@@ -25,6 +25,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import ConfirmModal from './ConfirmModal';
+import { TIER_PRICING } from '@/lib/plans';
 
 interface UserRecord {
   id: string;
@@ -212,9 +213,9 @@ export default function AdminUserRow({ user, isSelf }: { user: UserRecord; isSel
             }`}
           >
             <option value="free" className="dark:bg-[#14161F] dark:text-white">FREE (5 links)</option>
-            <option value="pro" className="dark:bg-[#14161F] dark:text-white">PRO ($6/mo)</option>
-            <option value="plus" className="dark:bg-[#14161F] dark:text-white">PLUS ($13/mo)</option>
-            <option value="ultra" className="dark:bg-[#14161F] dark:text-white">ULTRA ($21/mo)</option>
+            <option value="pro" className="dark:bg-[#14161F] dark:text-white">PRO (${TIER_PRICING.pro.monthlyUsd}/mo)</option>
+            <option value="plus" className="dark:bg-[#14161F] dark:text-white">PLUS (${TIER_PRICING.plus.monthlyUsd}/mo)</option>
+            <option value="ultra" className="dark:bg-[#14161F] dark:text-white">ULTRA (${TIER_PRICING.ultra.monthlyUsd}/mo)</option>
             <option value="enterprise" className="dark:bg-[#14161F] dark:text-white">ENTERPRISE (Sovereign Unlimited)</option>
           </select>
         </td>

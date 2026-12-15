@@ -189,6 +189,7 @@ export default function MicroSaasHub({
     showcaseEnabled: false,
     showcaseTitle: 'Featured Showcase',
     showcaseItems: [] as ShowcaseItem[],
+    theme: 'minimal_dark',
     avatarUrl: '',
     logoUrl: '',
     bannerUrl: '',
@@ -244,6 +245,7 @@ export default function MicroSaasHub({
     showcaseEnabled: false,
     showcaseTitle: 'Featured Showcase',
     showcaseItems: [] as ShowcaseItem[],
+    theme: 'minimal_dark',
     avatarUrl: '',
     logoUrl: '',
     bannerUrl: '',
@@ -527,6 +529,48 @@ export default function MicroSaasHub({
       setDeletingLeadKey(null);
     }
   };
+
+  const renderVCardThemeSection = (
+    currentTheme: string,
+    onSelect: (themeId: string) => void
+  ) => (
+    <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider">
+          Card Appearance
+        </span>
+        <span className="text-[10.5px] font-mono text-[#11140F]/55 dark:text-white/50">
+          Supports Light &amp; Dark
+        </span>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {[
+          { id: 'minimal_dark', label: 'Dark Mode', swatch: 'bg-[#090A09] border-white/20 text-white' },
+          { id: 'executive_white', label: 'Light Mode', swatch: 'bg-[#FFFFFF] border-[#11140F]/20 text-[#11140F]' },
+          { id: 'emerald_luxe', label: 'Emerald', swatch: 'bg-[#16291F] border-[#34D399]/40 text-white' },
+          { id: 'oceanic_blue', label: 'Ocean', swatch: 'bg-[#0F1C2E] border-[#38BDF8]/40 text-white' },
+          { id: 'sunset_glow', label: 'Sunset', swatch: 'bg-[#2D1B22] border-[#F43F5E]/40 text-white' },
+        ].map((opt) => {
+          const active = (currentTheme || 'minimal_dark') === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onSelect(opt.id)}
+              className={`px-2.5 py-2 rounded-xl border text-[11.5px] font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+                active
+                  ? 'border-[#2F6B4F] dark:border-[#34D399] bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#11140F] dark:text-white ring-1 ring-[#2F6B4F]/30 dark:ring-[#34D399]/40'
+                  : 'border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#14161F] text-[#11140F]/75 dark:text-white/75 hover:border-[#11140F]/25'
+              }`}
+            >
+              <span className={`w-3.5 h-3.5 rounded-full border shrink-0 ${opt.swatch}`} />
+              <span className="truncate">{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const renderVCardShowcaseSection = (
     formState: {
@@ -840,6 +884,7 @@ export default function MicroSaasHub({
         avatarUrl: '',
         logoUrl: '',
         bannerUrl: '',
+        theme: 'minimal_dark',
       });
       setSuccessMsg(
         saveMode === 'publish'
@@ -1016,6 +1061,7 @@ export default function MicroSaasHub({
       showcaseEnabled: Boolean(spec.showcaseEnabled),
       showcaseTitle: spec.showcaseTitle || 'Featured Showcase',
       showcaseItems: Array.isArray(spec.showcaseItems) ? spec.showcaseItems : [],
+      theme: spec.theme || 'minimal_dark',
       avatarUrl: spec.avatarUrl || '',
       logoUrl: spec.logoUrl || '',
       bannerUrl: spec.bannerUrl || '',
@@ -2506,6 +2552,10 @@ export default function MicroSaasHub({
                 setVcardForm((prev) => ({ ...prev, ...patch }))
               )}
 
+              {renderVCardThemeSection(vcardForm.theme, (themeId) =>
+                setVcardForm((prev) => ({ ...prev, theme: themeId }))
+              )}
+
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Custom Slug (Optional)</label>
                 <div className="flex items-center gap-1.5">
@@ -3528,6 +3578,10 @@ export default function MicroSaasHub({
               {/* Optional General-Purpose Showcase Pop Cards */}
               {renderVCardShowcaseSection(editVcardForm, (patch) =>
                 setEditVcardForm((prev) => ({ ...prev, ...patch }))
+              )}
+
+              {renderVCardThemeSection(editVcardForm.theme, (themeId) =>
+                setEditVcardForm((prev) => ({ ...prev, theme: themeId }))
               )}
 
               {/* Media & Image Uploads */}

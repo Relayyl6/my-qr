@@ -161,66 +161,66 @@ export default function StudioAndAnalyticsSection() {
         </div>
 
         {/* RIGHT 2x2 ANIMATED CARDS */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 grid-rows-2 gap-4">
+        <div className="lg:col-span-7 grid grid-cols-2 grid-rows-2 gap-3 sm:gap-4">
           {/* Card 1: Physical Print Studio */}
-          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all">
+          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-3.5 sm:p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all min-w-0">
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#11140F]/5 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center">
-                    <Printer className="w-4 h-4" />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#11140F]/5 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center shrink-0">
+                    <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
-                  <h3 className="text-[15px] font-bold text-[#11140F] dark:text-white">
+                  <h3 className="text-[13.5px] sm:text-[15px] font-bold leading-tight text-[#11140F] dark:text-white">
                     Print Studio
                   </h3>
                 </div>
-                <span className="text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+                <span className="text-[9.5px] sm:text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold shrink-0">
                   300 DPI
                 </span>
               </div>
-              <p className="text-[12px] text-[#11140F]/60 dark:text-white/60">
+              <p className="text-[11px] sm:text-[12px] leading-snug text-[#11140F]/60 dark:text-white/60">
                 Table tents &amp; posters with auto safe margins.
               </p>
             </div>
 
-            <div className="rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-3 py-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-white border border-dashed border-[#2F6B4F]/60 flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <div className="w-4 h-4 rounded-sm bg-[#11140F]" />
+            <div className="rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-2.5 sm:px-3 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-white border border-dashed border-[#2F6B4F]/60 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                  <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-sm bg-[#11140F]" />
                 </div>
-                <span className="text-[11px] font-mono text-[#11140F]/70 dark:text-white/70">
+                <span className="text-[10px] sm:text-[11px] font-mono text-[#11140F]/70 dark:text-white/70 truncate">
                   10% quiet zone
                 </span>
               </div>
-              <span className="text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+              <span className="text-[9.5px] sm:text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold shrink-0">
                 SVG · PDF
               </span>
             </div>
           </div>
 
           {/* Card 2: AI Campaign Analyst */}
-          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all">
+          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-3.5 sm:p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all min-w-0">
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center">
-                    <BarChart3 className="w-4 h-4" />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                    <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
-                  <h3 className="text-[15px] font-bold text-[#11140F] dark:text-white">
+                  <h3 className="text-[13.5px] sm:text-[15px] font-bold leading-tight text-[#11140F] dark:text-white">
                     Campaign Analyst
                   </h3>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+                <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold shrink-0">
                   <ShieldCheck className="w-3 h-3" />
                   0 Cookies
                 </span>
               </div>
-              <p className="text-[12px] text-[#11140F]/60 dark:text-white/60">
+              <p className="text-[11px] sm:text-[12px] leading-snug text-[#11140F]/60 dark:text-white/60">
                 Ask scan metrics &amp; peak hours in plain English.
               </p>
             </div>
 
-            <div className="rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-3 py-2 flex items-end justify-between gap-1.5 h-12">
+            <div className="rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-2.5 sm:px-3 py-2 flex items-end justify-between gap-1 sm:gap-1.5 h-11 sm:h-12">
               {SPARK_BARS.map((baseH, idx) => {
                 const wave = ((pulseTick + idx) % 3) * 10;
                 const heightPct = Math.min(100, Math.max(24, baseH - (idx % 2 === 0 ? wave : -wave / 2)));
@@ -236,28 +236,28 @@ export default function StudioAndAnalyticsSection() {
           </div>
 
           {/* Card 3: Session Replays */}
-          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all">
+          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-3.5 sm:p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all min-w-0">
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#11140F]/5 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center">
-                    <Video className="w-4 h-4" />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#11140F]/5 dark:bg-white/10 text-[#11140F] dark:text-white flex items-center justify-center shrink-0">
+                    <Video className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
-                  <h3 className="text-[15px] font-bold text-[#11140F] dark:text-white">
+                  <h3 className="text-[13.5px] sm:text-[15px] font-bold leading-tight text-[#11140F] dark:text-white">
                     Session Replays
                   </h3>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#11140F]/55 dark:text-white/55">
+                <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[10px] font-mono text-[#11140F]/55 dark:text-white/55 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" />
                   Last 250
                 </span>
               </div>
-              <p className="text-[12px] text-[#11140F]/60 dark:text-white/60">
+              <p className="text-[11px] sm:text-[12px] leading-snug text-[#11140F]/60 dark:text-white/60">
                 Replay visitor taps across storefronts &amp; pages.
               </p>
             </div>
 
-            <div className="relative rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-3 py-2.5 h-12 overflow-hidden flex flex-col justify-end">
+            <div className="relative rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-2.5 sm:px-3 py-2 sm:py-2.5 h-11 sm:h-12 overflow-hidden flex flex-col justify-end">
               <MousePointer2
                 className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] absolute transition-all duration-700 ease-in-out"
                 style={{ left: cursorPos.left, top: cursorPos.top }}
@@ -272,30 +272,30 @@ export default function StudioAndAnalyticsSection() {
           </div>
 
           {/* Card 4: NameLaunch Domains */}
-          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all">
+          <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-3.5 sm:p-5 flex flex-col justify-between gap-3 shadow-xs group hover:-translate-y-0.5 transition-all min-w-0">
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center">
-                    <Globe2 className="w-4 h-4" />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                    <Globe2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
-                  <h3 className="text-[15px] font-bold text-[#11140F] dark:text-white">
+                  <h3 className="text-[13.5px] sm:text-[15px] font-bold leading-tight text-[#11140F] dark:text-white">
                     NameLaunch DNS
                   </h3>
                 </div>
-                <span className="text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+                <span className="text-[9.5px] sm:text-[10px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-semibold shrink-0">
                   TLS 1.3
                 </span>
               </div>
-              <p className="text-[12px] text-[#11140F]/60 dark:text-white/60">
+              <p className="text-[11px] sm:text-[12px] leading-snug text-[#11140F]/60 dark:text-white/60">
                 Branded domains with auto Cloudflare DNS &amp; SSL.
               </p>
             </div>
 
-            <div className="rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-3 py-2.5 flex items-center justify-between gap-2 text-[11px] font-mono">
-              <span className="flex items-center gap-1.5 text-[#11140F] dark:text-white truncate">
+            <div className="rounded-xl bg-[#F4F6F2] dark:bg-[#0B0D0A] border border-[#11140F]/10 dark:border-white/10 px-2.5 sm:px-3 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-mono min-w-0">
+              <span className="flex items-center gap-1 sm:gap-1.5 text-[#11140F] dark:text-white truncate min-w-0">
                 <Lock className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
-                qr.brand.com
+                <span className="truncate">qr.brand.com</span>
               </span>
               <span className="inline-flex items-center gap-1 text-[#2F6B4F] dark:text-[#34D399] font-semibold shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-ping" />

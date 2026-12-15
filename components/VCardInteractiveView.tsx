@@ -28,11 +28,14 @@ import {
   ArrowRight,
   Flag,
   Copy,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import ShowcaseCardGrid, { ShowcaseItem } from './ShowcaseCardGrid';
+import PublicDynamicQrFooter from './PublicDynamicQrFooter';
 
 // --- Brand SVG Glyphs (Linktree Style Circular Icons) ---
 function FacebookGlyph({ className = 'w-5 h-5' }: { className?: string }) {
@@ -220,16 +223,13 @@ export default function VCardInteractiveView({
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareViewMode, setShareViewMode] = useState<'preview' | 'qr'>('preview');
   const [copied, setCopied] = useState(false);
-  const [showReportModal, setShowReportModal] = useState(false);
-  const [reportReason, setReportReason] = useState('spam');
-  const [reportSuccess, setReportSuccess] = useState(false);
-  const [submittingReport, setSubmittingReport] = useState(false);
-  const [showCookieModal, setShowCookieModal] = useState(false);
+  const [shareReportOpen, setShareReportOpen] = useState(false);
   const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'actions' | 'linktree' | 'profile'>('actions');
 
   // Active Dynamic Card States
+  const [activeThemeKey, setActiveThemeKey] = useState<string>(theme || 'minimal_dark');
   const [activePhone, setActivePhone] = useState(phone || '');
   const [activeEmail, setActiveEmail] = useState(email || '');
   const [activeWebsite, setActiveWebsite] = useState(website || '');
@@ -277,6 +277,7 @@ export default function VCardInteractiveView({
     showcaseEnabled: Boolean(showcaseEnabled),
     showcaseTitle: showcaseTitle || 'Featured Showcase',
     showcaseItems: (showcaseItems || []) as ShowcaseItem[],
+    theme: theme || 'minimal_dark',
   });
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSuccess, setSettingsSuccess] = useState(false);
@@ -284,6 +285,7 @@ export default function VCardInteractiveView({
 
   // Sync props to state if props update
   useEffect(() => {
+    setActiveThemeKey(theme || 'minimal_dark');
     setActivePhone(phone || '');
     setActiveEmail(email || '');
     setActiveWebsite(website || '');
@@ -307,7 +309,7 @@ export default function VCardInteractiveView({
     setActiveShowcaseTitle(showcaseTitle || 'Featured Showcase');
     setActiveShowcaseItems(showcaseItems || []);
     if (rawSpec) setCurrentSpec(rawSpec);
-  }, [phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems, rawSpec]);
+  }, [theme, phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems, rawSpec]);
 
   // Exchange contact state
   const [exchangeName, setExchangeName] = useState('');
@@ -357,6 +359,7 @@ export default function VCardInteractiveView({
       showcaseEnabled: activeShowcaseEnabled,
       showcaseTitle: activeShowcaseTitle,
       showcaseItems: [...activeShowcaseItems],
+      theme: activeThemeKey,
     });
     setSettingsError(null);
     setSettingsSuccess(false);
@@ -408,6 +411,7 @@ export default function VCardInteractiveView({
         showcaseEnabled: Boolean(editForm.showcaseEnabled),
         showcaseTitle: editForm.showcaseTitle || 'Featured Showcase',
         showcaseItems: cleanShowcaseItems,
+        theme: editForm.theme || 'minimal_dark',
       };
 
       const res = await fetch(`/api/microsaas/${itemId}`, {
@@ -447,6 +451,7 @@ export default function VCardInteractiveView({
       setActiveShowcaseEnabled(Boolean(editForm.showcaseEnabled));
       setActiveShowcaseTitle(editForm.showcaseTitle || 'Featured Showcase');
       setActiveShowcaseItems(cleanShowcaseItems);
+      setActiveThemeKey(editForm.theme || 'minimal_dark');
 
       router.refresh();
       setSettingsSuccess(true);
@@ -478,28 +483,6 @@ export default function VCardInteractiveView({
 
   const cardUrl = typeof window !== 'undefined' ? window.location.href : `${APP_URL}/c/${slug}`;
 
-  const handleSendReport = async () => {
-    setSubmittingReport(true);
-    try {
-      await fetch('/api/report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          targetType: 'vcard',
-          targetSlug: slug,
-          targetTitle: fullName,
-          reason: reportReason,
-          details: `Reported by user from card /c/${slug}`,
-        }),
-      });
-      setReportSuccess(true);
-    } catch {
-      setReportSuccess(true);
-    } finally {
-      setSubmittingReport(false);
-    }
-  };
-
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
       navigator.clipboard.writeText(cardUrl);
@@ -523,6 +506,8 @@ export default function VCardInteractiveView({
       handleCopyLink();
     }
   };
+
+  const isLightMode = activeThemeKey === 'executive_white';
 
   const circularActions = useMemo(() => {
     const list: Array<{
@@ -609,7 +594,9 @@ export default function VCardInteractiveView({
         title: 'X',
         href: formatSocialUrl(activeTwitter, 'x.com/'),
         icon: XGlyph,
-        color: 'hover:text-white hover:border-white/40',
+        color: isLightMode
+          ? 'hover:text-[#11140F] hover:border-[#11140F]/40'
+          : 'hover:text-white hover:border-white/40',
       });
     }
 
@@ -639,7 +626,9 @@ export default function VCardInteractiveView({
         title: 'GitHub',
         href: formatSocialUrl(activeGithub, 'github.com/'),
         icon: GitHubGlyph,
-        color: 'hover:text-white hover:border-white/40',
+        color: isLightMode
+          ? 'hover:text-[#11140F] hover:border-[#11140F]/40'
+          : 'hover:text-white hover:border-white/40',
       });
     }
 
@@ -710,6 +699,7 @@ export default function VCardInteractiveView({
     activeTelegram,
     activeWebsite,
     activeAddress,
+    isLightMode,
   ]);
 
   // Theme styling definitions
@@ -774,7 +764,13 @@ export default function VCardInteractiveView({
     },
   };
 
-  const activeTheme = themeStyles[theme] || themeStyles.minimal_dark;
+  const activeTheme = themeStyles[activeThemeKey] || themeStyles.minimal_dark;
+  const isLight = Boolean(activeTheme.isLight);
+  const darkFallbackTheme = theme && theme !== 'executive_white' ? theme : 'minimal_dark';
+  const topPillClass =
+    isLight && !bannerUrl
+      ? 'px-3 py-1.5 rounded-full bg-[#11140F]/[0.06] hover:bg-[#11140F]/[0.12] text-[#11140F] border border-[#11140F]/15 transition-all flex items-center gap-1.5 text-xs font-medium cursor-pointer backdrop-blur-md shadow-xs'
+      : 'px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/70 text-white/95 hover:text-white border border-white/15 transition-all flex items-center gap-1.5 text-xs font-medium cursor-pointer backdrop-blur-md shadow-sm';
 
   const handleExchangeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -812,7 +808,11 @@ export default function VCardInteractiveView({
         {/* Main Card - Clean, Calm, Uncluttered Container */}
         <div className={`${activeTheme.cardBg} rounded-3xl border ${activeTheme.border} p-5 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden backdrop-blur-md`}>
           {/* Unified Hero Cover Banner: Cover artwork spans behind top pills, avatar, name, role & company */}
-          <div className="-mx-5 -mt-5 sm:-mx-7 sm:-mt-7 relative overflow-hidden rounded-t-3xl bg-[#090A09] min-h-[280px] sm:min-h-[320px] flex flex-col justify-between">
+          <div
+            className={`-mx-5 -mt-5 sm:-mx-7 sm:-mt-7 relative overflow-hidden rounded-t-3xl ${
+              isLight ? 'bg-[#EEF0EA]' : 'bg-[#090A09]'
+            } min-h-[280px] sm:min-h-[320px] flex flex-col justify-between`}
+          >
             {/* Cover Artwork Layer */}
             {bannerUrl ? (
               <img
@@ -825,6 +825,11 @@ export default function VCardInteractiveView({
                 }}
                 className="absolute inset-0 w-full h-full object-cover"
               />
+            ) : isLight ? (
+              <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-[#EDF0E8] via-[#F8F9F5] to-white">
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-500/[0.10] via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-[linear-gradient(to_right,#11140f08_1px,transparent_1px),linear-gradient(to_bottom,#11140f08_1px,transparent_1px)] bg-[size:16px_16px]" />
+              </div>
             ) : (
               <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-emerald-950/70 via-[#101914] to-[#0A0E0C]">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-500/20 via-transparent to-transparent" />
@@ -836,35 +841,59 @@ export default function VCardInteractiveView({
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: activeTheme.isLight
-                  ? `linear-gradient(to bottom, rgba(0,0,0,0.22) 0%, rgba(255,255,255,0.45) 48%, rgba(255,255,255,0.92) 78%, ${activeTheme.fadeColor} 100%)`
+                background: isLight
+                  ? bannerUrl
+                    ? `linear-gradient(to bottom, rgba(0,0,0,0.22) 0%, rgba(255,255,255,0.45) 48%, rgba(255,255,255,0.92) 78%, ${activeTheme.fadeColor} 100%)`
+                    : `linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 60%, ${activeTheme.fadeColor} 100%)`
                   : `linear-gradient(to bottom, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.35) 38%, rgba(0,0,0,0.72) 72%, ${activeTheme.fadeColor} 100%)`,
               }}
             />
 
             {/* Top Action Buttons: Sleek Frosted Glass Pills */}
-            <div className="relative z-20 pt-3.5 px-3.5 sm:px-5 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  setShareViewMode('preview');
-                  setShowShareModal(true);
-                }}
-                className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/70 text-white/95 hover:text-white border border-white/15 transition-all flex items-center gap-1.5 text-xs font-medium cursor-pointer backdrop-blur-md shadow-sm"
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                <span>Share</span>
-              </button>
+            <div className="relative z-20 pt-3.5 px-3.5 sm:px-5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShareViewMode('preview');
+                    setShowShareModal(true);
+                  }}
+                  className={topPillClass}
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>Share</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveThemeKey(isLight ? darkFallbackTheme : 'executive_white')
+                  }
+                  className={topPillClass}
+                  title={isLight ? 'Switch to dark view' : 'Switch to light view'}
+                  aria-label={isLight ? 'Switch to dark view' : 'Switch to light view'}
+                >
+                  {isLight ? (
+                    <Moon className="w-3.5 h-3.5 text-amber-500" />
+                  ) : (
+                    <Sun className="w-3.5 h-3.5 text-amber-300" />
+                  )}
+                  <span className="hidden xs:inline">{isLight ? 'Dark' : 'Light'}</span>
+                </button>
+              </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 {isOwner && (
                   <button
                     type="button"
                     onClick={handleOpenSettings}
-                    className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/70 text-white font-medium text-xs border border-white/15 hover:border-emerald-400/50 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm backdrop-blur-md"
+                    className={topPillClass}
                     title="Customize Quick Actions & Mini Linktree"
                   >
-                    <Settings className="w-3.5 h-3.5 text-emerald-400" />
+                    <Settings
+                      className={`w-3.5 h-3.5 ${
+                        isLight && !bannerUrl ? 'text-emerald-600' : 'text-emerald-400'
+                      }`}
+                    />
                     <span>Settings</span>
                   </button>
                 )}
@@ -872,9 +901,13 @@ export default function VCardInteractiveView({
                 <button
                   type="button"
                   onClick={() => setShowExchangeModal(true)}
-                  className="px-3.5 py-1.5 rounded-full bg-black/45 hover:bg-black/70 text-white font-medium text-xs border border-white/15 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm backdrop-blur-md"
+                  className={topPillClass}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#34D399]" />
+                  <Sparkles
+                    className={`w-3.5 h-3.5 ${
+                      isLight && !bannerUrl ? 'text-emerald-600' : 'text-[#34D399]'
+                    }`}
+                  />
                   <span>Exchange Info</span>
                 </button>
               </div>
@@ -905,19 +938,19 @@ export default function VCardInteractiveView({
               </div>
 
               <div>
-                <h1 className={`text-xl sm:text-2xl font-black ${activeTheme.text} tracking-tight drop-shadow-sm`}>
+                <h1 className={`text-xl sm:text-2xl font-black ${activeTheme.text} tracking-tight ${isLight ? '' : 'drop-shadow-sm'}`}>
                   {fullName}
                 </h1>
                 {activeTitle && (
-                  <p style={{ color: activeTheme.accent }} className="text-xs sm:text-sm font-semibold mt-0.5 tracking-wide drop-shadow-xs">
+                  <p style={{ color: activeTheme.accent }} className={`text-xs sm:text-sm font-semibold mt-0.5 tracking-wide ${isLight ? '' : 'drop-shadow-xs'}`}>
                     {activeTitle}
                   </p>
                 )}
                 {activeCompany && (
                   <div
                     className={`inline-flex items-center justify-center gap-1.5 mt-1.5 px-3 py-1 rounded-full border shadow-xs max-w-full backdrop-blur-md ${
-                      activeTheme.isLight
-                        ? 'bg-[#11140F]/5 border-[#11140F]/10'
+                      isLight
+                        ? 'bg-[#11140F]/[0.05] border-[#11140F]/10'
                         : 'bg-black/40 border-white/15'
                     }`}
                   >
@@ -952,7 +985,7 @@ export default function VCardInteractiveView({
           <div className="pt-0.5">
             <a
               href={`/api/vcard/${slug}/download`}
-              style={{ backgroundColor: activeTheme.accent, color: theme === 'executive_white' ? '#fff' : '#000' }}
+              style={{ backgroundColor: activeTheme.accent, color: isLight ? '#fff' : '#000' }}
               className="w-full sm:max-w-md mx-auto py-3 px-6 rounded-2xl font-bold text-xs sm:text-sm hover:opacity-90 active:scale-[0.99] transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
@@ -974,7 +1007,11 @@ export default function VCardInteractiveView({
                     rel={isDirect ? undefined : 'noopener noreferrer'}
                     title={action.title}
                     aria-label={action.title}
-                    className={`w-11 h-11 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-white/90 ${action.color} transition-all transform hover:scale-110 active:scale-95 shadow-sm backdrop-blur-xs`}
+                    className={`w-11 h-11 rounded-full flex items-center justify-center border transition-all transform hover:scale-110 active:scale-95 shadow-sm backdrop-blur-xs ${
+                      isLight
+                        ? 'bg-[#11140F]/[0.05] hover:bg-[#11140F]/[0.10] border-[#11140F]/10 text-[#11140F]/80'
+                        : 'bg-white/[0.07] hover:bg-white/[0.14] border-white/10 text-white/90'
+                    } ${action.color}`}
                   >
                     <Icon className="w-5 h-5 shrink-0" />
                   </a>
@@ -985,13 +1022,13 @@ export default function VCardInteractiveView({
 
           {/* Mini Linktree: Custom Featured Links */}
           {activeCustomLinks && activeCustomLinks.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-white/10">
+            <div className={`space-y-2 pt-2 border-t ${isLight ? 'border-[#11140F]/10' : 'border-white/10'}`}>
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-white/70">
-                  <Sparkles className="w-3 h-3 text-[#34D399]" />
+                <span className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${isLight ? 'text-[#11140F]/70' : 'text-white/70'}`}>
+                  <Sparkles className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-[#34D399]'}`} />
                   Featured Links
                 </span>
-                <span className="text-[10px] font-mono text-white/40">
+                <span className={`text-[10px] font-mono ${isLight ? 'text-[#11140F]/45' : 'text-white/40'}`}>
                   {activeCustomLinks.length} {activeCustomLinks.length === 1 ? 'Link' : 'Links'}
                 </span>
               </div>
@@ -1002,28 +1039,46 @@ export default function VCardInteractiveView({
                     href={link.url.startsWith('http') ? link.url : `https://${link.url}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-center justify-between p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/20 transition-all text-left shadow-xs"
+                    className={`group flex items-center justify-between p-3 rounded-2xl border transition-all text-left shadow-xs ${
+                      isLight
+                        ? 'bg-[#F7F8F5] hover:bg-[#EEF0EA] border-[#11140F]/10 hover:border-[#11140F]/25'
+                        : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/[0.08] hover:border-white/20'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-[#34D399] group-hover:scale-105 transition-transform shrink-0">
+                      <div
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform shrink-0 ${
+                          isLight ? 'bg-[#11140F]/[0.08] text-emerald-600' : 'bg-white/10 text-[#34D399]'
+                        }`}
+                      >
                         <Link2 className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate group-hover:text-[#34D399] transition-colors">
+                        <p
+                          className={`text-xs font-bold truncate transition-colors ${
+                            isLight
+                              ? 'text-[#11140F] group-hover:text-emerald-700'
+                              : 'text-white group-hover:text-[#34D399]'
+                          }`}
+                        >
                           {link.title}
                         </p>
                         {link.subtitle ? (
-                          <p className="text-[10px] text-white/50 truncate">
+                          <p className={`text-[10px] truncate ${isLight ? 'text-[#11140F]/55' : 'text-white/50'}`}>
                             {link.subtitle}
                           </p>
                         ) : (
-                          <p className="text-[10px] text-white/40 truncate font-mono">
+                          <p className={`text-[10px] truncate font-mono ${isLight ? 'text-[#11140F]/45' : 'text-white/40'}`}>
                             {link.url.replace(/^https?:\/\//, '')}
                           </p>
                         )}
                       </div>
                     </div>
-                    <ExternalLink className="w-3.5 h-3.5 text-white/40 group-hover:text-white transition-colors shrink-0" />
+                    <ExternalLink
+                      className={`w-3.5 h-3.5 transition-colors shrink-0 ${
+                        isLight ? 'text-[#11140F]/40 group-hover:text-[#11140F]' : 'text-white/40 group-hover:text-white'
+                      }`}
+                    />
                   </a>
                 ))}
               </div>
@@ -1032,19 +1087,19 @@ export default function VCardInteractiveView({
 
           {/* Optional General-Purpose Showcase Cards (Products / Links / Services / Pop Cards) */}
           {activeShowcaseEnabled && activeShowcaseItems && activeShowcaseItems.length > 0 && (
-            <div className="space-y-2.5 pt-2 border-t border-white/10">
+            <div className={`space-y-2.5 pt-2 border-t ${isLight ? 'border-[#11140F]/10' : 'border-white/10'}`}>
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-white/75">
-                  <Sparkles className="w-3 h-3 text-[#34D399]" />
+                <span className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${isLight ? 'text-[#11140F]/75' : 'text-white/75'}`}>
+                  <Sparkles className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-[#34D399]'}`} />
                   {activeShowcaseTitle || 'Featured Showcase'}
                 </span>
-                <span className="text-[10px] font-mono text-white/40">
+                <span className={`text-[10px] font-mono ${isLight ? 'text-[#11140F]/45' : 'text-white/40'}`}>
                   {activeShowcaseItems.length} {activeShowcaseItems.length === 1 ? 'Item' : 'Items'}
                 </span>
               </div>
               <ShowcaseCardGrid
                 items={activeShowcaseItems}
-                theme="dark"
+                theme={isLight ? 'light' : 'dark'}
                 accentColor={accentColor}
                 columns={3}
               />
@@ -1053,64 +1108,22 @@ export default function VCardInteractiveView({
 
         </div>
 
-        {/* Linktree-Style Footer (Reference Image 1 / Image 10) */}
-        <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl mx-auto pt-6 pb-4 text-center space-y-4">
-          <div>
-            <Link
-              href="/join?ref=vcard"
-              className="inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-white text-[#11140F] font-semibold text-sm hover:bg-white/90 shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
-            >
-              Get your own DynamicQR
-            </Link>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-white/50">
-            <button
-              type="button"
-              onClick={() => setShowCookieModal(true)}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              Cookie Preferences
-            </button>
-            <span>&bull;</span>
-            <button
-              type="button"
-              onClick={() => {
-                setReportSuccess(false);
-                setShowReportModal(true);
-              }}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              Report
-            </button>
-            <span>&bull;</span>
-            <Link href="/privacy" className="hover:text-white transition-colors">
-              Privacy
-            </Link>
-            <span>&bull;</span>
-            <Link href="/product-tour" className="hover:text-white transition-colors">
-              Explore
-            </Link>
-            <span>&bull;</span>
-            <Link href="/terms" className="hover:text-white transition-colors">
-              Terms
-            </Link>
-            <span>&bull;</span>
-            <button
-              type="button"
-              onClick={() => {
-                setShareViewMode('preview');
-                setShowShareModal(true);
-              }}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              About this account
-            </button>
-            <span>&bull;</span>
-            <Link href="/?section=vcard#workspace" className="hover:text-white transition-colors">
-              More from DynamicQR
-            </Link>
-          </div>
-        </div>
+        {/* Shared Linktree-Style DynamicQR Footer */}
+        <PublicDynamicQrFooter
+          targetType="vcard"
+          targetSlug={slug}
+          targetTitle={fullName}
+          isLight={isLight}
+          workspaceSection="vcard"
+          refTag="vcard"
+          pagePath={`/c/${slug}`}
+          onOpenAboutAccount={() => {
+            setShareViewMode('preview');
+            setShowShareModal(true);
+          }}
+          reportOpen={shareReportOpen}
+          onReportOpenChange={setShareReportOpen}
+        />
 
       </div>
 
@@ -1343,136 +1356,12 @@ export default function VCardInteractiveView({
                 type="button"
                 onClick={() => {
                   setShowShareModal(false);
-                  setReportSuccess(false);
-                  setShowReportModal(true);
+                  setShareReportOpen(true);
                 }}
                 className="inline-flex items-center gap-1.5 text-[11px] text-white/40 hover:text-white/80 transition-colors cursor-pointer"
               >
                 <Flag className="w-3 h-3" />
                 <span>Report link</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Report Account */}
-      {showReportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-sm bg-[#131518] text-white rounded-3xl p-6 shadow-2xl space-y-4 border border-white/10 relative">
-            <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <div className="flex items-center gap-2">
-                <Flag className="w-4 h-4 text-amber-400" />
-                <h3 className="text-sm font-bold text-white">Report profile</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowReportModal(false)}
-                className="p-1 rounded-full text-white/50 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {reportSuccess ? (
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-2">
-                <Check className="w-6 h-6 text-emerald-400 mx-auto" />
-                <p className="text-xs font-semibold text-emerald-300">Thank you for your report</p>
-                <p className="text-[11px] text-white/60">
-                  Our trust & safety team will review this profile promptly.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-white/60">
-                  Help us understand what is wrong with this profile:
-                </p>
-                <div className="space-y-1.5 text-xs">
-                  {[
-                    { id: 'spam', label: 'Spam, scam, or commercial abuse' },
-                    { id: 'impersonation', label: 'Impersonation or false identity' },
-                    { id: 'inappropriate', label: 'Inappropriate or harmful content' },
-                    { id: 'copyright', label: 'Intellectual property infringement' },
-                  ].map((opt) => (
-                    <label
-                      key={opt.id}
-                      className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] cursor-pointer"
-                    >
-                      <input
-                        type="radio"
-                        name="reportReason"
-                        checked={reportReason === opt.id}
-                        onChange={() => setReportReason(opt.id)}
-                        className="text-emerald-500 focus:ring-emerald-500"
-                      />
-                      <span className="text-white/80">{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowReportModal(false)}
-                    className="px-3 py-1.5 rounded-xl text-xs text-white/60 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submittingReport}
-                    onClick={handleSendReport}
-                    className="px-4 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    {submittingReport && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>{submittingReport ? 'Submitting...' : 'Submit Report'}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Cookie Preferences */}
-      {showCookieModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-sm bg-[#131518] text-white rounded-3xl p-6 shadow-2xl space-y-4 border border-white/10 relative">
-            <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <h3 className="text-sm font-bold text-white">Cookie Preferences</h3>
-              <button
-                type="button"
-                onClick={() => setShowCookieModal(false)}
-                className="p-1 rounded-full text-white/50 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-white/60 leading-relaxed">
-              DynamicQR uses essential cookies to authenticate sessions, securely route QR traffic, and collect anonymous telemetry.
-            </p>
-            <div className="space-y-2 pt-1 text-xs">
-              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-white">Strictly Necessary</p>
-                  <p className="text-[10px] text-white/50">Required for routing & auth</p>
-                </div>
-                <span className="text-[10px] font-mono text-emerald-400 font-bold">Always Active</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-white">Performance & Telemetry</p>
-                  <p className="text-[10px] text-white/50">Anonymous scan analytics</p>
-                </div>
-                <input type="checkbox" defaultChecked className="rounded text-emerald-500" />
-              </div>
-            </div>
-            <div className="pt-2 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCookieModal(false)}
-                className="w-full py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-white/90 transition-colors"
-              >
-                Save Preferences
               </button>
             </div>
           </div>
@@ -2008,6 +1897,44 @@ export default function VCardInteractiveView({
               {/* TAB 3: PROFILE & SOCIAL */}
               {settingsTab === 'profile' && (
                 <div className="space-y-3">
+                  <div className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-semibold text-white/80">Card Appearance</label>
+                      <span className="text-[10px] text-white/45 font-mono">
+                        {editForm.theme === 'executive_white' ? 'Light Mode' : 'Dark / Accent'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                      {[
+                        { id: 'minimal_dark', label: 'Dark Mode', dot: '#121411' },
+                        { id: 'executive_white', label: 'Light Mode', dot: '#FFFFFF' },
+                        { id: 'emerald_luxe', label: 'Emerald', dot: '#16291F' },
+                        { id: 'oceanic_blue', label: 'Ocean', dot: '#0F1C2E' },
+                        { id: 'sunset_glow', label: 'Sunset', dot: '#2D1B22' },
+                      ].map((t) => {
+                        const selected = editForm.theme === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setEditForm({ ...editForm, theme: t.id })}
+                            className={`px-2.5 py-2 rounded-xl border text-[11px] font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                              selected
+                                ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-xs'
+                                : 'bg-white/[0.03] border-white/10 text-white/65 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            <span
+                              style={{ backgroundColor: t.dot }}
+                              className="w-3 h-3 rounded-full border border-white/30 shrink-0"
+                            />
+                            <span className="truncate">{t.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-white/70">Job Title</label>

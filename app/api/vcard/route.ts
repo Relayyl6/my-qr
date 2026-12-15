@@ -106,6 +106,7 @@ export async function POST(req: NextRequest) {
       showcaseEnabled,
       showcaseTitle,
       showcaseItems,
+      theme,
     } = body;
 
     if (!firstName || !email) {
@@ -140,6 +141,7 @@ export async function POST(req: NextRequest) {
       showcaseEnabled: Boolean(showcaseEnabled),
       showcaseTitle: typeof showcaseTitle === "string" ? showcaseTitle.trim() : "Featured Showcase",
       showcaseItems: Array.isArray(showcaseItems) ? showcaseItems : [],
+      theme: typeof theme === "string" && theme.trim() ? theme.trim() : "minimal_dark",
       avatarUrl: body.avatarUrl || null,
       logoUrl: body.logoUrl || null,
       bannerUrl: body.bannerUrl || null,

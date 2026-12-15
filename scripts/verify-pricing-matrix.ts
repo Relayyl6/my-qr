@@ -167,12 +167,14 @@ async function runVerification() {
   );
   const hasBitlyComparison = matrixFile.includes('Bitly Growth ($35/mo)') || matrixFile.includes('$35/month');
   const hasTinyUrlComparison = matrixFile.includes('TinyURL Pro ($12.99/mo)') || matrixFile.includes('$12.99/mo');
-  const hasDynamicQrPro = matrixFile.includes('DynamicQR Pro ($5/mo)');
+  const hasDynamicQrPro =
+    matrixFile.includes('DynamicQR Pro ($4.99/mo)') ||
+    matrixFile.includes('TIER_PRICING.pro.monthlyUsd');
   assertTest(
     15,
     'Competitive benchmarking: comparison callout against Bitly ($35/mo) and TinyURL ($12.99/mo)',
     hasBitlyComparison && hasTinyUrlComparison && hasDynamicQrPro,
-    'Verified presence of Bitly ($35/mo), TinyURL ($12.99/mo), and DynamicQR Pro ($5/mo) competitive intelligence card',
+    'Verified presence of Bitly ($35/mo), TinyURL ($12.99/mo), and DynamicQR Pro ($4.99/mo) competitive intelligence card',
     { hasBitlyComparison, hasTinyUrlComparison, hasDynamicQrPro }
   );
 

@@ -2,6 +2,41 @@ export type PlanTier = 'free' | 'pro' | 'plus' | 'ultra';
 
 export const TIER_ORDER: PlanTier[] = ['free', 'pro', 'plus', 'ultra'];
 
+export interface TierPricing {
+  id: 'pro' | 'plus' | 'ultra';
+  name: string;
+  monthlyUsd: number;
+  yearlyMonthlyUsd: number;
+  yearlyUsd: number;
+}
+
+/**
+ * Single source of truth for subscription tier pricing (USD).
+ */
+export const TIER_PRICING: Record<'pro' | 'plus' | 'ultra', TierPricing> = {
+  pro: {
+    id: 'pro',
+    name: 'Pro',
+    monthlyUsd: 4.99,
+    yearlyMonthlyUsd: 3.99,
+    yearlyUsd: 47.99,
+  },
+  plus: {
+    id: 'plus',
+    name: 'Plus',
+    monthlyUsd: 11.99,
+    yearlyMonthlyUsd: 9.99,
+    yearlyUsd: 119.99,
+  },
+  ultra: {
+    id: 'ultra',
+    name: 'Ultra',
+    monthlyUsd: 19.99,
+    yearlyMonthlyUsd: 15.99,
+    yearlyUsd: 191.99,
+  },
+};
+
 export interface PlanEntitlements {
   name: string;
   level: number;

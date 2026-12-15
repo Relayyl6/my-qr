@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { TIER_PRICING } from "@/lib/plans";
 
 // Initialize Stripe client. Falls back cleanly if key is not yet set in .env
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder_key", {
@@ -21,8 +22,8 @@ export const PLANS: Record<string, PlanDetails> = {
   pro: {
     id: "pro",
     name: "Pro",
-    monthlyPrice: 6, // $5 + $1 markup
-    yearlyPrice: 60, // $5/mo billed yearly ($60/yr, +$12/yr markup)
+    monthlyPrice: TIER_PRICING.pro.monthlyUsd,
+    yearlyPrice: TIER_PRICING.pro.yearlyUsd,
     monthlyAiBudget: 5.0,
     maxLinks: 50,
     priceIdMonthly: process.env.STRIPE_PRICE_PRO_MONTHLY,
@@ -31,8 +32,8 @@ export const PLANS: Record<string, PlanDetails> = {
   plus: {
     id: "plus",
     name: "Plus",
-    monthlyPrice: 13, // $12 + $1 markup
-    yearlyPrice: 132, // $11/mo billed yearly ($132/yr, +$12/yr markup)
+    monthlyPrice: TIER_PRICING.plus.monthlyUsd,
+    yearlyPrice: TIER_PRICING.plus.yearlyUsd,
     monthlyAiBudget: 15.0,
     maxLinks: 500,
     priceIdMonthly: process.env.STRIPE_PRICE_PLUS_MONTHLY,
@@ -41,8 +42,8 @@ export const PLANS: Record<string, PlanDetails> = {
   ultra: {
     id: "ultra",
     name: "Ultra",
-    monthlyPrice: 21, // $20 + $1 markup
-    yearlyPrice: 212, // ~$17.67/mo billed yearly ($212/yr, +$12/yr markup)
+    monthlyPrice: TIER_PRICING.ultra.monthlyUsd,
+    yearlyPrice: TIER_PRICING.ultra.yearlyUsd,
     monthlyAiBudget: 50.0,
     maxLinks: 999999,
     priceIdMonthly: process.env.STRIPE_PRICE_ULTRA_MONTHLY,
