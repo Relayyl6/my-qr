@@ -1261,6 +1261,7 @@ export const MASTER_FEATURES: FeatureItem[] = [
 export default function ComprehensiveFeatureMatrix() {
   const [selectedCategory, setSelectedCategory] = useState<string>('routing');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAllInCat, setShowAllInCat] = useState(false);
 
   const activeCategoryObj =
     CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0];
@@ -1285,10 +1286,10 @@ export default function ComprehensiveFeatureMatrix() {
             <div
               className={`w-5 h-5 rounded-full flex items-center justify-center ${
                 plan === 'ultra'
-                  ? 'bg-purple-100 text-purple-900 ring-1 ring-purple-300'
+                  ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-900 dark:text-purple-300 ring-1 ring-purple-300 dark:ring-purple-500/30'
                   : plan === 'plus'
-                  ? 'bg-blue-100 text-blue-900'
-                  : 'bg-emerald-100 text-emerald-900'
+                  ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-900 dark:text-blue-300'
+                  : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300'
               }`}
             >
               <Check className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1297,7 +1298,7 @@ export default function ComprehensiveFeatureMatrix() {
         );
       }
       return (
-        <div className="flex items-center justify-center text-slate-300">
+        <div className="flex items-center justify-center text-slate-300 dark:text-white/20">
           <X className="w-4 h-4 stroke-[2]" />
         </div>
       );
@@ -1307,18 +1308,22 @@ export default function ComprehensiveFeatureMatrix() {
       <span
         className={`text-[12px] font-semibold font-mono ${
           plan === 'ultra'
-            ? 'text-purple-950 font-bold'
+            ? 'text-purple-900 dark:text-purple-300 font-bold'
             : plan === 'plus'
-            ? 'text-blue-950'
+            ? 'text-blue-900 dark:text-blue-300'
             : plan === 'pro'
-            ? 'text-emerald-950'
-            : 'text-slate-800'
+            ? 'text-emerald-900 dark:text-emerald-300'
+            : 'text-slate-800 dark:text-white/80'
         }`}
       >
         {val}
       </span>
     );
   };
+
+  const visibleFeatures =
+    searchQuery.trim() !== '' || showAllInCat ? filteredFeatures : filteredFeatures.slice(0, 6);
+  const hasMoreInCategory = searchQuery.trim() === '' && filteredFeatures.length > 6;
 
   return (
     <div className="space-y-6">
@@ -1388,11 +1393,12 @@ export default function ComprehensiveFeatureMatrix() {
                 onClick={() => {
                   setSelectedCategory(cat.id);
                   setSearchQuery('');
+                  setShowAllInCat(false);
                 }}
                 className={`px-3 py-1.5 rounded-xl text-[12px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   isSelected
-                    ? 'bg-[#11140F] text-white shadow-xs font-semibold ring-2 ring-[#11140F]/15'
-                    : 'bg-white text-[#11140F]/70 border border-[#11140F]/10 hover:border-[#11140F]/30 hover:bg-[#EEF0EA]/50'
+                    ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs font-semibold'
+                    : 'bg-white dark:bg-[#141721] text-[#11140F]/75 dark:text-white/75 border border-[#11140F]/10 dark:border-white/10 hover:border-[#11140F]/30 dark:hover:border-white/25 hover:bg-[#EEF0EA]/50 dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -1403,17 +1409,17 @@ export default function ComprehensiveFeatureMatrix() {
         </div>
 
         {/* Category Description Banner + Search Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#11140F]/10 shadow-2xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#141721] p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 shadow-2xs">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#2F6B4F]/10 text-[#2F6B4F] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
               <ActiveIcon className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="text-[13.5px] font-bold text-[#11140F]">
+              <h4 className="text-[13.5px] font-bold text-[#11140F] dark:text-white">
                 {activeCategoryObj.label}
               </h4>
-              <p className="text-[11.5px] text-[#11140F]/55">
-                Click any domain tab above to inspect capabilities without page overload.
+              <p className="text-[11.5px] text-[#11140F]/55 dark:text-white/55">
+                Explore capabilities by category without overwhelming the plan cards.
               </p>
             </div>
           </div>
@@ -1421,17 +1427,17 @@ export default function ComprehensiveFeatureMatrix() {
           <div className="flex items-center gap-3">
             {/* Search Box inside Active Category */}
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-[#11140F]/40 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#11140F]/40 dark:text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter this category..."
-                className="w-full rounded-xl border border-[#11140F]/15 bg-[#F7F8F5] pl-9 pr-3 py-1.5 text-[12.5px] text-[#11140F] placeholder:text-[#11140F]/40 outline-none focus:border-[#11140F] focus:bg-white transition-all"
+                className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/30 pl-9 pr-3 py-1.5 text-[12.5px] text-[#11140F] dark:text-white placeholder:text-[#11140F]/40 dark:placeholder:text-white/40 outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399] transition-all"
               />
             </div>
 
-            <div className="text-[11.5px] font-mono text-[#11140F]/60 whitespace-nowrap shrink-0">
+            <div className="text-[11.5px] font-mono text-[#11140F]/60 dark:text-white/60 whitespace-nowrap shrink-0">
               <strong>{filteredFeatures.length}</strong> features
             </div>
           </div>
@@ -1439,61 +1445,61 @@ export default function ComprehensiveFeatureMatrix() {
       </div>
 
       {/* Main Feature Matrix Table for Active Category */}
-      <div className="rounded-3xl border border-[#11140F]/15 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-3xl border border-[#11140F]/15 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#11140F]/10 bg-[#F7F8F5] sticky top-16 z-20">
-                <th className="py-3.5 px-5 text-[12.5px] font-bold text-[#11140F] uppercase tracking-wider min-w-[280px]">
-                  Feature & Capability
+              <tr className="border-b border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-[#141721]">
+                <th className="py-3.5 px-5 text-[12px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider min-w-[260px]">
+                  Feature &amp; Capability
                 </th>
-                <th className="py-3.5 px-4 text-center text-[12.5px] font-bold text-[#11140F] uppercase tracking-wider w-28">
+                <th className="py-3.5 px-4 text-center text-[12px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider w-24">
                   Free
-                  <span className="block text-[11px] font-normal text-[#11140F]/50 font-mono lowercase">$0</span>
+                  <span className="block text-[11px] font-normal text-[#11140F]/50 dark:text-white/50 font-mono lowercase">$0</span>
                 </th>
-                <th className="py-3.5 px-4 text-center text-[12.5px] font-bold text-[#2F6B4F] uppercase tracking-wider w-36 bg-[#2F6B4F]/5">
+                <th className="py-3.5 px-4 text-center text-[12px] font-bold text-[#2F6B4F] dark:text-[#34D399] uppercase tracking-wider w-32 bg-[#2F6B4F]/5 dark:bg-[#34D399]/10">
                   Pro
-                  <span className="block text-[11px] font-normal text-[#2F6B4F]/70 font-mono lowercase">$6/mo</span>
+                  <span className="block text-[11px] font-normal text-[#2F6B4F]/70 dark:text-[#34D399]/80 font-mono lowercase">$6/mo</span>
                 </th>
-                <th className="py-3.5 px-4 text-center text-[12.5px] font-bold text-blue-900 uppercase tracking-wider w-36 bg-blue-50/50">
+                <th className="py-3.5 px-4 text-center text-[12px] font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider w-32 bg-blue-50/50 dark:bg-blue-950/30">
                   Plus
-                  <span className="block text-[11px] font-normal text-blue-800/70 font-mono lowercase">$13/mo</span>
+                  <span className="block text-[11px] font-normal text-blue-800/70 dark:text-blue-300/75 font-mono lowercase">$13/mo</span>
                 </th>
-                <th className="py-3.5 px-4 text-center text-[12.5px] font-bold text-purple-900 uppercase tracking-wider w-40 bg-purple-50/50">
+                <th className="py-3.5 px-4 text-center text-[12px] font-bold text-purple-900 dark:text-purple-300 uppercase tracking-wider w-36 bg-purple-50/50 dark:bg-purple-950/30">
                   Ultra
-                  <span className="block text-[11px] font-normal text-purple-800/70 font-mono lowercase">$20/mo &middot; all</span>
+                  <span className="block text-[11px] font-normal text-purple-800/70 dark:text-purple-300/75 font-mono lowercase">$21/mo</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#11140F]/8 text-[13px]">
-              {filteredFeatures.map((f, idx) => (
+            <tbody className="divide-y divide-[#11140F]/8 dark:divide-white/8 text-[13px]">
+              {visibleFeatures.map((f, idx) => (
                 <tr
                   key={idx}
-                  className={`hover:bg-[#11140F]/[0.015] transition-colors ${
-                    f.isBespoke ? 'bg-amber-50/20' : ''
+                  className={`hover:bg-[#11140F]/[0.015] dark:hover:bg-white/[0.02] transition-colors ${
+                    f.isBespoke ? 'bg-amber-50/20 dark:bg-amber-500/[0.03]' : ''
                   }`}
                 >
                   <td className="py-3 px-5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-[#11140F]">{f.name}</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-[#11140F] dark:text-white">{f.name}</span>
                       {f.isBespoke && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-500/15 text-amber-900 uppercase">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/15 text-amber-900 dark:text-amber-300 uppercase">
                           Bespoke
                         </span>
                       )}
                     </div>
-                    <p className="text-[11.5px] text-[#11140F]/55 mt-0.5 max-w-xl">
+                    <p className="text-[11.5px] text-[#11140F]/55 dark:text-white/55 mt-0.5 max-w-xl">
                       {f.description}
                     </p>
                   </td>
                   <td className="py-3 px-4 text-center">{renderValue(f.free, 'free')}</td>
-                  <td className="py-3 px-4 text-center bg-[#2F6B4F]/[0.02]">
+                  <td className="py-3 px-4 text-center bg-[#2F6B4F]/[0.02] dark:bg-[#34D399]/[0.03]">
                     {renderValue(f.pro, 'pro')}
                   </td>
-                  <td className="py-3 px-4 text-center bg-blue-50/[0.15]">
+                  <td className="py-3 px-4 text-center bg-blue-50/[0.15] dark:bg-blue-950/15">
                     {renderValue(f.plus, 'plus')}
                   </td>
-                  <td className="py-3 px-4 text-center bg-purple-50/[0.15]">
+                  <td className="py-3 px-4 text-center bg-purple-50/[0.15] dark:bg-purple-950/15">
                     {renderValue(f.ultra, 'ultra')}
                   </td>
                 </tr>
@@ -1501,7 +1507,7 @@ export default function ComprehensiveFeatureMatrix() {
 
               {filteredFeatures.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-[#11140F]/45 text-[13px]">
+                  <td colSpan={5} className="py-8 text-center text-[#11140F]/45 dark:text-white/45 text-[13px]">
                     No capabilities found in this category matching &ldquo;{searchQuery}&rdquo;.
                   </td>
                 </tr>
@@ -1509,6 +1515,20 @@ export default function ComprehensiveFeatureMatrix() {
             </tbody>
           </table>
         </div>
+
+        {hasMoreInCategory && (
+          <div className="border-t border-[#11140F]/8 dark:border-white/10 bg-[#FAFAF8] dark:bg-[#141721] px-4 py-3 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllInCat((prev) => !prev)}
+              className="min-h-[36px] px-4 py-1.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/5 text-[12px] font-semibold text-[#11140F] dark:text-white hover:border-[#2F6B4F] dark:hover:border-[#34D399] transition-colors cursor-pointer"
+            >
+              {showAllInCat
+                ? 'Show fewer'
+                : `Show all ${filteredFeatures.length} capabilities in this category`}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

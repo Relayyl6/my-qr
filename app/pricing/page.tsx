@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Footer from '@/components/Footer';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import ThemeSoundControls from '@/components/ThemeSoundControls';
-import { ArrowLeft, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Sparkles, GitBranch, Store, Contact, Mail, Wand2, Globe } from 'lucide-react';
 import PricingTable from '@/components/PricingTable';
 import ComprehensiveFeatureMatrix from '@/components/ComprehensiveFeatureMatrix';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
@@ -161,30 +161,108 @@ export default async function PricingPage({
           </div>
         </div>
 
-        {/* Master Feature Matrix (Collapsible so /pricing stays compact on mobile & desktop) */}
-        <details id="matrix" className="group rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white/80 dark:bg-[#11140F]/80 p-4 sm:p-6 shadow-xs">
-          <summary className="list-none cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        {/* Full Platform Suite Overview */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
+              <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#2F6B4F] dark:text-[#34D399]">
+                One Subscription, Six Tools
+              </span>
               <h2
-                className="text-lg sm:text-xl font-bold tracking-tight text-[#11140F] dark:text-white"
+                className="text-xl sm:text-2xl font-bold tracking-tight text-[#11140F] dark:text-white mt-0.5"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                Compare All 100+ Capabilities by Tier
+                The full DynamicQR suite at a glance
               </h2>
-              <p className="text-[12.5px] text-[#11140F]/60 dark:text-white/65">
-                Inspect every routing rule, security control, hosted app, and print standard.
-              </p>
             </div>
-            <span className="inline-flex items-center justify-center min-h-[38px] px-4 py-1.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/5 text-[12.5px] font-semibold text-[#11140F] dark:text-white shrink-0 self-start sm:self-auto">
-              <span className="group-open:hidden">Show Full Matrix</span>
-              <span className="hidden group-open:inline">Hide Full Matrix</span>
-            </span>
-          </summary>
-
-          <div className="pt-5">
-            <ComprehensiveFeatureMatrix />
+            <p className="text-[12.5px] text-[#11140F]/60 dark:text-white/60 max-w-md">
+              Build and preview any tool as a draft first — upgrade only when publishing beyond your current plan.
+            </p>
           </div>
-        </details>
+
+          <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-3 sm:gap-4 -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 sm:grid-cols-2 lg:grid-cols-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[
+              {
+                icon: GitBranch,
+                title: 'Dynamic QR & Smart Router',
+                tier: 'Free+',
+                desc: 'Permanent /id/ short links with sub-10ms 307 redirects, time windows, iOS/Android split, and country rules.',
+              },
+              {
+                icon: Store,
+                title: 'Business Profiles & Menus',
+                tier: 'Pro+',
+                desc: 'Publish digital catalogs, spotlight items, cart & wishlist checkout, WhatsApp handoff, and order tracking links.',
+              },
+              {
+                icon: Contact,
+                title: 'Executive vCards & Leads',
+                tier: 'Free+',
+                desc: 'Share contact cards with 1-tap .vcf download, two-way lead capture forms, email alerts, and lead export.',
+              },
+              {
+                icon: Mail,
+                title: 'Customer Mailing Lists',
+                tier: 'Free+',
+                desc: 'Turn QR scans into double opt-in subscribers, send branded broadcasts, and include RFC 8058 1-click unsubscribe.',
+              },
+              {
+                icon: Wand2,
+                title: 'AI Analyst, Art & Print Studio',
+                tier: 'Pro+',
+                desc: 'Generate contrast-safe QR art, export 300 DPI print sheets & SVGs, and run AI-powered account optimizations.',
+              },
+              {
+                icon: Globe,
+                title: 'NameLaunch Branded Domains',
+                tier: 'Plus+',
+                desc: 'Register or connect custom vanity domains with automated SSL, catch-all email aliases, and DMARC protection.',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="shrink-0 w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none snap-center rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-4 space-y-2 shadow-2xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#F7F8F5] dark:bg-white/[0.08] text-[#11140F]/65 dark:text-white/75 border border-[#11140F]/8 dark:border-white/10">
+                      {item.tier}
+                    </span>
+                  </div>
+                  <div className="text-[14px] font-bold text-[#11140F] dark:text-white">
+                    {item.title}
+                  </div>
+                  <p className="text-[12px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Interactive Capability Matrix (Tab-scoped, dark-mode native) */}
+        <section id="matrix" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#2F6B4F] dark:text-[#34D399]">
+                Full Capability Breakdown
+              </span>
+              <h2
+                className="text-xl sm:text-2xl font-bold tracking-tight text-[#11140F] dark:text-white mt-0.5"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Compare every capability across plans
+              </h2>
+            </div>
+          </div>
+
+          <ComprehensiveFeatureMatrix />
+        </section>
 
         {/* Compact Collapsible FAQ Section */}
         <div className="max-w-3xl mx-auto pt-2 space-y-3">

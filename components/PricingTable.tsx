@@ -322,79 +322,67 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
       <div
         ref={cardsRowRef}
         onScroll={handleCardsScroll}
-        className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-4 md:gap-5 lg:gap-6 -mx-4 px-4 md:mx-0 md:px-0 pt-4 pb-2 md:pt-2 md:pb-0 md:grid-cols-2 lg:grid-cols-4 items-stretch [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-4 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pt-4 pb-2 md:pt-2 md:pb-0 md:grid-cols-2 lg:grid-cols-4 items-stretch [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* FREE PLAN */}
-        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
           <div className="space-y-4">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Free</h3>
                 {current === 'free' && (
-                  <span className="text-[11px] font-mono font-semibold bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                  <span className="text-[10.5px] font-mono font-semibold bg-[#11140F]/6 dark:bg-white/10 text-[#11140F]/70 dark:text-white/75 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                     Current
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
-                Personal starter for permanent links, starter vCards & 10-contact customer mailing lists.
+              <p className="mt-1 text-[13px] text-[#11140F]/60 dark:text-white/60 leading-snug">
+                Start with permanent dynamic links and starter tools.
               </p>
             </div>
 
-            <div className="flex items-baseline gap-1">
-              <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">$0</span>
-              <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/month</span>
+            <div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">$0</span>
+                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
+              </div>
+              <p className="mt-1 text-[11.5px] font-mono text-[#11140F]/45 dark:text-white/45">
+                Free forever &middot; no card needed
+              </p>
             </div>
 
-            {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-[#11140F]/8 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/5 p-3 space-y-1.5 text-[11.5px]">
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
-                <strong className="text-[#11140F] dark:text-white font-mono font-bold">5 Active</strong>
+            <div className="border-t border-b border-[#11140F]/8 dark:border-white/10 divide-y divide-[#11140F]/6 dark:divide-white/8 text-[12px]">
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/60 dark:text-white/60">Links &amp; Scans</span>
+                <strong className="font-mono text-[#11140F] dark:text-white">5 &middot; 1,000/mo</strong>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Monthly Scans</span>
-                <strong className="text-[#11140F] dark:text-white font-mono font-bold">1,000 / mo</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Mailing Lists</span>
-                <strong className="text-[#11140F] dark:text-white font-mono font-bold">1 list • 10 contacts</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Broadcasts</span>
-                <strong className="text-[#11140F] dark:text-white font-mono font-bold">2 / mo (Gmail)</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">AI Budget</span>
-                <strong className="text-[#11140F] dark:text-white font-mono font-bold">$0.50 / mo</strong>
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/60 dark:text-white/60">Mailing &amp; AI</span>
+                <strong className="font-mono text-[#11140F] dark:text-white">10 subs &middot; $0.50</strong>
               </div>
             </div>
 
-            <ul className="space-y-1.5 text-[12px] text-[#11140F]/75 dark:text-white/80">
+            <ul className="space-y-2 text-[12.5px] text-[#11140F]/75 dark:text-white/80">
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>307 fast redirects</strong> on permanent short links</span>
+                <span>Sub-10ms 307 redirects</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1 Mailing List</strong> (10 contacts, RFC 8058 unsub)</span>
+                <span>1 Shortener, 1 vCard &amp; 1 Wi-Fi QR</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Starter Suite:</strong> 1 Shortener, 1 vCard, 1 Wi-Fi QR</span>
+                <span>300 DPI PNG print exports</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>300 DPI PNG</strong> exports with safe quiet zones</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1 Mobile Landing Page</strong> + domain eligibility</span>
+                <span>1-click RFC 8058 unsubscribe</span>
               </li>
             </ul>
           </div>
 
-          <div className="pt-5">
+          <div className="pt-6">
             <button
               onClick={() => handleCheckout('free')}
               disabled={current === 'free'}
@@ -406,7 +394,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* PRO PLAN (Featured / Most Popular) */}
-        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-5 sm:p-6 flex flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/20">
+        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-6 flex flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/15">
           {/* Most Popular Badge */}
           <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap z-10 px-3.5 py-0.5 rounded-full bg-[#11140F] dark:bg-[#34D399] text-[#96A689] dark:text-[#11140F] text-[10.5px] font-mono font-bold uppercase tracking-wider shadow-sm border border-white/20 flex items-center gap-1.5">
             <Sparkles className="w-3 h-3 text-[#96A689] dark:text-[#11140F]" />
@@ -415,93 +403,74 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
 
           <div className="space-y-4">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Pro</h3>
                 {current === 'pro' && (
-                  <span className="text-[11px] font-mono font-semibold bg-[#2F6B4F]/10 dark:bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                  <span className="text-[10.5px] font-mono font-semibold bg-[#2F6B4F]/10 dark:bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                     Current
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
-                For businesses needing smart scheduled routing, menus, forms & 50-contact mailing lists.
+              <p className="mt-1 text-[13px] text-[#11140F]/60 dark:text-white/60 leading-snug">
+                Smart routing, storefronts, and AI campaign tools.
               </p>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
+                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
                   ${interval === 'year' ? proAnnualMonthly.discounted : proMonthly.discounted}
                 </span>
                 {(interval === 'year' ? proAnnualMonthly.isDiscounted : proMonthly.isDiscounted) && (
-                  <span className="text-lg line-through text-[#11140F]/40 dark:text-white/40 font-medium">
+                  <span className="text-base line-through text-[#11140F]/40 dark:text-white/40 font-medium">
                     ${interval === 'year' ? '5' : '6'}
                   </span>
                 )}
-                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/month</span>
+                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
-              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] font-mono text-[11px] font-bold">
-                  ₦{calcNgn(interval === 'year' ? proAnnualTotal.discounted : proMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                </span>
-              </div>
-              {interval === 'year' && (
-                <div className="mt-1 text-[11px] font-medium text-[#2F6B4F] dark:text-[#34D399]">
-                  Billed annually (${proAnnualTotal.discounted}/yr
-                  {proAnnualTotal.isDiscounted && <span className="line-through text-[#11140F]/40 dark:text-white/40 ml-1">$60</span>})
-                </div>
-              )}
+              <p className="mt-1 text-[11.5px] font-mono text-[#2F6B4F] dark:text-[#34D399]">
+                ₦{calcNgn(interval === 'year' ? proAnnualTotal.discounted : proMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
+                {interval === 'year' && ` · $${proAnnualTotal.discounted}/yr`}
+              </p>
             </div>
 
-            {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-[#2F6B4F]/20 dark:border-[#34D399]/30 bg-[#2F6B4F]/5 dark:bg-[#34D399]/10 p-3 space-y-1.5 text-[11.5px]">
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
-                <strong className="text-[#2F6B4F] dark:text-[#34D399] font-mono font-bold">50 Active</strong>
+            <div className="border-t border-b border-[#2F6B4F]/15 dark:border-[#34D399]/20 divide-y divide-[#11140F]/6 dark:divide-white/8 text-[12px]">
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/65 dark:text-white/65">Links &amp; Scans</span>
+                <strong className="font-mono text-[#2F6B4F] dark:text-[#34D399]">50 &middot; 25K/mo</strong>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Monthly Scans</span>
-                <strong className="text-[#2F6B4F] dark:text-[#34D399] font-mono font-bold">25,000 / mo</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Mailing Lists</span>
-                <strong className="text-[#2F6B4F] dark:text-[#34D399] font-mono font-bold">2 lists • 50 contacts</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Broadcasts</span>
-                <strong className="text-[#2F6B4F] dark:text-[#34D399] font-mono font-bold">5 / mo (Gmail)</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">AI Budget</span>
-                <strong className="text-[#2F6B4F] dark:text-[#34D399] font-mono font-bold">$5.00 / mo</strong>
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/65 dark:text-white/65">Mailing &amp; AI</span>
+                <strong className="font-mono text-[#2F6B4F] dark:text-[#34D399]">50 subs &middot; $5/mo</strong>
               </div>
             </div>
 
-            <ul className="space-y-1.5 text-[12px] text-[#11140F]/85 dark:text-white/90">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Schedule &amp; OS Routing</strong> (Time slots + iOS/Android)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>2 Mailing Lists</strong> (50 contacts, merge tags)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Business Profiles &amp; Storefronts</strong> + order cart</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Print Studio &amp; AI Campaign Analyst</strong> copilot</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>3 Landing Pages</strong> + 2-year domain savings (5%)</span>
-              </li>
-            </ul>
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#2F6B4F] dark:text-[#34D399]">
+                Everything in Free, plus:
+              </div>
+              <ul className="space-y-2 text-[12.5px] text-[#11140F]/85 dark:text-white/90">
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Time-slot &amp; iOS/Android routing</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Business Profiles, Menus &amp; Cart</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Print Studio &amp; AI Campaign Analyst</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>2 lists &amp; 3 Mobile Landing Pages</span>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          <div className="pt-5">
+          <div className="pt-6">
             <button
               onClick={() => handleCheckout('pro')}
               disabled={current === 'pro' || loadingPlan === 'pro'}
@@ -522,96 +491,77 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* PLUS PLAN */}
-        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
           <div className="space-y-4">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Plus</h3>
                 {current === 'plus' && (
-                  <span className="text-[11px] font-mono font-semibold bg-[#2F6B4F]/10 dark:bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                  <span className="text-[10.5px] font-mono font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                     Current
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
-                For scaling brands wanting custom domains, event tickets & 100-contact campaigns.
+              <p className="mt-1 text-[13px] text-[#11140F]/60 dark:text-white/60 leading-snug">
+                Custom domains, geo-routing, SVG art &amp; webhooks.
               </p>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
+                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
                   ${interval === 'year' ? plusAnnualMonthly.discounted : plusMonthly.discounted}
                 </span>
                 {(interval === 'year' ? plusAnnualMonthly.isDiscounted : plusMonthly.isDiscounted) && (
-                  <span className="text-lg line-through text-[#11140F]/40 dark:text-white/40 font-medium">
+                  <span className="text-base line-through text-[#11140F]/40 dark:text-white/40 font-medium">
                     ${interval === 'year' ? '11' : '13'}
                   </span>
                 )}
-                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/month</span>
+                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
-              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-300 font-mono text-[11px] font-bold">
-                  ₦{calcNgn(interval === 'year' ? plusAnnualTotal.discounted : plusMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                </span>
-              </div>
-              {interval === 'year' && (
-                <div className="mt-1 text-[11px] font-medium text-[#2F6B4F] dark:text-[#34D399]">
-                  Billed annually (${plusAnnualTotal.discounted}/yr
-                  {plusAnnualTotal.isDiscounted && <span className="line-through text-[#11140F]/40 dark:text-white/40 ml-1">$132</span>})
-                </div>
-              )}
+              <p className="mt-1 text-[11.5px] font-mono text-blue-700 dark:text-blue-300">
+                ₦{calcNgn(interval === 'year' ? plusAnnualTotal.discounted : plusMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
+                {interval === 'year' && ` · $${plusAnnualTotal.discounted}/yr`}
+              </p>
             </div>
 
-            {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-blue-50/50 dark:bg-blue-950/20 p-3 space-y-1.5 text-[11.5px]">
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
-                <strong className="text-blue-900 dark:text-blue-300 font-mono font-bold">500 Active</strong>
+            <div className="border-t border-b border-[#11140F]/8 dark:border-white/10 divide-y divide-[#11140F]/6 dark:divide-white/8 text-[12px]">
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/60 dark:text-white/60">Links &amp; Scans</span>
+                <strong className="font-mono text-blue-800 dark:text-blue-300">500 &middot; 250K/mo</strong>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Monthly Scans</span>
-                <strong className="text-blue-900 dark:text-blue-300 font-mono font-bold">250,000 / mo</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Mailing Lists</span>
-                <strong className="text-blue-900 dark:text-blue-300 font-mono font-bold">5 lists • 100 contacts</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Broadcasts</span>
-                <strong className="text-blue-900 dark:text-blue-300 font-mono font-bold">15 / mo (Gmail)</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">AI Budget</span>
-                <strong className="text-blue-900 dark:text-blue-300 font-mono font-bold">$15.00 / mo</strong>
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/60 dark:text-white/60">Mailing &amp; AI</span>
+                <strong className="font-mono text-blue-800 dark:text-blue-300">100 subs &middot; $15/mo</strong>
               </div>
             </div>
 
-            <ul className="space-y-1.5 text-[12px] text-[#11140F]/85 dark:text-white/90">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>1 Custom Branded Domain</strong> (Zero watermark)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>5 Mailing Lists</strong> (100 contacts) + 10 storefronts</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Geo-Country Routing</strong> + scan webhook streams</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Vector SVG Exports</strong> &amp; AI QR Art Studio</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>10 Landing Pages</strong> + 2–3 yr domain savings (10%)</span>
-              </li>
-            </ul>
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider font-semibold text-blue-700 dark:text-blue-300">
+                Everything in Pro, plus:
+              </div>
+              <ul className="space-y-2 text-[12.5px] text-[#11140F]/85 dark:text-white/90">
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>1 Custom Branded Domain</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Geo-country routing &amp; webhooks</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Vector SVG export &amp; AI QR Art</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>5 lists &amp; 10 Landing Pages</span>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          <div className="pt-5">
+          <div className="pt-6">
             <button
               onClick={() => handleCheckout('plus')}
               disabled={current === 'plus' || loadingPlan === 'plus'}
@@ -632,96 +582,77 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* ULTRA PLAN */}
-        <div className="shrink-0 w-[82vw] max-w-[330px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
           <div className="space-y-4">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xl font-bold text-[#11140F] dark:text-white">Ultra</h3>
                 {current === 'ultra' && (
-                  <span className="text-[11px] font-mono font-semibold bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                  <span className="text-[10.5px] font-mono font-semibold bg-purple-500/15 text-purple-800 dark:text-purple-300 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                     Current
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[12.5px] text-[#11140F]/60 dark:text-white/60 leading-snug">
-                For high-volume enterprises, agencies & max 500-contact mailing lists.
+              <p className="mt-1 text-[13px] text-[#11140F]/60 dark:text-white/60 leading-snug">
+                Unlimited scale, API access &amp; enterprise email routing.
               </p>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
+                <span className="text-4xl font-extrabold tracking-tight text-[#11140F] dark:text-white">
                   ${interval === 'year' ? ultraAnnualMonthly.discounted : ultraMonthly.discounted}
                 </span>
                 {(interval === 'year' ? ultraAnnualMonthly.isDiscounted : ultraMonthly.isDiscounted) && (
-                  <span className="text-lg line-through text-[#11140F]/40 dark:text-white/40 font-medium">
+                  <span className="text-base line-through text-[#11140F]/40 dark:text-white/40 font-medium">
                     ${interval === 'year' ? '17' : '21'}
                   </span>
                 )}
-                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/month</span>
+                <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
-              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-300 font-mono text-[11px] font-bold">
-                  ₦{calcNgn(interval === 'year' ? ultraAnnualTotal.discounted : ultraMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                </span>
-              </div>
-              {interval === 'year' && (
-                <div className="mt-1 text-[11px] font-medium text-[#2F6B4F] dark:text-[#34D399]">
-                  Billed annually (${ultraAnnualTotal.discounted}/yr
-                  {ultraAnnualTotal.isDiscounted && <span className="line-through text-[#11140F]/40 dark:text-white/40 ml-1">$212</span>})
-                </div>
-              )}
+              <p className="mt-1 text-[11.5px] font-mono text-purple-700 dark:text-purple-300">
+                ₦{calcNgn(interval === 'year' ? ultraAnnualTotal.discounted : ultraMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
+                {interval === 'year' && ` · $${ultraAnnualTotal.discounted}/yr`}
+              </p>
             </div>
 
-            {/* Core Quotas Box */}
-            <div className="rounded-2xl border border-purple-100 dark:border-purple-500/20 bg-purple-50/50 dark:bg-purple-950/20 p-3 space-y-1.5 text-[11.5px]">
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Link Slots</span>
-                <strong className="text-purple-900 dark:text-purple-300 font-mono font-bold">Unlimited</strong>
+            <div className="border-t border-b border-[#11140F]/8 dark:border-white/10 divide-y divide-[#11140F]/6 dark:divide-white/8 text-[12px]">
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/60 dark:text-white/60">Links &amp; Scans</span>
+                <strong className="font-mono text-purple-800 dark:text-purple-300">Unlimited</strong>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Monthly Scans</span>
-                <strong className="text-purple-900 dark:text-purple-300 font-mono font-bold">Unlimited</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Mailing Lists</span>
-                <strong className="text-purple-900 dark:text-purple-300 font-mono font-bold">10 lists • 500 contacts</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">Broadcasts</span>
-                <strong className="text-purple-900 dark:text-purple-300 font-mono font-bold">30 / mo (Gmail Max)</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#11140F]/70 dark:text-white/70 font-medium">AI Budget</span>
-                <strong className="text-purple-900 dark:text-purple-300 font-mono font-bold">$50.00 / mo</strong>
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-[#11140F]/60 dark:text-white/60">Mailing &amp; AI</span>
+                <strong className="font-mono text-purple-800 dark:text-purple-300">500 subs &middot; $50/mo</strong>
               </div>
             </div>
 
-            <ul className="space-y-1.5 text-[12px] text-[#11140F]/85 dark:text-white/90">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Unlimited</strong> Links, Scans, Domains &amp; Bio Pages</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>10 Mailing Lists</strong> (500 contacts, Gmail max)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Unlimited Routing Matrix</strong> + REST API &amp; 99.99% SLA</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>AI QR Art Studio</strong> &amp; Unlimited Landing Pages</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span><strong>Catch-All Email Routing</strong> + SPF/DMARC Shield</span>
-              </li>
-            </ul>
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider font-semibold text-purple-700 dark:text-purple-300">
+                Everything in Plus, plus:
+              </div>
+              <ul className="space-y-2 text-[12.5px] text-[#11140F]/85 dark:text-white/90">
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Unlimited domains, storefronts &amp; bios</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Unlimited routing matrix &amp; REST API</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>Wildcard *@domain &amp; DMARC shield</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <span>10 mailing lists &amp; 99.99% SLA</span>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          <div className="pt-5">
+          <div className="pt-6">
             <button
               onClick={() => handleCheckout('ultra')}
               disabled={current === 'ultra' || loadingPlan === 'ultra'}
