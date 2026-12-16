@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { getOptimizedStorageUrl } from '@/lib/media';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -23,7 +25,7 @@ function createFallbackOgPng(): Response {
   return new Response(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'image/png',
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
     },
   });
 }
@@ -34,7 +36,12 @@ async function renderOgResponse(node: ReactElement): Promise<Response> {
   }
   try {
     const { ImageResponse } = await import('next/og');
-    return new ImageResponse(node, { ...size });
+    return new ImageResponse(node, {
+      ...size,
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      },
+    });
   } catch {
     return createFallbackOgPng();
   }
@@ -79,11 +86,13 @@ export default async function Image({
     );
   }
 
-  const title = item.title || 'Digital Business Card';
+  const title = (item.title || 'Digital Business Card').trim();
   const spec = (item?.spec as any) || {};
-  const jobTitle = spec.title || '';
-  const company = spec.company || '';
-  const bio = spec.bio || 'Digital contact card, custom links & live networking profile.';
+  const jobTitle = String(spec.title || '').trim();
+  const company = String(spec.company || '').trim();
+  const bio =
+    String(spec.bio || spec.description || '').trim() ||
+    'Digital contact card, custom links & live networking profile.';
   const rawAvatar = spec.avatarUrl || spec.logoUrl || null;
   const avatarUrl = rawAvatar ? getOptimizedStorageUrl(rawAvatar) : null;
   const accentColor = spec.accentColor || '#10B981';

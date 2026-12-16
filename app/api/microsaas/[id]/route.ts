@@ -193,8 +193,10 @@ export async function PATCH(
       },
     });
 
-    if (item.type === "vcard") revalidatePath(`/c/${item.slug}`);
-    else if (item.type === "menu") revalidatePath(`/m/${item.slug}`);
+    if (item.type === "vcard") {
+      revalidatePath(`/c/${item.slug}`);
+      revalidatePath(`/c/${item.slug}/opengraph-image`);
+    } else if (item.type === "menu") revalidatePath(`/m/${item.slug}`);
     else if (item.type === "wifi") revalidatePath(`/w/${item.slug}`);
     revalidatePath("/");
     revalidatePath("/dashboard");

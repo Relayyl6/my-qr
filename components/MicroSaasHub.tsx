@@ -96,6 +96,7 @@ interface MicroItem {
   scansCount: number;
   active: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export default function MicroSaasHub({
@@ -1505,7 +1506,14 @@ export default function MicroSaasHub({
                         </a>
                         <button
                           type="button"
-                          onClick={() => handleCopyLink(`/c/${card.slug}`, card.id)}
+                          onClick={() =>
+                            handleCopyLink(
+                              `/c/${card.slug}${
+                                card.updatedAt ? `?v=${new Date(card.updatedAt).getTime()}` : ''
+                              }`,
+                              card.id
+                            )
+                          }
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           title="Copy Link"
                         >

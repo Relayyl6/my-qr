@@ -120,6 +120,7 @@ export interface CustomLink {
 export interface VCardProps {
   itemId?: string;
   isOwner?: boolean;
+  updatedAt?: number;
   slug: string;
   fullName: string;
   title: string;
@@ -194,6 +195,7 @@ function normalizeHttpUrl(val: string): string {
 export default function VCardInteractiveView({
   itemId,
   isOwner = false,
+  updatedAt,
   slug,
   fullName,
   title,
@@ -227,6 +229,7 @@ export default function VCardInteractiveView({
   const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'actions' | 'linktree' | 'profile'>('actions');
+  const [previewVersion, setPreviewVersion] = useState<number>(updatedAt || 0);
 
   // Active Dynamic Card States
   const [activeThemeKey, setActiveThemeKey] = useState<string>(theme || 'minimal_dark');
@@ -285,6 +288,7 @@ export default function VCardInteractiveView({
 
   // Sync props to state if props update
   useEffect(() => {
+    if (updatedAt) setPreviewVersion(updatedAt);
     setActiveThemeKey(theme || 'minimal_dark');
     setActivePhone(phone || '');
     setActiveEmail(email || '');
@@ -309,7 +313,7 @@ export default function VCardInteractiveView({
     setActiveShowcaseTitle(showcaseTitle || 'Featured Showcase');
     setActiveShowcaseItems(showcaseItems || []);
     if (rawSpec) setCurrentSpec(rawSpec);
-  }, [theme, phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems, rawSpec]);
+  }, [updatedAt, theme, phone, email, website, bio, title, company, whatsapp, telegram, address, socials, customLinks, showcaseEnabled, showcaseTitle, showcaseItems, rawSpec]);
 
   // Exchange contact state
   const [exchangeName, setExchangeName] = useState('');
@@ -453,6 +457,22 @@ export default function VCardInteractiveView({
       setActiveShowcaseItems(cleanShowcaseItems);
       setActiveThemeKey(editForm.theme || 'minimal_dark');
 
+      const nextVersion = Date.now();
+      setPreviewVersion(nextVersion);
+
+      if (typeof document !== 'undefined') {
+        const cleanDesc =
+          (editForm.bio || '').trim() ||
+          `Connect with ${fullName}. Save contact directly to phone, view social links, and exchange info.`;
+        const updateMeta = (selector: string, content: string) => {
+          const el = document.querySelector(selector);
+          if (el) el.setAttribute('content', content);
+        };
+        updateMeta('meta[name="description"]', cleanDesc);
+        updateMeta('meta[property="og:description"]', cleanDesc);
+        updateMeta('meta[name="twitter:description"]', cleanDesc);
+      }
+
       router.refresh();
       setSettingsSuccess(true);
       setTimeout(() => {
@@ -481,7 +501,9 @@ export default function VCardInteractiveView({
     .slice(0, 2)
     .toUpperCase() || 'QR';
 
-  const cardUrl = typeof window !== 'undefined' ? window.location.href : `${APP_URL}/c/${slug}`;
+  const canonicalCardUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/c/${slug}` : `${APP_URL}/c/${slug}`;
+  const cardUrl = previewVersion ? `${canonicalCardUrl}?v=${previewVersion}` : canonicalCardUrl;
 
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
@@ -1192,7 +1214,7 @@ export default function VCardInteractiveView({
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="text-sm font-bold text-white truncate">{fullName}</p>
                     <p className="text-[11px] text-emerald-400 font-mono truncate">
-                      {cardUrl.replace(/^https?:\/\//, '')}
+                      {canonicalCardUrl.replace(/^https?:\/\//, '')}
                     </p>
                     <p className="text-[11px] text-white/60 truncate">
                       {activeBio || `${activeTitle || 'Digital Card'} • ${activeCompany || 'DynamicQR'}`}
@@ -1310,11 +1332,11 @@ export default function VCardInteractiveView({
               /* QR Code Mode */
               <div className="space-y-4 text-center">
                 <div className="p-4 bg-white rounded-2xl inline-block shadow-inner mx-auto border border-white/20">
-                  <QRCodeSVG value={cardUrl} size={220} level="M" />
+                  <QRCodeSVG value={canonicalCardUrl} size={220} level="M" />
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-white/80 font-medium">Scan to connect instantly</p>
-                  <p className="text-[11px] text-white/40 font-mono break-all">{cardUrl}</p>
+                  <p className="text-[11px] text-white/40 font-mono break-all">{canonicalCardUrl}</p>
                 </div>
                 <div>
                   <button

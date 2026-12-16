@@ -11,12 +11,30 @@ import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+function appendVersionParam(rawUrl: string, version: string): string {
+  try {
+    const u = new URL(rawUrl);
+    u.searchParams.set('v', version);
+    return u.toString();
+  } catch {
+    return `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}v=${version}`;
+  }
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }> | { [key: string]: string | string[] | undefined };
 }) {
   const { slug } = await params;
+  const resolvedSearch = searchParams ? await Promise.resolve(searchParams) : {};
+  const rawRequestedVersion = resolvedSearch?.v ?? resolvedSearch?.t;
+  const requestedVersion = Array.isArray(rawRequestedVersion)
+    ? rawRequestedVersion[0]
+    : rawRequestedVersion;
+
   const item = await prisma.microSaasItem.findUnique({
     where: { slug },
   });
@@ -30,15 +48,28 @@ export async function generateMetadata({
   }
 
   const spec = (item.spec as any) || {};
-  const pageTitle = `${item.title} — Digital Contact Card`;
-  const roleInfo = spec.title ? `${spec.title}${spec.company ? ` at ${spec.company}` : ''}. ` : '';
-  const pageDesc = spec.bio
-    ? `${roleInfo}${spec.bio}`
-    : `${roleInfo}Connect with ${item.title}. Save contact directly to phone, view social links, and exchange info.`;
+  const displayName = (item.title || '').trim() || 'Digital Contact Card';
+  const cleanTitle = String(spec.title || '').trim();
+  const cleanCompany = String(spec.company || '').trim();
+  const cleanBio = String(spec.bio || spec.description || '').trim();
+
+  const pageTitle = `${displayName} — Digital Contact Card`;
+  const roleLabel = cleanTitle ? `${cleanTitle}${cleanCompany ? ` at ${cleanCompany}` : ''}` : cleanCompany;
+  const pageDesc = cleanBio
+    ? cleanBio.length < 95 && roleLabel
+      ? `${cleanBio} — ${roleLabel}`
+      : cleanBio
+    : `${roleLabel ? `${roleLabel}. ` : ''}Connect with ${displayName}. Save contact directly to phone, view social links, and exchange info.`;
 
   const canonicalUrl = `${APP_URL}/c/${slug}`;
+  const ogUrl = requestedVersion
+    ? appendVersionParam(canonicalUrl, String(requestedVersion))
+    : canonicalUrl;
+  const versionTag = item.updatedAt ? String(item.updatedAt.getTime()) : '1';
   const rawImage = spec.avatarUrl || spec.logoUrl || spec.bannerUrl;
-  const ogImageUrl = rawImage ? getOptimizedStorageUrl(rawImage) : `${canonicalUrl}/opengraph-image`;
+  const baseOgImageUrl = rawImage ? getOptimizedStorageUrl(rawImage) : `${canonicalUrl}/opengraph-image`;
+  const ogImageUrl = appendVersionParam(baseOgImageUrl, versionTag);
+  const isGeneratedOgImage = !rawImage;
 
   return {
     metadataBase: new URL(APP_URL),
@@ -48,30 +79,35 @@ export async function generateMetadata({
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${item.title} | Digital Business Card`,
+      title: `${displayName} | Digital Business Card`,
       description: pageDesc,
-      url: canonicalUrl,
+      url: ogUrl,
       siteName: 'DynamicQR',
       type: 'profile',
       images: [
-        {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: `${item.title} Digital Business Card`,
-        },
+        isGeneratedOgImage
+          ? {
+              url: ogImageUrl,
+              width: 1200,
+              height: 630,
+              alt: `${displayName} Digital Business Card`,
+            }
+          : {
+              url: ogImageUrl,
+              alt: `${displayName} Digital Business Card`,
+            },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${item.title} | Digital Business Card`,
+      title: `${displayName} | Digital Business Card`,
       description: pageDesc,
       images: [ogImageUrl],
     },
     other: {
       'theme-color': spec.accentColor || '#10B981',
-      'profile:first_name': item.title.split(' ')[0] || item.title,
-      'profile:last_name': item.title.split(' ').slice(1).join(' ') || '',
+      'profile:first_name': displayName.split(' ')[0] || displayName,
+      'profile:last_name': displayName.split(' ').slice(1).join(' ') || '',
       'profile:username': slug,
     },
   };
@@ -138,6 +174,7 @@ export default async function VCardPublicPage({
       <VCardInteractiveView
       itemId={item.id}
       isOwner={isOwner}
+      updatedAt={item.updatedAt?.getTime()}
       slug={slug}
       fullName={item.title}
       title={spec.title || ''}
