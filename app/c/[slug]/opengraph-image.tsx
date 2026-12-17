@@ -56,10 +56,10 @@ export default async function Image({
   const slug = resolved.slug;
 
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'vcard', slug } },
   });
 
-  if (!item || item.type !== 'vcard' || !item.active) {
+  if (!item || !item.active) {
     return renderOgResponse(
       <div
         style={{

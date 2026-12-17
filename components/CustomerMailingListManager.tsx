@@ -3,6 +3,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import PaginationControls from './PaginationControls';
 import {
+  MailingCampaignsTableSkeleton,
+  MailingContactsTableSkeleton,
+  MailingListsToolSkeleton,
+} from '@/components/WorkspaceSkeletons';
+import {
   Mail,
   Users,
   Send,
@@ -852,10 +857,7 @@ export default function CustomerMailingListManager({
       )}
 
       {loading ? (
-        <div className="p-12 text-center text-xs text-[#11140F]/50 flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-[#2F6B4F]" />
-          <span>Loading customer lists...</span>
-        </div>
+        <MailingListsToolSkeleton />
       ) : lists.length === 0 ? (
         <div className="p-8 text-center bg-white dark:bg-[#0E1017] rounded-lg border border-[#11140F]/10 dark:border-white/10 space-y-3">
           <Mail className="w-8 h-8 text-[#2F6B4F] dark:text-emerald-400 mx-auto opacity-70" />
@@ -1108,9 +1110,7 @@ export default function CustomerMailingListManager({
                   </div>
 
                   {loadingContacts ? (
-                    <div className="p-8 text-center text-xs text-[#11140F]/50 dark:text-white/50">
-                      Loading contacts...
-                    </div>
+                    <MailingContactsTableSkeleton />
                   ) : filteredContacts.length === 0 ? (
                     <div className="p-8 text-center text-xs text-[#11140F]/50 dark:text-white/50">
                       {contacts.length === 0
@@ -1250,9 +1250,7 @@ export default function CustomerMailingListManager({
                   </div>
 
                   {loadingCampaigns ? (
-                    <div className="p-8 text-center text-xs text-[#11140F]/50 dark:text-white/50">
-                      Loading broadcast logs...
-                    </div>
+                    <MailingCampaignsTableSkeleton />
                   ) : campaigns.length === 0 ? (
                     <div className="p-8 text-center text-xs text-[#11140F]/50 dark:text-white/50 space-y-1">
                       <p className="font-semibold text-[#11140F] dark:text-white">No broadcasts dispatched yet.</p>

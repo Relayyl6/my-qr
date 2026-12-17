@@ -11,6 +11,7 @@ import { CompiledRule } from '@/lib/routing/types';
 import { evaluatePublishRequirements, getRoutingFeatureKeys } from '@/lib/plans';
 import { savePendingDraft } from '@/lib/drafts';
 import { PublishDraftBar } from './PublishDraftBar';
+import { RoutingRulesSkeleton } from '@/components/WorkspaceSkeletons';
 import {
   Sparkles,
   Loader2,
@@ -876,7 +877,9 @@ export default function AiRoutingComposer({
                 </span>
               </div>
 
-              {scheduleRules.length === 0 ? (
+              {initialLoading ? (
+                <RoutingRulesSkeleton />
+              ) : scheduleRules.length === 0 ? (
                 <div className="py-6 text-center space-y-2 border border-dashed border-white/10 rounded-xl">
                   <Clock className="w-7 h-7 text-white/30 mx-auto" />
                   <p className="text-[12.5px] text-white/70 font-medium">No scheduled time slots configured</p>
@@ -1259,7 +1262,9 @@ export default function AiRoutingComposer({
               </div>
             </div>
 
-            {compiledRules.length === 0 ? (
+            {initialLoading ? (
+              <RoutingRulesSkeleton />
+            ) : compiledRules.length === 0 ? (
               <div className="p-8 text-center border border-dashed rounded-2xl border-[#11140F]/20 dark:border-white/15 space-y-2">
                 <ShieldAlert className="w-8 h-8 text-[#11140F]/30 dark:text-white/30 mx-auto" />
                 <p className="text-[13px] font-semibold text-[#11140F]/70 dark:text-white/70">No conditional rules deployed yet</p>

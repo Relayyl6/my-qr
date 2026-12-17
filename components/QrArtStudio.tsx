@@ -28,6 +28,7 @@ import { calculateScannability } from '@/lib/qr/scannability';
 import { downloadProtectedQr } from '@/lib/qr/downloadProtectedQr';
 import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
 import { FeatureUpgradeModal, PremiumTag, PublishDraftBar } from '@/components/PublishDraftBar';
+import { QrArtCanvasSkeleton } from '@/components/WorkspaceSkeletons';
 import { publishQrLink } from '@/app/actions';
 
 interface QrArtStudioProps {
@@ -689,6 +690,7 @@ export default function QrArtStudio({
       </div>
 
       {/* Canvas / Render Preview + Clean vs Poster Output Mode */}
+      {loading && <QrArtCanvasSkeleton />}
       {!loading && (
         <div className="flex flex-col sm:flex-row items-center gap-6 p-5 rounded-2xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
           {/* Visual QR Container */}

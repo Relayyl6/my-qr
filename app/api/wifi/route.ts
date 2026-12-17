@@ -6,6 +6,10 @@ import {
   getPlanEntitlements,
   type GatedFeatureKey,
 } from "@/lib/plans";
+import {
+  isPrismaUniqueViolation,
+  resolveUniqueMicroSaasSlug,
+} from "@/lib/microsaas/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -93,13 +97,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Wi-Fi SSID network name is required" }, { status: 400 });
     }
 
-    const customSlug = (body.slug || `wifi-${ssid.toLowerCase().replace(/[^a-z0-9-]/g, "-")}-${Date.now().toString(36).slice(-4)}`);
-    const finalSlug = customSlug.toLowerCase().replace(/^-|-$/g, "");
+    const slugResult = await resolveUniqueMicroSaasSlug({
+      type: "wifi",
+      customSlugRaw: body.slug,
+      defaultPrefixRaw: `wifi-${ssid}`,
+    });
 
-    const existing = await prisma.microSaasItem.findUnique({ where: { slug: finalSlug } });
-    if (existing) {
-      return NextResponse.json({ error: `Slug '${finalSlug}' already exists` }, { status: 409 });
+    if (!slugResult.ok) {
+      return NextResponse.json(
+        { error: slugResult.error, suggestion: slugResult.suggestion },
+        { status: slugResult.status }
+      );
     }
+
+    const finalSlug = slugResult.slug;
 
     // Standard Wi-Fi connection string: WIFI:T:WPA;S:MySSID;P:MyPassword;H:false;;
     const wifiQrString = `WIFI:T:${authType};S:${ssid};P:${password};H:${isHidden ? "true" : "false"};;`;
@@ -130,6 +141,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, wifi: created });
   } catch (err: any) {
+    if (isPrismaUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "That custom slug is already taken. Please choose another." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

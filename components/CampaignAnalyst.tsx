@@ -41,7 +41,7 @@ import {
   Play,
   BookmarkPlus,
 } from 'lucide-react';
-import AiProgressTracker from '@/components/AiProgressTracker';
+import { CampaignAnalystSkeleton } from '@/components/WorkspaceSkeletons';
 import { evaluatePublishRequirements } from '@/lib/plans';
 import { FeatureUpgradeModal, PremiumTag } from '@/components/PublishDraftBar';
 
@@ -367,12 +367,7 @@ export default function CampaignAnalyst({ userTier = 'free', isAdmin = false }: 
           </div>
         </div>
 
-        {loading && !data && (
-          <AiProgressTracker
-            title="Compounding Cross-Tool Intelligence"
-            subtitle="Evaluating QR scan streams, routing rules, vCard leads, storefront orders, mailing lists & domains"
-          />
-        )}
+        {loading && !data && <CampaignAnalystSkeleton />}
 
         {decisionFeedback && (
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-950 dark:text-emerald-200 text-[12.5px] font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-1">

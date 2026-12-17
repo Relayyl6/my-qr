@@ -23,6 +23,10 @@ import {
 } from 'lucide-react';
 import { DomainSearchResult } from '@/lib/domains/constants';
 import {
+  DomainSearchSkeleton,
+  DomainVaultToolSkeleton,
+} from '@/components/WorkspaceSkeletons';
+import {
   getUserDomainOrders,
   confirmOrderPayment,
   linkDomainToQrWorkspace,
@@ -775,6 +779,11 @@ export default function NameLaunchService({ user, isAdmin = false }: Props) {
             </div>
           )}
 
+          {/* Search Loading Skeleton */}
+          {!selectedDomain && searching && results.length === 0 && (
+            <DomainSearchSkeleton />
+          )}
+
           {/* Search Results Table (Shown when no domain is actively selected) */}
           {!selectedDomain && results.length > 0 && (
             <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] overflow-hidden divide-y divide-[#11140F]/8 dark:divide-white/8">
@@ -1268,9 +1277,7 @@ export default function NameLaunchService({ user, isAdmin = false }: Props) {
           {activeTab === 'domains' && (
             <div className="space-y-6">
               {loadingOrders ? (
-                <div className="p-12 text-center text-xs text-[#11140F]/50 dark:text-white/50">
-                  Loading domains…
-                </div>
+                <DomainVaultToolSkeleton />
               ) : (
                 <>
                   {/* 1. UNPAID / AWAITING PAYMENT SECTION */}

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { X, RefreshCw, Plus, Trash2, Shield, AlertTriangle, CheckCircle2, Globe } from 'lucide-react';
 import { DnsRecord, RecordType, ALLOWED_DNS_TYPES } from '@/lib/domains/dnsManager';
 import ConfirmModal from './ConfirmModal';
+import { DnsRecordsSkeleton } from '@/components/WorkspaceSkeletons';
 
 interface Props {
   orderId: string;
@@ -418,11 +419,7 @@ export default function DnsManagerModal({ orderId, domainName, onClose }: Props)
               </thead>
               <tbody className="divide-y divide-[#11140F]/5 dark:divide-white/5">
                 {loading ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-[#11140F]/50 dark:text-white/50">
-                      Loading DNS records…
-                    </td>
-                  </tr>
+                  <DnsRecordsSkeleton />
                 ) : records.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-[#11140F]/50 dark:text-white/50">

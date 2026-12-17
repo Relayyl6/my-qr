@@ -17,10 +17,10 @@ export async function generateMetadata({
 }) {
   const { slug } = await Promise.resolve(params);
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'wifi', slug } },
   });
 
-  if (!item || item.type !== 'wifi' || !item.active) {
+  if (!item || !item.active) {
     return {
       title: 'Publish Required | DynamicQR',
       description: 'This Wi-Fi QR code is currently an unpublished draft.',
@@ -80,10 +80,10 @@ export default async function WifiPublicPage({
   const { slug } = await Promise.resolve(params);
 
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'wifi', slug } },
   });
 
-  if (!item || item.type !== 'wifi') {
+  if (!item) {
     notFound();
   }
 

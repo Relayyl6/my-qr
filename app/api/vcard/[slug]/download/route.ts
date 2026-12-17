@@ -8,10 +8,10 @@ export async function GET(
   try {
     const { slug } = await params;
     const item = await prisma.microSaasItem.findUnique({
-      where: { slug },
+      where: { type_slug: { type: "vcard", slug } },
     });
 
-    if (!item || item.type !== "vcard") {
+    if (!item) {
       return new NextResponse("vCard not found", { status: 404 });
     }
 

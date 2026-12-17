@@ -23,6 +23,7 @@ import {
   getTelemetrySessionId,
   hasCalibratedGeoCookie,
 } from '@/lib/telemetry/clientGeo';
+import { ScanAnalyticsSkeleton } from '@/components/WorkspaceSkeletons';
 
 interface BreakdownRow {
   label: string;
@@ -422,10 +423,7 @@ export default function ScanAnalyticsModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
           {loading && !data ? (
-            <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-[#11140F]/60 dark:text-white/60">
-              <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
-              <span>Loading real-time scan telemetry...</span>
-            </div>
+            <ScanAnalyticsSkeleton />
           ) : error ? (
             <div className="p-4 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center justify-between">
               <span>{error}</span>

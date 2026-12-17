@@ -36,6 +36,7 @@ import {
   type StoreOrderRecord,
 } from '@/lib/catalog/orders';
 import { sanitizeWhatsappDigits } from './CartWishlistDrawer';
+import { CatalogOrdersSkeleton } from '@/components/WorkspaceSkeletons';
 
 export interface CatalogPickerItem {
   id: string;
@@ -627,7 +628,11 @@ export default function CatalogOrdersModal({
           )}
 
           {/* ==================== GENERAL ORDER LIST ==================== */}
-          {viewMode === 'list' && (
+          {viewMode === 'list' && loadingOrders && orders.length === 0 && (
+            <CatalogOrdersSkeleton />
+          )}
+
+          {viewMode === 'list' && (!loadingOrders || orders.length > 0) && (
             <div className="space-y-4">
               {/* Summary KPI Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

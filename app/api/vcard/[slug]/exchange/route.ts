@@ -10,10 +10,10 @@ export async function POST(
   try {
     const { slug } = await params;
     const item = await prisma.microSaasItem.findUnique({
-      where: { slug },
+      where: { type_slug: { type: "vcard", slug } },
     });
 
-    if (!item || item.type !== "vcard") {
+    if (!item) {
       return NextResponse.json({ error: "vCard not found" }, { status: 404 });
     }
 
@@ -177,11 +177,13 @@ export async function DELETE(
     }
 
     const { slug } = await params;
-    const item = await prisma.microSaasItem.findUnique({ where: { slug } });
+    const item = await prisma.microSaasItem.findUnique({
+      where: { type_slug: { type: "vcard", slug } },
+    });
     const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
 
-    if (!item || item.type !== "vcard" || (item.userId !== user.id && !isAdmin)) {
+    if (!item || (item.userId !== user.id && !isAdmin)) {
       return NextResponse.json({ error: "vCard not found or access denied" }, { status: 404 });
     }
 

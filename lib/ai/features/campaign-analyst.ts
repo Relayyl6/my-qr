@@ -13,6 +13,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPlanEntitlements, normalizePlanTier } from "@/lib/plans";
+import { suggestAvailableMicroSaasSlug } from "@/lib/microsaas/slug";
 
 export interface CampaignAnalysisResult {
   stats: AggregatedStatsBlob;
@@ -529,8 +530,8 @@ export async function executeCopilotFunctionAction(input: {
 
     case "create_shortener_draft": {
       const destUrl = assertHttpUrl(p.destinationUrl) || "https://example.com";
-      const slug = `s-${Math.random().toString(36).slice(2, 7)}`;
       const title = (p.title || "AI Deep Link Draft").trim().slice(0, 80);
+      const slug = await suggestAvailableMicroSaasSlug("shortener", title || "s");
 
       const created = await prisma.microSaasItem.create({
         data: {

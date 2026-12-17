@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { CompiledRule, RuleCondition } from '@/lib/routing/types';
 import { getRoutingRulesAction, saveRoutingRulesAction } from '@/lib/ai/features/route-resolver';
 import { Plus, Trash2, Check, Loader2 } from 'lucide-react';
+import { RoutingRulesSkeleton } from '@/components/WorkspaceSkeletons';
 
 interface RoutingRuleBuilderProps {
   linkId: string;
@@ -97,11 +98,7 @@ export default function RoutingRuleBuilder({
   };
 
   if (loading) {
-    return (
-      <div className="py-6 flex justify-center text-[#11140F]/40 text-[12px]">
-        Loading routing rules…
-      </div>
-    );
+    return <RoutingRulesSkeleton />;
   }
 
   return (

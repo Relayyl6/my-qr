@@ -400,7 +400,7 @@ model MicroSaasItem {
   id          String   @id @default(cuid())
   userId      String
   type        String   // 'vcard' | 'menu' | 'form' | 'wifi' | 'review' | 'ticket' | 'coupon' | 'shortener'
-  slug        String   @unique
+  slug        String
   title       String
   spec        Json     // Bespoke structured payload
   scansCount  Int      @default(0)
@@ -408,6 +408,7 @@ model MicroSaasItem {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([type, slug])
   @@index([userId, type])
   @@index([slug])
 }

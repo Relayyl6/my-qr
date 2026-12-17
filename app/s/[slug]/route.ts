@@ -12,10 +12,10 @@ export async function GET(
   try {
     const { slug } = await params;
     const item = await prisma.microSaasItem.findUnique({
-      where: { slug },
+      where: { type_slug: { type: "shortener", slug } },
     });
 
-    if (!item || item.type !== "shortener") {
+    if (!item) {
       return NextResponse.redirect(new URL("/?error=link_not_found", req.url));
     }
 

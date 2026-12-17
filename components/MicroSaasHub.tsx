@@ -47,6 +47,13 @@ import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
 import ScanAnalyticsModal from '@/components/ScanAnalyticsModal';
 import CatalogFrontEditorModal, { type CatalogStatePayload } from '@/components/CatalogFrontEditorModal';
+import SlugAvailabilityField from '@/components/SlugAvailabilityField';
+import {
+  MenuToolSkeleton,
+  ShortenerToolSkeleton,
+  VCardToolSkeleton,
+  WifiToolSkeleton,
+} from '@/components/WorkspaceSkeletons';
 import {
   CATALOG_MODE_PRESETS,
   CATALOG_THEMES,
@@ -128,7 +135,7 @@ export default function MicroSaasHub({
   const [shorteners, setShorteners] = useState<MicroItem[]>([]);
   const [menus, setMenus] = useState<MicroItem[]>([]);
   const [wifis, setWifis] = useState<MicroItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => (externalActiveTab || 'vcard') !== 'mailing');
   const [actionLoading, setActionLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -1363,10 +1370,7 @@ export default function MicroSaasHub({
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#11140F]/50 dark:text-white/50 flex items-center justify-center gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin text-[#2F6B4F] dark:text-emerald-400" />
-              <span>Loading digital business cards...</span>
-            </div>
+            <VCardToolSkeleton />
           ) : vcards.length === 0 ? (
             <div className="py-12 text-center border-2 border-dashed border-[#11140F]/10 dark:border-white/10 rounded-2xl p-6 space-y-3">
               <Contact className="w-8 h-8 mx-auto text-[#11140F]/30 dark:text-white/30" />
@@ -1608,10 +1612,7 @@ export default function MicroSaasHub({
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#11140F]/50 dark:text-white/50 flex items-center justify-center gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin text-[#2F6B4F] dark:text-emerald-400" />
-              <span>Loading short links...</span>
-            </div>
+            <ShortenerToolSkeleton />
           ) : shorteners.length === 0 ? (
             <div className="py-12 text-center border-2 border-dashed border-[#11140F]/10 dark:border-white/10 rounded-2xl p-6 space-y-3">
               <Link2 className="w-8 h-8 mx-auto text-[#11140F]/30 dark:text-white/30" />
@@ -1935,10 +1936,7 @@ export default function MicroSaasHub({
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#11140F]/50 dark:text-white/50 flex items-center justify-center gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin text-[#2F6B4F] dark:text-emerald-400" />
-              <span>Loading business profiles...</span>
-            </div>
+            <MenuToolSkeleton />
           ) : menus.length === 0 ? (
             <div className="py-12 text-center border-2 border-dashed border-[#11140F]/10 dark:border-white/10 rounded-2xl p-6 space-y-3">
               <Sparkles className="w-8 h-8 mx-auto text-[#11140F]/30 dark:text-white/30" />
@@ -2121,10 +2119,7 @@ export default function MicroSaasHub({
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-xs text-[#11140F]/50 dark:text-white/50 flex items-center justify-center gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin text-[#2F6B4F] dark:text-emerald-400" />
-              <span>Loading Wi-Fi cards...</span>
-            </div>
+            <WifiToolSkeleton />
           ) : wifis.length === 0 ? (
             <div className="py-12 text-center border-2 border-dashed border-[#11140F]/10 dark:border-white/10 rounded-2xl p-6 space-y-3">
               <Wifi className="w-8 h-8 mx-auto text-[#11140F]/30 dark:text-white/30" />
@@ -2323,6 +2318,12 @@ export default function MicroSaasHub({
             </div>
 
             <form ref={vcardFormRef} onSubmit={handleCreateVCard} className="space-y-4">
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">First Name *</label>
@@ -2564,19 +2565,13 @@ export default function MicroSaasHub({
                 setVcardForm((prev) => ({ ...prev, theme: themeId }))
               )}
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Custom Slug (Optional)</label>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-mono text-[#11140F]/50 dark:text-white/50">/c/</span>
-                  <input
-                    type="text"
-                    value={vcardForm.slug}
-                    onChange={(e) => setVcardForm({ ...vcardForm, slug: e.target.value })}
-                    placeholder="sarah-jenkins"
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
-                  />
-                </div>
-              </div>
+              <SlugAvailabilityField
+                type="vcard"
+                label="Custom Slug (Optional)"
+                value={vcardForm.slug}
+                onChange={(slug) => setVcardForm({ ...vcardForm, slug })}
+                placeholder="sarah-jenkins"
+              />
 
               {/* Media & Image Uploads */}
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10 space-y-3">
@@ -2665,6 +2660,12 @@ export default function MicroSaasHub({
             </div>
 
             <form ref={shortenerFormRef} onSubmit={handleCreateShortener} className="space-y-4">
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Destination URL *</label>
@@ -2711,19 +2712,13 @@ export default function MicroSaasHub({
                     className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Custom Slug</label>
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs font-mono text-[#11140F]/50 dark:text-white/50">/s/</span>
-                    <input
-                      type="text"
-                      value={shortenerForm.slug}
-                      onChange={(e) => setShortenerForm({ ...shortenerForm, slug: e.target.value })}
-                      placeholder="custom-slug"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
+                <SlugAvailabilityField
+                  type="shortener"
+                  label="Custom Slug"
+                  value={shortenerForm.slug}
+                  onChange={(slug) => setShortenerForm({ ...shortenerForm, slug })}
+                  placeholder="custom-slug"
+                />
               </div>
 
               {/* OpenGraph & Social Preview (Bitly / Dub style) */}
@@ -2968,6 +2963,12 @@ export default function MicroSaasHub({
             </div>
 
             <form ref={menuFormRef} onSubmit={handleCreateMenu} className="space-y-4">
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               {/* Industry / Business Type Preset */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Profile Type / Industry Preset</label>
@@ -3054,19 +3055,13 @@ export default function MicroSaasHub({
                     <option value="A$">A$ (AUD)</option>
                   </select>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Custom Slug</label>
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs font-mono text-[#11140F]/50 dark:text-white/50">/m/</span>
-                    <input
-                      type="text"
-                      value={menuForm.slug}
-                      onChange={(e) => setMenuForm({ ...menuForm, slug: e.target.value })}
-                      placeholder="bistro-lumina"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
+                <SlugAvailabilityField
+                  type="menu"
+                  label="Custom Slug"
+                  value={menuForm.slug}
+                  onChange={(slug) => setMenuForm({ ...menuForm, slug })}
+                  placeholder="bistro-lumina"
+                />
               </div>
 
               {/* Default Display Style Selector */}
@@ -3183,6 +3178,12 @@ export default function MicroSaasHub({
             </div>
 
             <form ref={wifiFormRef} onSubmit={handleCreateWifi} className="space-y-4">
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Wi-Fi Network SSID *</label>
                 <input
@@ -3231,19 +3232,13 @@ export default function MicroSaasHub({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Custom Slug (Optional)</label>
-                <div className="flex items-center gap-1">
-                  <span className="text-xs font-mono text-[#11140F]/50 dark:text-white/50">/w/</span>
-                  <input
-                    type="text"
-                    value={wifiForm.slug}
-                    onChange={(e) => setWifiForm({ ...wifiForm, slug: e.target.value })}
-                    placeholder="guest-lounge"
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
-                  />
-                </div>
-              </div>
+              <SlugAvailabilityField
+                type="wifi"
+                label="Custom Slug (Optional)"
+                value={wifiForm.slug}
+                onChange={(slug) => setWifiForm({ ...wifiForm, slug })}
+                placeholder="guest-lounge"
+              />
 
               {/* Wi-Fi Venue Branding Images */}
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 dark:border-white/10 dark:border-white/10 space-y-3">

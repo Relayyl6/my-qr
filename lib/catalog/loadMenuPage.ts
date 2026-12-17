@@ -10,10 +10,10 @@ import { normalizeStoreOrders, type StoreOrderRecord } from '@/lib/catalog/order
 
 export async function buildMenuPageMetadata(slug: string, orderRef?: string) {
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'menu', slug } },
   });
 
-  if (!item || item.type !== 'menu' || !item.active) {
+  if (!item || !item.active) {
     return {
       title: 'Publish Required | DynamicQR',
       description: 'This business profile is currently an unpublished draft.',
@@ -83,10 +83,10 @@ export async function buildMenuPageMetadata(slug: string, orderRef?: string) {
 
 export async function loadMenuPageData(slug: string, options?: { skipScan?: boolean }) {
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'menu', slug } },
   });
 
-  if (!item || item.type !== 'menu') {
+  if (!item) {
     notFound();
   }
 

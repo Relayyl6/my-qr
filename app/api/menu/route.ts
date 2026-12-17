@@ -15,6 +15,10 @@ import {
   buildSampleSectionsForMode,
   type CatalogMode,
 } from "@/lib/catalog/presets";
+import {
+  isPrismaUniqueViolation,
+  resolveUniqueMicroSaasSlug,
+} from "@/lib/microsaas/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +44,12 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   } catch (err: any) {
+    if (isPrismaUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "That custom slug is already taken. Please choose another." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
@@ -93,19 +103,26 @@ export async function POST(req: NextRequest) {
 
     const title = (body.title || "").toString().trim();
     const currency = (body.currency || "$").toString().trim();
-    const customSlug = (body.slug || "").toString().trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
     const sections = Array.isArray(body.sections) ? body.sections : [];
 
     if (!title) {
       return NextResponse.json({ error: "Menu title is required" }, { status: 400 });
     }
 
-    const finalSlug = customSlug || `menu-${Date.now().toString(36)}`;
+    const slugResult = await resolveUniqueMicroSaasSlug({
+      type: "menu",
+      customSlugRaw: body.slug,
+      defaultPrefixRaw: title || "menu",
+    });
 
-    const existing = await prisma.microSaasItem.findUnique({ where: { slug: finalSlug } });
-    if (existing) {
-      return NextResponse.json({ error: `Slug '${finalSlug}' already exists` }, { status: 409 });
+    if (!slugResult.ok) {
+      return NextResponse.json(
+        { error: slugResult.error, suggestion: slugResult.suggestion },
+        { status: slugResult.status }
+      );
     }
+
+    const finalSlug = slugResult.slug;
 
     const displayMode = body.displayMode === 'list' ? 'list' : 'cards';
     const rawMode = typeof body.catalogMode === "string" ? body.catalogMode : "restaurant";
@@ -153,6 +170,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, menu: created });
   } catch (err: any) {
+    if (isPrismaUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "That custom slug is already taken. Please choose another." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

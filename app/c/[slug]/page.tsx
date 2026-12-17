@@ -36,10 +36,10 @@ export async function generateMetadata({
     : rawRequestedVersion;
 
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'vcard', slug } },
   });
 
-  if (!item || item.type !== 'vcard' || !item.active) {
+  if (!item || !item.active) {
     return {
       title: 'Publish Required | DynamicQR',
       description: 'This QR code is currently an unpublished draft.',
@@ -121,10 +121,10 @@ export default async function VCardPublicPage({
   const { slug } = await params;
 
   const item = await prisma.microSaasItem.findUnique({
-    where: { slug },
+    where: { type_slug: { type: 'vcard', slug } },
   });
 
-  if (!item || item.type !== 'vcard') {
+  if (!item) {
     notFound();
   }
 

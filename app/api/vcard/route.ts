@@ -6,6 +6,10 @@ import {
   getPlanEntitlements,
   type GatedFeatureKey,
 } from "@/lib/plans";
+import {
+  isPrismaUniqueViolation,
+  resolveUniqueMicroSaasSlug,
+} from "@/lib/microsaas/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -113,12 +117,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "First name and email are required" }, { status: 400 });
     }
 
-    // Generate clean unique slug
-    const baseSlug = (slug || `${firstName}-${lastName || ""}-${Date.now().toString(36).slice(-4)}`)
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "");
+    const slugResult = await resolveUniqueMicroSaasSlug({
+      type: "vcard",
+      customSlugRaw: slug,
+      defaultPrefixRaw: `${firstName}-${lastName || ""}`,
+    });
+
+    if (!slugResult.ok) {
+      return NextResponse.json(
+        { error: slugResult.error, suggestion: slugResult.suggestion },
+        { status: slugResult.status }
+      );
+    }
+
+    const finalSlug = slugResult.slug;
 
     const specPayload = {
       firstName,
@@ -152,7 +164,7 @@ export async function POST(req: NextRequest) {
       data: {
         userId: user.id,
         type: "vcard",
-        slug: baseSlug,
+        slug: finalSlug,
         title: `${firstName} ${lastName || ""}`.trim(),
         active: shouldPublish,
         spec: specPayload,
@@ -161,6 +173,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, vcard: created });
   } catch (err: any) {
+    if (isPrismaUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "That custom slug was just claimed by another card. Please choose another." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: err.message || "Failed to create vCard" }, { status: 500 });
   }
 }

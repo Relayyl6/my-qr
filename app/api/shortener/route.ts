@@ -5,6 +5,10 @@ import {
   evaluatePublishRequirements,
   getPlanEntitlements,
 } from "@/lib/plans";
+import {
+  isPrismaUniqueViolation,
+  resolveUniqueMicroSaasSlug,
+} from "@/lib/microsaas/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -76,8 +80,7 @@ export async function POST(req: NextRequest) {
     }
 
     const destinationUrl = (body.destinationUrl || "").toString().trim();
-    const customSlug = (body.slug || "").toString().trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
-    const title = (body.title || customSlug || "Short Link").toString().trim();
+    const title = (body.title || (typeof body.slug === "string" && body.slug.trim()) || "Short Link").toString().trim();
     const utmSource = (body.utmSource || "").toString().trim();
     const utmMedium = (body.utmMedium || "").toString().trim();
     const utmCampaign = (body.utmCampaign || "").toString().trim();
@@ -96,13 +99,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please enter a valid HTTP/HTTPS destination URL" }, { status: 400 });
     }
 
-    const finalSlug = customSlug || `s-${Date.now().toString(36)}`;
+    const slugResult = await resolveUniqueMicroSaasSlug({
+      type: "shortener",
+      customSlugRaw: body.slug,
+      defaultPrefixRaw: title && title !== "Short Link" ? title : "s",
+    });
 
-    // Collision check
-    const existing = await prisma.microSaasItem.findUnique({ where: { slug: finalSlug } });
-    if (existing) {
-      return NextResponse.json({ error: `The short code '${finalSlug}' is already taken. Please choose another.` }, { status: 409 });
+    if (!slugResult.ok) {
+      return NextResponse.json(
+        { error: slugResult.error, suggestion: slugResult.suggestion },
+        { status: slugResult.status }
+      );
     }
+
+    const finalSlug = slugResult.slug;
 
     const specPayload = {
       destinationUrl,
@@ -134,6 +144,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, shortener: created });
   } catch (err: any) {
+    if (isPrismaUniqueViolation(err)) {
+      return NextResponse.json(
+        { error: "That custom slug is already taken. Please choose another." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
