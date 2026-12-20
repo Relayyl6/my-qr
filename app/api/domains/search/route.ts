@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { searchDomains } from '@/lib/domains/namelaunch';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,32 @@ export async function GET(req: Request) {
     }
 
     const searchResponse = await searchDomains(query, { offset, limit });
+
+    // Also treat domains already purchased/provisioning inside our own registrar store as taken
+    const candidateNames = searchResponse.map((r) => r.domain.toLowerCase());
+    if (candidateNames.length > 0) {
+      try {
+        const localOrders = await prisma.domainOrder.findMany({
+          where: {
+            domainName: { in: candidateNames },
+            status: { in: ['ACTIVE', 'PROVISIONING', 'PAID_AWAITING_FUNDS'] },
+          },
+          select: { domainName: true },
+        });
+        if (localOrders.length > 0) {
+          const takenLocally = new Set(localOrders.map((o) => o.domainName.toLowerCase()));
+          for (const item of searchResponse) {
+            if (takenLocally.has(item.domain.toLowerCase())) {
+              item.available = false;
+              item.pricing = null;
+            }
+          }
+        }
+      } catch (dbErr) {
+        console.warn('[Domain Search] Local reservation lookup warning:', dbErr);
+      }
+    }
+
     return NextResponse.json(
       {
         results: searchResponse,

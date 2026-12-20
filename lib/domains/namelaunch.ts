@@ -31,30 +31,112 @@ export function calculateNgnPricing(
   };
 }
 
+const DIRECT_RDAP_BASE_BY_TLD: Record<string, string> = {
+  com: 'https://rdap.verisign.com/com/v1/domain/',
+  net: 'https://rdap.verisign.com/net/v1/domain/',
+  org: 'https://rdap.publicinterestregistry.org/rdap/domain/',
+  app: 'https://pubapi.registry.google/rdap/domain/',
+  dev: 'https://pubapi.registry.google/rdap/domain/',
+};
+
+const AVAILABLE_STATUS_WORDS = new Set(['available', 'free']);
+const TAKEN_STATUS_WORDS = new Set([
+  'not_available',
+  'not available',
+  'notavailable',
+  'unavailable',
+  'taken',
+  'registered',
+  'reserved',
+  'in_use',
+  'in use',
+  'exist',
+  'exists',
+]);
+
+async function checkDirectRdapRegistered(
+  domain: string,
+  tld: string
+): Promise<boolean | null> {
+  const base = DIRECT_RDAP_BASE_BY_TLD[tld.toLowerCase()];
+  if (!base) return null;
+  try {
+    const res = await fetch(`${base}${encodeURIComponent(domain)}`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/rdap+json, application/json' },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (res.status === 200) return true;
+    if (res.status === 404) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Check if a domain is registered using DNS-over-HTTPS (Cloudflare 1.1.1.1).
+ * Check if a domain is registered using authoritative registry RDAP (where direct registry
+ * RDAP endpoints allow unthrottled lookups) and Cloudflare DNS-over-HTTPS (1.1.1.1).
  * Uses fetch so this file remains bundlable in both server and edge runtimes.
  */
-async function checkDnsRegistered(domain: string): Promise<boolean> {
+async function checkDnsRegistered(domain: string, tld: string = ''): Promise<boolean> {
+  const normalizedTld = (tld || domain.split('.').pop() || '').toLowerCase();
+
+  // 1. Direct registry RDAP for major TLDs (.com, .net, .org, .app, .dev) catches parked/clientHold domains accurately
+  const rdapTaken = await checkDirectRdapRegistered(domain, normalizedTld);
+  if (rdapTaken !== null) {
+    return rdapTaken;
+  }
+
+  // 2. Cloudflare DNS-over-HTTPS (NS -> SOA fallback)
   try {
     const url = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=NS`;
     const res = await fetch(url, {
+      cache: 'no-store',
       headers: { Accept: 'application/dns-json' },
-      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(3500),
     });
     if (!res.ok) return false;
     const data = await res.json();
-    // Status 0 = NOERROR with answers means NS records found (domain is taken)
+
+    // Status 0 = NOERROR with answers means NS records exist (domain is registered)
     if (data.Status === 0 && Array.isArray(data.Answer) && data.Answer.length > 0) {
       return true;
     }
-    // Status 3 = NXDOMAIN -> domain does not exist (available)
-    if (data.Status === 3) return false;
-    // Fallback: try SOA lookup
+
+    // Status 3 = NXDOMAIN -> domain is not delegated / available
+    if (data.Status === 3) {
+      return false;
+    }
+
+    // Status 2 = SERVFAIL can indicate broken nameserver delegation on an existing domain; double-check via rdap.org
+    if (data.Status === 2) {
+      try {
+        const rdapOrg = await fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/rdap+json, application/json',
+            'User-Agent': 'DynamicQR-DomainCheck/1.0',
+          },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (rdapOrg.status === 200) return true;
+        if (rdapOrg.status === 404) return false;
+      } catch {
+        // Ignore rdap.org failure and inspect DoH EDE comment below
+      }
+      const comments = Array.isArray(data.Comment) ? data.Comment.join(' ') : '';
+      if (comments.includes('No Reachable Authority at delegation')) {
+        return true;
+      }
+    }
+
+    // Secondary SOA check when Status === 0 returned empty Answer
     const soaUrl = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=SOA`;
     const soaRes = await fetch(soaUrl, {
+      cache: 'no-store',
       headers: { Accept: 'application/dns-json' },
-      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(3000),
     });
     if (soaRes.ok) {
       const soaData = await soaRes.json();
@@ -62,6 +144,7 @@ async function checkDnsRegistered(domain: string): Promise<boolean> {
         return true;
       }
     }
+
     return false;
   } catch {
     return false; // Fail open — treat as available if DoH unreachable
@@ -213,7 +296,9 @@ export async function searchDomains(
   // Load active dynamic pricing & scaled FX configuration (DB -> Memory -> Persistent Disk)
   const pricingConfig = await getDomainPricingConfig();
 
-  let results: DomainSearchResult[] = [];
+  // Track resolved results per domain so partial/errored registrar responses never get treated as "Taken"
+  // or drop remaining TLDs — every unresolved domain cleanly falls back through the cascade below.
+  const resolvedByDomain = new Map<string, DomainSearchResult>();
 
   if (dnaApiKey) {
     try {
@@ -221,16 +306,45 @@ export async function searchDomains(
         try {
           const res = await fetch('https://api.domainresellerapi.com/api/v1/domains/search', {
             method: 'POST',
+            cache: 'no-store',
             headers: {
               'Content-Type': 'application/json',
               'X-API-KEY': dnaApiKey,
               '__reseller': dnaResellerId,
             },
             body: JSON.stringify({ domainName: c.domain }),
+            signal: AbortSignal.timeout(4500),
           });
+          if (!res.ok) return null;
           const data = await res.json();
-          const available = data.info?.status === 'AVAILABLE' || data.status === 'AVAILABLE' || data.isAvailable === true;
-          const wholesaleUsd = Number(data.info?.price || WHOLESALE_USD_PRICING[c.tld] || 10.0);
+          if (!data || data.error || data.errors || data.success === false) {
+            return null;
+          }
+
+          const rawStatus = String(
+            data.info?.status ?? data.status ?? data.data?.status ?? ''
+          )
+            .trim()
+            .toLowerCase();
+
+          let available: boolean | null = null;
+          if (AVAILABLE_STATUS_WORDS.has(rawStatus) || data.isAvailable === true) {
+            available = true;
+          } else if (TAKEN_STATUS_WORDS.has(rawStatus) || data.isAvailable === false) {
+            available = false;
+          }
+
+          // Unrecognized/error status (e.g. "error" or missing field): let RDAP/DNS fallback decide cleanly
+          if (available === null) {
+            return null;
+          }
+
+          const parsedPrice = Number(data.info?.price ?? data.price);
+          const wholesaleUsd =
+            Number.isFinite(parsedPrice) && parsedPrice > 0
+              ? parsedPrice
+              : WHOLESALE_USD_PRICING[c.tld] || 10.0;
+
           return {
             domain: c.domain,
             tld: c.tld,
@@ -238,56 +352,90 @@ export async function searchDomains(
             pricing: available ? calculateNgnPricing(wholesaleUsd, c.tld, pricingConfig || undefined) : null,
             tierCategory: c.tierCategory,
             matchedPrefix: c.matchedPrefix,
-          };
+          } as DomainSearchResult;
         } catch {
           return null;
         }
       });
       const settled = await Promise.all(searchPromises);
-      const valid = settled.filter(Boolean) as DomainSearchResult[];
-      if (valid.length > 0) results = valid;
+      for (const item of settled) {
+        if (item) {
+          resolvedByDomain.set(item.domain.toLowerCase(), item);
+        }
+      }
     } catch (err) {
       console.warn('[DomainResellerAPI] Live search error, falling back:', err);
     }
-  } else if (dnaUsername && dnaPassword) {
+  }
+
+  // Secondary registrar check for any candidates still unresolved if classic credentials exist
+  const unresolvedAfterRest = candidates.filter(
+    (c) => !resolvedByDomain.has(c.domain.toLowerCase())
+  );
+
+  if (unresolvedAfterRest.length > 0 && dnaUsername && dnaPassword) {
     try {
       const dnaRes = await fetch('https://api.domainnameapi.com/api/Domain/CheckAvailability', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           UserName: dnaUsername,
           Password: dnaPassword,
-          DomainList: candidates.map((c) => c.domain),
+          DomainList: unresolvedAfterRest.map((c) => c.domain),
           Period: 1,
         }),
+        signal: AbortSignal.timeout(5000),
       });
-      const dnaData = await dnaRes.json();
-      if (dnaData && Array.isArray(dnaData.data)) {
-        results = dnaData.data.map((item: any, idx: number) => {
-          const c = candidates[idx] || { domain: item.DomainName, tld: item.TLD || 'xyz' };
-          const tld = item.TLD || c.tld;
-          const available = item.Status?.toLowerCase() === 'available' || item.IsAvailable === true;
-          const wholesaleUsd = Number(item.Price || WHOLESALE_USD_PRICING[tld] || 10.0);
-          return {
-            domain: item.DomainName || c.domain,
-            tld,
-            available,
-            pricing: available ? calculateNgnPricing(wholesaleUsd, tld, pricingConfig || undefined) : null,
-            tierCategory: c.tierCategory,
-            matchedPrefix: c.matchedPrefix,
-          };
-        });
+      if (dnaRes.ok) {
+        const dnaData = await dnaRes.json();
+        if (dnaData && Array.isArray(dnaData.data)) {
+          dnaData.data.forEach((item: any, idx: number) => {
+            const c = unresolvedAfterRest[idx];
+            const domainName = String(item.DomainName || c?.domain || '').toLowerCase();
+            if (!domainName) return;
+            const tld = String(item.TLD || c?.tld || domainName.split('.').pop() || 'xyz').toLowerCase();
+            const rawStatus = String(item.Status || '').trim().toLowerCase();
+
+            let available: boolean | null = null;
+            if (AVAILABLE_STATUS_WORDS.has(rawStatus) || item.IsAvailable === true) {
+              available = true;
+            } else if (TAKEN_STATUS_WORDS.has(rawStatus) || item.IsAvailable === false) {
+              available = false;
+            }
+            if (available === null) return;
+
+            const parsedPrice = Number(item.Price);
+            const wholesaleUsd =
+              Number.isFinite(parsedPrice) && parsedPrice > 0
+                ? parsedPrice
+                : WHOLESALE_USD_PRICING[tld] || 10.0;
+
+            resolvedByDomain.set(domainName, {
+              domain: item.DomainName || c?.domain || domainName,
+              tld,
+              available,
+              pricing: available ? calculateNgnPricing(wholesaleUsd, tld, pricingConfig || undefined) : null,
+              tierCategory: c?.tierCategory,
+              matchedPrefix: c?.matchedPrefix,
+            });
+          });
+        }
       }
     } catch (err) {
-      console.warn('Domain Name API query failed, falling back to DNS resolution check:', err);
+      console.warn('Domain Name API query failed, falling back to RDAP/DNS check:', err);
     }
   }
 
-  // Fallback: Check DNS resolution for each candidate domain concurrently
-  if (results.length === 0) {
-    results = await Promise.all(
-      candidates.map(async (c) => {
-        const isTaken = await checkDnsRegistered(c.domain);
+  // Fallback: Check authoritative RDAP / Cloudflare DoH concurrently for every remaining candidate
+  const finalUnresolved = candidates.filter(
+    (c) => !resolvedByDomain.has(c.domain.toLowerCase())
+  );
+
+  if (finalUnresolved.length > 0) {
+    const fallbackResults = await Promise.all(
+      finalUnresolved.map(async (c) => {
+        const isTaken = await checkDnsRegistered(c.domain, c.tld);
         const available = !isTaken;
         const wholesaleUsd = WHOLESALE_USD_PRICING[c.tld] || 10.0;
 
@@ -298,10 +446,17 @@ export async function searchDomains(
           pricing: available ? calculateNgnPricing(wholesaleUsd, c.tld, pricingConfig || undefined) : null,
           tierCategory: c.tierCategory,
           matchedPrefix: c.matchedPrefix,
-        };
+        } as DomainSearchResult;
       })
     );
+    for (const item of fallbackResults) {
+      resolvedByDomain.set(item.domain.toLowerCase(), item);
+    }
   }
+
+  const results: DomainSearchResult[] = candidates
+    .map((c) => resolvedByDomain.get(c.domain.toLowerCase()))
+    .filter((item): item is DomainSearchResult => Boolean(item));
 
   const response: any = results;
   response.hasMore = hasMore;

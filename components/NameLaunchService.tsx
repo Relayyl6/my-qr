@@ -205,6 +205,7 @@ export default function NameLaunchService({ user, isAdmin = false }: Props) {
     if (!trimmed) return;
 
     setQuery(trimmed);
+    setResults([]);
     setSearching(true);
     setSearchError(null);
     setSelectedDomain(null);
