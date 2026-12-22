@@ -3,8 +3,17 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { provisionDomainAndEmail } from '@/lib/domains/provisioning';
 import { TIER_CONFIGS } from '@/lib/ai/flags';
+import { GRACE_DAYS, RETENTION_DAYS } from '@/lib/lifecycle/grace';
 
 export const dynamic = 'force-dynamic';
+
+function verifyPaystackSignature(rawBody: string, signature: string, secret: string): boolean {
+  const expected = crypto.createHmac('sha512', secret).update(rawBody).digest('hex');
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(signature.trim(), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 export async function POST(req: Request) {
   try {
@@ -16,19 +25,35 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Webhook signature verification unavailable' }, { status: 401 });
     }
 
-    const hash = crypto
-      .createHmac('sha512', paystackSecret)
-      .update(rawBody)
-      .digest('hex');
-
-    if (hash !== signature) {
+    if (!verifyPaystackSignature(rawBody, signature, paystackSecret)) {
       return NextResponse.json({ error: 'Invalid Paystack signature' }, { status: 401 });
     }
 
     const event = JSON.parse(rawBody || '{}');
+    const eventType = String(event.event || 'unknown');
+    const reference = String(event.data?.reference || event.data?.subscription_code || event.data?.id || '');
+    const eventKey = `${eventType}:${String(event.data?.id || reference || crypto.createHash('sha256').update(rawBody).digest('hex').slice(0, 16))}`;
+    const payloadHash = crypto.createHash('sha256').update(rawBody).digest('hex');
 
-    if (event.event === 'charge.success') {
-      const reference = event.data?.reference;
+    // Idempotency guard via PaymentWebhookEvent (Workstream C)
+    try {
+      await prisma.paymentWebhookEvent.create({
+        data: {
+          provider: 'paystack',
+          eventKey,
+          eventType,
+          payloadHash,
+          status: 'processed',
+        },
+      });
+    } catch (dupErr: any) {
+      if (dupErr?.code === 'P2002') {
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+      throw dupErr;
+    }
+
+    if (eventType === 'charge.success') {
       if (!reference) {
         return NextResponse.json({ error: 'Reference missing' }, { status: 400 });
       }
@@ -46,7 +71,6 @@ export async function POST(req: Request) {
           });
 
           const { zoneId, nameservers } = await provisionDomainAndEmail(order);
-
           const regYears = order.registrationYears || 1;
           const expiresAt = order.expiresAt || new Date(Date.now() + regYears * 365 * 24 * 60 * 60 * 1000);
 
@@ -72,7 +96,7 @@ export async function POST(req: Request) {
         }
       }
 
-      // 1.5. Handle Domain Renewals (Paystack RENEW_ reference or metadata.isRenewal)
+      // 1.5. Handle Domain Renewals
       const meta = event.data?.metadata || {};
       if (meta.isRenewal && meta.orderId) {
         try {
@@ -92,47 +116,147 @@ export async function POST(req: Request) {
                 errorMessage: null,
               },
             });
-            console.info(`[Paystack Webhook] Successfully renewed domain ${existingOrder.domainName} until ${newExpiresAt.toISOString()}`);
           }
         } catch (renewErr: any) {
           console.error('[Paystack Webhook] Domain renewal error:', renewErr);
         }
       }
 
-      // 2. Handle Subscription Upgrades (Paystack SUB_ reference or planId metadata)
+      // 2. Handle Subscription Upgrades (with PriceQuote, PromoRedemption, Subscription & GraceWindow cancel)
       const planId = (meta.planId || meta.tier || '').toLowerCase();
       const userId = meta.userId;
 
       if (userId && ['pro', 'plus', 'ultra'].includes(planId)) {
         try {
-          await prisma.user.update({
-            where: { id: userId },
-            data: { tier: planId },
-          });
-
+          const now = new Date();
+          const interval = meta.interval === 'year' ? 'yearly' : 'monthly';
+          const periodEnd = meta.nextChargeAt
+            ? new Date(meta.nextChargeAt)
+            : new Date(now.getTime() + (interval === 'yearly' ? 365 : 30) * 86_400_000);
           const tierConfig = TIER_CONFIGS[planId] || TIER_CONFIGS.pro;
-          await prisma.aiCredit.upsert({
-            where: { userId },
-            create: {
-              userId,
-              monthlyLimitUsd: tierConfig.monthlyLimitUsd,
-              usedThisMonth: 0,
-            },
-            update: {
-              monthlyLimitUsd: tierConfig.monthlyLimitUsd,
-            },
+
+          await prisma.$transaction(async (tx) => {
+            await tx.user.update({
+              where: { id: userId },
+              data: { tier: planId },
+            });
+
+            await tx.aiCredit.upsert({
+              where: { userId },
+              create: {
+                userId,
+                monthlyLimitUsd: tierConfig.monthlyLimitUsd,
+                usedThisMonth: 0,
+              },
+              update: {
+                monthlyLimitUsd: tierConfig.monthlyLimitUsd,
+              },
+            });
+
+            // Persist Subscription row with reusable Paystack auth for next-cycle renewal
+            await tx.subscription.upsert({
+              where: { userId },
+              create: {
+                userId,
+                provider: 'paystack',
+                planId,
+                interval,
+                currency: 'NGN',
+                status: 'active',
+                providerCustomerCode: event.data?.customer?.customer_code ?? null,
+                providerAuthorizationCode: event.data?.authorization?.authorization_code ?? null,
+                currentPeriodStart: now,
+                currentPeriodEnd: periodEnd,
+                nextChargeMinor: Number(meta.nextChargeMinorUsd ?? event.data?.amount ?? 0),
+              },
+              update: {
+                provider: 'paystack',
+                planId,
+                interval,
+                status: 'active',
+                providerCustomerCode: event.data?.customer?.customer_code ?? undefined,
+                providerAuthorizationCode: event.data?.authorization?.authorization_code ?? undefined,
+                currentPeriodStart: now,
+                currentPeriodEnd: periodEnd,
+                nextChargeMinor: Number(meta.nextChargeMinorUsd ?? event.data?.amount ?? 0),
+                cancelAtPeriodEnd: false,
+                scheduledDowngradePlan: null,
+              },
+            });
+
+            // Transition PriceQuote & PromoRedemption atomically
+            if (meta.quoteId) {
+              await tx.priceQuote.updateMany({
+                where: { id: String(meta.quoteId), status: 'open' },
+                data: { status: 'paid' },
+              });
+              const updatedRedemption = await tx.promoRedemption.updateMany({
+                where: { quoteId: String(meta.quoteId), state: 'reserved' },
+                data: { state: 'applied', appliedAt: now },
+              });
+              if (updatedRedemption.count > 0 && meta.promoCode) {
+                await tx.promoCode.updateMany({
+                  where: { code: String(meta.promoCode) },
+                  data: { redemptionsCount: { increment: 1 } },
+                });
+              }
+            } else if (meta.promoCode) {
+              await tx.promoCode.updateMany({
+                where: { code: String(meta.promoCode) },
+                data: { redemptionsCount: { increment: 1 } },
+              });
+            }
+
+            // Workstream Z: Cancel any active GraceWindow & unfreeze resources on upgrade
+            await tx.graceWindow.updateMany({
+              where: { userId, status: 'active' },
+              data: { status: 'cancelled_by_upgrade', restoredAt: now },
+            });
+            await tx.customDomain.updateMany({
+              where: { userId, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
+            await tx.customerMailList.updateMany({
+              where: { userId, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
           });
-
-          if (meta.promoCode) {
-            await prisma.promoCode.update({
-              where: { code: meta.promoCode },
-              data: { redemptionsCount: { increment: 1 } },
-            }).catch(() => {});
-          }
-
-          console.info(`[Paystack Webhook] Successfully upgraded user ${userId} to ${planId}`);
         } catch (subErr: any) {
           console.error('[Paystack Webhook] Subscription upgrade error:', subErr);
+        }
+      }
+    } else if (eventType === 'subscription.disable' || eventType === 'invoice.payment_failed') {
+      const subCode = String(event.data?.subscription_code || '');
+      const customerEmail = String(event.data?.customer?.email || '').toLowerCase();
+      const sub = subCode
+        ? await prisma.subscription.findUnique({ where: { providerSubscriptionCode: subCode } }).catch(() => null)
+        : null;
+      const user = sub
+        ? await prisma.user.findUnique({ where: { id: sub.userId } })
+        : customerEmail
+        ? await prisma.user.findUnique({ where: { email: customerEmail } })
+        : null;
+
+      if (user && user.tier && user.tier !== 'free') {
+        const now = new Date();
+        const graceEndsAt = new Date(now.getTime() + GRACE_DAYS * 86_400_000);
+        const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
+        const existingGrace = await prisma.graceWindow.findFirst({
+          where: { userId: user.id, status: 'active' },
+        });
+        if (!existingGrace) {
+          await prisma.graceWindow.create({
+            data: {
+              userId: user.id,
+              fromPlan: user.tier,
+              toPlan: 'free',
+              reason: eventType === 'invoice.payment_failed' ? 'payment_failed' : 'cancellation',
+              effectiveAt: now,
+              graceEndsAt,
+              retentionEndsAt,
+              status: 'active',
+            },
+          });
         }
       }
     }

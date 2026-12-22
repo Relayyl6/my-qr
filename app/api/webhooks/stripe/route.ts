@@ -1,7 +1,9 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { TIER_CONFIGS } from "@/lib/ai/flags";
+import { GRACE_DAYS, RETENTION_DAYS } from "@/lib/lifecycle/grace";
 import Stripe from "stripe";
 
 export async function POST(req: NextRequest) {
@@ -14,13 +16,32 @@ export async function POST(req: NextRequest) {
   try {
     if (webhookSecret && sig) {
       event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
-    } else {
-      // In dev mode without webhook signing secret
+    } else if (process.env.NODE_ENV !== "production") {
       event = JSON.parse(body) as Stripe.Event;
+    } else {
+      return NextResponse.json({ error: "Stripe webhook secret required" }, { status: 401 });
     }
   } catch (err: any) {
     console.error(`[Stripe Webhook Signature Error]:`, err.message);
     return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
+  }
+
+  // Idempotency via PaymentWebhookEvent
+  try {
+    await prisma.paymentWebhookEvent.create({
+      data: {
+        provider: "stripe",
+        eventKey: event.id,
+        eventType: event.type,
+        payloadHash: crypto.createHash("sha256").update(body).digest("hex"),
+        status: "processed",
+      },
+    });
+  } catch (dupErr: any) {
+    if (dupErr?.code === "P2002") {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
+    throw dupErr;
   }
 
   try {
@@ -32,30 +53,70 @@ export async function POST(req: NextRequest) {
         const subscriptionId = session.subscription as string;
 
         if (userId) {
+          const now = new Date();
           const tierConfig = TIER_CONFIGS[tier] || TIER_CONFIGS.pro;
 
-          await prisma.user.update({
-            where: { id: userId },
-            data: {
-              tier,
-              stripeSubscriptionId: subscriptionId || null,
-              stripeCustomerId: (session.customer as string) || undefined,
-            },
-          });
+          await prisma.$transaction(async (tx) => {
+            await tx.user.update({
+              where: { id: userId },
+              data: {
+                tier,
+                stripeSubscriptionId: subscriptionId || null,
+                stripeCustomerId: (session.customer as string) || undefined,
+              },
+            });
 
-          await prisma.aiCredit.upsert({
-            where: { userId },
-            create: {
-              userId,
-              monthlyLimitUsd: tierConfig.monthlyLimitUsd,
-              usedThisMonth: 0,
-            },
-            update: {
-              monthlyLimitUsd: tierConfig.monthlyLimitUsd,
-            },
-          });
+            await tx.aiCredit.upsert({
+              where: { userId },
+              create: {
+                userId,
+                monthlyLimitUsd: tierConfig.monthlyLimitUsd,
+                usedThisMonth: 0,
+              },
+              update: {
+                monthlyLimitUsd: tierConfig.monthlyLimitUsd,
+              },
+            });
 
-          console.log(`[Stripe Webhook] Successfully upgraded user ${userId} to ${tier}`);
+            await tx.subscription.upsert({
+              where: { userId },
+              create: {
+                userId,
+                provider: "stripe",
+                planId: tier,
+                interval: session.metadata?.interval === "year" ? "yearly" : "monthly",
+                currency: "USD",
+                status: "active",
+                providerCustomerCode: (session.customer as string) || null,
+                providerSubscriptionCode: subscriptionId || null,
+                currentPeriodStart: now,
+                currentPeriodEnd: new Date(now.getTime() + 30 * 86_400_000),
+                nextChargeMinor: session.amount_total || 0,
+              },
+              update: {
+                provider: "stripe",
+                planId: tier,
+                status: "active",
+                providerSubscriptionCode: subscriptionId || undefined,
+                cancelAtPeriodEnd: false,
+                scheduledDowngradePlan: null,
+              },
+            });
+
+            // Cancel active GraceWindow & unfreeze on upgrade
+            await tx.graceWindow.updateMany({
+              where: { userId, status: "active" },
+              data: { status: "cancelled_by_upgrade", restoredAt: now },
+            });
+            await tx.customDomain.updateMany({
+              where: { userId, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
+            await tx.customerMailList.updateMany({
+              where: { userId, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
+          });
         }
         break;
       }
@@ -67,28 +128,52 @@ export async function POST(req: NextRequest) {
         });
 
         if (user) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              tier: "free",
-              stripeSubscriptionId: null,
-            },
-          });
+          const now = new Date();
+          const previousTier = user.tier || "pro";
+          const graceEndsAt = new Date(now.getTime() + GRACE_DAYS * 86_400_000);
+          const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
 
-          await prisma.aiCredit.updateMany({
-            where: { userId: user.id },
-            data: {
-              monthlyLimitUsd: TIER_CONFIGS.free.monthlyLimitUsd,
-            },
-          });
+          await prisma.$transaction(async (tx) => {
+            await tx.user.update({
+              where: { id: user.id },
+              data: {
+                tier: "free",
+                stripeSubscriptionId: null,
+              },
+            });
 
-          console.log(`[Stripe Webhook] Downgraded user ${user.id} to free due to cancelled subscription`);
+            await tx.aiCredit.updateMany({
+              where: { userId: user.id },
+              data: {
+                monthlyLimitUsd: TIER_CONFIGS.free.monthlyLimitUsd,
+              },
+            });
+
+            // Workstream Z: Open 30-day GraceWindow — printed QR codes keep redirecting
+            const existingGrace = await tx.graceWindow.findFirst({
+              where: { userId: user.id, status: "active" },
+            });
+            if (!existingGrace && previousTier !== "free") {
+              await tx.graceWindow.create({
+                data: {
+                  userId: user.id,
+                  fromPlan: previousTier,
+                  toPlan: "free",
+                  reason: "cancellation",
+                  effectiveAt: now,
+                  graceEndsAt,
+                  retentionEndsAt,
+                  status: "active",
+                },
+              });
+            }
+          });
         }
         break;
       }
 
       default:
-        console.log(`[Stripe Webhook] Unhandled event type: ${event.type}`);
+        break;
     }
 
     return NextResponse.json({ received: true });

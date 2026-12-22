@@ -27,20 +27,45 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
   const [tab, setTab] = useState<'login' | 'signup'>(defaultTab);
   const [loginState, loginAction] = useFormState(signIn, {});
   const [signupState, signupAction] = useFormState(signUp, {});
+  const [pendingClaimLinks, setPendingClaimLinks] = useState<
+    Array<{ id: string; shortCode: string; destinationUrl: string; label: string | null }>
+  >([]);
+  const [claiming, setClaiming] = useState(false);
 
   useEffect(() => {
     setTab(defaultTab);
   }, [defaultTab]);
 
+  // Workstream Q5: Explicit Claim Dialog instead of silent claim
   useEffect(() => {
     if (loginState.success || signupState.success) {
-      fetch('/api/anon/claim', { method: 'POST' })
-        .catch(() => {})
-        .finally(() => {
+      fetch('/api/anon/claim', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : { count: 0, links: [] }))
+        .then((data) => {
+          if (Array.isArray(data.links) && data.links.length > 0) {
+            setPendingClaimLinks(data.links);
+          } else {
+            onClose();
+          }
+        })
+        .catch(() => {
           onClose();
         });
     }
   }, [loginState.success, signupState.success, onClose]);
+
+  const handleClaimAction = async (keep: boolean) => {
+    setClaiming(true);
+    try {
+      await fetch('/api/anon/claim', { method: keep ? 'POST' : 'DELETE' });
+    } catch {
+      // ignore
+    } finally {
+      setClaiming(false);
+      setPendingClaimLinks([]);
+      onClose();
+    }
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -59,6 +84,55 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
   if (!isOpen) return null;
 
   const activeState = tab === 'login' ? loginState : signupState;
+
+  if (pendingClaimLinks.length > 0) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+        onClick={() => handleClaimAction(true)}
+      >
+        <div
+          className="relative w-full max-w-md rounded-3xl border border-border bg-surface-1 p-6 shadow-2xl space-y-4 text-foreground"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="space-y-1">
+            <h3 className="text-xl font-bold tracking-tight">
+              Keep your {pendingClaimLinks.length} quick link{pendingClaimLinks.length === 1 ? '' : 's'}?
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Move them into your account to keep them active permanently, edit destinations, and view analytics.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface-2 divide-y divide-border max-h-48 overflow-y-auto">
+            {pendingClaimLinks.map((l) => (
+              <div key={l.id} className="px-3.5 py-2.5 text-xs">
+                <p className="font-mono font-semibold text-foreground truncate">/{l.shortCode}</p>
+                <p className="text-muted-foreground truncate">{l.destinationUrl}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={claiming}
+              onClick={() => handleClaimAction(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-border bg-surface-2 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-50"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              disabled={claiming}
+              onClick={() => handleClaimAction(true)}
+              className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+            >
+              {claiming ? 'Saving…' : 'Keep them'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -49,6 +49,22 @@ export function TrackingDialog({
     setParams((prev) => ({ ...prev, [key]: value }));
   };
 
+  const hasUppercaseOrSpaces = Object.values(params).some(
+    (v) => typeof v === 'string' && /[A-Z\s]/.test(v)
+  );
+
+  const normalizeLowercase = () => {
+    setParams((prev) => {
+      const next: TrackingParams = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (typeof v === 'string') {
+          next[k as keyof TrackingParams] = v.trim().toLowerCase().replace(/\s+/g, '_');
+        }
+      }
+      return next;
+    });
+  };
+
   const handleReset = () => {
     setParams({});
     setConflictPolicy('keep_existing');
@@ -75,9 +91,20 @@ export function TrackingDialog({
     >
       <form onSubmit={handleSave} className="space-y-4">
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-foreground block" htmlFor="utm-source">
-            Source (utm_source)
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-semibold text-foreground block" htmlFor="utm-source">
+              1. Source (utm_source)
+            </label>
+            {hasUppercaseOrSpaces && (
+              <button
+                type="button"
+                onClick={normalizeLowercase}
+                className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+              >
+                Convert to lowercase_slug
+              </button>
+            )}
+          </div>
           <input
             id="utm-source"
             type="text"
@@ -177,13 +204,15 @@ export function TrackingDialog({
           />
         </div>
 
-        <fieldset className="space-y-1.5">
+        <fieldset className="space-y-1.5" role="radiogroup" aria-label="UTM conflict policy">
           <legend className="text-xs font-semibold text-foreground">
-            If the destination already has UTM parameters
+            3. If the destination already has UTM parameters
           </legend>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              role="radio"
+              aria-checked={conflictPolicy === 'keep_existing'}
               onClick={() => setConflictPolicy('keep_existing')}
               className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 conflictPolicy === 'keep_existing'
@@ -195,6 +224,8 @@ export function TrackingDialog({
             </button>
             <button
               type="button"
+              role="radio"
+              aria-checked={conflictPolicy === 'overwrite'}
               onClick={() => setConflictPolicy('overwrite')}
               className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 conflictPolicy === 'overwrite'

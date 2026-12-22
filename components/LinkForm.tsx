@@ -4,12 +4,15 @@ import { useFormState, useFormStatus } from 'react-dom';
 import { createLink } from '@/app/actions';
 import { useState, useEffect, useRef } from 'react';
 import { enrichUrlAction, EnrichedUrlResult } from '@/lib/ai/features/url-enricher';
-import { Sparkles, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Sparkles, AlertTriangle, CheckCircle2, Loader2, Tag } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 import { playAudioClick } from '@/lib/theme';
 import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
 import { savePendingDraft, loadPendingDraft, clearPendingDraft, clearActiveDraftReturnTarget } from '@/lib/drafts';
 import { PublishDraftBar, PremiumTag } from './PublishDraftBar';
+import { TrackingDialog } from './TrackingDialog';
+import { formatShortUrl } from '@/lib/short-url';
+import type { LinkRecordTracking } from '@/lib/url/validateAndTrack';
 
 interface LinkFormProps {
   customDomains?: { id: string; domain: string; status: string }[];
@@ -35,6 +38,8 @@ export default function LinkForm({
   const [isEnriching, setIsEnriching] = useState(false);
   const [enrichmentData, setEnrichmentData] = useState<EnrichedUrlResult | null>(null);
   const [hydratedDraft, setHydratedDraft] = useState(false);
+  const [tracking, setTracking] = useState<LinkRecordTracking | null>(null);
+  const [trackingOpen, setTrackingOpen] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
   const saveModeInputRef = useRef<HTMLInputElement>(null);
@@ -84,6 +89,7 @@ export default function LinkForm({
       setIsAiSuggested(false);
       setEnrichmentData(null);
       setHydratedDraft(false);
+      setTracking(null);
     }
   }, [state.success]);
 
@@ -305,7 +311,7 @@ export default function LinkForm({
             className="inline-flex items-center border-r border-[#11140F]/10 dark:border-white/10 bg-[#11140F]/[0.03] dark:bg-white/[0.04] px-3 text-[13px] text-[#11140F]/45 dark:text-white/50 select-none shrink-0"
             style={{ fontFamily: 'var(--font-mono)' }}
           >
-            /id/
+            /
           </span>
           <input
             id="shortCode"
@@ -324,9 +330,16 @@ export default function LinkForm({
         </div>
         <p className="mt-1.5 text-[11px] text-[#11140F]/50 dark:text-white/50 break-words leading-normal" style={{ fontFamily: 'var(--font-mono)' }}>
           Preview: <span className="text-[#11140F]/80 dark:text-emerald-400 font-medium break-words">
-            {selectedDomainId !== 'default'
-              ? `https://${customDomains.find((d) => d.id === selectedDomainId)?.domain || 'qr.yourbrand.com'}`
-              : (origin || APP_URL)}/id/{shortCode || 'promo-2024'}
+            {formatShortUrl(
+              {
+                code: shortCode || 'promo-2026',
+                customDomain:
+                  selectedDomainId !== 'default'
+                    ? customDomains.find((d) => d.id === selectedDomainId)?.domain || 'qr.yourbrand.com'
+                    : null,
+              },
+              { domain: origin || APP_URL }
+            )}
           </span>
         </p>
         {state.errors?.shortCode && (
@@ -364,6 +377,31 @@ export default function LinkForm({
             ))}
         </div>
       )}
+
+      {/* Workstream P: Shared UTM Tracking Dialog trigger + hidden JSON payload */}
+      <input type="hidden" name="trackingJson" value={tracking ? JSON.stringify(tracking) : ''} />
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <button
+          type="button"
+          onClick={() => setTrackingOpen(true)}
+          className="min-h-[44px] px-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-xs font-semibold text-foreground inline-flex items-center gap-2 cursor-pointer"
+        >
+          <Tag className="w-3.5 h-3.5 text-brand" />
+          <span>
+            {tracking
+              ? `UTM tracking active (${Object.values(tracking.params).filter(Boolean).length} params)`
+              : 'Add UTM tracking'}
+          </span>
+        </button>
+      </div>
+
+      <TrackingDialog
+        open={trackingOpen}
+        onClose={() => setTrackingOpen(false)}
+        destinationUrl={destinationUrl || 'https://example.com'}
+        initialTracking={tracking}
+        onSave={setTracking}
+      />
 
       <PublishDraftBar
         evaluation={publishEvaluation}

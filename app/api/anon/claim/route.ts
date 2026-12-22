@@ -7,6 +7,56 @@ import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
 export const dynamic = 'force-dynamic';
 
 /**
+ * GET /api/anon/claim (Workstream Q5)
+ * Previews unclaimed anonymous links in the caller's cookie so the Claim Dialog
+ * can ask for explicit confirmation ("Keep your N links?").
+ */
+export async function GET(req: NextRequest) {
+  const sessionId = verifyAnonSessionToken(req.cookies.get(ANON_COOKIE_NAME)?.value);
+  if (!sessionId) {
+    return NextResponse.json({ count: 0, links: [] });
+  }
+
+  const anonTag = `anon:${sessionId}`;
+  const secretHash = hashAnonSecret(sessionId);
+  const owner = await prisma.anonymousOwner.findUnique({
+    where: { secretHash },
+    select: { id: true },
+  });
+
+  const links = await prisma.qrLink.findMany({
+    where: {
+      userId: null,
+      isArchived: false,
+      OR: [
+        ...(owner ? [{ anonymousOwnerId: owner.id }] : []),
+        { deactivatedUserId: anonTag },
+      ],
+    },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      shortCode: true,
+      destinationUrl: true,
+      label: true,
+      scanCount: true,
+    },
+  });
+
+  return NextResponse.json({ count: links.length, links });
+}
+
+/**
+ * DELETE /api/anon/claim (Workstream Q5)
+ * Discards anonymous cookie without claiming if user chooses "Discard".
+ */
+export async function DELETE() {
+  const res = NextResponse.json({ discarded: true });
+  res.cookies.delete(ANON_COOKIE_NAME);
+  return res;
+}
+
+/**
  * POST /api/anon/claim (Workstream Q5)
  * Atomically claims AnonymousOwner + legacy anonymous links into the signed-in user's account
  * up to their plan limit. Clears `unclaimedExpiresAt` and never changes shortCodes.

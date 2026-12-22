@@ -47,3 +47,31 @@ export function SiteModalPromoArt({
     </div>
   );
 }
+
+export function SiteModalTryFreeArt() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative w-full h-full min-h-[160px] md:min-h-[460px] rounded-2xl bg-surface-2 border border-border text-foreground overflow-hidden flex flex-col items-center justify-center p-6 text-center select-none"
+    >
+      <div className="relative z-10 w-full max-w-[230px] rounded-2xl bg-surface-1 border border-border p-4 shadow-sm space-y-3">
+        <div className="w-24 h-24 mx-auto rounded-xl bg-foreground/5 border border-border grid grid-cols-5 gap-1 p-2">
+          {Array.from({ length: 25 }).map((_, idx) => (
+            <span
+              key={idx}
+              className={`rounded-[2px] ${
+                [0, 1, 2, 4, 5, 10, 12, 14, 15, 18, 20, 22, 24].includes(idx)
+                  ? 'bg-foreground'
+                  : 'bg-brand/25'
+              }`}
+            />
+          ))}
+        </div>
+        <div className="space-y-1">
+          <p className="font-mono text-xs font-bold text-brand">dynamicqr.co/x7K9p</p>
+          <p className="text-[11px] text-muted-foreground">Live in 10 seconds · 5 free links</p>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -3,12 +3,13 @@ import crypto from "crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { PLANS } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
-import { TIER_CONFIGS } from "@/lib/ai/flags";
 import { getDomainPricingConfig } from "@/lib/domains/fxEngine";
 import { getAppUrl } from "@/lib/config";
 import { quote, type PromoCodeSpec } from "@/lib/promos/quote";
 
 export const dynamic = "force-dynamic";
+
+const QUOTE_TTL_MS = 30 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   try {
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
     }
 
     const origin = getAppUrl(req);
+    const now = new Date();
 
     // 1. Fetch active buffered/manual FX Rate from Sovereignty Engine
     const pricingConfig = await getDomainPricingConfig().catch(() => null);
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
       : 1400;
 
     // 2. Validate Promo Code & compute authoritative server PriceQuote (percent & fixed)
-    let appliedPromoRecord: any = null;
+    let appliedPromoRecord: Awaited<ReturnType<typeof prisma.promoCode.findUnique>> = null;
     let promoSpec: PromoCodeSpec | null = null;
 
     if (promoCodeStr) {
@@ -56,15 +58,41 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      if (!promo.active) {
+      if (!promo.active || promo.status === "paused" || promo.status === "archived") {
         return NextResponse.json(
           { error: `Promo code "${promoCodeStr}" is paused or inactive.`, code: "PROMO_INACTIVE" },
           { status: 400 }
         );
       }
 
+      // Count active unexpired reservations + applied redemptions
+      const [activeGlobalReservations, userUsedCount] = await Promise.all([
+        prisma.promoRedemption.count({
+          where: {
+            promoId: promo.id,
+            OR: [
+              { state: "applied" },
+              { state: "reserved", reservedUntil: { gt: now } },
+            ],
+          },
+        }),
+        prisma.promoRedemption.count({
+          where: {
+            promoId: promo.id,
+            userId: user.id,
+            OR: [
+              { state: "applied" },
+              { state: "reserved", reservedUntil: { gt: now } },
+            ],
+          },
+        }),
+      ]);
+
       appliedPromoRecord = promo;
       const val = Number(promo.value);
+      const usdOffMinor = promo.offUsdCents ?? Math.round(val * 100);
+      const ngnOffMinor = promo.offNgnKobo ?? Math.ceil((val * effectiveRate) / 100) * 100 * 100;
+
       promoSpec = {
         id: promo.id,
         code: promo.code,
@@ -73,45 +101,53 @@ export async function POST(req: NextRequest) {
             ? { kind: "percent", percent: val }
             : {
                 kind: "fixed",
-                offMinor: {
-                  USD: Math.round(val * 100),
-                  NGN: Math.ceil((val * effectiveRate) / 100) * 100 * 100,
-                },
+                offMinor: { USD: usdOffMinor, NGN: ngnOffMinor },
               },
-        duration: { kind: "once" },
+        duration:
+          promo.durationKind === "repeating" && promo.durationCycles
+            ? { kind: "repeating", cycles: promo.durationCycles }
+            : promo.durationKind === "forever"
+            ? { kind: "forever" }
+            : { kind: "once" },
         window: {
-          startsAt: promo.createdAt.toISOString(),
-          endsAt: promo.expiresAt
-            ? promo.expiresAt.toISOString()
+          startsAt: (promo.startsAt ?? promo.createdAt).toISOString(),
+          endsAt: (promo.endsAt ?? promo.expiresAt)
+            ? (promo.endsAt ?? promo.expiresAt)!.toISOString()
             : new Date(Date.now() + 365 * 86_400_000).toISOString(),
         },
         eligiblePlans:
-          promo.appliesTo === "all"
+          promo.eligiblePlans.length > 0
+            ? (promo.eligiblePlans as ("pro" | "plus" | "ultra")[])
+            : promo.appliesTo === "all"
             ? ["pro", "plus", "ultra"]
             : [promo.appliesTo as "pro" | "plus" | "ultra"],
         eligibleIntervals:
-          promo.billingPeriod === "both"
+          promo.eligibleIntervals.length > 0
+            ? (promo.eligibleIntervals as ("monthly" | "yearly")[])
+            : promo.billingPeriod === "both"
             ? ["monthly", "yearly"]
             : [promo.billingPeriod === "annual" ? "yearly" : "monthly"],
         maxRedemptions: promo.maxRedemptions ?? null,
-        redemptionsUsed: promo.redemptionsCount,
+        redemptionsUsed: Math.max(promo.redemptionsCount, activeGlobalReservations),
         perAccountLimit: promo.perUserLimit ?? 1,
-        accountRedemptionsUsed: 0,
-        newSubscribersOnly: false,
-        stackableWithYearly: false,
+        accountRedemptionsUsed: userUsedCount,
+        newSubscribersOnly: promo.newSubscribersOnly,
+        stackableWithYearly: promo.stackableWithYearly,
         status: promo.active ? "active" : "paused",
-        version: 1,
+        version: promo.version || 1,
       };
     }
 
+    const quoteId = `qt_${crypto.randomBytes(8).toString("hex")}`;
     const quoteRes = quote({
-      quoteId: `qt_${crypto.randomBytes(8).toString("hex")}`,
+      quoteId,
       planId: planId as "pro" | "plus" | "ultra",
       interval: interval === "year" ? "yearly" : "monthly",
       currency: "USD",
       fxRateNgnPerUsd: effectiveRate,
       promo: promoSpec,
-      now: new Date(),
+      now,
+      isExistingSubscriber: Boolean(user.tier && user.tier !== "free"),
     });
 
     if (!quoteRes.ok) {
@@ -124,18 +160,64 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const usdDueMinor = quoteRes.quote.dueNowMinor;
+    const q = quoteRes.quote;
+    const usdDueMinor = q.dueNowMinor;
     const finalUsd = Math.max(0, Number((usdDueMinor / 100).toFixed(2)));
-    const discountLabel = quoteRes.quote.label;
+    const discountLabel = q.label;
 
     // 3. Calculate Final Naira Price (rounded up to nearest ₦100, clamped >= 0)
     const finalPriceNgn = finalUsd <= 0 ? 0 : Math.ceil((finalUsd * effectiveRate) / 100) * 100;
     const amountKobo = finalPriceNgn * 100;
 
     const reference = `SUB_${planId.toUpperCase()}_${user.id.slice(-6)}_${Date.now()}`;
+    const expiresAt = new Date(now.getTime() + QUOTE_TTL_MS);
+
+    // 4. Persist PriceQuote + atomic PromoRedemption reservation (state: 'reserved')
+    const persistedQuote = await prisma.$transaction(async (tx) => {
+      const createdQuote = await tx.priceQuote.create({
+        data: {
+          id: q.id,
+          userId: user.id,
+          planId,
+          interval: interval === "year" ? "yearly" : "monthly",
+          currency: "USD",
+          fxRateNgnPerUsd: effectiveRate,
+          listMinor: q.listMinor,
+          promoId: appliedPromoRecord?.id ?? null,
+          promoVersion: appliedPromoRecord?.version ?? null,
+          promoCodeSnapshot: appliedPromoRecord?.code ?? null,
+          offMinor: Math.max(0, q.listMinor - q.dueNowMinor),
+          cyclesDiscounted: promoSpec?.duration.kind === "repeating" ? promoSpec.duration.cycles : 1,
+          dueNowMinor: q.dueNowMinor,
+          nextChargeMinor: q.nextChargeMinor,
+          nextChargeAt: new Date(q.nextChargeAt),
+          expiresAt,
+          label: q.label || "",
+          checkoutRef: reference,
+          status: "open",
+        },
+      });
+
+      if (appliedPromoRecord) {
+        await tx.promoRedemption.create({
+          data: {
+            promoId: appliedPromoRecord.id,
+            promoVersion: appliedPromoRecord.version || 1,
+            userId: user.id,
+            quoteId: createdQuote.id,
+            state: "reserved",
+            reservedUntil: expiresAt,
+            providerRef: reference,
+          },
+        });
+      }
+
+      return createdQuote;
+    });
+
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
 
-    // 5. If Paystack Live/Test key is available, initialize Paystack transaction
+    // 5. Initialize Paystack transaction when configured
     if (paystackSecret && !paystackSecret.includes("placeholder")) {
       const paystackRes = await fetch("https://api.paystack.co/transaction/initialize", {
         method: "POST",
@@ -158,48 +240,38 @@ export async function POST(req: NextRequest) {
             usdAmount: finalUsd,
             ngnAmount: finalPriceNgn,
             effectiveFxRate: effectiveRate,
-            promoCode: quoteRes.ok && promoSpec ? promoSpec.code : undefined,
+            promoCode: promoSpec?.code,
             discountLabel: discountLabel || undefined,
-            quoteId: quoteRes.ok ? quoteRes.quote.id : undefined,
-            nextChargeMinorUsd: quoteRes.ok ? quoteRes.quote.nextChargeMinor : undefined,
-            nextChargeAt: quoteRes.ok ? quoteRes.quote.nextChargeAt : undefined,
-            custom_fields: [
-              {
-                display_name: "Plan Tier",
-                variable_name: "plan_tier",
-                value: planId.toUpperCase(),
-              },
-              {
-                display_name: "Billing Interval",
-                variable_name: "billing_interval",
-                value: interval === "year" ? "Annual" : "Monthly",
-              },
-              {
-                display_name: "USD Amount",
-                variable_name: "usd_amount",
-                value: `$${finalUsd}`,
-              },
-              {
-                display_name: "FX Rate (USD to NGN)",
-                variable_name: "fx_rate",
-                value: `₦${effectiveRate}/$1`,
-              },
-            ],
+            quoteId: persistedQuote.id,
+            nextChargeMinorUsd: q.nextChargeMinor,
+            nextChargeAt: q.nextChargeAt,
           },
         }),
       });
 
       const paystackData = await paystackRes.json();
       if (!paystackData.status) {
+        // Release reservation if Paystack failed to initialize
+        await prisma.promoRedemption
+          .updateMany({
+            where: { quoteId: persistedQuote.id, state: "reserved" },
+            data: { state: "released", releasedAt: new Date(), releaseReason: "gateway_init_failed" },
+          })
+          .catch(() => {});
         throw new Error(paystackData.message || "Paystack checkout initialization failed");
       }
 
-      // Workstream C: Promo redemptions are consumed ONLY on confirmed payment webhook,
-      // never at checkout initialization (prevents double-counting and abandoned-checkout burn).
-      return NextResponse.json({ url: paystackData.data.authorization_url });
+      return NextResponse.json({ url: paystackData.data.authorization_url, quoteId: persistedQuote.id });
     }
 
-    // 6. Reject checkout when payment gateway key is not configured
+    // Release reservation if gateway is unconfigured in this environment
+    await prisma.promoRedemption
+      .updateMany({
+        where: { quoteId: persistedQuote.id, state: "reserved" },
+        data: { state: "released", releasedAt: new Date(), releaseReason: "gateway_unconfigured" },
+      })
+      .catch(() => {});
+
     return NextResponse.json(
       {
         error:

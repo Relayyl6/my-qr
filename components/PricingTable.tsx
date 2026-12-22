@@ -297,37 +297,40 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
       </div>
 
-      {/* Mobile Quick-Jump Pills & Swipe Hint */}
-      <div className="flex md:hidden items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Mobile Single-Plan Segmented Control (Workstream B) */}
+      <div className="md:hidden space-y-2 pt-1">
+        <div
+          role="tablist"
+          aria-label="Choose a plan"
+          className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface-2 border border-border"
+        >
           {(['Free', 'Pro', 'Plus', 'Ultra'] as const).map((tierLabel, idx) => (
             <button
               key={tierLabel}
               type="button"
+              role="tab"
+              aria-selected={activeCardIdx === idx}
               onClick={() => scrollToTierCard(idx)}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 activeCardIdx === idx
-                  ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-2xs'
-                  : 'bg-[#EEF0EA] dark:bg-[#171D15] text-[#11140F]/80 dark:text-white/85 border border-[#11140F]/12 dark:border-white/15'
+                  ? 'bg-brand text-brand-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {tierLabel}
             </button>
           ))}
         </div>
-        <span className="text-[11px] font-mono text-[#11140F]/50 dark:text-white/50 shrink-0">
-          Swipe →
-        </span>
       </div>
 
-      {/* Horizontal Swipe Row on Mobile, Responsive Grid on Tablet/Desktop */}
+      {/* Single Active Plan on Mobile, Responsive Grid on Tablet/Desktop */}
       <div
         ref={cardsRowRef}
         onScroll={handleCardsScroll}
-        className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-4 md:gap-5 -mx-4 px-4 md:mx-0 md:px-0 pt-4 pb-2 md:pt-2 md:pb-0 md:grid-cols-2 lg:grid-cols-4 items-stretch [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 pt-3 md:pt-2 items-stretch"
       >
         {/* FREE PLAN */}
-        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+        <div className={`${activeCardIdx === 0 ? 'flex' : 'hidden md:flex'} rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex-col justify-between shadow-xs transition-shadow hover:shadow-md`}>
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -349,7 +352,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-[#11140F]/45 dark:text-white/45">
-                Free forever &middot; no card needed
+                No sign-up needed to try &middot; no card needed
               </p>
             </div>
 
@@ -396,7 +399,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* PRO PLAN (Featured / Most Popular) */}
-        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-6 flex flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/15">
+        <div className={`${activeCardIdx === 1 ? 'flex' : 'hidden md:flex'} rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-6 flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/15`}>
           {/* Most Popular Badge */}
           <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap z-10 px-3.5 py-0.5 rounded-full bg-[#11140F] dark:bg-[#34D399] text-[#96A689] dark:text-[#11140F] text-[10.5px] font-mono font-bold uppercase tracking-wider shadow-sm border border-white/20 flex items-center gap-1.5">
             <Sparkles className="w-3 h-3 text-[#96A689] dark:text-[#11140F]" />
@@ -493,7 +496,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* PLUS PLAN */}
-        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+        <div className={`${activeCardIdx === 2 ? 'flex' : 'hidden md:flex'} rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex-col justify-between shadow-xs transition-shadow hover:shadow-md`}>
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -584,7 +587,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
 
         {/* ULTRA PLAN */}
-        <div className="shrink-0 w-[82vw] max-w-[320px] sm:w-[70vw] md:w-auto md:max-w-none snap-center rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex flex-col justify-between shadow-xs transition-shadow hover:shadow-md">
+        <div className={`${activeCardIdx === 3 ? 'flex' : 'hidden md:flex'} rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-6 flex-col justify-between shadow-xs transition-shadow hover:shadow-md`}>
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between gap-2">

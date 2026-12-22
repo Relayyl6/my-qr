@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Sparkles, ArrowRight, Check, Copy, Lock } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
-import { SiteModalPromoArt } from '@/components/modals/SiteModalArt';
+import { SiteModalPromoArt, SiteModalTryFreeArt } from '@/components/modals/SiteModalArt';
 import { shouldShowSiteModal } from '@/lib/modals/shouldShow';
 
 interface ModalConfig {
@@ -57,16 +57,42 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
   const [formError, setFormError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [config, setConfig] = useState<ModalConfig>(DEFAULT_MODAL);
+  const [activeVariant, setActiveVariant] = useState<'promo' | 'try_free'>('promo');
   const [accountKey, setAccountKey] = useState('anon');
   const lastTypedRef = useRef<number>(0);
+  const maxScrollPctRef = useRef<number>(0);
   const pathname = usePathname();
+
+  const logModalEvent = (event: 'shown' | 'dismissed' | 'cta_clicked', variant: 'promo' | 'try_free', code?: string) => {
+    if (forceOpen) return;
+    fetch('/api/modals/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        modalId: code || variant,
+        variant,
+        event,
+        pathname: pathname || '/',
+        promoCode: code || undefined,
+      }),
+    }).catch(() => {});
+  };
 
   useEffect(() => {
     const onInput = () => {
       lastTypedRef.current = Date.now();
     };
+    const onScroll = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.round((window.scrollY / maxScroll) * 100));
+      if (pct > maxScrollPctRef.current) maxScrollPctRef.current = pct;
+    };
     window.addEventListener('keydown', onInput, { passive: true });
-    return () => window.removeEventListener('keydown', onInput);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('keydown', onInput);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -111,6 +137,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
           }
         }
 
+        const isAuth = Boolean(data?.user?.loggedIn ?? data?.isAuthenticated);
         const recentlyTyped = Date.now() - lastTypedRef.current < 5_000;
         const eligible = !data?.isPaidUser && shouldShowSiteModal(
           {
@@ -128,10 +155,10 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
           },
           {
             pathname: pathname || '/',
-            isAuthenticated: Boolean(data?.isAuthenticated),
+            isAuthenticated: isAuth,
             isFinePointer: typeof window !== 'undefined' ? window.matchMedia('(pointer: fine)').matches : true,
             timeOnPageMs: 1200,
-            scrollDepthPct: 0,
+            scrollDepthPct: maxScrollPctRef.current,
             inputFocusedOrRecentlyTyped: recentlyTyped,
             createdLinkThisSession: false,
             dismissedAnyModalThisSession: false,
@@ -143,10 +170,31 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
         );
 
         if (eligible && modalCfg) {
+          setActiveVariant('promo');
           setConfig(modalCfg);
           showTimer = setTimeout(() => {
-            if (!cancelled) setIsOpen(true);
+            if (!cancelled) {
+              setIsOpen(true);
+              logModalEvent('shown', 'promo', modalCfg.promoCode);
+            }
           }, 1200);
+        } else if (!isAuth && data?.tryFreeModal?.enabled) {
+          setActiveVariant('try_free');
+          setConfig({
+            ...DEFAULT_MODAL,
+            enabled: true,
+            badgeText: data.tryFreeModal.badgeText || 'No sign-up needed',
+            headline: data.tryFreeModal.headline,
+            bodyText: data.tryFreeModal.bodyText,
+            ctaText: data.tryFreeModal.ctaText || 'Try it free',
+            frequencyDays: data.tryFreeModal.cooldownDays || 7,
+          });
+          showTimer = setTimeout(() => {
+            if (!cancelled) {
+              setIsOpen(true);
+              logModalEvent('shown', 'try_free');
+            }
+          }, 1800);
         } else {
           setIsOpen(false);
         }
@@ -163,6 +211,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
 
   const handleDismiss = () => {
     setIsOpen(false);
+    logModalEvent('dismissed', activeVariant, config.promoCode);
     onClose?.();
     if (!forceOpen) {
       try {
@@ -185,15 +234,16 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
 
     setLoading(true);
     try {
-      const res = await fetch('/api/newsletter/subscribe', {
+      const res = await fetch('/api/promo/claim-lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, source: 'promo_modal' }),
+        body: JSON.stringify({ email, promoCode: config.promoCode || undefined, source: 'promo_modal' }),
       });
       if (res.status === 429) {
         setFormError('Too many requests, try again in a few minutes.');
         return;
       }
+      logModalEvent('cta_clicked', activeVariant, config.promoCode);
       setSubmitted(true);
     } catch {
       setFormError('Could not send your code right now. Please try again.');
@@ -228,7 +278,11 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
       <div className="grid grid-cols-1 md:grid-cols-[60fr_40fr] md:min-h-[500px]">
         {/* Mobile banner strip */}
         <div className="md:hidden p-3 pb-0">
-          <SiteModalPromoArt discountLabel={discountLabel} code={config.promoCode?.trim()} />
+          {activeVariant === 'try_free' ? (
+            <SiteModalTryFreeArt />
+          ) : (
+            <SiteModalPromoArt discountLabel={discountLabel} code={config.promoCode?.trim()} />
+          )}
         </div>
 
         {/* Left Copy & CTA Pane */}

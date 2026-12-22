@@ -127,9 +127,24 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
       return { errors: { shortCode: ['This short code is already taken'] } };
     }
 
+    let parsedTracking: Record<string, unknown> | undefined;
+    const rawTracking = formData.get('trackingJson');
+    if (typeof rawTracking === 'string' && rawTracking.trim()) {
+      try {
+        const obj = JSON.parse(rawTracking);
+        if (obj && typeof obj === 'object') parsedTracking = obj;
+      } catch {
+        // ignore malformed tracking JSON
+      }
+    }
+
     await prisma.qrLink.create({
       data: {
         shortCode,
+        slugFold: shortCode.toLowerCase(),
+        rootAllowed: true,
+        qrPayloadKind: 'root',
+        tracking: parsedTracking ? (parsedTracking as object) : undefined,
         destinationUrl: normalizedUrl,
         label: label || null,
         userId: user.id,
