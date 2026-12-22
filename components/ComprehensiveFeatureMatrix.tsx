@@ -1328,58 +1328,6 @@ export default function ComprehensiveFeatureMatrix() {
 
   return (
     <div className="space-y-6">
-      {/* Competitive Benchmark: Compact, modern, clean value comparison */}
-      <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#141721] p-3.5 sm:p-5 shadow-xs space-y-3">
-        <div className="flex items-center justify-between gap-2 border-b border-[#11140F]/8 dark:border-white/10 pb-2">
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#11140F]/70 dark:text-white/70 font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-            Market Comparison
-          </div>
-          <span className="text-[10.5px] text-[#11140F]/45 dark:text-white/40 font-mono hidden sm:inline">
-            Print &amp; Physical Media Ready
-          </span>
-        </div>
-
-        <div className="space-y-0.5">
-          <h3 className="text-[14.5px] sm:text-[16.5px] font-bold tracking-tight text-[#11140F] dark:text-white">
-            Built for physical media &middot; not just bio links.
-          </h3>
-          <p className="text-[12px] text-[#11140F]/65 dark:text-white/60 leading-relaxed">
-            300 DPI print vectors, scheduled routing, and custom domains &mdash; without legacy $35/month fees.
-          </p>
-        </div>
-
-        {/* Compact, clean comparison grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5 text-[11.5px]">
-          <div className="p-2 sm:p-2.5 rounded-xl bg-[#F7F7F5] dark:bg-white/[0.04] border border-[#11140F]/6 dark:border-white/10 flex sm:flex-col justify-between sm:justify-start items-center sm:items-start gap-1">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[#11140F]/50 dark:text-white/50">
-              Bitly Growth ($35/mo)
-            </span>
-            <span className="text-[#11140F]/70 dark:text-white/70 text-right sm:text-left text-[11px]">
-              10 links &middot; Basic PNGs &middot; No time routing
-            </span>
-          </div>
-
-          <div className="p-2 sm:p-2.5 rounded-xl bg-[#F7F7F5] dark:bg-white/[0.04] border border-[#11140F]/6 dark:border-white/10 flex sm:flex-col justify-between sm:justify-start items-center sm:items-start gap-1">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[#11140F]/50 dark:text-white/50">
-              TinyURL Pro ($12.99/mo)
-            </span>
-            <span className="text-[#11140F]/70 dark:text-white/70 text-right sm:text-left text-[11px]">
-              Static redirect &middot; No vector print kits
-            </span>
-          </div>
-
-          <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-500/30 text-emerald-900 dark:text-emerald-200 flex sm:flex-col justify-between sm:justify-start items-center sm:items-start gap-1">
-            <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-emerald-800 dark:text-emerald-300">
-              DynamicQR Pro (${TIER_PRICING.pro.monthlyUsd}/mo)
-            </span>
-            <span className="font-medium text-[#11140F] dark:text-white text-right sm:text-left text-[11px]">
-              50 links &middot; 300 DPI vectors &middot; Smart routing &middot; Domains
-            </span>
-          </div>
-        </div>
-      </div>
-
       {/* Interactive Controls: Category Filter Tabs & Focused Search */}
       <div className="space-y-4">
         {/* Category Pills (Tabs Only, No All-102 View) */}

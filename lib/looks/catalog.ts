@@ -1,4 +1,6 @@
-// lib/looks/catalog.ts — Publish-time Looks skins & capability parity contract (Workstream AD)
+// lib/looks/catalog.ts — Exact Appendix D Catalogue of 18 Publish-Time Looks & Capability Parity (Workstream AD)
+
+import type { PlanTier } from '@/lib/plans';
 
 export type LookTarget = 'storefront' | 'vcard';
 
@@ -20,12 +22,20 @@ export type VCardCapability =
 
 export interface LookDefinition {
   id: string;
+  slug: string;
   name: string;
   target: LookTarget;
+  appliesTo: ReadonlyArray<'digital_card' | 'business_profile' | 'storefront' | 'menu'>;
+  minTier: PlanTier;
+  character: string;
   surface: 'light' | 'dark' | 'adaptive';
-  fontPair: 'editorial' | 'geometric' | 'mono' | 'humanist';
-  density: 'compact' | 'comfortable' | 'spacious';
-  accentToken: string;
+  variants: {
+    header: 'band' | 'split' | 'compact' | 'poster';
+    collectionNav: 'chips' | 'tabs' | 'sidebar';
+    defaultView: 'cards' | 'list';
+    density: 'compact' | 'comfortable';
+    cart: 'bar' | 'drawer' | 'fab';
+  };
   supportedCapabilities: readonly (StorefrontCapability | VCardCapability)[];
 }
 
@@ -47,28 +57,231 @@ export const REQUIRED_VCARD_CAPABILITIES: readonly VCardCapability[] = [
   'light_dark_surface',
 ] as const;
 
+/**
+ * Exact 18 Looks from Appendix D:
+ * - vCard Looks (8): Free 3, Pro 3, Plus 1, Ultra 1
+ * - Storefront / Profile / Menu Looks (10): Free 2, Pro 4, Plus 3, Ultra 1
+ */
 export const LOOKS_CATALOG: readonly LookDefinition[] = [
-  // 10 Storefront / Menu Looks
-  { id: 'atelier-linen', name: 'Atelier Linen', target: 'storefront', surface: 'light', fontPair: 'editorial', density: 'spacious', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'bistro-noir', name: 'Bistro Noir', target: 'storefront', surface: 'dark', fontPair: 'editorial', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'market-fresh', name: 'Market Fresh', target: 'storefront', surface: 'light', fontPair: 'humanist', density: 'compact', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'espresso-bar', name: 'Espresso Bar', target: 'storefront', surface: 'dark', fontPair: 'geometric', density: 'compact', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'gallery-minimal', name: 'Gallery Minimal', target: 'storefront', surface: 'adaptive', fontPair: 'geometric', density: 'spacious', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'patisserie-cream', name: 'Patisserie Cream', target: 'storefront', surface: 'light', fontPair: 'editorial', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'street-drop', name: 'Street Drop', target: 'storefront', surface: 'dark', fontPair: 'mono', density: 'compact', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'botanical-table', name: 'Botanical Table', target: 'storefront', surface: 'light', fontPair: 'humanist', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'velvet-lounge', name: 'Velvet Lounge', target: 'storefront', surface: 'dark', fontPair: 'editorial', density: 'spacious', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
-  { id: 'studio-grid', name: 'Studio Grid', target: 'storefront', surface: 'adaptive', fontPair: 'mono', density: 'compact', accentToken: '--brand', supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES },
+  // 8 vCard Looks (Appendix D)
+  {
+    id: 'look_classic',
+    slug: 'classic',
+    name: 'Classic',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'free',
+    character: "Centred avatar and name, stacked action buttons, today's layout",
+    surface: 'dark',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'list', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_compact',
+    slug: 'compact',
+    name: 'Compact',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'free',
+    character: 'Small header, actions as an inline icon row',
+    surface: 'adaptive',
+    variants: { header: 'compact', collectionNav: 'chips', defaultView: 'list', density: 'compact', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_midnight',
+    slug: 'midnight',
+    name: 'Midnight',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'free',
+    character: 'Dark card with a soft accent glow',
+    surface: 'dark',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'list', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_paper',
+    slug: 'paper',
+    name: 'Paper',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'pro',
+    character: 'Light, editorial, serif name',
+    surface: 'light',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'list', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_split',
+    slug: 'split',
+    name: 'Split',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'pro',
+    character: 'Cover photo on top with the card overlapping it',
+    surface: 'adaptive',
+    variants: { header: 'split', collectionNav: 'chips', defaultView: 'list', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_badge',
+    slug: 'badge',
+    name: 'Badge',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'pro',
+    character: 'Conference-badge style with the QR emphasised',
+    surface: 'dark',
+    variants: { header: 'compact', collectionNav: 'chips', defaultView: 'list', density: 'compact', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_glass',
+    slug: 'glass',
+    name: 'Glass',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'plus',
+    character: 'Frosted card over a gradient backdrop',
+    surface: 'adaptive',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'list', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
+  {
+    id: 'look_executive_gold',
+    slug: 'executive-gold',
+    name: 'Executive Gold',
+    target: 'vcard',
+    appliesTo: ['digital_card'],
+    minTier: 'ultra',
+    character: 'Monogram, metallic accent, brand-kit aware',
+    surface: 'dark',
+    variants: { header: 'poster', collectionNav: 'chips', defaultView: 'list', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_VCARD_CAPABILITIES,
+  },
 
-  // 8 vCard / Bio Looks
-  { id: 'executive-slate', name: 'Executive Slate', target: 'vcard', surface: 'dark', fontPair: 'geometric', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'ivory-card', name: 'Ivory Card', target: 'vcard', surface: 'light', fontPair: 'editorial', density: 'spacious', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'founder-mono', name: 'Founder Mono', target: 'vcard', surface: 'dark', fontPair: 'mono', density: 'compact', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'studio-glass', name: 'Studio Glass', target: 'vcard', surface: 'adaptive', fontPair: 'geometric', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'editorial-press', name: 'Editorial Press', target: 'vcard', surface: 'light', fontPair: 'editorial', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'creator-dock', name: 'Creator Dock', target: 'vcard', surface: 'adaptive', fontPair: 'humanist', density: 'compact', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'midnight-badge', name: 'Midnight Badge', target: 'vcard', surface: 'dark', fontPair: 'humanist', density: 'spacious', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
-  { id: 'sandstone-bio', name: 'Sandstone Bio', target: 'vcard', surface: 'light', fontPair: 'geometric', density: 'comfortable', accentToken: '--brand', supportedCapabilities: REQUIRED_VCARD_CAPABILITIES },
+  // 10 Storefront / Business Profile / Menu Looks (Appendix D)
+  {
+    id: 'look_signature',
+    slug: 'signature',
+    name: 'Signature',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile', 'menu'],
+    minTier: 'free',
+    character: "Today's look: dark hero band, serif brand name, collection chips, cards or list",
+    surface: 'adaptive',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'cards', density: 'comfortable', cart: 'bar' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_catalogue_list',
+    slug: 'catalogue-list',
+    name: 'Catalogue List',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile', 'menu'],
+    minTier: 'free',
+    character: 'List-first rows, compact and fast to scan',
+    surface: 'light',
+    variants: { header: 'compact', collectionNav: 'chips', defaultView: 'list', density: 'compact', cart: 'bar' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_boutique_light',
+    slug: 'boutique-light',
+    name: 'Boutique Light',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'pro',
+    character: 'Light and airy, large imagery, quiet chrome',
+    surface: 'light',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'cards', density: 'comfortable', cart: 'drawer' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_lookbook',
+    slug: 'lookbook',
+    name: 'Lookbook',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'pro',
+    character: 'Editorial image-led layout with product overlays',
+    surface: 'dark',
+    variants: { header: 'poster', collectionNav: 'tabs', defaultView: 'cards', density: 'comfortable', cart: 'fab' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_menu_first',
+    slug: 'menu-first',
+    name: 'Menu First',
+    target: 'storefront',
+    appliesTo: ['menu', 'storefront'],
+    minTier: 'pro',
+    character: 'Sections as tabs, price-forward, built for food',
+    surface: 'light',
+    variants: { header: 'compact', collectionNav: 'tabs', defaultView: 'list', density: 'compact', cart: 'bar' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_showcase_grid',
+    slug: 'showcase-grid',
+    name: 'Showcase Grid',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'pro',
+    character: 'Dense uniform grid with strong badges',
+    surface: 'adaptive',
+    variants: { header: 'compact', collectionNav: 'chips', defaultView: 'cards', density: 'compact', cart: 'bar' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_editorial',
+    slug: 'editorial',
+    name: 'Editorial',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'plus',
+    character: 'Magazine layout with a feature story and shelves',
+    surface: 'light',
+    variants: { header: 'split', collectionNav: 'tabs', defaultView: 'cards', density: 'comfortable', cart: 'drawer' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_marketplace',
+    slug: 'marketplace',
+    name: 'Marketplace',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'plus',
+    character: 'Filter sidebar, sort, dense cards, many collections',
+    surface: 'light',
+    variants: { header: 'compact', collectionNav: 'sidebar', defaultView: 'cards', density: 'compact', cart: 'drawer' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_glass_lux',
+    slug: 'glass-lux',
+    name: 'Glass Lux',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'plus',
+    character: 'Frosted panels, gradient backdrop, premium feel',
+    surface: 'dark',
+    variants: { header: 'band', collectionNav: 'chips', defaultView: 'cards', density: 'comfortable', cart: 'fab' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
+  {
+    id: 'look_bold_poster',
+    slug: 'bold-poster',
+    name: 'Bold Poster',
+    target: 'storefront',
+    appliesTo: ['storefront', 'business_profile'],
+    minTier: 'ultra',
+    character: 'Oversized type and colour blocks, motion on scroll',
+    surface: 'dark',
+    variants: { header: 'poster', collectionNav: 'tabs', defaultView: 'cards', density: 'comfortable', cart: 'fab' },
+    supportedCapabilities: REQUIRED_STOREFRONT_CAPABILITIES,
+  },
 ] as const;
 
 export function verifyLookCapabilityParity(look: LookDefinition): {

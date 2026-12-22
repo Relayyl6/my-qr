@@ -4,9 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FORBIDDEN_UI_PATTERNS = [
-  /Bitly-style/i,
-  /Bitly\/Dub/i,
-  /Bitly \/ Dub/i,
+  /Bitly/i,
+  /TinyURL/i,
   /Mini Linktree/i,
   /Framer Engine/i,
   /Framer Mode/i,
@@ -23,6 +22,7 @@ const FILES_TO_CHECK = [
   'components/landing/IndustryPlaybooksSection.tsx',
   'components/VCardInteractiveView.tsx',
   'components/PlanUsageMeter.tsx',
+  'components/ComprehensiveFeatureMatrix.tsx',
   'app/page.tsx',
 ];
 
