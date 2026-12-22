@@ -251,7 +251,7 @@ export default function HeaderNav({
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#11140F] dark:bg-white/10 text-white group-hover:bg-[#2F6B4F] dark:group-hover:bg-[#34D399]/20 transition-colors shadow-2xs shrink-0">
                   <QrMark className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="#FFFFFF" />
                 </div>
-                <span className="font-bold tracking-tight text-[13.5px] min-[380px]:text-[14.5px] sm:text-[17.5px] text-[#11140F] dark:text-white whitespace-nowrap">
+                <span className="hidden xxs:inline font-bold tracking-tight text-[13.5px] min-[380px]:text-[14.5px] sm:text-[17.5px] text-[#11140F] dark:text-white whitespace-nowrap">
                   DynamicQR
                 </span>
               </a>

@@ -80,7 +80,7 @@ export default function DeveloperDocsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href="/api/v1/openapi.json"
               target="_blank"
@@ -89,6 +89,15 @@ export default function DeveloperDocsPage() {
             >
               <BookOpen className="w-4 h-4 text-brand" />
               <span>OpenAPI 3.1</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href="/docs/llms.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-medium inline-flex items-center gap-1.5"
+            >
+              <span>llms.txt</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <Link
@@ -101,38 +110,40 @@ export default function DeveloperDocsPage() {
         </header>
 
         {/* Quickstart with synchronized CodeTabs */}
-        <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+        <section className="rounded-2xl bg-surface-1 border border-border p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold flex items-center gap-2">
               <Terminal className="w-4 h-4 text-brand" />
               <span>Quickstart — POST /api/v1/links</span>
             </h2>
-            <div className="flex items-center gap-1 bg-surface-2 p-1 rounded-xl border border-border">
-              {(['curl', 'typescript', 'python'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setLang(tab)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
-                    lang === tab ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 bg-surface-2 p-1 rounded-xl border border-border">
+                {(['curl', 'typescript', 'python'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setLang(tab)}
+                    className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                      lang === tab ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleCopy}
+                aria-label="Copy code snippet"
+                className="min-w-[44px] min-h-[44px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3 cursor-pointer shrink-0"
+              >
+                {copied ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
-          <div className="relative rounded-xl bg-surface-2 border border-border p-4 overflow-x-auto">
-            <button
-              type="button"
-              onClick={handleCopy}
-              aria-label="Copy code snippet"
-              className="absolute top-3 right-3 min-w-[44px] min-h-[44px] rounded-lg bg-surface-1 border border-border inline-flex items-center justify-center hover:bg-surface-3 cursor-pointer"
-            >
-              {copied ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
-            </button>
-            <pre className="text-[13px] font-mono leading-relaxed pr-12">{SNIPPETS[lang]}</pre>
+          <div className="rounded-xl bg-surface-2 border border-border p-4 overflow-x-auto">
+            <pre className="text-[13px] font-mono leading-relaxed">{SNIPPETS[lang]}</pre>
           </div>
         </section>
 
