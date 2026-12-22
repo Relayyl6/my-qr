@@ -6,6 +6,7 @@ import { formatShortUrl } from '@/lib/short-url';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { QRCodeSVG } from 'qrcode.react';
+import LinkDetailClient from '@/components/links/LinkDetailClient';
 import {
   ArrowLeft,
   ExternalLink,
@@ -34,6 +35,7 @@ export default async function LinkDetailsPage({
     include: {
       routingRules: { orderBy: { priority: 'asc' } },
       customDomain: true,
+      aliases: { orderBy: { createdAt: 'desc' }, take: 10 },
     },
   });
 
@@ -110,10 +112,14 @@ export default async function LinkDetailsPage({
                 </a>
               </div>
 
-              <div className="space-y-1">
-                <span className="text-xs text-muted-foreground">Destination URL</span>
-                <p className="text-sm font-mono break-all text-foreground">{link.destinationUrl}</p>
-              </div>
+              <LinkDetailClient
+                id={link.id}
+                initialLabel={link.label || link.shortCode}
+                initialDestination={link.destinationUrl}
+                initialPublished={link.published}
+                initialVersion={link.version}
+                aliases={link.aliases.map((a) => ({ id: a.id, code: a.code }))}
+              />
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border text-xs">
                 <div>

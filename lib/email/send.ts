@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
 import { PLANS, PlanTier } from "@/lib/plans";
@@ -521,8 +522,9 @@ export async function broadcastNewsletterCampaign({
 
   for (const subscriber of subscribers) {
     const unsubUrl = `${siteUrl}/api/newsletter/unsubscribe?token=${subscriber.token}`;
+    const safeFirstName = escapeEmailHtml(subscriber.firstName || "there");
     const personalizedBody = bodyHtml
-      .replace(/{{first_name}}/g, subscriber.firstName || "there")
+      .replace(/{{first_name}}/g, safeFirstName)
       .replace(/{{unsubscribe_url}}/g, unsubUrl)
       .replace(/{{site_url}}/g, siteUrl);
 
@@ -673,10 +675,12 @@ export async function broadcastCustomerMailCampaign({
 
   for (const contact of list.contacts) {
     const unsubUrl = `${siteUrl}/api/mailing-lists/${listId}/unsubscribe?token=${contact.token}`;
+    const safeFirstName = escapeEmailHtml(contact.firstName || "there");
+    const safeListName = escapeEmailHtml(list.name);
     const personalizedBody = bodyHtml
-      .replace(/{{first_name}}/g, contact.firstName || "there")
+      .replace(/{{first_name}}/g, safeFirstName)
       .replace(/{{unsubscribe_url}}/g, unsubUrl)
-      .replace(/{{list_name}}/g, list.name)
+      .replace(/{{list_name}}/g, safeListName)
       .replace(/{{site_url}}/g, siteUrl);
 
     const fullHtml = buildBroadcastEmailHtml({
@@ -706,7 +710,20 @@ export async function broadcastCustomerMailCampaign({
     }
   }
 
-  // 6. Finalize campaign record with recipient logs
+  // 6. Finalize campaign record with recipient logs + immutable BroadcastSnapshot (Workstream G)
+  const sampleHtml = buildBroadcastEmailHtml({
+    body: bodyHtml
+      .replace(/{{first_name}}/g, "there")
+      .replace(/{{list_name}}/g, escapeEmailHtml(list.name))
+      .replace(/{{site_url}}/g, siteUrl),
+    unsubscribeUrl: `${siteUrl}/api/mailing-lists/${listId}/unsubscribe?token=preview`,
+    siteUrl,
+    businessName: list.name,
+    isCustomerBroadcast: true,
+  });
+  const plainText = sampleHtml.replace(/<[^>]*>?/gm, " ").replace(/\s+/g, " ").trim();
+  const contentHash = crypto.createHash("sha256").update(`${subject}\n${sampleHtml}`).digest("hex");
+
   await prisma.customerMailCampaign.update({
     where: { id: campaign.id },
     data: {
@@ -717,6 +734,23 @@ export async function broadcastCustomerMailCampaign({
       recipients: recipientLogs,
     },
   });
+
+  await prisma.broadcastSnapshot
+    .create({
+      data: {
+        customerCampaignId: campaign.id,
+        campaignType: "customer",
+        subject,
+        documentJson: { rawHtml: bodyHtml },
+        renderedHtml: sampleHtml,
+        plainText,
+        assetUrls: [],
+        renderVersion: "v1",
+        sha256: contentHash,
+        recipientCount: list.contacts.length,
+      },
+    })
+    .catch(() => {});
 
   return { success: true, sentCount };
 }

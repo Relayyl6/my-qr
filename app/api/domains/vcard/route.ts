@@ -5,40 +5,41 @@ import { generateVCard, VCardContact } from "@/lib/vcard";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Workstream L: Strict DB-backed vCard download for Brand Hubs.
+ * Rejects arbitrary query-param spoofing — always reads verified DomainOrder from DB.
+ */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const domain = searchParams.get("domain") || "contact";
+  const orderId = searchParams.get("orderId")?.trim();
+  const domain = searchParams.get("domain")?.trim().toLowerCase();
 
-  let contact: VCardContact = {
-    name: searchParams.get("name") || domain,
-    email: searchParams.get("email") || undefined,
-    phone: searchParams.get("phone") || undefined,
-    website: searchParams.get("website") || `https://${domain}`,
-    company: searchParams.get("company") || domain,
-    title: searchParams.get("title") || "Founder / Business Contact",
-    note: `Official contact card for ${domain}.`,
-  };
+  const order = orderId
+    ? await prisma.domainOrder.findUnique({ where: { id: orderId } })
+    : domain
+    ? await prisma.domainOrder.findFirst({ where: { domainName: domain } })
+    : null;
 
-  // If orderId is provided, pull stored brand info
-  const orderId = searchParams.get("orderId");
-  if (orderId) {
-    const order = await prisma.domainOrder.findUnique({ where: { id: orderId } });
-    if (order) {
-      const bio = (order.bioConfig as any) || {};
-      contact = {
-        name: bio.title || order.domainName,
-        company: order.domainName,
-        title: bio.role || "Founder",
-        email: `${order.desiredAlias}@${order.domainName}`,
-        phone: bio.phone || undefined,
-        website: `https://${order.domainName}`,
-        note: bio.bio || `Official brand card for ${order.domainName}.`,
-      };
-    }
+  if (!order) {
+    return NextResponse.json(
+      { error: "Verified brand contact card not found." },
+      { status: 404 }
+    );
   }
 
+  const bio = (order.bioConfig as Record<string, string | undefined>) || {};
+  const contact: VCardContact = {
+    name: bio.title || order.domainName,
+    company: order.domainName,
+    title: bio.role || "Founder",
+    email: `${order.desiredAlias}@${order.domainName}`,
+    phone: bio.phone || undefined,
+    website: `https://${order.domainName}`,
+    note: bio.bio || `Official brand card for ${order.domainName}.`,
+  };
+
   const vcfContent = generateVCard(contact);
-  const safeFilename = `${domain.replace(/[^a-zA-Z0-9.-]/g, "_")}.vcf`;
+  const safeFilename = `${order.domainName.replace(/[^a-zA-Z0-9.-]/g, "_")}.vcf`;
 
   return new NextResponse(vcfContent, {
     status: 200,

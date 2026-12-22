@@ -82,11 +82,12 @@ export default function DomainFleetOperabilities({
   const isPlusOrUltra = ['plus', 'ultra'].includes(userTier.toLowerCase()) || isAdmin;
   const domainStatus = mapLegacyOrderStatus(order.status);
   const canRenewDomain = canPerformDomainAction({ status: domainStatus }, 'renew_domain').allowed;
+  const [eppReauthConfirmed, setEppReauthConfirmed] = useState(false);
   const eppCheck = canPerformDomainAction(
     {
       status: domainStatus,
       registeredAt: order.createdAt ? String(order.createdAt) : null,
-      reauthenticated: true,
+      reauthenticated: eppReauthConfirmed,
     },
     'reveal_epp_code'
   );
@@ -619,7 +620,7 @@ export default function DomainFleetOperabilities({
                   Domain Lifecycle &amp; Registry Renewal
                 </span>
                 <span className="text-[11px] text-[#11140F]/60 dark:text-white/60">
-                  Upstream Registrar: Namecheap / Registry API • Managed via Paystack
+                  Managed Registry Renewal • Automatic billing protection
                 </span>
               </div>
 
@@ -795,7 +796,7 @@ export default function DomainFleetOperabilities({
                   )}
                 </div>
                 <p className="text-[11px] text-[#11140F]/60 dark:text-white/60 leading-relaxed mt-0.5">
-                  SPF (Cloudflare Edge) and DMARC quarantine policies are automatically active. Outbound replies avoid spam filters.
+                  Managed SPF and DMARC quarantine policies are automatically active. Outbound replies avoid spam filters.
                 </p>
               </div>
             </div>

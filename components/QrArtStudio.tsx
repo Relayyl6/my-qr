@@ -19,6 +19,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
+import { formatShortUrl } from '@/lib/short-url';
+import { evaluateQrScannability } from '@/lib/qr/scannability';
 import AiProgressTracker from '@/components/AiProgressTracker';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
@@ -190,20 +192,34 @@ export default function QrArtStudio({
     artisticStyle: ART_PRESETS[0].name,
     errorCorrectionLevel: 'H',
   });
-  const [scannability, setScannability] = useState<ScannabilityResult | null>({
-    score: 98,
-    contrastRatio: 14.2,
-    isAcceptable: true,
-    recommendations: [],
-  });
+  const computeScannability = (fgHex: string, bgHex: string, ecc: 'L' | 'M' | 'Q' | 'H' = 'H'): ScannabilityResult => {
+    const ev = evaluateQrScannability({
+      fgHex,
+      bgHex,
+      quietZoneModules: 4,
+      logoCoveragePct: centerEmblem !== 'none' ? 14 : 0,
+      errorCorrection: ecc,
+    });
+    return {
+      score: ev.score,
+      contrastRatio: ev.contrastRatio,
+      isAcceptable: ev.grade !== 'risky',
+      recommendations: ev.issues,
+    };
+  };
+
+  const [scannability, setScannability] = useState<ScannabilityResult | null>(() =>
+    computeScannability(ART_PRESETS[0].fgColor, ART_PRESETS[0].bgColor, 'H')
+  );
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const qrRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const qrUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/id/${shortCode}`
-    : `${APP_URL}/id/${shortCode}`;
+  const qrUrl = formatShortUrl(
+    { code: shortCode },
+    { domain: typeof window !== 'undefined' ? window.location.origin : APP_URL }
+  );
 
   const initialChar = (label?.trim() || shortCode).charAt(0).toUpperCase();
 
@@ -221,12 +237,7 @@ export default function QrArtStudio({
       artisticStyle: preset.name,
       errorCorrectionLevel: 'H',
     });
-    setScannability({
-      score: 98,
-      contrastRatio: 14.2,
-      isAcceptable: true,
-      recommendations: [],
-    });
+    setScannability(computeScannability(preset.fgColor, preset.bgColor, 'H'));
   };
 
   const handleGenerate = async () => {

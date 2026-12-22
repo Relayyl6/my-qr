@@ -1438,14 +1438,6 @@ export default function MicroSaasHub({
                             <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{card.scansCount === 1 ? '1 visit' : `${card.scansCount} visits`}</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetScans(card)}
-                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 transition-colors cursor-pointer"
-                            title="Reset visit counter to 0"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                          </button>
                         </div>
                       </div>
 
@@ -1666,14 +1658,6 @@ export default function MicroSaasHub({
                             <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{link.scansCount} clicks</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetScans(link)}
-                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 cursor-pointer"
-                            title="Reset click count to 0"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                          </button>
                         </div>
                       </div>
 
@@ -1822,14 +1806,6 @@ export default function MicroSaasHub({
                               title="View detailed click & QR scan analytics"
                             >
                               <span>{link.scansCount}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleResetScans(link)}
-                              className="p-1 rounded-md text-[#11140F]/40 dark:text-white/40 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                              title="Reset click count to 0"
-                            >
-                              <RotateCcw className="w-2.5 h-2.5" />
                             </button>
                           </div>
                         </td>
@@ -1992,14 +1968,6 @@ export default function MicroSaasHub({
                           >
                             <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{menu.scansCount === 1 ? '1 scan' : `${menu.scansCount} scans`}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetScans(menu)}
-                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 transition-colors cursor-pointer"
-                            title="Reset scan counter to 0"
-                          >
-                            <RotateCcw className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
@@ -2183,14 +2151,6 @@ export default function MicroSaasHub({
                           >
                             <BarChart3 className="w-3 h-3 text-[#2F6B4F] dark:text-[#34D399]" />
                             <span>{wifi.scansCount || 0} scans</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetScans(wifi)}
-                            className="p-1.5 rounded-lg text-[#11140F]/40 dark:text-white/40 hover:text-[#2F6B4F] dark:hover:text-[#34D399] hover:bg-[#F4F6F2] dark:hover:bg-white/10 transition-colors cursor-pointer"
-                            title="Reset scan counter to 0"
-                          >
-                            <RotateCcw className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
