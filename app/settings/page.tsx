@@ -26,6 +26,7 @@ import { AGENT_REGISTRY } from '@/lib/agents/proposals';
 import { Dialog } from '@/components/ui/dialog';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 import { PublicityConsentCard } from '@/components/consent/PublicityConsentCard';
+import { ProposalSheet, type ProposalSheetData } from '@/components/agents/ProposalSheet';
 
 type SettingsSection =
   | 'profile'
@@ -169,6 +170,21 @@ export default function SettingsPage() {
   const [retentionDays, setRetentionDays] = useState(30);
   const [sessions, setSessions] = useState<SessionEntry[]>([]);
 
+  // Live API keys, Webhooks, Proposals & Plan-Change preview state (Wave 6)
+  const [apiKeys, setApiKeys] = useState<Array<{ id: string; name: string; environment: string; prefix: string; scopes: string[]; revokedAt: string | null; lastUsedAt: string | null }>>([]);
+  const [newKeyName, setNewKeyName] = useState('');
+  const [newKeyEnv, setNewKeyEnv] = useState<'sandbox' | 'live'>('sandbox');
+  const [freshKeyPlaintext, setFreshKeyPlaintext] = useState<string | null>(null);
+
+  const [webhooks, setWebhooks] = useState<Array<{ id: string; url: string; events: string[]; enabled: boolean }>>([]);
+  const [newWebhookUrl, setNewWebhookUrl] = useState('');
+  const [freshWebhookSecret, setFreshWebhookSecret] = useState<string | null>(null);
+
+  const [proposals, setProposals] = useState<ProposalSheetData[]>([]);
+  const [activeProposal, setActiveProposal] = useState<ProposalSheetData | null>(null);
+
+  const [planPreview, setPlanPreview] = useState<{ fromTier: string; toTier: string; graceDays: number; overLimits: { links: number; customDomains: number; pages: number } } | null>(null);
+
   useEffect(() => {
     let active = true;
     async function loadBase() {
@@ -233,6 +249,52 @@ export default function SettingsPage() {
         .then((d) => {
           if (!d) return;
           setSessions(d.sessions || []);
+        })
+        .catch(() => {});
+    } else if (section === 'api') {
+      fetch('/api/settings/api-keys')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.keys) setApiKeys(d.keys);
+        })
+        .catch(() => {});
+    } else if (section === 'webhooks') {
+      fetch('/api/v1/webhooks')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.data)) setWebhooks(d.data);
+        })
+        .catch(() => {});
+    } else if (section === 'agents') {
+      fetch('/api/agents/proposals')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.proposals)) {
+            setProposals(
+              d.proposals.map((p: any) => ({
+                id: p.id,
+                agentId: p.agentId,
+                title: p.title,
+                summary: p.summary,
+                status: p.status,
+                actions: Array.isArray(p.actionsJson) ? p.actionsJson : [],
+                evidence: Array.isArray(p.evidenceJson) ? p.evidenceJson : [],
+                hasIrreversible: Boolean(p.hasIrreversible),
+                expiresAt: p.expiresAt,
+              }))
+            );
+          }
+        })
+        .catch(() => {});
+    } else if (section === 'billing') {
+      fetch('/api/billing/plan-change', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetTier: 'free', confirm: false }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.preview) setPlanPreview(d);
         })
         .catch(() => {});
     }
@@ -704,11 +766,34 @@ export default function SettingsPage() {
 
                 {section === 'activity' && (
                   <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-                    <div>
-                      <h2 className="text-lg font-bold">Activity Log</h2>
-                      <p className="text-sm text-muted-foreground">
-                        Retained for {retentionDays} days on your {tierKey.toUpperCase()} plan. Secrets are always redacted.
-                      </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-lg font-bold">Activity Log</h2>
+                        <p className="text-sm text-muted-foreground">
+                          Retained for {retentionDays} days on your {tierKey.toUpperCase()} plan. Secrets are always redacted.
+                        </p>
+                      </div>
+                      {activity.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const csv = [
+                              'Timestamp,Actor,Action,Resource',
+                              ...activity.map((a) => `"${a.createdAt}","${a.displayActor}","${a.action}","${a.resourceType}"`),
+                            ].join('\r\n');
+                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'dynamicqr-activity-log.csv';
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-2 border border-border text-xs font-semibold cursor-pointer"
+                        >
+                          Export CSV
+                        </button>
+                      )}
                     </div>
                     {activity.length === 0 ? (
                       <p className="text-sm text-muted-foreground">No workspace audit events recorded yet.</p>
@@ -736,8 +821,16 @@ export default function SettingsPage() {
                   <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
                     <h2 className="text-lg font-bold">Billing &amp; Usage</h2>
                     <p className="text-sm text-muted-foreground">
-                      Current tier: <strong className="uppercase text-foreground">{tierKey}</strong>. Manage upgrades, active promos, and downgrade grace windows.
+                      Current tier: <strong className="uppercase text-foreground">{tierKey}</strong>. Printed QR codes keep redirecting even if you switch tiers.
                     </p>
+                    {planPreview && tierKey !== 'free' && (
+                      <div className="rounded-xl bg-surface-2 border border-border p-4 text-xs space-y-1.5">
+                        <p className="font-semibold text-foreground">Downgrade protection preview (Workstream Z)</p>
+                        <p className="text-muted-foreground">
+                          Switching to Free includes a <strong>{planPreview.graceDays}-day grace window</strong>. Over-limit items: {planPreview.overLimits.links} links, {planPreview.overLimits.customDomains} custom domains, {planPreview.overLimits.pages} pages.
+                        </p>
+                      </div>
+                    )}
                     <Link
                       href="/pricing"
                       className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center"
@@ -748,31 +841,213 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'api' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-                    <h2 className="text-lg font-bold">API Keys &amp; OAuth Apps</h2>
-                    <p className="text-sm text-muted-foreground">
-                      {apiLocked
-                        ? 'Sandbox API keys (dqr_test_) unlock on Plus. Live keys (dqr_live_) unlock on Ultra.'
-                        : 'Your plan supports programmatic access. Full key issuance UI ships with Migration Batch M6 (Workstream AF).'}
-                    </p>
-                    <Link href="/docs" className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium inline-flex items-center gap-1.5">
-                      Open REST &amp; SDK docs <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
+                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-lg font-bold">API Keys</h2>
+                        <p className="text-sm text-muted-foreground">
+                          {apiLocked
+                            ? 'Sandbox API keys (dqr_test_) unlock on Plus. Live keys (dqr_live_) unlock on Ultra.'
+                            : 'Issue environment-isolated sandbox or live keys for REST v1 and remote MCP.'}
+                        </p>
+                      </div>
+                      <Link href="/docs" className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium inline-flex items-center gap-1.5">
+                        Open REST &amp; SDK docs <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!newKeyName.trim()) return;
+                        setSaving(true);
+                        setError(null);
+                        try {
+                          const res = await fetch('/api/settings/api-keys', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ name: newKeyName.trim(), environment: newKeyEnv }),
+                          });
+                          const d = await res.json();
+                          if (!res.ok) {
+                            setError(d.error || 'Could not create API key.');
+                          } else {
+                            setFreshKeyPlaintext(d.key?.plaintext || null);
+                            setNewKeyName('');
+                            const list = await fetch('/api/settings/api-keys').then((r) => r.json());
+                            if (list?.keys) setApiKeys(list.keys);
+                            showToast('API key created. Copy it now — it is shown once.');
+                          }
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      className="flex flex-col sm:flex-row gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={newKeyName}
+                        onChange={(e) => setNewKeyName(e.target.value)}
+                        placeholder="Key name (e.g. CI Deploy Bot)"
+                        className="flex-1 min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm"
+                      />
+                      <select
+                        value={newKeyEnv}
+                        onChange={(e) => setNewKeyEnv(e.target.value as 'sandbox' | 'live')}
+                        className="min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                      >
+                        <option value="sandbox">Sandbox (dqr_test_)</option>
+                        <option value="live">Live (dqr_live_)</option>
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={saving || !newKeyName.trim()}
+                        className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                      >
+                        Create key
+                      </button>
+                    </form>
+
+                    {freshKeyPlaintext && (
+                      <div className="rounded-xl bg-brand/10 border border-brand/30 p-3.5 space-y-1.5">
+                        <p className="text-xs font-semibold text-brand">Copy your new key now (shown once):</p>
+                        <code className="block font-mono text-xs break-all select-all text-foreground">{freshKeyPlaintext}</code>
+                      </div>
+                    )}
+
+                    <div className="divide-y divide-border">
+                      {apiKeys.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-2">No API keys created yet.</p>
+                      ) : (
+                        apiKeys.map((k) => (
+                          <div key={k.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <div>
+                              <p className="font-semibold">
+                                {k.name}{' '}
+                                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-2 border border-border ml-1">
+                                  {k.environment}
+                                </span>
+                                {k.revokedAt && <span className="text-xs text-destructive ml-2">Revoked</span>}
+                              </p>
+                              <p className="text-xs font-mono text-muted-foreground">{k.prefix}…</p>
+                            </div>
+                            {!k.revokedAt && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await fetch(`/api/settings/api-keys?id=${encodeURIComponent(k.id)}`, { method: 'DELETE' });
+                                  setApiKeys((prev) => prev.map((x) => (x.id === k.id ? { ...x, revokedAt: new Date().toISOString() } : x)));
+                                  showToast('API key revoked.');
+                                }}
+                                className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </section>
                 )}
 
                 {section === 'webhooks' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-3">
-                    <h2 className="text-lg font-bold">Webhooks</h2>
-                    <p className="text-sm text-muted-foreground">
-                      Signed HMAC-SHA256 webhooks (`X-DQR-Signature`, 24h overlap rotation) are unlocked on Plus and Ultra and wired in Migration Batch M6.
-                    </p>
+                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                    <div>
+                      <h2 className="text-lg font-bold">Webhooks</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Signed HMAC-SHA256 webhooks (`DQR-Signature`, 24h overlap rotation) unlocked on Plus and Ultra.
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!newWebhookUrl.trim()) return;
+                        setSaving(true);
+                        setError(null);
+                        try {
+                          const res = await fetch('/api/v1/webhooks', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ url: newWebhookUrl.trim() }),
+                          });
+                          const d = await res.json();
+                          if (!res.ok) {
+                            setError(d.detail || d.error || 'Could not create webhook endpoint.');
+                          } else {
+                            setFreshWebhookSecret(d.data?.signing_secret || null);
+                            setNewWebhookUrl('');
+                            const list = await fetch('/api/v1/webhooks').then((r) => r.json());
+                            if (Array.isArray(list?.data)) setWebhooks(list.data);
+                            showToast('Webhook endpoint created.');
+                          }
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      className="flex flex-col sm:flex-row gap-2"
+                    >
+                      <input
+                        type="url"
+                        required
+                        value={newWebhookUrl}
+                        onChange={(e) => setNewWebhookUrl(e.target.value)}
+                        placeholder="https://your-app.com/webhooks/dynamicqr"
+                        className="flex-1 min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm font-mono"
+                      />
+                      <button
+                        type="submit"
+                        disabled={saving || !newWebhookUrl.trim()}
+                        className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                      >
+                        Add endpoint
+                      </button>
+                    </form>
+
+                    {freshWebhookSecret && (
+                      <div className="rounded-xl bg-brand/10 border border-brand/30 p-3.5 space-y-1">
+                        <p className="text-xs font-semibold text-brand">Signing secret (shown once, verify via DQR-Signature):</p>
+                        <code className="block font-mono text-xs break-all select-all">{freshWebhookSecret}</code>
+                      </div>
+                    )}
+
+                    <div className="divide-y divide-border">
+                      {webhooks.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-2">No webhook endpoints configured yet.</p>
+                      ) : (
+                        webhooks.map((w) => (
+                          <div key={w.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <div className="min-w-0">
+                              <p className="font-mono text-xs font-semibold truncate">{w.url}</p>
+                              <p className="text-xs text-muted-foreground">{w.events.join(', ')}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch(`/api/v1/webhooks?id=${encodeURIComponent(w.id)}`, { method: 'DELETE' });
+                                setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
+                                showToast('Webhook deleted.');
+                              }}
+                              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </section>
                 )}
 
                 {section === 'agents' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-                    <h2 className="text-lg font-bold">Registered In-App Agents</h2>
+                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                    <div>
+                      <h2 className="text-lg font-bold">Registered In-App Agents &amp; Proposals</h2>
+                      <p className="text-sm text-muted-foreground">
+                        All 8 agents create reviewable proposals with explicit approval and undo — never silent writes.
+                      </p>
+                    </div>
                     <div className="grid sm:grid-cols-2 gap-3">
                       {AGENT_REGISTRY.map((ag) => (
                         <div key={ag.id} className="rounded-xl bg-surface-2 border border-border p-3.5">
@@ -782,6 +1057,33 @@ export default function SettingsPage() {
                           </p>
                         </div>
                       ))}
+                    </div>
+
+                    <div className="pt-3 border-t border-border space-y-2.5">
+                      <h3 className="text-sm font-semibold">Recent Agent Proposals ({proposals.length})</h3>
+                      {proposals.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">No agent proposals yet.</p>
+                      ) : (
+                        <div className="divide-y divide-border">
+                          {proposals.map((p) => (
+                            <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <div>
+                                <p className="font-semibold">{p.title}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {p.agentId} · <span className="uppercase font-mono">{p.status}</span>
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setActiveProposal(p)}
+                                className="min-h-[40px] px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold cursor-pointer"
+                              >
+                                Review diff
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </section>
                 )}
@@ -826,6 +1128,46 @@ export default function SettingsPage() {
           </div>
         </form>
       </Dialog>
+
+      <ProposalSheet
+        open={Boolean(activeProposal)}
+        onClose={() => setActiveProposal(null)}
+        proposal={activeProposal}
+        onApply={async (proposalId, selectedActionIds) => {
+          const res = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'apply', selectedActionIds }),
+          });
+          if (!res.ok) throw new Error('Could not apply proposal.');
+          const d = await res.json();
+          setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: d.proposal.status } : x)));
+          setActiveProposal((prev) => (prev ? { ...prev, status: d.proposal.status } : null));
+          showToast('Proposal applied.');
+        }}
+        onReject={async (proposalId) => {
+          const res = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'reject' }),
+          });
+          if (!res.ok) throw new Error('Could not reject proposal.');
+          setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: 'rejected' } : x)));
+          setActiveProposal(null);
+          showToast('Proposal rejected.');
+        }}
+        onUndo={async (proposalId) => {
+          const res = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'undo' }),
+          });
+          if (!res.ok) throw new Error('Could not undo proposal.');
+          setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: 'undone' } : x)));
+          setActiveProposal((prev) => (prev ? { ...prev, status: 'undone' } : null));
+          showToast('Proposal undone.');
+        }}
+      />
     </div>
   );
 }

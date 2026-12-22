@@ -1,16 +1,16 @@
 // lib/agents/proposals.ts — Proposal-based agent writes with undo snapshots (Workstream AE)
 
 export type AgentId =
+  | 'link_doctor'
   | 'campaign_analyst'
-  | 'routing_composer'
+  | 'routing_designer'
   | 'page_builder'
-  | 'qr_stylist'
-  | 'broadcast_writer'
-  | 'bulk_importer'
-  | 'domain_concierge'
-  | 'wrapped_narrator';
+  | 'import_mapper'
+  | 'email_composer'
+  | 'domain_setup'
+  | 'wrapped_writer';
 
-export type ProposalStatus = 'pending' | 'approved' | 'applied' | 'undone' | 'rejected' | 'expired';
+export type ProposalStatus = 'pending' | 'partially_applied' | 'approved' | 'applied' | 'undone' | 'rejected' | 'expired';
 
 export interface AgentProposal<TBefore = Record<string, unknown>, TAfter = Record<string, unknown>> {
   id: string;
@@ -32,14 +32,14 @@ export const AGENT_REGISTRY: ReadonlyArray<{
   readOnly: boolean;
   requiresProposalForWrites: boolean;
 }> = [
+  { id: 'link_doctor', name: 'Link Doctor', readOnly: false, requiresProposalForWrites: true },
   { id: 'campaign_analyst', name: 'Campaign Analyst', readOnly: true, requiresProposalForWrites: true },
-  { id: 'routing_composer', name: 'Routing Composer', readOnly: false, requiresProposalForWrites: true },
+  { id: 'routing_designer', name: 'Routing Designer', readOnly: false, requiresProposalForWrites: true },
   { id: 'page_builder', name: 'Page Builder', readOnly: false, requiresProposalForWrites: true },
-  { id: 'qr_stylist', name: 'QR Stylist', readOnly: false, requiresProposalForWrites: true },
-  { id: 'broadcast_writer', name: 'Broadcast Writer', readOnly: false, requiresProposalForWrites: true },
-  { id: 'bulk_importer', name: 'Bulk Importer', readOnly: false, requiresProposalForWrites: true },
-  { id: 'domain_concierge', name: 'Domain Concierge', readOnly: false, requiresProposalForWrites: true },
-  { id: 'wrapped_narrator', name: 'Wrapped Narrator', readOnly: true, requiresProposalForWrites: true },
+  { id: 'import_mapper', name: 'Import Mapper', readOnly: false, requiresProposalForWrites: true },
+  { id: 'email_composer', name: 'Email Composer', readOnly: false, requiresProposalForWrites: true },
+  { id: 'domain_setup', name: 'Domain Setup', readOnly: false, requiresProposalForWrites: true },
+  { id: 'wrapped_writer', name: 'Wrapped Writer', readOnly: true, requiresProposalForWrites: true },
 ] as const;
 
 export function createProposal<TBefore, TAfter>(params: {

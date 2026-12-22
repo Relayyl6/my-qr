@@ -14,7 +14,7 @@ test('Workstream AE: all 8 agents are registered and write proposals support exp
   const t0 = new Date('2026-12-22T12:00:00Z');
   const prop = createProposal({
     id: 'prop_1',
-    agentId: 'routing_composer',
+    agentId: 'routing_designer',
     summary: 'Add weekend brunch routing rule',
     targetResource: 'link:abc12',
     before: { rules: [] },

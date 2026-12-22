@@ -34,7 +34,7 @@ export interface ProposalSheetProps {
   open: boolean;
   onClose: () => void;
   proposal: ProposalSheetData | null;
-  onApply: (proposalId: string) => Promise<void>;
+  onApply: (proposalId: string, selectedActionIds?: string[]) => Promise<void>;
   onReject: (proposalId: string) => Promise<void>;
   onUndo?: (proposalId: string) => Promise<void>;
 }
@@ -54,12 +54,21 @@ export function ProposalSheet({
 }: ProposalSheetProps) {
   const [busy, setBusy] = useState<'apply' | 'reject' | 'undo' | null>(null);
   const [confirmIrreversible, setConfirmIrreversible] = useState(false);
+  const [deselectedIds, setDeselectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   if (!proposal) return null;
 
   const isPending = proposal.status === 'pending';
-  const isApplied = proposal.status === 'applied';
+  const isApplied = proposal.status === 'applied' || proposal.status === 'partially_applied';
+  const selectedActionIds = proposal.actions
+    .map((a) => a.actionId)
+    .filter((id) => !deselectedIds.includes(id));
+  const toggleAction = (actionId: string) => {
+    setDeselectedIds((prev) =>
+      prev.includes(actionId) ? prev.filter((id) => id !== actionId) : [...prev, actionId]
+    );
+  };
   const needsIrreversibleAck = Boolean(proposal.hasIrreversible) && !confirmIrreversible;
 
   const runAction = async (kind: 'apply' | 'reject' | 'undo', fn: () => Promise<void>) => {
@@ -101,26 +110,39 @@ export function ProposalSheet({
             Proposed Actions ({proposal.actions.length})
           </h3>
           <ul className="space-y-2">
-            {proposal.actions.map((action) => (
-              <li
-                key={action.actionId}
-                className="rounded-xl bg-surface-1 border border-border p-3.5 space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono text-brand truncate">{action.toolName}</span>
-                  {action.irreversible && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning/15 text-warning text-[10px] font-semibold">
-                      <AlertTriangle className="w-3 h-3" />
-                      Irreversible
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm font-medium text-foreground">{action.summary}</p>
-                <p className="text-xs font-mono text-muted-foreground truncate">
-                  Target: {action.targetResource}
-                </p>
-              </li>
-            ))}
+            {proposal.actions.map((action) => {
+              const checked = selectedActionIds.includes(action.actionId);
+              return (
+                <li
+                  key={action.actionId}
+                  className="rounded-xl bg-surface-1 border border-border p-3.5 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 cursor-pointer min-w-0">
+                      {isPending && (
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleAction(action.actionId)}
+                          className="h-4 w-4 accent-[hsl(var(--brand))] shrink-0"
+                        />
+                      )}
+                      <span className="text-xs font-mono text-brand truncate">{action.toolName}</span>
+                    </label>
+                    {action.irreversible && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning/15 text-warning text-[10px] font-semibold">
+                        <AlertTriangle className="w-3 h-3" />
+                        Irreversible
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm font-medium text-foreground">{action.summary}</p>
+                  <p className="text-xs font-mono text-muted-foreground truncate">
+                    Target: {action.targetResource}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         </div>
 
@@ -174,12 +196,18 @@ export function ProposalSheet({
             <>
               <button
                 type="button"
-                disabled={busy !== null || needsIrreversibleAck}
-                onClick={() => runAction('apply', () => onApply(proposal.id))}
+                disabled={busy !== null || needsIrreversibleAck || selectedActionIds.length === 0}
+                onClick={() => runAction('apply', () => onApply(proposal.id, selectedActionIds))}
                 className="min-h-[44px] flex-1 px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
-                <span>{busy === 'apply' ? 'Applying…' : 'Apply proposal'}</span>
+                <span>
+                  {busy === 'apply'
+                    ? 'Applying…'
+                    : selectedActionIds.length < proposal.actions.length
+                      ? `Apply ${selectedActionIds.length} of ${proposal.actions.length}`
+                      : 'Apply proposal'}
+                </span>
               </button>
               <button
                 type="button"
