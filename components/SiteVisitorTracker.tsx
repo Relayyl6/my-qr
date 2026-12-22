@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { getClientCoordinates, hasCalibratedGeoCookie } from '@/lib/telemetry/clientGeo';
 
 // Persistent session ID scoped to the browser tab
 function getOrCreateSessionId(): string {
@@ -22,7 +21,6 @@ export default function SiteVisitorTracker() {
   const eventBuffer = useRef<unknown[]>([]);
   const flushTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingStarted = useRef(false);
-  const geoTriangulated = useRef(false);
   const isFlushing = useRef(false);
   const rrwebRecordRef = useRef<any>(null);
 
@@ -56,60 +54,6 @@ export default function SiteVisitorTracker() {
         setTimeout(flush, 250);
       }
     }
-  };
-
-  // Attempt client-side GPS/Wi-Fi triangulation and user-gesture location prompt
-  const attemptPrecisionTriangulation = (sid: string) => {
-    if ((geoTriangulated.current && hasCalibratedGeoCookie()) || typeof navigator === 'undefined') {
-      return;
-    }
-
-    const requestPosition = () => {
-      if (!navigator.geolocation) return;
-      if (geoTriangulated.current && hasCalibratedGeoCookie()) return;
-      getClientCoordinates()
-        .then((fix) => {
-          geoTriangulated.current = true;
-          return fetch('/api/telemetry/visit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: 'geo_update',
-              sessionId: sid,
-              clientLat: fix.lat,
-              clientLng: fix.lng,
-            }),
-          });
-        })
-        .catch(() => {});
-    };
-
-    // 1. If permission is already granted, query immediately
-    if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions
-        .query({ name: 'geolocation' as PermissionName })
-        .then((status) => {
-          if (status.state === 'granted') {
-            requestPosition();
-          }
-        })
-        .catch(() => {});
-    }
-
-    // 2. Attach a one-time user gesture trigger (click/touch/keydown).
-    // In Chromium and Microsoft Edge (especially in Incognito mode),
-    // calling getCurrentPosition inside a user gesture guarantees that the permission prompt
-    // is NOT suppressed by the browser's permission quieting engine!
-    const onUserInteraction = () => {
-      document.removeEventListener('click', onUserInteraction);
-      document.removeEventListener('touchstart', onUserInteraction);
-      document.removeEventListener('keydown', onUserInteraction);
-      requestPosition();
-    };
-
-    document.addEventListener('click', onUserInteraction, { once: true, passive: true });
-    document.addEventListener('touchstart', onUserInteraction, { once: true, passive: true });
-    document.addEventListener('keydown', onUserInteraction, { once: true, passive: true });
   };
 
   // Start rrweb recording with full DOM capture and automatic snapshots
@@ -209,15 +153,12 @@ export default function SiteVisitorTracker() {
       timezone: clientTimezone,
     };
 
-    // Send visit ingress
+    // Send visit ingress (IP-based geo only; never prompt for browser GPS automatically)
     fetch('/api/telemetry/visit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }).catch(() => {});
-
-    // Attempt precision location triangulation
-    attemptPrecisionTriangulation(sessionId.current);
 
     // If already recording and navigating between routes, take a fresh full snapshot for the new page
     if (isNavigation && rrwebRecordRef.current?.takeFullSnapshot) {
