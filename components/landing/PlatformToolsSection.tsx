@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import {
   Store,
   Contact,
@@ -31,7 +31,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'storefront',
     name: 'Storefronts & Menus',
     shortDesc: 'Live catalogs, cart & wishlist drawer, WhatsApp checkout and order tracking.',
-    ctaLabel: 'Explore storefronts →',
+    ctaLabel: 'Explore storefronts',
     icon: Store,
     screenshot: '/images/tool-storefront.jpg',
     screenshotAlt: 'Live digital storefront powered by DynamicQR',
@@ -40,7 +40,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'vcard',
     name: 'vCards & Bio Hubs',
     shortDesc: 'One-tap contact save, WhatsApp & social dock, and spam-hardened lead forms.',
-    ctaLabel: 'Explore vCards →',
+    ctaLabel: 'Explore vCards',
     icon: Contact,
     screenshot: '/images/tool-vcard.jpg',
     screenshotAlt: 'Executive digital vCard powered by DynamicQR',
@@ -49,7 +49,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'mailing',
     name: 'Mailing Lists',
     shortDesc: 'Turn QR scans into double opt-in subscribers and send block-built broadcasts.',
-    ctaLabel: 'Explore mailing lists →',
+    ctaLabel: 'Explore mailing lists',
     icon: Mail,
     screenshot: '/images/tool-mailing.png',
     screenshotAlt: 'QR subscriber opt-in page powered by DynamicQR',
@@ -58,7 +58,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'shortener',
     name: 'Smart Short Links',
     shortDesc: 'Branded short links with UTM tagging, device OS routing and live metrics.',
-    ctaLabel: 'Explore short links →',
+    ctaLabel: 'Explore short links',
     icon: Link2,
     screenshot: '/images/tool-shortener.png',
     screenshotAlt: 'Smart link shortener workspace view',
@@ -67,7 +67,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'wifi',
     name: 'Guest Wi-Fi QR',
     shortDesc: 'One-scan WPA2/WPA3 camera join cards and printable tabletop tent sheets.',
-    ctaLabel: 'Explore Guest Wi-Fi →',
+    ctaLabel: 'Explore Guest Wi-Fi',
     icon: Wifi,
     screenshot: '/images/tool-wifi.png',
     screenshotAlt: 'Instant guest Wi-Fi QR access card',
@@ -76,7 +76,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     id: 'pages',
     name: 'Visual Page Builder',
     shortDesc: 'Prompt and visually refine hosted landing pages behind any dynamic QR code.',
-    ctaLabel: 'Explore Page Builder →',
+    ctaLabel: 'Explore Page Builder',
     icon: LayoutTemplate,
     screenshot: '/images/tool-visual-builder.jpg',
     screenshotAlt: 'Visual Page Builder editor with layers and live preview',
@@ -93,11 +93,85 @@ interface PlatformToolsSectionProps {
  */
 export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsSectionProps) {
   const [activeId, setActiveId] = useState<PlatformToolId>('storefront');
+  const [mobileOpenIds, setMobileOpenIds] = useState<PlatformToolId[]>(['storefront']);
+  const manuallyClosedRef = useRef<Set<PlatformToolId>>(new Set());
+  const mobileCardRefs = useRef<Record<PlatformToolId, HTMLDivElement | null>>({
+    storefront: null,
+    vcard: null,
+    mailing: null,
+    shortener: null,
+    wifi: null,
+    pages: null,
+  });
   const [, startTransition] = useTransition();
 
-  const selectTool = (id: PlatformToolId, scrollTarget?: HTMLElement | null) => {
+  // Auto-unfold mobile tool cards smoothly as the user scrolls down through them,
+  // while respecting any card the user manually closed or toggled.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const toOpen: PlatformToolId[] = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = entry.target.getAttribute('data-tool-id') as PlatformToolId | null;
+          if (!id || manuallyClosedRef.current.has(id)) continue;
+          toOpen.push(id);
+        }
+        if (toOpen.length > 0) {
+          startTransition(() => {
+            setMobileOpenIds((prev) => {
+              let changed = false;
+              const next = [...prev];
+              for (const id of toOpen) {
+                if (!next.includes(id)) {
+                  next.push(id);
+                  changed = true;
+                }
+              }
+              return changed ? next : prev;
+            });
+          });
+        }
+      },
+      {
+        rootMargin: '0px 0px -18% 0px',
+        threshold: 0.25,
+      }
+    );
+
+    for (const tool of PLATFORM_TOOLS) {
+      const node = mobileCardRefs.current[tool.id];
+      if (node) observer.observe(node);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
+  const selectTool = (id: PlatformToolId) => {
     playAudioClick();
-    startTransition(() => setActiveId(id));
+    startTransition(() => {
+      setActiveId(id);
+      manuallyClosedRef.current.delete(id);
+      setMobileOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    });
+  };
+
+  const toggleMobileTool = (id: PlatformToolId, scrollTarget?: HTMLElement | null) => {
+    playAudioClick();
+    startTransition(() => {
+      setActiveId(id);
+      setMobileOpenIds((prev) => {
+        const isCurrentlyOpen = prev.includes(id);
+        if (isCurrentlyOpen) {
+          manuallyClosedRef.current.add(id);
+          return prev.filter((item) => item !== id);
+        }
+        manuallyClosedRef.current.delete(id);
+        return [...prev, id];
+      });
+    });
     if (scrollTarget && typeof window !== 'undefined' && window.innerWidth < 1024) {
       window.requestAnimationFrame(() => {
         scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -188,7 +262,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                   type="button"
                   aria-expanded={false}
                   aria-controls={`panel-${tool.id}`}
-                  onClick={(e) => selectTool(tool.id, e.currentTarget.parentElement)}
+                  onClick={() => selectTool(tool.id)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
                   className="relative z-10 w-full h-full p-4 flex flex-col items-center justify-between text-foreground cursor-pointer"
                 >
@@ -208,18 +282,25 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
         })}
       </div>
 
-      {/* Mobile & Tablet Accessible Accordion (< lg) */}
+      {/* Mobile & Tablet Scroll-Progressive Accordion (< lg) */}
       <div className="lg:hidden space-y-2.5">
         {PLATFORM_TOOLS.map((tool, idx) => {
           const Icon = tool.icon;
-          const active = tool.id === activeId;
+          const active = mobileOpenIds.includes(tool.id);
           return (
-            <div key={tool.id} className="rounded-2xl border border-border bg-surface-1 overflow-hidden">
+            <div
+              key={tool.id}
+              data-tool-id={tool.id}
+              ref={(el) => {
+                mobileCardRefs.current[tool.id] = el;
+              }}
+              className="rounded-2xl border border-border bg-surface-1 overflow-hidden"
+            >
               <button
                 type="button"
                 aria-expanded={active}
                 aria-controls={`mobile-panel-${tool.id}`}
-                onClick={(e) => selectTool(tool.id, e.currentTarget.parentElement)}
+                onClick={(e) => toggleMobileTool(tool.id, e.currentTarget.parentElement)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
                 className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
               >
@@ -250,7 +331,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
               <div
                 id={`mobile-panel-${tool.id}`}
                 role="region"
-                className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${
                   active ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                 }`}
               >
