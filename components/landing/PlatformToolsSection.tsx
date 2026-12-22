@@ -95,6 +95,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   const [activeId, setActiveId] = useState<PlatformToolId>('storefront');
   const [mobileOpenIds, setMobileOpenIds] = useState<PlatformToolId[]>(['storefront']);
   const manuallyClosedRef = useRef<Set<PlatformToolId>>(new Set());
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mobileCardRefs = useRef<Record<PlatformToolId, HTMLDivElement | null>>({
     storefront: null,
     vcard: null,
@@ -146,8 +147,25 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
       if (node) observer.observe(node);
     }
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    };
   }, []);
+
+  const hoverDesktopTool = (id: PlatformToolId) => {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => {
+      startTransition(() => setActiveId(id));
+    }, 65);
+  };
+
+  const cancelHoverDesktopTool = () => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
 
   const selectTool = (id: PlatformToolId) => {
     playAudioClick();
@@ -218,6 +236,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
           return (
             <div
               key={tool.id}
+              onMouseEnter={() => hoverDesktopTool(tool.id)}
+              onMouseLeave={cancelHoverDesktopTool}
               className={`relative rounded-3xl overflow-hidden border border-border bg-surface-1 transition-[flex-grow] duration-300 ease-out ${
                 active ? 'flex-[5]' : 'flex-[0.9] hover:flex-[1.1]'
               }`}
