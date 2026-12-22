@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import { getCurrentUser } from '@/lib/auth';
 import { uploadObjectToCloud } from '@/lib/storage';
 import { validateUploadedImage } from '@/lib/upload/magicBytes';
+import { prisma } from '@/lib/prisma';
+import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +45,9 @@ export async function POST(req: NextRequest) {
     const ext = EXT_BY_MIME[check.detectedMime] || 'bin';
     const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
+    const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+    const ws = await ensureActiveWorkspace(user.id).catch(() => null);
+
     const result = await uploadObjectToCloud({
       fileBuffer: buffer,
       fileName: safeName,
@@ -49,10 +55,38 @@ export async function POST(req: NextRequest) {
       folder,
     });
 
+    if (ws) {
+      await prisma.workspaceAsset
+        .upsert({
+          where: {
+            workspaceId_sha256_folder: {
+              workspaceId: ws.workspaceId,
+              sha256,
+              folder,
+            },
+          },
+          create: {
+            workspaceId: ws.workspaceId,
+            userId: user.id,
+            folder,
+            sha256,
+            key: result.key,
+            publicUrl: result.url,
+            mimeType: check.detectedMime,
+            bytes: buffer.length,
+            width: 0,
+            height: 0,
+          },
+          update: {},
+        })
+        .catch(() => {});
+    }
+
     return NextResponse.json({
       success: true,
       url: result.url,
       key: result.key,
+      sha256,
       size: buffer.length,
       contentType: check.detectedMime,
     });

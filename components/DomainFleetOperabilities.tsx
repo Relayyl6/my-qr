@@ -96,10 +96,10 @@ export default function DomainFleetOperabilities({
   const [eppCode, setEppCode] = useState<string | null>(order.eppCode || null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Security Toggles
+  // Security Toggles (Workstream E: explicit booleans, autoRenew defaults false until consent)
   const [whoisPrivacy, setWhoisPrivacy] = useState(order.whoisPrivacy !== false);
   const [transferLocked, setTransferLocked] = useState(order.transferLocked !== false);
-  const [autoRenew, setAutoRenew] = useState(order.autoRenew !== false);
+  const [autoRenew, setAutoRenew] = useState(Boolean(order.autoRenew));
 
   // Web Forwarding State
   const [redirectUrl, setRedirectUrl] = useState(order.urlRedirectUrl || '');
@@ -114,10 +114,10 @@ export default function DomainFleetOperabilities({
     Array.isArray(order.emailAliases) ? order.emailAliases : []
   );
 
-  // Catch-All & Spam Shield State
-  const [catchAllEnabled, setCatchAllEnabled] = useState(order.catchAllEnabled !== false);
+  // Catch-All & Spam Shield State (explicit booleans, default false)
+  const [catchAllEnabled, setCatchAllEnabled] = useState(Boolean(order.catchAllEnabled));
   const [catchAllEmail, setCatchAllEmail] = useState(order.catchAllEmail || order.userEmail || '');
-  const [spamShieldActive, setSpamShieldActive] = useState(order.spamShieldActive !== false);
+  const [spamShieldActive, setSpamShieldActive] = useState(Boolean(order.spamShieldActive));
   const [updatingCatchAll, setUpdatingCatchAll] = useState(false);
   const [updatingShield, setUpdatingShield] = useState(false);
 

@@ -25,6 +25,7 @@ import {
 import { AGENT_REGISTRY } from '@/lib/agents/proposals';
 import { Dialog } from '@/components/ui/dialog';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
+import { PublicityConsentCard } from '@/components/consent/PublicityConsentCard';
 
 type SettingsSection =
   | 'profile'
@@ -504,40 +505,43 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'workspace' && workspace && (
-                  <form onSubmit={handleSaveWorkspace} className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
-                    <div>
-                      <h2 className="text-lg font-bold">Workspace Details</h2>
-                      <p className="text-sm text-muted-foreground">
-                        Slug: <code className="font-mono text-xs">{workspace.slug}</code> · Your role:{' '}
-                        <span className="uppercase font-mono text-xs">{role}</span>
-                      </p>
-                    </div>
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <label className="space-y-1.5 text-sm">
-                        <span className="font-medium">Workspace name</span>
-                        <input
-                          value={workspace.name}
-                          onChange={(e) => setWorkspace({ ...workspace, name: e.target.value })}
-                          className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
-                        />
-                      </label>
-                      <label className="space-y-1.5 text-sm">
-                        <span className="font-medium">Default timezone</span>
-                        <input
-                          value={workspace.timezone}
-                          onChange={(e) => setWorkspace({ ...workspace, timezone: e.target.value })}
-                          className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
-                        />
-                      </label>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-60"
-                    >
-                      {saving ? 'Saving…' : 'Save workspace'}
-                    </button>
-                  </form>
+                  <div className="space-y-6">
+                    <form onSubmit={handleSaveWorkspace} className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                      <div>
+                        <h2 className="text-lg font-bold">Workspace Details</h2>
+                        <p className="text-sm text-muted-foreground">
+                          Slug: <code className="font-mono text-xs">{workspace.slug}</code> · Your role:{' '}
+                          <span className="uppercase font-mono text-xs">{role}</span>
+                        </p>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <label className="space-y-1.5 text-sm">
+                          <span className="font-medium">Workspace name</span>
+                          <input
+                            value={workspace.name}
+                            onChange={(e) => setWorkspace({ ...workspace, name: e.target.value })}
+                            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                          />
+                        </label>
+                        <label className="space-y-1.5 text-sm">
+                          <span className="font-medium">Default timezone</span>
+                          <input
+                            value={workspace.timezone}
+                            onChange={(e) => setWorkspace({ ...workspace, timezone: e.target.value })}
+                            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                          />
+                        </label>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={saving}
+                        className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-60"
+                      >
+                        {saving ? 'Saving…' : 'Save workspace'}
+                      </button>
+                    </form>
+                    <PublicityConsentCard source="settings" />
+                  </div>
                 )}
 
                 {section === 'members' && (

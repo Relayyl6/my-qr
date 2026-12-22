@@ -34,16 +34,21 @@ export async function generateMetadata({
     where: { domainName: domain },
   });
 
-  const title = order?.domainName ? `${order.domainName} — Official Launch Hub` : `${domain} — DynamicQR`;
+  const title = order?.domainName ? `${order.domainName} — Official Brand Hub` : `${domain} — Brand Hub`;
   const desc = `Official bio and contact portal for ${domain}. Save contact details or get in touch.`;
+  const isActiveDomain = (order?.status || '').toUpperCase() === 'ACTIVE';
+  const bioCfg = (order?.bioConfig as Record<string, unknown>) || {};
+  const seoIndexable = Boolean(bioCfg.seoIndexable) && isActiveDomain;
 
   return {
     title,
     description: desc,
+    robots: seoIndexable ? { index: true, follow: true } : { index: false, follow: false },
+    ...(isActiveDomain ? { alternates: { canonical: `https://${domain}` } } : {}),
     openGraph: {
       title,
       description: desc,
-      url: `https://${domain}`,
+      ...(isActiveDomain ? { url: `https://${domain}` } : {}),
     },
   };
 }
@@ -80,9 +85,16 @@ export default async function DomainBioPage({
   const vcardDownloadUrl = `/api/domains/vcard?domain=${encodeURIComponent(domain)}${order ? `&orderId=${order.id}` : ''}`;
   const publicDomainUrl = `https://${domain}`;
 
+  const isActiveDomain = (order?.status || '').toUpperCase() === 'ACTIVE';
+
   return (
     <div className="min-h-screen bg-[#0C0F0D] text-white flex flex-col items-center justify-center px-4 py-8 sm:py-14 selection:bg-emerald-500/20 font-sans">
       <div className="w-full max-w-5xl mx-auto space-y-8 animate-in fade-in duration-200">
+        {!isActiveDomain && (
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-center text-xs font-medium text-amber-200">
+            Full website coming soon
+          </div>
+        )}
         
         {/* Top Floating Header */}
         <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-white/10 text-xs">

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { broadcastNewsletterCampaign, getGmailSentTodayCount } from "@/lib/email/send";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isPlatformAdminEmail } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
-    const isAdmin = Boolean(user && user.email.toLowerCase() === adminEmail);
+    const isAdmin = Boolean(user && isPlatformAdminEmail(user.email));
 
     if (!user || !isAdmin) {
       return NextResponse.json({ error: "Unauthorized: Admin access required" }, { status: 403 });
@@ -50,6 +50,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Persist immutable BroadcastSnapshot (Workstream G)
+    const plainText = String(bodyHtml).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const sha256 = crypto
+      .createHash("sha256")
+      .update(`${subject}\n${bodyHtml}\n${plainText}`)
+      .digest("hex");
+
+    await prisma.broadcastSnapshot
+      .upsert({
+        where: { platformCampaignId: targetCampaignId },
+        create: {
+          campaignType: "platform",
+          platformCampaignId: targetCampaignId,
+          subject,
+          documentJson: body.documentJson ?? { subject, blocks: [] },
+          renderedHtml: bodyHtml,
+          plainText,
+          assetUrls: [],
+          renderVersion: "email-doc-v1",
+          sha256,
+          recipientCount: result.sentCount || 0,
+        },
+        update: {},
+      })
+      .catch(() => {});
+
     return NextResponse.json({
       success: true,
       campaignId: targetCampaignId,
@@ -65,8 +91,7 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
-    const isAdmin = Boolean(user && user.email.toLowerCase() === adminEmail);
+    const isAdmin = Boolean(user && isPlatformAdminEmail(user.email));
 
     if (!user || !isAdmin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
