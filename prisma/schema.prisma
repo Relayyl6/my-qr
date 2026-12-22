@@ -222,6 +222,7 @@ model CustomDomain {
   
   links           QrLink[]
   domainRecord    DomainRecord?
+  pages           Page[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -594,9 +595,16 @@ model Workspace {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  members           WorkspaceMember[]
-  invites           WorkspaceInvite[]
-  auditLogs         AuditLog[]
+  members            WorkspaceMember[]
+  invites            WorkspaceInvite[]
+  auditLogs          AuditLog[]
+  agentRuns          AgentRun[]
+  proposals          Proposal[]
+  apiKeys            ApiKey[]
+  oauthApps          OAuthApp[]
+  oauthTokens        OAuthToken[]
+  webhookEndpoints   WebhookEndpoint[]
+  idempotencyRecords IdempotencyRecord[]
 
   @@index([ownerId])
   @@index([slug])
@@ -1239,6 +1247,7 @@ model DomainRecord {
   auditLogs               DomainAuditLog[]
   expiryNotices           DomainExpiryNotice[]
   leads                   Lead[]
+  page                    Page?
 
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @updatedAt
@@ -1438,6 +1447,7 @@ model PublicityConsent {
   user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   pageId               String?                 @unique
+  page                 Page?                   @relation(fields: [pageId], references: [id], onDelete: Cascade)
   microSaasItemId      String?                 @unique
   microSaasItem        MicroSaasItem?          @relation(fields: [microSaasItemId], references: [id], onDelete: Cascade)
   landingPageId        String?                 @unique
@@ -1501,6 +1511,615 @@ model Lead {
   @@index([workspaceId, createdAt])
   @@index([domainRecordId, status, createdAt])
   @@index([pageId, createdAt])
+}
+
+// =====================================================================
+// M5: Unified Pages (8 Kinds), Analytics Rollups & Wrapped (T,J,U,V,AD)
+// =====================================================================
+
+enum AnalyticsSourceKind {
+  qr_link
+  microsaas_item
+  page
+}
+
+enum WrappedScope {
+  workspace
+  platform
+}
+
+enum WrappedStatus {
+  draft
+  published
+  revoked
+}
+
+enum WrappedJobStatus {
+  queued
+  running
+  completed
+  failed
+  dead_letter
+}
+
+enum PageKind {
+  link_in_bio
+  digital_card
+  business_profile
+  storefront
+  menu
+  booking
+  event
+  landing
+}
+
+enum PagePublicationState {
+  draft
+  live_free
+  live_extension
+  paused_paywall
+  live_paid
+  archived
+}
+
+model AnalyticsEvent {
+  id           String              @id @default(cuid())
+  workspaceId  String
+  sourceKind   AnalyticsSourceKind
+  sourceId     String
+  occurredAt   DateTime            @default(now())
+  lagosDate    String
+  lagosHour    Int
+  lagosDow     Int
+  visitorHash  String
+  device       String
+  os           String?
+  browser      String?
+  country      String?
+  region       String?
+  city         String?
+  referrerHost String?
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+  ruleFiredId  String?
+  ruleLabel    String?
+  locationSrc  String?
+  isBot        Boolean             @default(false)
+
+  @@index([workspaceId, lagosDate])
+  @@index([workspaceId, sourceKind, sourceId, lagosDate])
+  @@index([workspaceId, occurredAt])
+  @@index([sourceKind, sourceId, occurredAt])
+  @@index([lagosDate, isBot])
+}
+
+model DailyScanRollup {
+  id               String              @id @default(cuid())
+  workspaceId      String
+  lagosDate        String
+  sourceKind       AnalyticsSourceKind
+  sourceId         String
+  sourceTitle      String
+  sourceSlug       String
+
+  totalScans       Int                 @default(0)
+  uniqueVisitors   Int                 @default(0)
+  repeatScans      Int                 @default(0)
+  leadsCaptured    Int                 @default(0)
+  ordersSubmitted  Int                 @default(0)
+
+  byDevice         Json
+  byCountry        Json
+  byCity           Json
+  byReferrer       Json
+  byUtmSource      Json
+  byUtmMedium      Json
+  byUtmCampaign    Json
+  byHour           Json
+  byRuleFired      Json
+  visitorHllSketch Bytes?
+
+  updatedAt        DateTime            @updatedAt
+
+  @@unique([workspaceId, lagosDate, sourceKind, sourceId])
+  @@index([workspaceId, lagosDate])
+  @@index([lagosDate])
+  @@index([workspaceId, sourceKind, lagosDate])
+}
+
+model AnalyticsLayout {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  cards       Json
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, userId])
+  @@index([workspaceId])
+}
+
+model ScheduledAnalyticsReport {
+  id          String    @id @default(cuid())
+  workspaceId String
+  createdById String
+  name        String
+  cadence     String
+  dayOfWeek   Int?
+  dayOfMonth  Int?
+  hourLagos   Int       @default(8)
+  rangeDays   Int       @default(30)
+  scopeJson   Json
+  recipients  String[]
+  includePdf  Boolean   @default(true)
+  active      Boolean   @default(true)
+  lastSentAt  DateTime?
+  nextRunAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, nextRunAt])
+  @@index([workspaceId])
+}
+
+model WrappedDocument {
+  id                  String        @id @default(cuid())
+  scope               WrappedScope
+  workspaceId         String?
+  periodKey           String
+  periodLabel         String
+  periodStartLagos    String
+  periodEndLagos      String
+  version             Int           @default(1)
+  slug                String        @unique
+  status              WrappedStatus @default(draft)
+
+  publicShareEnabled  Boolean       @default(false)
+  showLocationsPublic Boolean       @default(false)
+  hideLabelsPublic    Boolean       @default(false)
+  revokedAt           DateTime?
+
+  totalScans          Int           @default(0)
+  uniqueVisitors      Int           @default(0)
+  archetypeKey        String?
+  slidesJson          Json
+  metricsSnapshotJson Json
+  sourceRollupHash    String
+  themeJson           Json?
+  timezone            String        @default("Africa/Lagos")
+  sourceWatermark     String?
+
+  createdById         String?
+  publishedAt         DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@unique([scope, workspaceId, periodKey, version])
+  @@index([workspaceId, periodKey, status])
+  @@index([slug])
+}
+
+model RollupBackfillCursor {
+  id              String   @id
+  lastProcessedId String?
+  processedCount  Int      @default(0)
+  status          String   @default("idle")
+  lastError       String?
+  updatedAt       DateTime @updatedAt
+}
+
+model WrappedGenerationJob {
+  id             String           @id @default(cuid())
+  batchId        String
+  scope          WrappedScope
+  workspaceId    String?
+  periodKey      String
+  periodStart    String
+  periodEnd      String
+  customSlides   Json?
+  status         WrappedJobStatus @default(queued)
+  attempts       Int              @default(0)
+  maxAttempts    Int              @default(5)
+  nextRetryAt    DateTime?
+  lastError      String?
+  resultDocId    String?
+  idempotencyKey String           @unique
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status, nextRetryAt])
+  @@index([batchId])
+}
+
+model WrappedEmailDispatch {
+  id                String           @id @default(cuid())
+  campaignId        String
+  workspaceId       String
+  recipientEmail    String
+  wrappedDocumentId String
+  blockVariant      String
+  status            WrappedJobStatus @default(queued)
+  attempts          Int              @default(0)
+  lastError         String?
+  sentAt            DateTime?
+  idempotencyKey    String           @unique
+  createdAt         DateTime         @default(now())
+
+  @@index([campaignId, status])
+  @@index([status, createdAt])
+}
+
+model Page {
+  id                  String               @id @default(cuid())
+  workspaceId         String
+  createdById         String
+  kind                PageKind
+  title               String
+  slug                String
+  slugFold            String               @unique
+  templateId          String?
+  templateVersion     Int?
+
+  doc                 Json
+  docVersion          Int                  @default(1)
+  docSchemaVersion    Int                  @default(2)
+
+  publicationState    PagePublicationState @default(draft)
+  firstPublishedAt    DateTime?
+  freeEndsAt          DateTime?
+  extensionEndsAt     DateTime?
+  extensionUsed       Boolean              @default(false)
+  pausedAt            DateTime?
+  archivedAt          DateTime?
+  publishedDoc        Json?
+  publishedAt         DateTime?
+
+  lookId              String               @default("look_signature")
+  lookOverrides       Json?
+  detachedFromLookAt  DateTime?
+
+  customDomainId      String?
+  customDomain        CustomDomain?        @relation(fields: [customDomainId], references: [id], onDelete: SetNull)
+  domainRecordId      String?              @unique
+  domainRecord        DomainRecord?        @relation(fields: [domainRecordId], references: [id], onDelete: SetNull)
+  isDomainRoot        Boolean              @default(false)
+  linkedQrId          String?              @unique
+
+  seo                 Json?
+  seoIndexable        Boolean              @default(false)
+  branding            Json?
+  publicity           Json?
+  publicityConsent    PublicityConsent?
+  onboardingState     Json?
+
+  legacyLandingPageId String?              @unique
+  legacyMicroSaasId   String?              @unique
+  legacyDomainOrderId String?              @unique
+
+  views30dCache       Int                  @default(0)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  versions            PageVersion[]
+  collections         PageCollection[]
+  assets              PageAsset[]
+
+  @@index([workspaceId, kind])
+  @@index([workspaceId, publicationState])
+  @@index([customDomainId])
+}
+
+model PageVersion {
+  id            String   @id @default(cuid())
+  pageId        String
+  page          Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  label         String?
+  doc           Json
+  lookId        String
+  lookOverrides Json?
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  @@unique([pageId, versionNumber])
+  @@index([pageId, createdAt])
+}
+
+model PageCollection {
+  id          String              @id @default(cuid())
+  pageId      String
+  page        Page                @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  workspaceId String
+  name        String
+  slug        String
+  fields      Json
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  rows        PageCollectionRow[]
+
+  @@unique([pageId, slug])
+  @@index([workspaceId])
+}
+
+model PageCollectionRow {
+  id           String         @id @default(cuid())
+  collectionId String
+  collection   PageCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  sortOrder    Int            @default(0)
+  data         Json
+  published    Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([collectionId, sortOrder])
+}
+
+model PageAsset {
+  id          String   @id @default(cuid())
+  workspaceId String
+  pageId      String?
+  page        Page?    @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  url         String
+  mimeType    String
+  sizeBytes   Int
+  width       Int?
+  height      Int?
+  altText     String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([pageId])
+}
+
+// =====================================================================
+// M6: Agents, Proposals, AI Budget, REST API v1, OAuth, Webhooks & MCP (AE,AF,W)
+// =====================================================================
+
+model AgentRun {
+  id                String     @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  initiatedByUserId String?
+  agentId           String
+  promptVersion     String     @default("v1")
+  trigger           String
+  modelClass        String
+  modelResolved     String
+  status            String     @default("running")
+  inputSummary      String
+  stepsJson         Json
+  outputJson        Json?
+  reservedCents     Int        @default(0)
+  actualCostUsd     Decimal    @default(0) @db.Decimal(10, 6)
+  inputTokens       Int        @default(0)
+  outputTokens      Int        @default(0)
+  latencyMs         Int        @default(0)
+  traceId           String?
+  errorCode         String?
+  createdAt         DateTime   @default(now())
+  completedAt       DateTime?
+
+  proposals         Proposal[]
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([workspaceId, agentId, createdAt(sort: Desc)])
+  @@index([agentId, promptVersion])
+  @@index([status])
+}
+
+model Proposal {
+  id                 String    @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agentRunId         String?
+  agentRun           AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  agentId            String
+  createdByUserId    String
+  title              String
+  summary            String
+  status             String    @default("pending")
+  actionsJson        Json
+  evidenceJson       Json      @default("[]")
+  estimatedCostUsd   Decimal   @default(0) @db.Decimal(10, 6)
+  hasIrreversible    Boolean   @default(false)
+  appliedAuditLogIds String[]
+  expiresAt          DateTime
+  appliedAt          DateTime?
+  appliedByUserId    String?
+  undoExpiresAt      DateTime?
+  undoneAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([workspaceId, status, createdAt(sort: Desc)])
+  @@index([expiresAt])
+}
+
+model WorkspaceAiBudget {
+  id                String   @id @default(cuid())
+  workspaceId       String   @unique
+  periodStart       DateTime
+  monthlyLimitCents Int
+  usedCents         Decimal  @default(0) @db.Decimal(12, 4)
+  reservedCents     Decimal  @default(0) @db.Decimal(12, 4)
+  updatedAt         DateTime @updatedAt
+}
+
+model ApiKey {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUserId String
+  name            String
+  environment     String
+  prefix          String
+  keyHash         String    @unique
+  scopes          String[]
+  ipAllowlist     String[]
+  expiresAt       DateTime?
+  lastUsedAt      DateTime?
+  lastUsedIpHash  String?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([workspaceId, revokedAt])
+  @@index([prefix])
+}
+
+model OAuthApp {
+  id               String                   @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUserId  String
+  name             String
+  description      String?
+  logoUrl          String?
+  clientId         String                   @unique
+  clientSecretHash String?
+  isPublicClient   Boolean                  @default(false)
+  redirectUris     String[]
+  allowedScopes    String[]
+  isFirstPartyMcp  Boolean                  @default(false)
+  revokedAt        DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  tokens           OAuthToken[]
+  authCodes        OAuthAuthorizationCode[]
+
+  @@index([workspaceId])
+}
+
+model OAuthAuthorizationCode {
+  id                  String    @id @default(cuid())
+  codeHash            String    @unique
+  appId               String
+  app                 OAuthApp  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  workspaceId         String
+  userId              String
+  redirectUri         String
+  scopes              String[]
+  codeChallenge       String
+  codeChallengeMethod String    @default("S256")
+  expiresAt           DateTime
+  consumedAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+model OAuthToken {
+  id               String    @id @default(cuid())
+  appId            String
+  app              OAuthApp  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  workspaceId      String
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId           String
+  clientLabel      String?
+  accessTokenHash  String    @unique
+  refreshTokenHash String?   @unique
+  scopes           String[]
+  environment      String    @default("live")
+  expiresAt        DateTime
+  refreshExpiresAt DateTime?
+  lastUsedAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([workspaceId, revokedAt])
+  @@index([userId, revokedAt])
+}
+
+model WebhookEndpoint {
+  id                      String            @id @default(cuid())
+  workspaceId             String
+  workspace               Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUserId         String
+  url                     String
+  description             String?
+  events                  String[]
+  secretEncrypted         String
+  previousSecretEncrypted String?
+  secretOverlapEndsAt     DateTime?
+  enabled                 Boolean           @default(true)
+  consecutiveFailures     Int               @default(0)
+  disabledReason          String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  deliveries              WebhookDelivery[]
+
+  @@index([workspaceId, enabled])
+}
+
+model WebhookDelivery {
+  id                  String          @id @default(cuid())
+  endpointId          String
+  endpoint            WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  workspaceId         String
+  eventId             String
+  eventType           String
+  payloadJson         Json
+  status              String          @default("pending")
+  attemptCount        Int             @default(0)
+  maxAttempts         Int             @default(8)
+  nextRetryAt         DateTime?
+  lastStatusCode      Int?
+  lastLatencyMs       Int?
+  lastResponseSnippet String?
+  lastError           String?
+  deliveredAt         DateTime?
+  createdAt           DateTime        @default(now())
+
+  @@index([status, nextRetryAt])
+  @@index([endpointId, createdAt(sort: Desc)])
+  @@index([workspaceId, eventId])
+}
+
+model IdempotencyRecord {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  key             String
+  method          String
+  path            String
+  requestBodyHash String
+  statusCode      Int
+  responseHeaders Json
+  responseBody    Json
+  expiresAt       DateTime
+  createdAt       DateTime  @default(now())
+
+  @@unique([workspaceId, key, method, path])
+  @@index([expiresAt])
+}
+
+model ApiRequestLog {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  credentialId   String?
+  credentialType String
+  environment    String
+  method         String
+  routeTemplate  String
+  statusCode     Int
+  latencyMs      Int
+  createdAt      DateTime @default(now())
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([workspaceId, credentialId, createdAt(sort: Desc)])
+}
+
+model McpDailyWriteCounter {
+  id          String   @id @default(cuid())
+  workspaceId String
+  dayKey      String
+  writeCount  Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, dayKey])
+  @@index([dayKey])
 }
 
 

@@ -546,7 +546,8 @@ export default function SearchCommandModal({
           </div>
 
           <div className="flex items-center gap-1.5 font-mono">
-            <span>DynamicQR Spotlight</span>
+            <span className="hidden sm:inline text-muted-foreground">Tip: prefix &ldquo;Do:&rdquo; to run an action</span>
+            <span>Command Bar</span>
           </div>
         </div>
       </div>

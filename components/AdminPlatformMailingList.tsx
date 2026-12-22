@@ -968,17 +968,20 @@ export default function AdminPlatformMailingList({
                         ? broadcastSubject.replace('{{first_name}}', 'Alex')
                         : 'Subject line preview...'}
                     </div>
-                    <div
-                      className="py-4 text-gray-800 space-y-2 text-xs"
-                      dangerouslySetInnerHTML={{
-                        __html: broadcastBody
+                    <iframe
+                      sandbox=""
+                      referrerPolicy="no-referrer"
+                      title="Sandboxed broadcast preview"
+                      srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#1f2937;}</style></head><body>${
+                        broadcastBody
                           ? formatBodyHtml(
                               broadcastBody
                                 .replace(/{{first_name}}/g, 'Alex')
                                 .replace(/{{site_url}}/g, '#')
                             )
-                          : '<p class="text-gray-400 italic">Body preview will appear here as you type...</p>',
-                      }}
+                          : '<p style="color:#9ca3af;font-style:italic">Body preview will appear here as you type...</p>'
+                      }</body></html>`}
+                      className="w-full h-56 border-0 bg-white"
                     />
                     <div className="pt-4 border-t border-gray-100 text-[11px] text-gray-500 text-center font-medium space-y-1">
                       <div>You are receiving this update from DynamicQR.</div>

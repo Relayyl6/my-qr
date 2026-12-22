@@ -1383,9 +1383,12 @@ export default function CustomerMailingListManager({
             {/* Email Body Preview */}
             <div className="pt-2">
               <h5 className="text-xs font-semibold text-[#11140F] dark:text-white/90 mb-2">Dispatched Message Content:</h5>
-              <div
-                className="p-4 rounded-xl border border-[#11140F]/10 bg-gray-50 text-[#11140F] text-xs leading-relaxed max-h-56 overflow-y-auto"
-                dangerouslySetInnerHTML={{ __html: inspectingCampaign.bodyHtml }}
+              <iframe
+                sandbox=""
+                referrerPolicy="no-referrer"
+                title={`Sandboxed email preview: ${inspectingCampaign.subject}`}
+                srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#11140f;background:#f9fafb;}</style></head><body>${inspectingCampaign.bodyHtml || ''}</body></html>`}
+                className="w-full h-56 rounded-xl border border-[#11140F]/10 bg-gray-50"
               />
             </div>
 
@@ -2140,16 +2143,19 @@ export default function CustomerMailingListManager({
                   <div className="font-bold text-sm text-[#11140F] pb-2 border-b border-gray-100">
                     {broadcastSubject ? broadcastSubject.replace('{{first_name}}', 'Alex').replace('{{list_name}}', selectedList.name) : 'Subject line preview...'}
                   </div>
-                  <div
-                    className="py-3 text-gray-800"
-                    dangerouslySetInnerHTML={{
-                      __html: broadcastBody
+                  <iframe
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    title="Sandboxed customer broadcast preview"
+                    srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#1f2937;}</style></head><body>${
+                      broadcastBody
                         ? broadcastBody
                             .replace(/{{first_name}}/g, 'Alex')
                             .replace(/{{list_name}}/g, selectedList.name)
                             .replace(/{{site_url}}/g, '#')
-                        : '<p class="text-gray-400 italic">Body preview will appear here...</p>',
-                    }}
+                        : '<p style="color:#9ca3af;font-style:italic">Body preview will appear here...</p>'
+                    }</body></html>`}
+                    className="w-full h-56 border-0 bg-white"
                   />
                   <div className="pt-3 border-t border-gray-100 text-[11px] text-gray-500 text-center font-medium">
                     <div>

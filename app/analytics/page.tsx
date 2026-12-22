@@ -6,7 +6,8 @@ import { ArrowLeft, BarChart3, Globe, Smartphone, Calendar, Download } from 'luc
 
 interface AnalyticsPayload {
   rangeDays: number;
-  maxAllowedDays: number;
+  maxAllowedDays: number | null;
+  csvMaxRows?: number | null;
   totalScans: number;
   dailySeries: Array<{ date: string; scans: number }>;
   byDevice: Record<string, number>;
@@ -16,6 +17,7 @@ interface AnalyticsPayload {
 const EMPTY_DATA: AnalyticsPayload = {
   rangeDays: 7,
   maxAllowedDays: 30,
+  csvMaxRows: 100,
   totalScans: 0,
   dailySeries: [],
   byDevice: {},
@@ -63,9 +65,11 @@ export default function AnalyticsHubPage() {
 
   const handleExportCsv = () => {
     if (isEmpty) return;
+    const cap = display.csvMaxRows;
+    const series = cap !== null && cap !== undefined ? display.dailySeries.slice(-cap) : display.dailySeries;
     const rows = [
       ['Date', 'Scans'].join(','),
-      ...display.dailySeries.map((d) => `${d.date},${d.scans}`),
+      ...series.map((d) => `${d.date},${d.scans}`),
     ].join('\r\n');
     const blob = new Blob([rows], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

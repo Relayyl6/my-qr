@@ -7,7 +7,17 @@ export const ANON_MAX_LIVE_LINKS = ENTITLEMENTS.anonymous.links_total ?? 5;
 export const ANON_SESSION_TTL_DAYS = 14;
 
 function getSigningSecret(): string {
-  return process.env.SESSION_SECRET || process.env.NEXTAUTH_SECRET || 'dqr-anon-dev-secret-change-me';
+  const secret =
+    process.env.SESSION_SECRET ||
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Missing SESSION_SECRET or AUTH_SECRET for anonymous session signing.');
+    }
+    return 'dqr-anon-dev-secret-change-me';
+  }
+  return secret;
 }
 
 export function createAnonSessionToken(sessionId?: string): { sessionId: string; signedToken: string } {

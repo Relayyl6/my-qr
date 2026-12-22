@@ -24,8 +24,9 @@ export async function POST(req: NextRequest) {
 
     const tier = ((user.tier || 'free').toLowerCase() as ActorTier);
     const maxDays = ENTITLEMENTS[tier]?.analytics_range_days ?? 30;
+    const csvMaxRows = ENTITLEMENTS[tier]?.analytics_csv_export_rows ?? 100;
     const requestedDays = Number(body.rangeDays) || 30;
-    const clampedDays = Math.max(1, Math.min(requestedDays, maxDays));
+    const clampedDays = maxDays === null ? Math.max(1, requestedDays) : Math.max(1, Math.min(requestedDays, maxDays));
     const since = new Date(Date.now() - clampedDays * 86_400_000);
 
     const links = await prisma.qrLink.findMany({
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         rangeDays: clampedDays,
         maxAllowedDays: maxDays,
+        csvMaxRows,
         totalScans: 0,
         dailySeries: [],
         byDevice: {},
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       rangeDays: clampedDays,
       maxAllowedDays: maxDays,
+      csvMaxRows,
       ...result,
     });
   } catch (err: unknown) {
