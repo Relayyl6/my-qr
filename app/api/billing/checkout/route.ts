@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { TIER_CONFIGS } from "@/lib/ai/flags";
 import { getDomainPricingConfig } from "@/lib/domains/fxEngine";
 import { getAppUrl } from "@/lib/config";
+import { quote, type PromoCodeSpec } from "@/lib/promos/quote";
 
 export const dynamic = "force-dynamic";
 
@@ -32,38 +33,7 @@ export async function POST(req: NextRequest) {
 
     const origin = getAppUrl(req);
 
-    // 1. Validate Promo Code if provided
-    let discountPercent = 0;
-    let appliedPromoRecord: any = null;
-
-    if (promoCodeStr) {
-      const promo = await prisma.promoCode.findUnique({
-        where: { code: promoCodeStr },
-      });
-
-      if (promo && promo.active) {
-        const notExpired = !promo.expiresAt || promo.expiresAt > new Date();
-        const hasUses = !promo.maxRedemptions || promo.redemptionsCount < promo.maxRedemptions;
-        const matchesPlan = promo.appliesTo === "all" || promo.appliesTo === planId;
-        const matchesBilling =
-          promo.billingPeriod === "both" ||
-          promo.billingPeriod === (interval === "year" ? "annual" : "monthly");
-
-        if (notExpired && hasUses && matchesPlan && matchesBilling) {
-          appliedPromoRecord = promo;
-          discountPercent = promo.type === "percent" ? Number(promo.value) : 0;
-        }
-      }
-    }
-
-    // 2. Compute USD Price (inclusive of +$1 markup across all tiers)
-    const baseUsd = interval === "year" ? plan.yearlyPrice : plan.monthlyPrice;
-    let finalUsd = baseUsd;
-    if (discountPercent > 0) {
-      finalUsd = Math.max(1, Number((baseUsd * (1 - discountPercent / 100)).toFixed(2)));
-    }
-
-    // 3. Fetch active buffered/manual FX Rate from Sovereignty Engine
+    // 1. Fetch active buffered/manual FX Rate from Sovereignty Engine
     const pricingConfig = await getDomainPricingConfig().catch(() => null);
     const effectiveRate = pricingConfig
       ? pricingConfig.mode === "manual_override"
@@ -71,8 +41,76 @@ export async function POST(req: NextRequest) {
         : pricingConfig.bufferedRate
       : 1400;
 
-    // 4. Calculate Final Naira Price (rounded up to nearest ₦100)
-    const finalPriceNgn = Math.ceil((finalUsd * effectiveRate) / 100) * 100;
+    // 2. Validate Promo Code & compute authoritative server PriceQuote (percent & fixed)
+    let appliedPromoRecord: any = null;
+    let promoSpec: PromoCodeSpec | null = null;
+
+    if (promoCodeStr) {
+      const promo = await prisma.promoCode.findUnique({
+        where: { code: promoCodeStr },
+      });
+
+      if (promo && promo.active) {
+        appliedPromoRecord = promo;
+        const val = Number(promo.value);
+        promoSpec = {
+          id: promo.id,
+          code: promo.code,
+          value:
+            promo.type === "percent"
+              ? { kind: "percent", percent: val }
+              : {
+                  kind: "fixed",
+                  offMinor: {
+                    USD: Math.round(val * 100),
+                    NGN: Math.ceil((val * effectiveRate) / 100) * 100 * 100,
+                  },
+                },
+          duration: { kind: "once" },
+          window: {
+            startsAt: promo.createdAt.toISOString(),
+            endsAt: promo.expiresAt
+              ? promo.expiresAt.toISOString()
+              : new Date(Date.now() + 365 * 86_400_000).toISOString(),
+          },
+          eligiblePlans:
+            promo.appliesTo === "all"
+              ? ["pro", "plus", "ultra"]
+              : [promo.appliesTo as "pro" | "plus" | "ultra"],
+          eligibleIntervals:
+            promo.billingPeriod === "both"
+              ? ["monthly", "yearly"]
+              : [promo.billingPeriod === "annual" ? "yearly" : "monthly"],
+          maxRedemptions: promo.maxRedemptions ?? null,
+          redemptionsUsed: promo.redemptionsCount,
+          perAccountLimit: promo.perUserLimit ?? 1,
+          accountRedemptionsUsed: 0,
+          newSubscribersOnly: false,
+          stackableWithYearly: true,
+          status: promo.active ? "active" : "paused",
+          version: 1,
+        };
+      }
+    }
+
+    const quoteRes = quote({
+      quoteId: `qt_${crypto.randomBytes(8).toString("hex")}`,
+      planId: planId as "pro" | "plus" | "ultra",
+      interval: interval === "year" ? "yearly" : "monthly",
+      currency: "USD",
+      fxRateNgnPerUsd: effectiveRate,
+      promo: promoSpec,
+      now: new Date(),
+    });
+
+    const usdDueMinor = quoteRes.ok
+      ? quoteRes.quote.dueNowMinor
+      : Math.round((interval === "year" ? plan.yearlyPrice : plan.monthlyPrice) * 100);
+    const finalUsd = Math.max(0, Number((usdDueMinor / 100).toFixed(2)));
+    const discountLabel = quoteRes.ok ? quoteRes.quote.label : "";
+
+    // 3. Calculate Final Naira Price (rounded up to nearest ₦100, clamped >= 0)
+    const finalPriceNgn = finalUsd <= 0 ? 0 : Math.ceil((finalUsd * effectiveRate) / 100) * 100;
     const amountKobo = finalPriceNgn * 100;
 
     const reference = `SUB_${planId.toUpperCase()}_${user.id.slice(-6)}_${Date.now()}`;
@@ -101,8 +139,11 @@ export async function POST(req: NextRequest) {
             usdAmount: finalUsd,
             ngnAmount: finalPriceNgn,
             effectiveFxRate: effectiveRate,
-            promoCode: promoCodeStr || undefined,
-            discountPercent: discountPercent > 0 ? String(discountPercent) : undefined,
+            promoCode: quoteRes.ok && promoSpec ? promoSpec.code : undefined,
+            discountLabel: discountLabel || undefined,
+            quoteId: quoteRes.ok ? quoteRes.quote.id : undefined,
+            nextChargeMinorUsd: quoteRes.ok ? quoteRes.quote.nextChargeMinor : undefined,
+            nextChargeAt: quoteRes.ok ? quoteRes.quote.nextChargeAt : undefined,
             custom_fields: [
               {
                 display_name: "Plan Tier",

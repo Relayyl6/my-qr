@@ -217,7 +217,9 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                     {appliedPromo.code}
                   </span>
                   <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10.5px] font-bold">
-                    {appliedPromo.value}% OFF
+                    {appliedPromo.type === 'percent'
+                      ? `${appliedPromo.value}% OFF`
+                      : `$${appliedPromo.value} OFF`}
                   </span>
                 </div>
                 <p className="text-[11.5px] text-[#11140F]/65 dark:text-white/70 mt-0.5">
