@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { formatShortUrl, generateBase62Code, validateCustomBackHalf } from '@/lib/short-url';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
-import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 
@@ -15,19 +15,19 @@ export const dynamic = 'force-dynamic';
 /**
  * GET /api/v1/links (Appendix E1)
  */
-export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) {
+export async function GET(req: NextRequest) {
+  const auth = await resolveV1Auth(req, 'links:read');
+  if (!auth.ok) {
     return problemResponse({
-      code: 'unauthenticated',
-      title: 'Authentication required',
-      status: 401,
-      detail: 'Provide a valid session or Bearer API key.',
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
     });
   }
 
   const links = await prisma.qrLink.findMany({
-    where: { userId: user.id, isArchived: false },
+    where: { userId: auth.actor.userId, isArchived: false },
     orderBy: { createdAt: 'desc' },
     take: 50,
   });
@@ -54,13 +54,13 @@ export async function GET() {
  * POST /api/v1/links (Appendix E1)
  */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) {
+  const auth = await resolveV1Auth(req, 'links:write');
+  if (!auth.ok) {
     return problemResponse({
-      code: 'unauthenticated',
-      title: 'Authentication required',
-      status: 401,
-      detail: 'Provide a valid session or Bearer API key.',
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
     });
   }
 
@@ -81,10 +81,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const tier = ((user.tier || 'free').toLowerCase() as ActorTier);
+  const tier = auth.actor.tier;
   const maxLinks = ENTITLEMENTS[tier]?.links_total ?? 5;
   const currentCount = await prisma.qrLink.count({
-    where: { userId: user.id, isArchived: false },
+    where: { userId: auth.actor.userId, isArchived: false },
   });
   if (maxLinks !== null && currentCount >= maxLinks) {
     return problemResponse({
@@ -131,9 +131,12 @@ export async function POST(req: NextRequest) {
   const created = await prisma.qrLink.create({
     data: {
       shortCode: code,
+      slugFold: code.toLowerCase(),
+      rootAllowed: true,
+      qrPayloadKind: 'root',
       destinationUrl: urlCheck.url,
       label: body?.title?.trim().slice(0, 80) || code,
-      userId: user.id,
+      userId: auth.actor.userId,
       published: true,
     },
   });

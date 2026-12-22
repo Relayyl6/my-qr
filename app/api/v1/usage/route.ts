@@ -1,33 +1,39 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/v1/problem';
-import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/v1/usage (Appendix E13)
- * Returns authoritative plan limits with `null` for unlimited (never 999999).
+ * Returns authoritative plan limits with `null` for unlimited (never 999999) + live GraceWindow state.
  */
-export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) {
+export async function GET(req: NextRequest) {
+  const auth = await resolveV1Auth(req, 'links:read');
+  if (!auth.ok) {
     return problemResponse({
-      code: 'unauthenticated',
-      title: 'Authentication required',
-      status: 401,
-      detail: 'Provide a valid session or Bearer API key.',
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
     });
   }
 
-  const tier = ((user.tier || 'free').toLowerCase() as ActorTier);
+  const tier = auth.actor.tier;
   const ent = ENTITLEMENTS[tier] || ENTITLEMENTS.free;
 
-  const linksUsed = await prisma.qrLink.count({
-    where: { userId: user.id, isArchived: false },
-  });
+  const [linksUsed, activeGrace] = await Promise.all([
+    prisma.qrLink.count({
+      where: { userId: auth.actor.userId, isArchived: false },
+    }),
+    prisma.graceWindow.findFirst({
+      where: { userId: auth.actor.userId, status: 'active' },
+      orderBy: { effectiveAt: 'desc' },
+    }),
+  ]);
 
   return NextResponse.json({
     plan: tier,
@@ -40,7 +46,16 @@ export async function GET() {
       pages_live: { limit: ent.pages_live },
       analytics_range_days: { limit: ent.analytics_range_days },
     },
-    grace: null,
+    grace: activeGrace
+      ? {
+          id: activeGrace.id,
+          from_plan: activeGrace.fromPlan,
+          to_plan: activeGrace.toPlan,
+          reason: activeGrace.reason,
+          grace_ends_at: activeGrace.graceEndsAt.toISOString(),
+          retention_ends_at: activeGrace.retentionEndsAt.toISOString(),
+        }
+      : null,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
 }

@@ -1,0 +1,194 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { prisma } from '@/lib/prisma';
+import { problemResponse } from '@/lib/api/v1/problem';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
+import { formatShortUrl } from '@/lib/short-url';
+import { APP_URL } from '@/lib/config';
+
+export const dynamic = 'force-dynamic';
+
+function serializeLink(l: {
+  id: string;
+  label: string | null;
+  type: string;
+  published: boolean;
+  shortCode: string;
+  destinationUrl: string;
+  scanCount: number;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: l.id,
+    title: l.label,
+    kind: l.type === 'landing-page' ? 'page' : 'qr_code',
+    status: l.published ? 'active' : 'paused',
+    code: l.shortCode,
+    short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
+    destination: l.destinationUrl,
+    scan_count: l.scanCount,
+    version: l.version,
+    created_at: l.createdAt.toISOString(),
+    updated_at: l.updatedAt.toISOString(),
+  };
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:read');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const link = await prisma.qrLink.findFirst({
+    where: { id, userId: auth.actor.userId, isArchived: false },
+  });
+  if (!link) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Link not found',
+      status: 404,
+      detail: `Link "${id}" does not exist in this workspace.`,
+    });
+  }
+
+  return NextResponse.json(
+    {
+      data: serializeLink(link),
+      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+    },
+    { headers: { ETag: `"v${link.version}"` } }
+  );
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:write');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const existing = await prisma.qrLink.findFirst({
+    where: { id, userId: auth.actor.userId, isArchived: false },
+  });
+  if (!existing) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Link not found',
+      status: 404,
+      detail: `Link "${id}" does not exist in this workspace.`,
+    });
+  }
+
+  const ifMatch = req.headers.get('if-match');
+  if (ifMatch && ifMatch.replace(/"/g, '') !== `v${existing.version}`) {
+    return problemResponse({
+      code: 'stale_version',
+      title: 'Version conflict',
+      status: 412,
+      detail: `Expected version v${existing.version}, received ${ifMatch}.`,
+    });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    destination?: string;
+    title?: string;
+    status?: 'active' | 'paused';
+  } | null;
+
+  const data: { destinationUrl?: string; label?: string; published?: boolean; version: number } = {
+    version: existing.version + 1,
+  };
+
+  if (typeof body?.destination === 'string') {
+    const check = validateDestinationUrl(body.destination);
+    if (!check.ok) {
+      return problemResponse({
+        code: 'invalid_request',
+        title: 'Invalid destination URL',
+        status: 400,
+        detail: check.message,
+        errors: [{ field: 'destination', message: check.message }],
+      });
+    }
+    data.destinationUrl = check.url;
+  }
+
+  if (typeof body?.title === 'string') {
+    data.label = body.title.trim().slice(0, 80);
+  }
+  if (body?.status === 'active' || body?.status === 'paused') {
+    data.published = body.status === 'active';
+  }
+
+  const updated = await prisma.qrLink.update({
+    where: { id: existing.id },
+    data,
+  });
+
+  return NextResponse.json(
+    {
+      data: serializeLink(updated),
+      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+    },
+    { headers: { ETag: `"v${updated.version}"` } }
+  );
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:write');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const existing = await prisma.qrLink.findFirst({
+    where: { id, userId: auth.actor.userId, isArchived: false },
+  });
+  if (!existing) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Link not found',
+      status: 404,
+      detail: `Link "${id}" does not exist in this workspace.`,
+    });
+  }
+
+  await prisma.qrLink.update({
+    where: { id: existing.id },
+    data: { isArchived: true, published: false, version: existing.version + 1 },
+  });
+
+  return NextResponse.json({
+    deleted: true,
+    id: existing.id,
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  });
+}
