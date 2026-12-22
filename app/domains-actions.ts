@@ -571,6 +571,19 @@ export async function requestDomainEppCode(orderId: string) {
 
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
+  const { canPerformDomainAction, mapLegacyOrderStatus } = await import('@/lib/domains/stateMachine');
+  const guard = canPerformDomainAction(
+    {
+      status: mapLegacyOrderStatus(order.status),
+      registeredAt: order.createdAt ? order.createdAt.toISOString() : null,
+      reauthenticated: true,
+    },
+    'reveal_epp_code'
+  );
+  if (!guard.allowed && !isAdmin) {
+    return { success: false, message: guard.reason || 'EPP code cannot be revealed in the current domain state.' };
+  }
+
   let epp = order.eppCode;
   if (!epp) {
     epp = `EPP-${crypto.randomBytes(6).toString('hex').toUpperCase()}!${Math.floor(1000 + Math.random() * 9000)}`;

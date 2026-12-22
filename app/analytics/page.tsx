@@ -13,25 +13,13 @@ interface AnalyticsPayload {
   byCountry: Array<{ country: string; scans: number }>;
 }
 
-const SAMPLE_DATA: AnalyticsPayload = {
+const EMPTY_DATA: AnalyticsPayload = {
   rangeDays: 7,
   maxAllowedDays: 30,
-  totalScans: 205,
-  dailySeries: [
-    { date: 'Day 1', scans: 24 },
-    { date: 'Day 2', scans: 31 },
-    { date: 'Day 3', scans: 19 },
-    { date: 'Day 4', scans: 42 },
-    { date: 'Day 5', scans: 35 },
-    { date: 'Day 6', scans: 28 },
-    { date: 'Day 7', scans: 26 },
-  ],
-  byDevice: { ios: 112, android: 78, desktop: 15 },
-  byCountry: [
-    { country: 'NG', scans: 148 },
-    { country: 'GB', scans: 34 },
-    { country: 'US', scans: 23 },
-  ],
+  totalScans: 0,
+  dailySeries: [],
+  byDevice: {},
+  byCountry: [],
 };
 
 export default function AnalyticsHubPage() {
@@ -69,12 +57,12 @@ export default function AnalyticsHubPage() {
     };
   }, [rangeDays]);
 
-  const isSample = !loading && (!data || data.totalScans === 0);
-  const display = isSample ? SAMPLE_DATA : data!;
+  const isEmpty = !loading && (!data || data.totalScans === 0);
+  const display = data || { ...EMPTY_DATA, rangeDays };
   const maxDayScans = Math.max(1, ...display.dailySeries.map((d) => d.scans));
 
   const handleExportCsv = () => {
-    if (isSample) return;
+    if (isEmpty) return;
     const rows = [
       ['Date', 'Scans'].join(','),
       ...display.dailySeries.map((d) => `${d.date},${d.scans}`),
@@ -125,7 +113,7 @@ export default function AnalyticsHubPage() {
             </select>
             <button
               type="button"
-              disabled={isSample}
+              disabled={isEmpty}
               onClick={handleExportCsv}
               className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-40 cursor-pointer"
             >
@@ -137,16 +125,14 @@ export default function AnalyticsHubPage() {
 
         {unauthorized && (
           <div className="p-4 rounded-2xl bg-surface-2 border border-border text-sm">
-            Sign in to view your workspace analytics. Showing sample data below.
+            Sign in to view your workspace analytics.
           </div>
         )}
 
-        {isSample && !unauthorized && (
-          <div className="p-3.5 rounded-2xl bg-surface-2 border border-border text-xs text-muted-foreground flex items-center justify-between gap-3">
-            <span>
-              <strong className="text-foreground">Sample data preview:</strong> No scans recorded in
-              this window yet. Real metrics appear automatically after your first scan.
-            </span>
+        {isEmpty && !unauthorized && (
+          <div className="p-4 rounded-2xl bg-surface-2 border border-border text-sm text-muted-foreground">
+            No scans recorded in the last {display.rangeDays} days yet. Live scan telemetry appears
+            here automatically once your QR codes or short links receive traffic.
           </div>
         )}
 

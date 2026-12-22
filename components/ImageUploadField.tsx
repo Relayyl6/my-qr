@@ -39,13 +39,14 @@ export default function ImageUploadField({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a valid image file (PNG, JPG, WebP, GIF, SVG)');
+    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+      setError('Please select a valid raster image file (PNG, JPG, WebP, or GIF). SVG is blocked for security.');
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError('File size exceeds 10MB limit');
+    const maxBytes = file.type === 'image/gif' ? 2 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setError(file.type === 'image/gif' ? 'GIF size exceeds 2MB limit' : 'Image size exceeds 5MB limit');
       return;
     }
 

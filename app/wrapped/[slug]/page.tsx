@@ -69,8 +69,8 @@ export default async function WrappedStoryPage({
 
   // Enforce J4 privacy floor: suppress any country bucket with < 5 total scans across the period
   const countryTotals = new Map<string, number>();
-  for (const b of dayBuckets.values()) {
-    for (const [c, cnt] of b.countries.entries()) {
+  for (const b of Array.from(dayBuckets.values())) {
+    for (const [c, cnt] of Array.from(b.countries.entries())) {
       countryTotals.set(c, (countryTotals.get(c) || 0) + cnt);
     }
   }

@@ -175,14 +175,8 @@ export async function POST(req: NextRequest) {
         throw new Error(paystackData.message || "Paystack checkout initialization failed");
       }
 
-      // Increment redemption count if promo used
-      if (appliedPromoRecord) {
-        await prisma.promoCode.update({
-          where: { id: appliedPromoRecord.id },
-          data: { redemptionsCount: { increment: 1 } },
-        }).catch(() => {});
-      }
-
+      // Workstream C: Promo redemptions are consumed ONLY on confirmed payment webhook,
+      // never at checkout initialization (prevents double-counting and abandoned-checkout burn).
       return NextResponse.json({ url: paystackData.data.authorization_url });
     }
 
