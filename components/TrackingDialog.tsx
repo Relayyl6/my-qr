@@ -1,0 +1,244 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Tag, RotateCcw, Check } from 'lucide-react';
+import { Dialog } from '@/components/ui/dialog';
+import {
+  applyTracking,
+  type LinkRecordTracking,
+  type TrackingParams,
+} from '@/lib/url/validateAndTrack';
+
+interface TrackingDialogProps {
+  open: boolean;
+  onClose: () => void;
+  destinationUrl: string;
+  initialTracking?: LinkRecordTracking | null;
+  onSave: (tracking: LinkRecordTracking | null) => void;
+}
+
+const SOURCE_CHIPS = ['qr', 'instagram', 'whatsapp', 'email', 'print', 'flyer'];
+const MEDIUM_CHIPS = ['offline', 'social', 'cpc', 'newsletter', 'packaging'];
+
+export function TrackingDialog({
+  open,
+  onClose,
+  destinationUrl,
+  initialTracking,
+  onSave,
+}: TrackingDialogProps) {
+  const [params, setParams] = useState<TrackingParams>(initialTracking?.params ?? {});
+  const [conflictPolicy, setConflictPolicy] = useState<'keep_existing' | 'overwrite'>(
+    initialTracking?.conflictPolicy ?? 'keep_existing'
+  );
+
+  const previewUrl = useMemo(
+    () =>
+      applyTracking(destinationUrl || 'https://example.com', {
+        params,
+        conflictPolicy,
+      }),
+    [destinationUrl, params, conflictPolicy]
+  );
+
+  const hasAnyParam = Boolean(
+    params.source || params.medium || params.campaign || params.term || params.content
+  );
+
+  const updateField = (key: keyof TrackingParams, value: string) => {
+    setParams((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleReset = () => {
+    setParams({});
+    setConflictPolicy('keep_existing');
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hasAnyParam) {
+      onSave(null);
+    } else {
+      onSave({ params, conflictPolicy });
+    }
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Campaign Tracking (UTM)"
+      description="Append UTM parameters cleanly without breaking existing query parameters or hashes."
+      size="md"
+      mobileSheet
+    >
+      <form onSubmit={handleSave} className="space-y-4">
+        <div className="space-y-2">
+          <label className="text-xs font-semibold text-foreground block" htmlFor="utm-source">
+            Source (utm_source)
+          </label>
+          <input
+            id="utm-source"
+            type="text"
+            value={params.source || ''}
+            onChange={(e) => updateField('source', e.target.value)}
+            placeholder="e.g. qr, instagram, flyer"
+            maxLength={100}
+            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm text-foreground"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {SOURCE_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => updateField('source', chip)}
+                className="min-h-[32px] px-2.5 rounded-lg text-xs font-medium bg-surface-2 hover:bg-surface-3 border border-border text-foreground transition-colors cursor-pointer"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-xs font-semibold text-foreground block" htmlFor="utm-medium">
+            Medium (utm_medium)
+          </label>
+          <input
+            id="utm-medium"
+            type="text"
+            value={params.medium || ''}
+            onChange={(e) => updateField('medium', e.target.value)}
+            placeholder="e.g. offline, social, packaging"
+            maxLength={100}
+            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm text-foreground"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {MEDIUM_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => updateField('medium', chip)}
+                className="min-h-[32px] px-2.5 rounded-lg text-xs font-medium bg-surface-2 hover:bg-surface-3 border border-border text-foreground transition-colors cursor-pointer"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground block" htmlFor="utm-campaign">
+              Campaign (utm_campaign)
+            </label>
+            <input
+              id="utm-campaign"
+              type="text"
+              value={params.campaign || ''}
+              onChange={(e) => updateField('campaign', e.target.value)}
+              placeholder="e.g. summer_launch"
+              maxLength={100}
+              className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm text-foreground"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground block" htmlFor="utm-content">
+              Content (utm_content)
+            </label>
+            <input
+              id="utm-content"
+              type="text"
+              value={params.content || ''}
+              onChange={(e) => updateField('content', e.target.value)}
+              placeholder="e.g. table_tent_a"
+              maxLength={100}
+              className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm text-foreground"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-foreground block" htmlFor="utm-term">
+            Term (utm_term, optional)
+          </label>
+          <input
+            id="utm-term"
+            type="text"
+            value={params.term || ''}
+            onChange={(e) => updateField('term', e.target.value)}
+            placeholder="e.g. lagos_promo"
+            maxLength={100}
+            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm text-foreground"
+          />
+        </div>
+
+        <fieldset className="space-y-1.5">
+          <legend className="text-xs font-semibold text-foreground">
+            If the destination already has UTM parameters
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setConflictPolicy('keep_existing')}
+              className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                conflictPolicy === 'keep_existing'
+                  ? 'bg-brand/15 border-brand text-brand'
+                  : 'bg-surface-2 border-border text-muted-foreground'
+              }`}
+            >
+              Keep existing
+            </button>
+            <button
+              type="button"
+              onClick={() => setConflictPolicy('overwrite')}
+              className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                conflictPolicy === 'overwrite'
+                  ? 'bg-brand/15 border-brand text-brand'
+                  : 'bg-surface-2 border-border text-muted-foreground'
+              }`}
+            >
+              Overwrite with these
+            </button>
+          </div>
+        </fieldset>
+
+        <div className="p-3 rounded-xl bg-surface-2 border border-border space-y-1">
+          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+            <Tag className="w-3.5 h-3.5 text-brand" />
+            <span>Resolved destination preview</span>
+          </div>
+          <p className="text-xs font-mono text-foreground break-all">{previewUrl}</p>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground bg-surface-2 border border-border inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Clear</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] px-4 rounded-xl text-sm font-medium text-foreground bg-surface-2 border border-border cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 rounded-xl text-sm font-semibold bg-brand text-brand-foreground inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Check className="w-4 h-4" />
+              <span>Save tracking</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
