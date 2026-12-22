@@ -10,6 +10,7 @@ import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import { downloadProtectedQr } from '@/lib/qr/downloadProtectedQr';
 import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
 import { APP_URL } from '@/lib/config';
+import { formatShortUrl } from '@/lib/short-url';
 import { getStoredPreferences, playAudioClick } from '@/lib/theme';
 
 interface Props {
@@ -56,9 +57,10 @@ export default function QrCodeCard({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const url = customDomain
-    ? `https://${customDomain}/id/${shortCode}`
-    : (origin ? `${origin}/id/${shortCode}` : `${APP_URL}/id/${shortCode}`);
+  const url = formatShortUrl(
+    { shortCode, customDomain: customDomain || null },
+    { domain: customDomain || origin || APP_URL }
+  );
   const safeName = (label || shortCode).toLowerCase().replace(/[^a-z0-9]/g, '-');
   const isDraft = published === false;
   const canExportSvg = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
@@ -134,14 +136,14 @@ export default function QrCodeCard({
         <div
           ref={containerRef}
           className="shrink-0 rounded-lg border border-[#11140F]/10 bg-white p-1.5 sm:p-2 shadow-xs relative"
-          title={`Scan for /id/${shortCode}`}
+          title={`Scan for ${formatShortUrl({ shortCode, customDomain: customDomain || null }, { withProtocol: false, domain: customDomain || origin || APP_URL })}`}
         >
           <StyledQrCode value={url} size={68} level="H" shape={qrShape} isPreviewProtected={isDraft} />
         </div>
 
         <span
           className="text-[9px] text-[#11140F]/50 dark:text-white/50 font-mono tracking-tight text-center truncate max-w-[80px]"
-          title={`/id/${shortCode}`}
+          title={formatShortUrl({ shortCode, customDomain: customDomain || null }, { withProtocol: false, domain: customDomain || origin || APP_URL })}
         >
           /{shortCode}
         </span>

@@ -17,6 +17,7 @@ import { evaluatePublishRequirements, getRoutingFeatureKeys, type GatedFeatureKe
 import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw, BarChart3, Send } from 'lucide-react';
 import { revertLinkToDirectDestinationAction } from '@/lib/ai/features/route-resolver';
 import { APP_URL } from '@/lib/config';
+import { formatShortUrl } from '@/lib/short-url';
 import { playAudioClick } from '@/lib/theme';
 
 interface QrLink {
@@ -202,9 +203,10 @@ export default function LinkList({
           </div>
         ) : (
           filteredLinks.map((link) => {
-            const shortUrl = link.customDomain?.domain
-              ? `https://${link.customDomain.domain}/id/${link.shortCode}`
-              : `${origin || APP_URL}/id/${link.shortCode}`;
+            const shortUrl = formatShortUrl(
+              { shortCode: link.shortCode, customDomain: link.customDomain?.domain || null },
+              { domain: link.customDomain?.domain || origin || APP_URL }
+            );
 
             return (
               <div

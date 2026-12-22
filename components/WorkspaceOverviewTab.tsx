@@ -669,16 +669,7 @@ export default function WorkspaceOverviewTab({
     };
   }, [selectedCalendarDate, calendarViewDate, currentMonthDayScans]);
 
-  // 6. REAL AI COPILOT INTERACTION (Fully dynamic, zero hardcoded strings)
-  const [copilotInput, setCopilotInput] = useState('');
-  const [copilotChat, setCopilotChat] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
-  const [copilotLoading, setCopilotLoading] = useState(false);
-  const chatEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [copilotChat, copilotLoading]);
-
+  // 6. Structured Workspace Synthesis (no conversational chat sidebar on overview per AC/AE)
   // Dynamic AI Synthesis constructed strictly from present database records
   const dynamicAiSynthesis = useMemo(() => {
     const parts: string[] = [];
@@ -716,67 +707,6 @@ export default function WorkspaceOverviewTab({
 
     return base;
   }, [links, vcards, shorteners, menus, wifis, mailLists, totalSubscribers, topLink]);
-
-  const sendCopilotPrompt = async (text: string) => {
-    const q = text.trim();
-    if (!q || copilotLoading) return;
-    setCopilotInput('');
-    const newChat = [...copilotChat, { role: 'user' as const, text: q }];
-    setCopilotChat(newChat);
-    setCopilotLoading(true);
-
-    try {
-      const peakMonth = [...monthlyBuckets].sort((a, b) => b.value - a.value)[0];
-      const recentContactEmails = customerContacts.map((c: any) => c.email).filter(Boolean);
-
-      const workspaceContext = {
-        linksCount: links.length,
-        totalScans: totalScansVolume,
-        healthScore,
-        subscribersCount: totalSubscribers,
-        vcardsCount: vcards.length,
-        shortenersCount: shorteners.length,
-        menusCount: menus.length,
-        wifisCount: wifis.length,
-        topLinkTitle: topLink?.label || topLink?.shortCode || 'None',
-        topLinkScans: topLink?.scanCount || 0,
-        topLinkDestination: topLink?.destinationUrl || '',
-        mailingListName: mailLists[0]?.name || 'VIP Mailing List',
-        recentLeads: recentContactEmails.slice(0, 5),
-        peakMonth: peakMonth?.month || 'recent months',
-        peakMonthScans: peakMonth?.value || 0,
-      };
-
-      const res = await fetch('/api/workspace/copilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: q,
-          history: newChat.slice(-6),
-          workspaceContext,
-        }),
-      });
-
-      const data = await res.json();
-      const reply = data.text || 'Workspace routing is operational across all active destinations.';
-      setCopilotChat((prev) => [...prev, { role: 'assistant', text: reply }]);
-    } catch (err) {
-      setCopilotChat((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: `Workspace status shows ${links.length} active QR links, ${totalSubscribers} captured leads, and ${totalScansVolume} total redirects. Routing health is at ${healthScore} percent.`,
-        },
-      ]);
-    } finally {
-      setCopilotLoading(false);
-    }
-  };
-
-  const handleCopilotSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    sendCopilotPrompt(copilotInput);
-  };
 
   const displayName = user?.name || user?.email?.split('@')[0] || 'User';
   const displayEmail = user?.email || '';
@@ -1138,9 +1068,8 @@ export default function WorkspaceOverviewTab({
       {/* 3. LOWER BENTO ROW: COPILOT (1/3) + ECOSYSTEM DONUT (1/3) + LIVE ACTIVITY (1/3) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 flex-1 min-h-0">
         
-        {/* CARD 1: WORKSPACE COPILOT */}
-        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
-          
+        {/* CARD 1: WORKSPACE INSIGHTS (Structured synthesis — actions via ⌘K Command Bar) */}
+        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           <div className="flex items-center justify-between shrink-0 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/25 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399]">
@@ -1148,116 +1077,64 @@ export default function WorkspaceOverviewTab({
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
-                  Workspace Copilot
+                  Workspace Insights
                 </h3>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" title="Online" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" title="Live from workspace data" />
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
-              {copilotChat.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setCopilotChat([])}
-                  className="px-2 py-0.5 rounded-md text-[10px] text-[#11140F]/55 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center gap-1"
-                  title="Clear conversation"
-                >
-                  <RotateCcw className="w-2.5 h-2.5" />
-                  <span>Reset</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onNavigateSection('analyst')}
-                className="p-1 rounded-md text-[#11140F]/50 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                title="Open Full AI Campaign Analyst"
-              >
-                <Maximize2 className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-
-          <div className={`flex-1 min-h-[140px] max-h-[230px] my-2 overflow-y-auto scroll-smooth pr-1.5 space-y-2.5 ${
-            copilotChat.length === 0 ? 'flex flex-col justify-end' : ''
-          }`}>
-            {copilotChat.length === 0 ? (
-              <div className="space-y-2 py-1">
-                <p className="text-[11.5px] text-[#11140F]/75 dark:text-white/70 leading-relaxed font-normal">
-                  {dynamicAiSynthesis}
-                </p>
-
-                <div className="pt-1">
-                  <span className="text-[9.5px] uppercase tracking-wider font-mono text-[#11140F]/45 dark:text-white/40 block mb-1.5">
-                    Quick Inquiries
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { label: 'Total Scans', query: 'What is my total scan traffic and peak activity?' },
-                      { label: 'Top Route', query: 'What is my best performing link?' },
-                      { label: 'VIP Leads', query: 'How many captured leads do I have?' },
-                      { label: 'Active vCards', query: 'Show me my active digital vCards status' },
-                    ].map((pill) => (
-                      <button
-                        key={pill.label}
-                        type="button"
-                        onClick={() => sendCopilotPrompt(pill.query)}
-                        className="px-2.5 py-1 rounded-full bg-[#F4F6F2] dark:bg-white/[0.05] hover:bg-[#34D399]/15 border border-[#11140F]/10 dark:border-white/[0.08] hover:border-[#2F6B4F]/40 dark:hover:border-[#34D399]/40 text-[10.5px] text-[#11140F]/80 dark:text-white/80 hover:text-[#11140F] dark:hover:text-[#34D399] transition-all cursor-pointer whitespace-nowrap active:scale-95"
-                      >
-                        {pill.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2 py-0.5">
-                {copilotChat.map((msg, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <div
-                      className={`max-w-[88%] text-[11px] leading-relaxed rounded-2xl px-3 py-1.5 ${
-                        msg.role === 'user'
-                          ? 'bg-[#2F6B4F] dark:bg-[#34D399]/20 border border-[#2F6B4F] dark:border-[#34D399]/35 text-white dark:text-[#34D399] rounded-br-xs'
-                          : 'bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.08] text-[#11140F] dark:text-white/90 rounded-bl-xs'
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
-                  </div>
-                ))}
-
-                {copilotLoading && (
-                  <div className="flex justify-start">
-                    <div className="bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.08] rounded-2xl rounded-bl-xs px-3 py-1.5 text-[11px] text-[#11140F]/60 dark:text-white/55 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-ping" />
-                      <span>Analyzing live network...</span>
-                    </div>
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-            )}
-          </div>
-
-          <form onSubmit={handleCopilotSubmit} className="relative shrink-0 pt-1">
-            <input
-              type="text"
-              value={copilotInput}
-              onChange={(e) => setCopilotInput(e.target.value)}
-              placeholder="Ask Copilot about links, scans, or leads..."
-              className="w-full pl-3.5 pr-8 py-2 text-xs rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/[0.08] text-[#11140F] dark:text-white placeholder:text-[#11140F]/45 dark:placeholder:text-white/40 focus:outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399] transition-all"
-            />
             <button
-              type="submit"
-              disabled={!copilotInput.trim() || copilotLoading}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#11140F]/55 dark:text-white/50 hover:text-[#2F6B4F] dark:hover:text-[#34D399] disabled:opacity-20 transition-colors cursor-pointer"
+              type="button"
+              onClick={() => onNavigateSection('analyst')}
+              className="p-1.5 rounded-md text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              title="Open AI Campaign Analyst"
+              aria-label="Open AI Campaign Analyst"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Maximize2 className="w-3.5 h-3.5" />
             </button>
-          </form>
+          </div>
 
+          <div className="flex-1 space-y-3 py-1">
+            <p className="text-[12px] text-[#11140F]/80 dark:text-white/75 leading-relaxed font-normal">
+              {dynamicAiSynthesis}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/8 dark:border-white/[0.07] px-2.5 py-2">
+                <span className="block text-[9.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+                  Routing Health
+                </span>
+                <span className="text-sm font-bold text-[#11140F] dark:text-white tabular-nums">
+                  {healthScore}%
+                </span>
+              </div>
+              <div className="rounded-xl bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/8 dark:border-white/[0.07] px-2.5 py-2">
+                <span className="block text-[9.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+                  VIP Leads
+                </span>
+                <span className="text-sm font-bold text-[#11140F] dark:text-white tabular-nums">
+                  {totalSubscribers}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigateSection('analyst')}
+              className="min-h-[36px] px-3 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[11px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Open Campaign Analyst
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateSection('links')}
+              className="min-h-[36px] px-3 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] border border-[#11140F]/10 dark:border-white/10 text-[#11140F] dark:text-white text-[11px] font-medium hover:bg-[#EAECE6] dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              Review Links
+            </button>
+          </div>
         </div>
 
         {/* CARD 2: ECOSYSTEM SERVICE DISTRIBUTION */}

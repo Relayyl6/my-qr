@@ -73,7 +73,7 @@ export default function RoutingEngineSection() {
 
         <div className="lg:col-span-5">
           <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-            Every link uses a permanent shortcode (`/id/code`) backed by HTTP 307 edge routing. Update URLs anytime, compile rules in plain English with AI, or import fleets via CSV.
+            Every link uses a permanent shortcode (<code className="font-mono text-[13px] text-[#2F6B4F] dark:text-[#34D399]">/id/code</code>) backed by HTTP 307 edge routing. Update URLs anytime, compile rules in plain English with AI, or import fleets via CSV.
           </p>
         </div>
       </div>

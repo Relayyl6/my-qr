@@ -91,7 +91,7 @@ const MATRIX_ROWS: ComparisonRow[] = [
   {
     capability: 'Custom Domains, Edge DNS & Free SSL',
     category: 'Cloudflare DNS, WHOIS privacy & email routing',
-    dynamicQr: 'NameLaunch (Free SSL)',
+    dynamicQr: 'Custom Domains (Free SSL)',
     bitly: { type: 'paid', text: 'Bring your own domain' },
     namecheap: { type: 'paid', text: 'SSL/Email paid upsells' },
     linktree: { type: 'na' },

@@ -77,7 +77,7 @@ const STUDIO_PRESETS: StudioPreset[] = [
   },
   {
     id: 'domains',
-    label: 'NameLaunch DNS',
+    label: 'Custom Domain DNS',
     shortCode: 'DB',
     domainPath: 'qr.brand.com/launch',
     gaugePct: 92.3,

@@ -37,7 +37,7 @@ import { getOptimizedStorageUrl } from '@/lib/media';
 import ShowcaseCardGrid, { ShowcaseItem } from './ShowcaseCardGrid';
 import PublicDynamicQrFooter from './PublicDynamicQrFooter';
 
-// --- Brand SVG Glyphs (Linktree Style Circular Icons) ---
+// --- Brand SVG Glyphs (Circular Social Icons) ---
 function FacebookGlyph({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -228,7 +228,7 @@ export default function VCardInteractiveView({
   const [shareReportOpen, setShareReportOpen] = useState(false);
   const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'actions' | 'linktree' | 'profile'>('actions');
+  const [settingsTab, setSettingsTab] = useState<'actions' | 'links' | 'profile'>('actions');
   const [previewVersion, setPreviewVersion] = useState<number>(updatedAt || 0);
 
   // Active Dynamic Card States
@@ -1015,7 +1015,7 @@ export default function VCardInteractiveView({
             </a>
           </div>
 
-          {/* Centered Circular Brand Glyphs Row (Linktree Style Dock) */}
+          {/* Centered Circular Brand Glyphs Row */}
           {circularActions.length > 0 && (
             <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               {circularActions.map((action) => {
@@ -1130,7 +1130,7 @@ export default function VCardInteractiveView({
 
         </div>
 
-        {/* Shared Linktree-Style DynamicQR Footer */}
+        {/* Shared DynamicQR Public Profile Footer */}
         <PublicDynamicQrFooter
           targetType="vcard"
           targetSlug={slug}
@@ -1222,7 +1222,7 @@ export default function VCardInteractiveView({
                   </div>
                 </div>
 
-                {/* Circular Share Buttons Row (Linktree Style: Copy, X, WhatsApp, Facebook, LinkedIn, Native Share) */}
+                {/* Circular Share Buttons Row (Copy, X, WhatsApp, Facebook, LinkedIn, Native Share) */}
                 <div className="pt-2">
                   <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wider text-center mb-3">
                     Share directly to channels
@@ -1510,9 +1510,9 @@ export default function VCardInteractiveView({
               </button>
               <button
                 type="button"
-                onClick={() => setSettingsTab('linktree')}
+                onClick={() => setSettingsTab('links')}
                 className={`py-1.5 px-2 rounded-lg font-medium transition-all cursor-pointer text-center truncate ${
-                  settingsTab === 'linktree'
+                  settingsTab === 'links'
                     ? 'bg-white text-black font-semibold shadow-xs'
                     : 'text-white/60 hover:text-white hover:bg-white/[0.03]'
                 }`}
@@ -1646,7 +1646,7 @@ export default function VCardInteractiveView({
               )}
 
               {/* TAB 2: FEATURED LINKS */}
-              {settingsTab === 'linktree' && (
+              {settingsTab === 'links' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>

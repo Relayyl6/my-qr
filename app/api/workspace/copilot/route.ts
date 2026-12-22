@@ -91,7 +91,7 @@ STRICT CONSTRAINTS (MANDATORY):
       if (lower === 'how' || lower.includes('how does') || lower.includes('how to') || lower.includes('guide')) {
         reply = 'DynamicQR routes scans through smart dynamic shortlinks, letting you change destination URLs anytime without reprinting physical QR materials. Select any QR link or micro-saas card to update targets, review scan metrics, or attach a custom domain.';
       } else if (lower.includes('domain') || lower.includes('cname') || lower.includes('brand')) {
-        reply = 'To add a custom domain, visit the Branded Domains section, enter your subdomain, and add the CNAME and TXT records at your registrar. You can also register domains and custom business email forwarding directly via NameLaunch with Paystack.';
+        reply = 'To add a custom domain, visit the Branded Domains section, enter your subdomain, and add the CNAME and TXT records at your registrar. You can also register domains and custom business email forwarding directly in the Domains workspace.';
       } else if (lower.includes('lead') || lower.includes('subscriber') || lower.includes('contact') || lower.includes('audience')) {
         reply = subscribersCount > 0
           ? `You have ${subscribersCount} captured leads in your ${mailingListName} list. Recent contacts include ${recentLeads.slice(0, 2).join(', ') || 'VIP subscribers'}.`
