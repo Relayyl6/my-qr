@@ -1,11 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ArrowRight, QrCode, Check, Link2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Link2,
+  Loader2,
+  Plus,
+  QrCode,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import AuthModal from './AuthModal';
 import StyledQrCode from './StyledQrCode';
-import { savePendingDraft, loadPendingDraft } from '@/lib/drafts';
+import { TrackingDialog } from './TrackingDialog';
 import { playAudioClick } from '@/lib/theme';
+import { applyTracking, type LinkRecordTracking } from '@/lib/url/validateAndTrack';
+
+interface AnonLinkRow {
+  id: string;
+  shortCode: string;
+  shortUrl: string;
+  destinationUrl: string;
+  label: string | null;
+  scanCount: number;
+  createdAt: string;
+}
 
 const QR_PALETTES = [
   { color: '#11140F', label: 'Onyx' },
@@ -14,243 +35,448 @@ const QR_PALETTES = [
   { color: '#7C2D12', label: 'Umber' },
 ];
 
+/**
+ * Workstream Q — Real Anonymous Quick-Create (replaces fake localStorage draft wall).
+ * - Creates up to 5 real, scannable root-level short links via `/api/anon/links` (HttpOnly HMAC cookie).
+ * - Wires the shared `<TrackingDialog />` (Workstream P) directly into creation.
+ * - Shows honest quota counter, result focus state, delete confirm, and claim-on-signup path.
+ */
 export default function WorkspaceLocked() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('signup');
-  const [destinationUrl, setDestinationUrl] = useState('https://example.com');
-  const [shortCode, setShortCode] = useState('');
+  const [mode, setMode] = useState<'short_link' | 'qr_code'>('short_link');
+  const [destinationUrl, setDestinationUrl] = useState('');
   const [label, setLabel] = useState('');
   const [qrColor, setQrColor] = useState('#11140F');
-  const [draftStarted, setDraftStarted] = useState(false);
+  const [tracking, setTracking] = useState<LinkRecordTracking | null>(null);
+  const [trackingOpen, setTrackingOpen] = useState(false);
 
-  useEffect(() => {
-    const existing = loadPendingDraft<{
-      destinationUrl?: string;
-      shortCode?: string;
-      label?: string;
-      qrColor?: string;
-    }>('qr_link');
-    if (existing?.payload) {
-      if (existing.payload.destinationUrl) setDestinationUrl(existing.payload.destinationUrl);
-      if (existing.payload.shortCode) setShortCode(existing.payload.shortCode);
-      if (existing.payload.label) setLabel(existing.payload.label);
-      if (existing.payload.qrColor) setQrColor(existing.payload.qrColor);
-      setDraftStarted(true);
+  const [links, setLinks] = useState<AnonLinkRow[]>([]);
+  const [limit, setLimit] = useState(5);
+  const [loadingList, setLoadingList] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [latest, setLatest] = useState<AnonLinkRow | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const loadLinks = useCallback(async () => {
+    try {
+      const res = await fetch('/api/anon/links', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      setLinks(Array.isArray(data.links) ? data.links : []);
+      if (typeof data.limit === 'number') setLimit(data.limit);
+    } catch {
+      // Non-fatal on offline load
+    } finally {
+      setLoadingList(false);
     }
   }, []);
 
-  const persistDraft = (overrides?: Partial<{ destinationUrl: string; shortCode: string; label: string; qrColor: string }>) => {
-    savePendingDraft({
-      tool: 'qr_link',
-      section: 'links',
-      payload: {
-        destinationUrl: overrides?.destinationUrl ?? destinationUrl,
-        shortCode: overrides?.shortCode ?? shortCode,
-        label: overrides?.label ?? label,
-        qrColor: overrides?.qrColor ?? qrColor,
-      },
-    });
+  useEffect(() => {
+    loadLinks();
+  }, [loadLinks]);
+
+  const used = links.length;
+  const atLimit = used >= limit;
+  const nearLimit = !atLimit && used === limit - 1;
+  const trackingParamCount = tracking
+    ? Object.values(tracking.params).filter((v) => Boolean(v && v.trim())).length
+    : 0;
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!destinationUrl.trim() || creating || atLimit) return;
+    playAudioClick();
+    setCreating(true);
+    setError(null);
+
+    let normalized = destinationUrl.trim();
+    if (!/^https?:\/\//i.test(normalized) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(normalized)) {
+      normalized = `https://${normalized}`;
+    }
+    const finalDestination = tracking ? applyTracking(normalized, tracking) : normalized;
+
+    try {
+      const res = await fetch('/api/anon/links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          destinationUrl: finalDestination,
+          label: label.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not create link. Please check the URL and try again.');
+        return;
+      }
+      const createdRow: AnonLinkRow = {
+        id: data.link.id,
+        shortCode: data.link.shortCode,
+        shortUrl: data.link.shortUrl,
+        destinationUrl: data.link.destinationUrl,
+        label: data.link.label ?? null,
+        scanCount: 0,
+        createdAt: data.link.createdAt ?? new Date().toISOString(),
+      };
+      setLatest(createdRow);
+      setLinks((prev) => [createdRow, ...prev]);
+      setDestinationUrl('');
+      setLabel('');
+      setTracking(null);
+    } catch {
+      setError('Network error while creating your link. Please try again.');
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const handleStartDraft = (e: React.FormEvent) => {
-    e.preventDefault();
-    playAudioClick();
-    persistDraft();
-    setDraftStarted(true);
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Delete this link? Printed QR codes will stop working.')) return;
+    try {
+      const res = await fetch(`/api/anon/links/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setLinks((prev) => prev.filter((l) => l.id !== id));
+        if (latest?.id === id) setLatest(null);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
   };
 
   const openAuth = (tab: 'login' | 'signup') => {
     playAudioClick();
-    persistDraft();
     setAuthTab(tab);
     setAuthOpen(true);
   };
 
+  const previewUrl = latest?.shortUrl || (destinationUrl.trim() ? destinationUrl.trim() : 'https://dynamicqr.co');
+
   return (
     <>
-      <section className="w-full max-w-[980px] mx-auto rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden">
-        <div className="p-6 sm:p-10 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Primary Focus Column */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="space-y-2.5">
-              <h2
-                className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-[1.12]"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Create dynamic QR codes you can edit anytime
-              </h2>
-              <p className="text-[14.5px] sm:text-[15.5px] text-[#11140F]/65 dark:text-white/65 max-w-[46ch] leading-relaxed">
-                Start building a draft right now. Sign in only when you are ready to keep it across devices or publish.
-              </p>
+      <section id="quick-create" className="w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-10 py-6 space-y-6">
+        <div className="rounded-3xl border border-border bg-surface-1 overflow-hidden">
+          {/* Tabs + Counter Pill */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pt-4 border-b border-border bg-surface-2/60">
+            <div role="tablist" aria-label="Create mode" className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'short_link', label: 'Short link', icon: Link2 },
+                  { id: 'qr_code', label: 'QR code', icon: QrCode },
+                ] as const
+              ).map((tab, idx) => {
+                const Icon = tab.icon;
+                const active = mode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setMode(tab.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        setMode(idx === 0 ? 'qr_code' : 'short_link');
+                      }
+                    }}
+                    className={`h-12 px-4 rounded-t-xl text-sm font-semibold inline-flex items-center gap-2 border border-b-0 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-surface-1 text-foreground border-border -mb-px'
+                        : 'bg-transparent text-muted-foreground border-transparent hover:text-foreground'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <form onSubmit={handleStartDraft} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="locked-draft-url"
-                  className="block text-[12.5px] font-medium text-[#11140F]/70 dark:text-white/70"
-                >
-                  Destination URL
-                </label>
-                <div className="relative flex items-center">
-                  <Link2 className="w-4 h-4 text-[#11140F]/40 dark:text-white/40 absolute left-3.5 pointer-events-none" />
-                  <input
-                    id="locked-draft-url"
-                    type="url"
-                    required
-                    value={destinationUrl}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDestinationUrl(val);
-                      persistDraft({ destinationUrl: val });
-                    }}
-                    placeholder="https://yourbrand.com"
-                    className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F9FAF8] dark:bg-white/[0.04] pl-10 pr-4 py-3 min-h-[44px] text-[14px] text-[#11140F] dark:text-white outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="locked-draft-code"
-                    className="block text-[12px] font-medium text-[#11140F]/65 dark:text-white/65 mb-1"
-                  >
-                    Custom slug (optional)
-                  </label>
-                  <input
-                    id="locked-draft-code"
-                    type="text"
-                    value={shortCode}
-                    onChange={(e) => {
-                      const clean = e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, '');
-                      setShortCode(clean);
-                      persistDraft({ shortCode: clean });
-                    }}
-                    placeholder="spring-launch"
-                    className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F9FAF8] dark:bg-white/[0.04] px-3.5 py-2.5 min-h-[44px] text-[13.5px] font-mono text-[#11140F] dark:text-white outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399]"
-                  />
-                </div>
-
-                <div>
-                  <span className="block text-[12px] font-medium text-[#11140F]/65 dark:text-white/65 mb-1">
-                    QR Color
-                  </span>
-                  <div className="flex items-center gap-2 min-h-[44px]">
-                    {QR_PALETTES.map((item) => {
-                      const active = qrColor === item.color;
-                      return (
-                        <button
-                          key={item.color}
-                          type="button"
-                          onClick={() => {
-                            playAudioClick();
-                            setQrColor(item.color);
-                            persistDraft({ qrColor: item.color });
-                          }}
-                          className={`min-w-[40px] min-h-[40px] rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
-                            active
-                              ? 'border-[#2F6B4F] dark:border-[#34D399] ring-2 ring-[#34D399]/25 bg-white dark:bg-white/10'
-                              : 'border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04]'
-                          }`}
-                          aria-label={item.label}
-                          title={item.label}
-                        >
-                          <span
-                            className="w-4 h-4 rounded-full ring-1 ring-black/10"
-                            style={{ backgroundColor: item.color }}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                {!draftStarted ? (
-                  <button
-                    type="submit"
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] px-6 py-3 text-[14px] font-semibold hover:bg-[#24553E] dark:hover:bg-[#29C58D] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-                  >
-                    <span>Start Draft</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openAuth('signup')}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] px-6 py-3 text-[14px] font-semibold hover:bg-[#23281F] dark:hover:bg-[#29C58D] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-                  >
-                    <span>Sign in to Keep &amp; Publish</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
-                )}
-
-                {draftStarted && (
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#2F6B4F] dark:text-[#34D399]">
-                    <Check className="w-4 h-4" />
-                    <span>Draft saved in browser</span>
-                  </span>
-                )}
-              </div>
-            </form>
-
-            {/* Tucked-away secondary links */}
-            <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-[#11140F]/55 dark:text-white/55 border-t border-[#11140F]/8 dark:border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => openAuth('login')}
-                className="min-h-[44px] inline-flex items-center font-medium hover:text-[#11140F] dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Already have an account? Sign in
-              </button>
-              <a
-                href="#overview"
-                onClick={(e) => {
-                  e.preventDefault();
-                  playAudioClick();
-                  window.location.hash = '#overview';
-                }}
-                className="min-h-[44px] inline-flex items-center font-medium hover:text-[#11140F] dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Explore product tour →
-              </a>
+            <div
+              className={`mb-2 inline-flex items-center gap-2 rounded-full px-3 h-8 text-xs font-mono font-medium border ${
+                atLimit
+                  ? 'bg-destructive/10 text-destructive border-destructive/25'
+                  : nearLimit
+                  ? 'bg-warning/10 text-warning border-warning/25'
+                  : 'bg-surface-1 text-muted-foreground border-border'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  atLimit ? 'bg-destructive' : nearLimit ? 'bg-warning' : 'bg-brand'
+                }`}
+              />
+              <span>{atLimit ? `${limit} of ${limit} used` : `${used} of ${limit} free links`}</span>
             </div>
           </div>
 
-          {/* Protected Draft Preview Pedestal */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F9FAF8] dark:bg-[#0D100C] p-6 sm:p-8 space-y-4 text-center">
-            <div className="p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white shadow-xs inline-block">
-              <StyledQrCode
-                value={destinationUrl || 'https://example.com'}
-                size={196}
-                fgColor={qrColor}
-                bgColor="#FFFFFF"
-                level="M"
-                includeMargin={true}
-                isPreviewProtected={true}
-              />
+          <div className="p-5 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-[58fr_42fr] gap-8 items-start">
+            {/* Left column: Form OR Limit Replacement */}
+            <div className="space-y-5">
+              {atLimit ? (
+                <div className="space-y-4 py-4">
+                  <div className="w-12 h-12 rounded-2xl bg-brand/15 text-brand flex items-center justify-center">
+                    <QrCode className="w-6 h-6" />
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                    You&apos;ve used your {limit} free links
+                  </h2>
+                  <p className="text-sm sm:text-base text-muted-foreground max-w-[44ch]">
+                    Create a free account to keep them, edit them anytime, and create more.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openAuth('signup')}
+                      className="h-[52px] px-6 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90 cursor-pointer"
+                    >
+                      <span>Sign up and keep my links</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuth('login')}
+                      className="min-h-[44px] px-4 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      Log in
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-tight">
+                      {mode === 'short_link'
+                        ? 'Shorten a long link. No sign-up needed.'
+                        : 'Create a QR code you can edit anytime.'}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Make up to {limit} free links and keep them when you sign up. Active for 30 days unclaimed.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleCreate} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label htmlFor="quick-create-url" className="text-xs font-medium text-muted-foreground">
+                        Destination URL
+                      </label>
+                      <input
+                        id="quick-create-url"
+                        type="text"
+                        inputMode="url"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        required
+                        readOnly={creating}
+                        value={destinationUrl}
+                        onChange={(e) => setDestinationUrl(e.target.value)}
+                        placeholder="Paste your long link here"
+                        className="w-full h-[52px] lg:h-14 rounded-xl bg-surface-2 border border-border px-4 text-sm text-foreground placeholder:text-muted-foreground"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="submit"
+                        disabled={creating}
+                        aria-busy={creating}
+                        className="h-[52px] lg:h-14 min-w-[168px] px-6 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                      >
+                        {creating ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Creating…</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{mode === 'short_link' ? 'Shorten link' : 'Create QR code'}</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setTrackingOpen(true)}
+                        className="min-h-[44px] px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <span className="w-6 h-6 rounded-md bg-surface-3 inline-flex items-center justify-center">
+                          {trackingParamCount > 0 ? (
+                            <Check className="w-3.5 h-3.5 text-brand" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )}
+                        </span>
+                        <span>
+                          {trackingParamCount > 0 ? `Tracking · ${trackingParamCount}` : 'Add tracking'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {mode === 'qr_code' && (
+                      <div className="space-y-2 pt-1">
+                        <span className="text-xs font-medium text-muted-foreground block">
+                          Preset QR color (sign up for custom colors)
+                        </span>
+                        <div role="radiogroup" aria-label="Preset QR color" className="flex items-center gap-3">
+                          {QR_PALETTES.map((p) => {
+                            const selected = qrColor === p.color;
+                            return (
+                              <button
+                                key={p.color}
+                                type="button"
+                                role="radio"
+                                aria-checked={selected}
+                                aria-label={p.label}
+                                onClick={() => setQrColor(p.color)}
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center cursor-pointer"
+                              >
+                                <span
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform ${
+                                    selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface-1 scale-105' : 'border border-border'
+                                  }`}
+                                  style={{ backgroundColor: p.color }}
+                                >
+                                  {selected && <Check className="w-3.5 h-3.5 text-white" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {error && (
+                      <div role="alert" className="rounded-xl bg-destructive/10 border border-destructive/30 px-3.5 py-2.5 text-xs text-foreground">
+                        {error}
+                      </div>
+                    )}
+
+                    <p className="text-[11.5px] text-muted-foreground">
+                      By creating a link you agree to the Terms and Privacy Policy. Custom back-halves require an account.
+                    </p>
+                  </form>
+
+                  {/* Live Result Card */}
+                  {latest && (
+                    <div className="rounded-2xl bg-brand/10 border border-brand/25 p-4 space-y-3">
+                      <p tabIndex={-1} className="text-sm font-semibold text-foreground">
+                        Your link is live
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-1 border border-border px-3.5 py-2.5">
+                        <span className="font-mono text-sm font-semibold text-foreground truncate">
+                          {latest.shortUrl}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(latest.id, latest.shortUrl)}
+                          className="min-h-[44px] px-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedId === latest.id ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedId === latest.id ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>Live now. Sign up to keep, edit and track it.</span>
+                        <button
+                          type="button"
+                          onClick={() => openAuth('signup')}
+                          className="font-semibold text-brand hover:underline cursor-pointer"
+                        >
+                          Sign up free →
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
-            <div className="space-y-1">
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-mono font-semibold text-[#2F6B4F] dark:text-[#34D399]">
-                <QrCode className="w-3.5 h-3.5" />
-                <span>Draft Preview</span>
-              </span>
-              <p className="text-[12px] text-[#11140F]/55 dark:text-white/55 max-w-[26ch] mx-auto">
-                Publish after signing in to activate your live scannable destination.
+            {/* Right column: Live QR Preview */}
+            <div className="rounded-2xl bg-surface-2 border border-border p-6 flex flex-col items-center justify-center gap-4 text-center">
+              <div className="p-4 rounded-2xl bg-white border border-border shadow-sm">
+                <StyledQrCode value={previewUrl} size={172} fgColor={qrColor} bgColor="#FFFFFF" level="M" />
+              </div>
+              <p className="text-xs text-muted-foreground max-w-[26ch]">
+                {latest
+                  ? 'Scan to test your live short link right now.'
+                  : 'Live preview. Click Create to get your live link.'}
               </p>
+              <div className="w-full pt-2 border-t border-border text-[11px] text-muted-foreground flex items-center justify-between">
+                <span className="inline-flex items-center gap-1">
+                  <Tag className="w-3 h-3" /> 300 DPI PNG, SVG &amp; PDF
+                </span>
+                <span>Sign up to unlock</span>
+              </div>
             </div>
           </div>
         </div>
+
+        {/* Anonymous Saved Links List (Q2) */}
+        {!loadingList && links.length > 0 && (
+          <div className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-foreground">Your links ({links.length})</h3>
+              <button
+                type="button"
+                onClick={() => openAuth('signup')}
+                className="text-xs font-semibold text-brand hover:underline cursor-pointer"
+              >
+                Sign up to keep them →
+              </button>
+            </div>
+            <div className="divide-y divide-border">
+              {links.map((l) => (
+                <div key={l.id} className="min-h-[68px] py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-sm font-semibold text-foreground truncate">{l.shortUrl}</p>
+                    <p className="text-xs text-muted-foreground truncate">{l.destinationUrl}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="hidden xs:inline-flex rounded-full bg-surface-2 border border-border px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+                      {l.scanCount} scans
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(l.id, l.shortUrl)}
+                      aria-label={`Copy ${l.shortUrl}`}
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center cursor-pointer"
+                    >
+                      {copiedId === l.id ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(l.id)}
+                      aria-label={`Delete ${l.shortUrl}`}
+                      className="min-h-[44px] min-w-[44px] rounded-xl text-destructive hover:bg-destructive/10 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
-      <AuthModal
-        isOpen={authOpen}
-        onClose={() => setAuthOpen(false)}
-        defaultTab={authTab}
+      <TrackingDialog
+        open={trackingOpen}
+        onClose={() => setTrackingOpen(false)}
+        destinationUrl={destinationUrl || 'https://example.com'}
+        initialTracking={tracking}
+        onSave={setTracking}
       />
+
+      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} defaultTab={authTab} />
     </>
   );
 }

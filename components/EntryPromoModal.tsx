@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Sparkles, ArrowRight, Check } from 'lucide-react';
+import { Sparkles, ArrowRight, Check, Copy, Lock } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
+import { SiteModalPromoArt } from '@/components/modals/SiteModalArt';
 import { shouldShowSiteModal } from '@/lib/modals/shouldShow';
 
 interface ModalConfig {
@@ -31,11 +32,11 @@ const DEFAULT_MODAL: ModalConfig = {
   bodyText: '',
   discountPercent: 0,
   promoCode: '',
-  ctaText: 'Claim Discount',
+  ctaText: 'Claim Offer',
   frequencyDays: 7,
   requireEmail: false,
-  emailPlaceholder: '',
-  emailButtonText: 'Get Code',
+  emailPlaceholder: 'you@company.com',
+  emailButtonText: 'Get code',
 };
 
 interface EntryPromoModalProps {
@@ -43,14 +44,30 @@ interface EntryPromoModalProps {
   onClose?: () => void;
 }
 
+/**
+ * Workstream O/D — Two-pane Desktop / Bottom-Sheet Mobile Promo Modal.
+ * - Uses unified <Dialog bare mobileSheet size="xl">.
+ * - Respects Save-Data, 5s typing suppression, account-scoped dismissal window, and never leaks internal schedule copy.
+ */
 export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPromoModalProps = {}) {
   const [isOpen, setIsOpen] = useState(forceOpen);
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [config, setConfig] = useState<ModalConfig>(DEFAULT_MODAL);
+  const [accountKey, setAccountKey] = useState('anon');
+  const lastTypedRef = useRef<number>(0);
   const pathname = usePathname();
+
+  useEffect(() => {
+    const onInput = () => {
+      lastTypedRef.current = Date.now();
+    };
+    window.addEventListener('keydown', onInput, { passive: true });
+    return () => window.removeEventListener('keydown', onInput);
+  }, []);
 
   useEffect(() => {
     let showTimer: ReturnType<typeof setTimeout> | null = null;
@@ -76,6 +93,8 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
       .then((data) => {
         if (cancelled) return;
         const modalCfg: ModalConfig | undefined = data?.modal;
+        const userScope = String(data?.userId || 'anon');
+        setAccountKey(userScope);
         const hasCopy = Boolean(
           modalCfg?.headline?.trim() || modalCfg?.badgeText?.trim() || modalCfg?.bodyText?.trim()
         );
@@ -83,22 +102,26 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
         let lastDismissedAtMs: number | null = null;
         if (modalCfg) {
           try {
-            const promoSignature = `${modalCfg.promoCode || 'none'}_${modalCfg.headline || 'promo'}_${modalCfg.updatedAt || '0'}`;
-            const seenKey = `dynamicqr_promo_modal_seen_${promoSignature.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-            const raw = localStorage.getItem(seenKey);
+            const sig = `${modalCfg.promoCode || 'none'}_${modalCfg.headline || 'promo'}_${modalCfg.updatedAt || '0'}`
+              .replace(/[^a-zA-Z0-9_-]/g, '_');
+            const raw = localStorage.getItem(`dqr_modal_dismissed:${userScope}:${sig}`);
             if (raw) lastDismissedAtMs = Number.parseInt(raw, 10) || null;
           } catch {
             // ignore storage errors
           }
         }
 
+        const recentlyTyped = Date.now() - lastTypedRef.current < 5_000;
         const eligible = !data?.isPaidUser && shouldShowSiteModal(
           {
             id: modalCfg?.promoCode || 'entry_promo',
             variant: 'promo',
             trigger: { kind: 'delay', ms: 1200 },
             audience: 'all',
-            routes: { include: [], exclude: ['/newsletter', '/pricing', '/s/', '/page/'] },
+            routes: {
+              include: [],
+              exclude: ['/checkout', '/signup', '/login', '/domains', '/admin', '/pricing', '/newsletter', '/s/', '/page/', '/bio/', '/c/', '/m/', '/p/', '/wrapped/'],
+            },
             frequency: { cooldownDays: modalCfg?.frequencyDays || 7, maxPerSession: 1 },
             status: modalCfg?.enabled && hasCopy ? 'active' : 'paused',
             promoActive: Boolean(modalCfg?.enabled),
@@ -109,7 +132,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
             isFinePointer: typeof window !== 'undefined' ? window.matchMedia('(pointer: fine)').matches : true,
             timeOnPageMs: 1200,
             scrollDepthPct: 0,
-            inputFocusedOrRecentlyTyped: false,
+            inputFocusedOrRecentlyTyped: recentlyTyped,
             createdLinkThisSession: false,
             dismissedAnyModalThisSession: false,
             shownThisSessionCount: 0,
@@ -143,9 +166,9 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
     onClose?.();
     if (!forceOpen) {
       try {
-        const promoSignature = `${config.promoCode || 'none'}_${config.headline || 'promo'}_${config.updatedAt || '0'}`;
-        const seenKey = `dynamicqr_promo_modal_seen_${promoSignature.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-        localStorage.setItem(seenKey, Date.now().toString());
+        const sig = `${config.promoCode || 'none'}_${config.headline || 'promo'}_${config.updatedAt || '0'}`
+          .replace(/[^a-zA-Z0-9_-]/g, '_');
+        localStorage.setItem(`dqr_modal_dismissed:${accountKey}:${sig}`, Date.now().toString());
       } catch {
         // ignore storage errors
       }
@@ -154,18 +177,26 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    setFormError(null);
+    if (!email.includes('@')) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
 
     setLoading(true);
     try {
-      await fetch('/api/newsletter/subscribe', {
+      const res = await fetch('/api/newsletter/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, source: 'promo_modal' }),
       });
+      if (res.status === 429) {
+        setFormError('Too many requests, try again in a few minutes.');
+        return;
+      }
       setSubmitted(true);
     } catch {
-      setSubmitted(true);
+      setFormError('Could not send your code right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -189,103 +220,122 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
       open={isOpen}
       onClose={handleDismiss}
       title={config.headline.trim()}
-      size="md"
+      size="xl"
+      bare
       mobileSheet
+      className="md:max-w-[880px]"
     >
-      <div className="space-y-5">
-        {config.badgeText?.trim() && (
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/10 border border-brand/25 text-brand font-mono text-[11px] font-bold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5" />
-            {config.badgeText.trim()}
-          </div>
-        )}
+      <div className="grid grid-cols-1 md:grid-cols-[60fr_40fr] md:min-h-[500px]">
+        {/* Mobile banner strip */}
+        <div className="md:hidden p-3 pb-0">
+          <SiteModalPromoArt discountLabel={discountLabel} code={config.promoCode?.trim()} />
+        </div>
 
-        {config.bodyText?.trim() && (
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            {config.bodyText.trim()}
-          </p>
-        )}
+        {/* Left Copy & CTA Pane */}
+        <div className="p-5 sm:p-8 md:p-10 flex flex-col justify-between gap-6">
+          <div className="space-y-4">
+            {config.badgeText?.trim() && (
+              <div className="inline-flex items-center gap-2 font-mono text-[13px] font-semibold uppercase tracking-[0.08em] text-brand">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{config.badgeText.trim()}</span>
+              </div>
+            )}
 
-        {config.promoCode?.trim() && (
-          <div className="p-3.5 rounded-2xl bg-surface-2 border border-border flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-xs text-muted-foreground block">Promo Code</span>
-              <strong className="font-mono text-sm font-bold text-foreground tracking-wider select-all">
-                {config.promoCode.trim()}
-              </strong>
-            </div>
-            {discountLabel && (
-              <span className="text-xs font-bold bg-brand text-brand-foreground px-2.5 py-1 rounded-lg shrink-0">
-                {discountLabel}
-              </span>
+            <h2 className="text-[26px] leading-[30px] md:text-[32px] md:leading-[38px] font-bold tracking-tight text-foreground">
+              {config.headline.trim()}
+            </h2>
+
+            {config.bodyText?.trim() && (
+              <p className="text-[15px] leading-[24px] md:text-[16px] md:leading-[26px] text-muted-foreground max-w-[42ch]">
+                {config.bodyText.trim()}
+              </p>
             )}
           </div>
-        )}
 
-        {submitted ? (
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-brand/10 border border-brand/25 text-brand text-sm font-medium flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>
-                Code unlocked! Enter <strong>{config.promoCode}</strong> at checkout.
-              </span>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              {config.promoCode?.trim() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(config.promoCode);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  }}
-                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 text-foreground font-semibold text-sm border border-border flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          <div className="space-y-3 mt-auto pt-2">
+            {submitted ? (
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-brand/10 border border-brand/25 text-sm font-medium text-foreground flex items-center gap-2">
+                  <Check className="w-4 h-4 text-brand shrink-0" />
+                  <span>
+                    Code sent to <strong>{email}</strong>
+                  </span>
+                </div>
+                {config.promoCode?.trim() && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 border border-border px-3.5 py-2">
+                    <code className="font-mono text-sm font-bold text-foreground tracking-wider select-all">
+                      {config.promoCode.trim()}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(config.promoCode);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 2000);
+                      }}
+                      className="min-h-[44px] px-3 rounded-lg bg-surface-3 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copied ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copied ? 'Code copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                )}
+                <Link
+                  href={pricingTargetUrl}
+                  onClick={handleDismiss}
+                  className="w-full h-12 px-6 rounded-full bg-brand text-brand-foreground font-semibold text-[15px] flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
                 >
-                  <Check className="w-4 h-4 text-brand" />
-                  <span>{copied ? 'Copied' : `Copy ${config.promoCode}`}</span>
-                </button>
-              )}
+                  <span>Use code at checkout</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            ) : config.requireEmail ? (
+              <form onSubmit={handleSubscribe} className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-3 sm:gap-0">
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={config.emailPlaceholder?.trim() || 'you@company.com'}
+                    required
+                    className="flex-1 h-[52px] bg-surface-2 border border-border rounded-xl sm:rounded-r-none px-4 text-sm text-foreground placeholder:text-muted-foreground"
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="h-[52px] px-6 rounded-xl sm:rounded-l-none bg-brand text-brand-foreground font-semibold text-[15px] hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
+                  >
+                    <span>{loading ? 'Sending…' : (config.emailButtonText?.trim() || 'Get code')}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+                {formError && (
+                  <p role="alert" aria-live="polite" className="text-[13px] text-destructive">
+                    {formError}
+                  </p>
+                )}
+                <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>We&apos;ll email the code. No spam.</span>
+                </p>
+              </form>
+            ) : (
               <Link
                 href={pricingTargetUrl}
                 onClick={handleDismiss}
-                className="flex-1 min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground font-semibold text-sm flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity"
+                className="w-full sm:w-auto sm:min-w-[220px] h-12 px-6 rounded-full bg-brand text-brand-foreground font-semibold text-[15px] hover:opacity-95 transition-opacity inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Apply at Pricing</span>
+                <span>{config.ctaText?.trim() || (discountLabel ? `Claim ${discountLabel}` : 'Claim Offer')}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-            </div>
+            )}
           </div>
-        ) : config.requireEmail ? (
-          <form onSubmit={handleSubscribe} className="space-y-3">
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={config.emailPlaceholder?.trim() || 'Enter your email'}
-                required
-                className="flex-1 min-h-[44px] bg-surface-2 border border-border rounded-xl px-4 text-sm text-foreground placeholder:text-muted-foreground"
-              />
-              <button
-                type="submit"
-                disabled={loading}
-                className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground font-semibold text-sm hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? 'Sending...' : (config.emailButtonText?.trim() || 'Get Code')}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </form>
-        ) : (
-          <Link
-            href={pricingTargetUrl}
-            onClick={handleDismiss}
-            className="w-full min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground font-semibold text-sm hover:opacity-95 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>{config.ctaText?.trim() || 'Claim Discount'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        )}
+        </div>
+
+        {/* Right Art Pane (Desktop) */}
+        <div className="hidden md:block p-3">
+          <SiteModalPromoArt discountLabel={discountLabel} code={config.promoCode?.trim()} />
+        </div>
       </div>
     </Dialog>
   );

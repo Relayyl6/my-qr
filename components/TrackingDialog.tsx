@@ -17,8 +17,8 @@ interface TrackingDialogProps {
   onSave: (tracking: LinkRecordTracking | null) => void;
 }
 
-const SOURCE_CHIPS = ['qr', 'instagram', 'whatsapp', 'email', 'print', 'flyer'];
-const MEDIUM_CHIPS = ['offline', 'social', 'cpc', 'newsletter', 'packaging'];
+const SOURCE_CHIPS = ['google', 'newsletter', 'instagram', 'qr'];
+const MEDIUM_CHIPS = ['cpc', 'email', 'social', 'print'];
 
 export function TrackingDialog({
   open,
@@ -68,8 +68,8 @@ export function TrackingDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Campaign Tracking (UTM)"
-      description="Append UTM parameters cleanly without breaking existing query parameters or hashes."
+      title="Add tracking to your link"
+      description="Add UTM parameters so you can see where clicks come from."
       size="md"
       mobileSheet
     >
@@ -83,8 +83,11 @@ export function TrackingDialog({
             type="text"
             value={params.source || ''}
             onChange={(e) => updateField('source', e.target.value)}
-            placeholder="e.g. qr, instagram, flyer"
+            placeholder="e.g. google, newsletter, instagram, qr"
             maxLength={100}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
             className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm text-foreground"
           />
           <div className="flex flex-wrap gap-1.5">

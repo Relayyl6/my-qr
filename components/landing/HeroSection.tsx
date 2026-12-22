@@ -89,13 +89,13 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
       <div className="relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
         <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
           <h1
-            className="text-[2.1rem] sm:text-[3.1rem] lg:text-[3.65rem] font-bold tracking-[-0.035em] leading-[1.06] text-[#11140F] dark:text-white"
+            className="text-[clamp(1.75rem,0.97rem+3.75vw,3.25rem)] font-bold tracking-[-0.035em] leading-[1.06] text-foreground"
             style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
             The fastest platform to route every printed QR code
           </h1>
 
-          <p className="text-[14.5px] sm:text-[16.5px] text-[#11140F]/75 dark:text-white/70 max-w-[54ch] mx-auto leading-relaxed">
+          <p className="text-[clamp(0.875rem,0.71rem+0.83vw,1.0625rem)] text-muted-foreground max-w-[54ch] mx-auto leading-relaxed">
             DynamicQR turns physical prints, menus, packaging, and badges into live programmable destinations—with AI routing, hosted micro-sites, vCards, and zero-cookie analytics.
           </p>
 
@@ -107,7 +107,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
                 playAudioClick();
                 onOpenWorkspace();
               }}
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[#34D399] hover:bg-[#29C58D] text-[#080907] font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 py-2.5 sm:py-3 shadow-md shadow-emerald-600/15 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+              className="h-[clamp(2.75rem,2.65rem+0.25vw,3rem)] inline-flex items-center justify-center gap-2 rounded-full bg-brand hover:opacity-90 text-brand-foreground font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 shadow-md transition-all cursor-pointer"
             >
               <span>Start for free</span>
               <ArrowRight className="w-4 h-4" />
@@ -116,7 +116,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
             <a
               href="#tools"
               onClick={() => playAudioClick()}
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[#11140F] dark:bg-white text-white dark:text-[#080907] hover:bg-[#23281F] dark:hover:bg-[#EEF0EA] font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 py-2.5 sm:py-3 shadow-md transition-all cursor-pointer"
+              className="h-[clamp(2.75rem,2.65rem+0.25vw,3rem)] inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground hover:opacity-90 font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 shadow-md transition-all cursor-pointer"
             >
               <span>Explore all tools</span>
             </a>
