@@ -352,7 +352,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={config.emailPlaceholder?.trim() || 'you@company.com'}
                     required
-                    className="flex-1 h-[52px] bg-surface-2 border border-border rounded-xl sm:rounded-r-none px-4 text-sm text-foreground placeholder:text-muted-foreground"
+                    className="w-full sm:w-auto sm:flex-1 h-[52px] min-h-[52px] py-3 bg-surface-2 border border-border rounded-xl sm:rounded-r-none px-4 text-sm text-foreground placeholder:text-muted-foreground"
                   />
                   <button
                     type="submit"
