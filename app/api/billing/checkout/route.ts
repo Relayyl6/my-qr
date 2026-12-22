@@ -50,47 +50,58 @@ export async function POST(req: NextRequest) {
         where: { code: promoCodeStr },
       });
 
-      if (promo && promo.active) {
-        appliedPromoRecord = promo;
-        const val = Number(promo.value);
-        promoSpec = {
-          id: promo.id,
-          code: promo.code,
-          value:
-            promo.type === "percent"
-              ? { kind: "percent", percent: val }
-              : {
-                  kind: "fixed",
-                  offMinor: {
-                    USD: Math.round(val * 100),
-                    NGN: Math.ceil((val * effectiveRate) / 100) * 100 * 100,
-                  },
-                },
-          duration: { kind: "once" },
-          window: {
-            startsAt: promo.createdAt.toISOString(),
-            endsAt: promo.expiresAt
-              ? promo.expiresAt.toISOString()
-              : new Date(Date.now() + 365 * 86_400_000).toISOString(),
-          },
-          eligiblePlans:
-            promo.appliesTo === "all"
-              ? ["pro", "plus", "ultra"]
-              : [promo.appliesTo as "pro" | "plus" | "ultra"],
-          eligibleIntervals:
-            promo.billingPeriod === "both"
-              ? ["monthly", "yearly"]
-              : [promo.billingPeriod === "annual" ? "yearly" : "monthly"],
-          maxRedemptions: promo.maxRedemptions ?? null,
-          redemptionsUsed: promo.redemptionsCount,
-          perAccountLimit: promo.perUserLimit ?? 1,
-          accountRedemptionsUsed: 0,
-          newSubscribersOnly: false,
-          stackableWithYearly: true,
-          status: promo.active ? "active" : "paused",
-          version: 1,
-        };
+      if (!promo) {
+        return NextResponse.json(
+          { error: `Promo code "${promoCodeStr}" was not found.`, code: "PROMO_NOT_FOUND" },
+          { status: 400 }
+        );
       }
+      if (!promo.active) {
+        return NextResponse.json(
+          { error: `Promo code "${promoCodeStr}" is paused or inactive.`, code: "PROMO_INACTIVE" },
+          { status: 400 }
+        );
+      }
+
+      appliedPromoRecord = promo;
+      const val = Number(promo.value);
+      promoSpec = {
+        id: promo.id,
+        code: promo.code,
+        value:
+          promo.type === "percent"
+            ? { kind: "percent", percent: val }
+            : {
+                kind: "fixed",
+                offMinor: {
+                  USD: Math.round(val * 100),
+                  NGN: Math.ceil((val * effectiveRate) / 100) * 100 * 100,
+                },
+              },
+        duration: { kind: "once" },
+        window: {
+          startsAt: promo.createdAt.toISOString(),
+          endsAt: promo.expiresAt
+            ? promo.expiresAt.toISOString()
+            : new Date(Date.now() + 365 * 86_400_000).toISOString(),
+        },
+        eligiblePlans:
+          promo.appliesTo === "all"
+            ? ["pro", "plus", "ultra"]
+            : [promo.appliesTo as "pro" | "plus" | "ultra"],
+        eligibleIntervals:
+          promo.billingPeriod === "both"
+            ? ["monthly", "yearly"]
+            : [promo.billingPeriod === "annual" ? "yearly" : "monthly"],
+        maxRedemptions: promo.maxRedemptions ?? null,
+        redemptionsUsed: promo.redemptionsCount,
+        perAccountLimit: promo.perUserLimit ?? 1,
+        accountRedemptionsUsed: 0,
+        newSubscribersOnly: false,
+        stackableWithYearly: false,
+        status: promo.active ? "active" : "paused",
+        version: 1,
+      };
     }
 
     const quoteRes = quote({
@@ -103,11 +114,19 @@ export async function POST(req: NextRequest) {
       now: new Date(),
     });
 
-    const usdDueMinor = quoteRes.ok
-      ? quoteRes.quote.dueNowMinor
-      : Math.round((interval === "year" ? plan.yearlyPrice : plan.monthlyPrice) * 100);
+    if (!quoteRes.ok) {
+      return NextResponse.json(
+        {
+          error: quoteRes.message || "Promo code is not eligible for this plan or billing interval.",
+          code: quoteRes.code || "PROMO_INELIGIBLE",
+        },
+        { status: 400 }
+      );
+    }
+
+    const usdDueMinor = quoteRes.quote.dueNowMinor;
     const finalUsd = Math.max(0, Number((usdDueMinor / 100).toFixed(2)));
-    const discountLabel = quoteRes.ok ? quoteRes.quote.label : "";
+    const discountLabel = quoteRes.quote.label;
 
     // 3. Calculate Final Naira Price (rounded up to nearest ₦100, clamped >= 0)
     const finalPriceNgn = finalUsd <= 0 ? 0 : Math.ceil((finalUsd * effectiveRate) / 100) * 100;
