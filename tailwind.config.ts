@@ -40,6 +40,16 @@ const config: Config = {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          foreground: "hsl(var(--brand-foreground))",
+        },
+        surface1: "hsl(var(--surface-1))",
+        surface2: "hsl(var(--surface-2))",
+        surface3: "hsl(var(--surface-3))",
+        overlay: "hsl(var(--overlay))",
+        success: "hsl(var(--success))",
+        warning: "hsl(var(--warning))",
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",

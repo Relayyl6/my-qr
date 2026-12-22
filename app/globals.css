@@ -4,49 +4,86 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --background: 75 18% 97%;
+    --foreground: 96 14% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 96 14% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
+    --popover-foreground: 96 14% 7%;
+    --primary: 96 14% 7%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
+    --secondary: 80 14% 94%;
+    --secondary-foreground: 96 14% 7%;
+    --muted: 80 14% 94%;
+    --muted-foreground: 96 8% 38%;
+    --accent: 80 14% 94%;
+    --accent-foreground: 96 14% 7%;
+    --brand: 152 39% 30%;
+    --brand-foreground: 0 0% 100%;
+    --surface-1: 0 0% 100%;
+    --surface-2: 75 18% 96%;
+    --surface-3: 80 14% 92%;
+    --overlay: 96 14% 7%;
+    --success: 152 60% 30%;
+    --warning: 38 92% 36%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
+    --border: 96 10% 88%;
+    --input: 96 10% 88%;
+    --ring: 152 39% 30%;
     --radius: 0.75rem;
+    --motion-fast: 150ms;
+    --motion-base: 220ms;
+    --motion-slow: 320ms;
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .dark,
   .saas-dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 6% 7%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
+    --background: 96 12% 3%;
+    --foreground: 80 16% 93%;
+    --card: 96 11% 7%;
+    --card-foreground: 80 16% 93%;
+    --popover: 96 11% 7%;
+    --popover-foreground: 80 16% 93%;
     --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --primary-foreground: 96 14% 7%;
+    --secondary: 96 9% 13%;
+    --secondary-foreground: 80 16% 93%;
+    --muted: 96 9% 13%;
+    --muted-foreground: 80 6% 65%;
+    --accent: 96 9% 13%;
+    --accent-foreground: 80 16% 93%;
+    --brand: 158 64% 52%;
+    --brand-foreground: 96 18% 5%;
+    --surface-1: 96 11% 7%;
+    --surface-2: 96 10% 10%;
+    --surface-3: 96 9% 14%;
+    --overlay: 96 20% 2%;
+    --success: 158 64% 52%;
+    --warning: 43 96% 56%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
+    --border: 96 8% 17%;
+    --input: 96 8% 17%;
+    --ring: 158 64% 52%;
+  }
+
+  /* Single token-based focus ring across the entire app (eliminates default browser blue outlines) */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 

@@ -37,6 +37,7 @@ import {
 import BulkImportWizard from './BulkImportWizard';
 import AccountSettingsModal from './AccountSettingsModal';
 import EntryPromoModal from './EntryPromoModal';
+import Dialog from './ui/dialog';
 import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
 import NameLaunchService from './NameLaunchService';
@@ -1329,18 +1330,23 @@ export default function WorkspaceShell({
       </main>
 
       {/* MODALS */}
-      {showBulkModal && (
-        <div className="fixed inset-0 z-50 bg-[#11140F]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <BulkImportWizard
-            userTier={user?.tier || 'free'}
-            isAdmin={isAdmin}
-            onImportComplete={() => {
-              window.location.reload();
-            }}
-            onClose={() => setShowBulkModal(false)}
-          />
-        </div>
-      )}
+      <Dialog
+        open={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        bare
+        hideCloseButton
+        size="lg"
+        className="bg-transparent border-0 shadow-none"
+      >
+        <BulkImportWizard
+          userTier={user?.tier || 'free'}
+          isAdmin={isAdmin}
+          onImportComplete={() => {
+            window.location.reload();
+          }}
+          onClose={() => setShowBulkModal(false)}
+        />
+      </Dialog>
 
       {showAccountModal && user && (
         <AccountSettingsModal
