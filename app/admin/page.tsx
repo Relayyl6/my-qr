@@ -376,7 +376,7 @@ export default async function AdminDashboardPage() {
         {/* FX Exchange Rate Engine & Scaled Markup Sovereignty */}
         <AdminDomainPricingManager initialConfig={domainPricingConfig} />
 
-        {/* NameLaunch Domain Registrar & Custom Email Fleet */}
+        {/* Domain Registrar & Custom Email Fleet */}
         <AdminDomainOrdersManager initialOrders={domainOrders as any} />
 
         {/* Trust & Safety Abuse Reports */}

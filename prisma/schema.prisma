@@ -44,6 +44,12 @@ model User {
   subscription         Subscription?
   freePublishLedger    FreePublishLedger?
   graceWindows         GraceWindow[]
+  linkFolders          LinkFolder[]
+  qrBrandKits          QrBrandKit[]
+  importJobs           ImportJob[]
+  domainRecords        DomainRecord[]
+  workspaceAssets      WorkspaceAsset[]
+  publicityConsents    PublicityConsent[]
 }
 
 model QrLink {
@@ -76,17 +82,37 @@ model QrLink {
   frozenAt           DateTime?
   frozenReason       String?
 
+  // M3 additive Short URL, QR Style, Tracking & Import fields (R, S, P, M)
+  slugFold           String?
+  rootAllowed        Boolean         @default(true)
+  qrPayloadKind      String          @default("legacy_id") // 'root' | 'legacy_id'
+  tracking           Json?
+  qrStyle            Json?
+  notes              String?
+  tags               String[]        @default([])
+  folderId           String?
+  folder             LinkFolder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  redirectCode       Int             @default(307)
+  activatesAt        DateTime?
+  expiresAt          DateTime?
+  reputation         Json?
+  version            Int             @default(1)
+
   routingRules   RoutingRule[]
   scans          Scan[]
   artworks       QrArtwork[]
   landingPage    LandingPage?
+  aliases        LinkAlias[]
+  activities     LinkActivity[]
 
   @@index([shortCode])
+  @@index([slugFold])
   @@index([userId])
   @@index([deactivatedUserId])
   @@index([customDomainId])
   @@index([anonymousOwnerId])
   @@index([unclaimedExpiresAt])
+  @@index([folderId])
 }
 
 model RoutingRule {
@@ -133,15 +159,19 @@ model QrArtwork {
 }
 
 model LandingPage {
-  id               String               @id @default(cuid())
-  qrLinkId         String               @unique
-  qrLink           QrLink               @relation(fields: [qrLinkId], references: [id], onDelete: Cascade)
-  spec             Json                 // { theme, blocks: Block[] }
-  published        Boolean              @default(false)
-  publicationState PublicationStateEnum @default(draft)
-  frozenAt         DateTime?
-  frozenReason     String?
-  updatedAt        DateTime             @updatedAt
+  id                   String               @id @default(cuid())
+  qrLinkId             String               @unique
+  qrLink               QrLink               @relation(fields: [qrLinkId], references: [id], onDelete: Cascade)
+  spec                 Json                 // { theme, blocks: Block[] }
+  published            Boolean              @default(false)
+  publicationState     PublicationStateEnum @default(draft)
+  frozenAt             DateTime?
+  frozenReason         String?
+  moderationStatus     String               @default("approved")
+  listedInDirectory    Boolean              @default(false)
+  featuredInBroadcasts Boolean              @default(false)
+  publicityConsent     PublicityConsent?
+  updatedAt            DateTime             @updatedAt
 }
 
 model AiInvocation {
@@ -191,6 +221,7 @@ model CustomDomain {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   links           QrLink[]
+  domainRecord    DomainRecord?
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -315,6 +346,8 @@ model NewsletterCampaign {
   clickCount     Int       @default(0)
   sentVia        String    @default("gmail") // 'gmail' | 'resend'
   recipients     Json?     // Delivery audit log: [{ email, status, error, sentAt }]
+  documentJson   Json?
+  snapshot       BroadcastSnapshot?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -446,6 +479,8 @@ model CustomerMailCampaign {
   sentCount      Int              @default(0)
   recipientCount Int              @default(0)
   recipients     Json?            // Delivery audit log: [{ email, status, error, sentAt }]
+  documentJson   Json?
+  snapshot       BroadcastSnapshot?
   createdAt      DateTime         @default(now())
 
   @@index([userId, status])
@@ -459,15 +494,26 @@ model MicroSaasItem {
   slug        String
   title       String
   spec        Json     // Bespoke structured payload
-  scansCount       Int                  @default(0)
-  active           Boolean              @default(true)
-  publicationState PublicationStateEnum @default(draft)
-  frozenAt         DateTime?
-  frozenReason     String?
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
+  scansCount           Int                  @default(0)
+  active               Boolean              @default(true)
+  publicationState     PublicationStateEnum @default(draft)
+  frozenAt             DateTime?
+  frozenReason         String?
+  slugFold             String?
+  rootAllowed          Boolean              @default(true)
+  qrPayloadKind        String               @default("legacy_s")
+  moderationStatus     String               @default("approved")
+  isArchived           Boolean              @default(false)
+  listedInDirectory    Boolean              @default(false)
+  featuredInBroadcasts Boolean              @default(false)
+  version              Int                  @default(1)
+  publicityConsent     PublicityConsent?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
   @@unique([type, slug])
+  @@index([type, slugFold])
+  @@index([slugFold])
   @@index([userId, type])
   @@index([slug])
 }
@@ -510,6 +556,7 @@ model DomainOrder {
   spamShieldActive  Boolean  @default(false)
   bioPageEnabled    Boolean  @default(false)
   bioConfig         Json?    // { title, bio, theme, whatsapp, phone, avatarUrl, socialLinks: [] }
+  domainRecord      DomainRecord?
 
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -957,6 +1004,503 @@ model AnonymousOwner {
   @@index([ipHash, createdAt])
   @@index([expiresAt])
   @@index([claimedByUserId])
+}
+
+// =====================================================================
+// M3: Short URLs, QR Styles, Folders, Activity & Bulk Import (R,S,P,M)
+// =====================================================================
+
+model LinkAlias {
+  id          String   @id @default(cuid())
+  qrLinkId    String
+  qrLink      QrLink   @relation(fields: [qrLinkId], references: [id], onDelete: Cascade)
+  code        String   @unique
+  slugFold    String   @unique
+  isPrimary   Boolean  @default(false)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([qrLinkId, isPrimary])
+  @@index([slugFold])
+}
+
+model ShortCodeMetrics {
+  id               String   @id @default("global")
+  currentLength    Int      @default(5)
+  totalAllocated   BigInt   @default(0)
+  recentCollisions Int      @default(0)
+  recentAttempts   Int      @default(0)
+  lastEvaluatedAt  DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model LinkFolder {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  links     QrLink[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model LinkActivity {
+  id        String   @id @default(cuid())
+  qrLinkId  String
+  qrLink    QrLink   @relation(fields: [qrLinkId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actorName String?
+  action    String
+  summary   String
+  diff      Json?
+  createdAt DateTime @default(now())
+
+  @@index([qrLinkId, createdAt])
+}
+
+model QrBrandKit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  style     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model ImportJob {
+  id                   String         @id @default(cuid())
+  userId               String
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId          String
+  kind                 String
+  mode                 String         @default("create")
+  status               String         @default("pending")
+  idempotencyKey       String         @unique
+  sourceFileName       String?
+  options              Json
+  totalRows            Int            @default(0)
+  processedRows        Int            @default(0)
+  createdCount         Int            @default(0)
+  updatedCount         Int            @default(0)
+  skippedCount         Int            @default(0)
+  failedCount          Int            @default(0)
+  cursorRow            Int            @default(0)
+  errorSummary         String?
+  revertAvailableUntil DateTime?
+  revertedAt           DateTime?
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  rows                 ImportJobRow[]
+
+  @@index([workspaceId, status])
+  @@index([userId, createdAt])
+}
+
+model ImportJobRow {
+  id             String    @id @default(cuid())
+  jobId          String
+  job            ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  rowNumber      Int
+  naturalKey     String?
+  action         String
+  status         String    @default("pending")
+  targetId       String?
+  targetTable    String?
+  beforeSnapshot Json?
+  normalizedData Json
+  errors         String[]  @default([])
+  warnings       String[]  @default([])
+  createdAt      DateTime  @default(now())
+
+  @@unique([jobId, rowNumber])
+  @@index([jobId, status])
+}
+
+model ImportMappingPreset {
+  id          String   @id @default(cuid())
+  workspaceId String
+  kind        String
+  headerHash  String
+  mapping     Json
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, kind, headerHash])
+  @@index([workspaceId, kind])
+}
+
+// =====================================================================
+// M4: Domains, Email Assets/Jobs, Immutable Snapshots & Consent (E,F,G,H,L)
+// =====================================================================
+
+enum DomainLifecycleStatus {
+  awaiting_payment
+  paid
+  registering
+  configuring_dns
+  issuing_ssl
+  configuring_email
+  active
+  failed
+  refund_pending
+  refunded
+  expired
+  transferred_out
+}
+
+enum ProvisionStepType {
+  register
+  dns
+  ssl
+  email_routing
+  whois_privacy
+}
+
+enum ProvisionStepStatus {
+  pending
+  running
+  succeeded
+  failed
+  skipped
+}
+
+enum LeadStatus {
+  new
+  contacted
+  archived
+}
+
+model DomainRecord {
+  id                      String                @id @default(cuid())
+  workspaceId             String
+  userId                  String
+  user                    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId                 String?               @unique
+  order                   DomainOrder?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  customDomainId          String?               @unique
+  customDomain            CustomDomain?         @relation(fields: [customDomainId], references: [id], onDelete: SetNull)
+
+  domainName              String                @unique
+  status                  DomainLifecycleStatus @default(awaiting_payment)
+  registrarName           String                @default("primary_registrar")
+  registrarDomainId       String?
+  zoneId                  String?
+  nameservers             String[]
+  customNameservers       String[]
+  usingCustomNameservers  Boolean               @default(false)
+
+  registeredAt            DateTime?
+  expiresAt               DateTime?
+  gracePeriodEndsAt       DateTime?
+  lastReconciledAt        DateTime?
+  registrationYears       Int                   @default(1)
+
+  // Money & FX Audit Snapshot (Pass-2 Spec Lock)
+  fxSource                String?
+  fxRoundingRule          String?
+
+  whoisPrivacy            Boolean               @default(true)
+  transferLocked          Boolean               @default(true)
+  autoRenew               Boolean               @default(false)
+  autoRenewConsentAt      DateTime?
+  autoRenewConsentIpHash  String?
+  autoRenewConsentVersion String?
+  paystackAuthCode        String?
+  paystackCardBrand       String?
+  paystackCardLast4       String?
+  paystackCardExpMonth    Int?
+  paystackCardExpYear     Int?
+
+  primaryAlias            String                @default("hello")
+  primaryForwardTo        String
+  catchAllEnabled         Boolean               @default(false)
+  catchAllEmail           String?
+  spfVerified             Boolean               @default(false)
+  dkimVerified            Boolean               @default(false)
+  dmarcVerified           Boolean               @default(false)
+  deliverabilityCheckedAt DateTime?
+  deliverabilityReport    Json?
+
+  urlRedirectUrl          String?
+  urlRedirectType         String                @default("301")
+
+  provisionSteps          ProvisionStep[]
+  emailAliases            DomainEmailAlias[]
+  auditLogs               DomainAuditLog[]
+  expiryNotices           DomainExpiryNotice[]
+  leads                   Lead[]
+
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  @@index([userId, status])
+  @@index([workspaceId, status])
+  @@index([status, expiresAt])
+  @@index([status, lastReconciledAt])
+}
+
+model ProvisionStep {
+  id          String              @id @default(cuid())
+  domainId    String
+  domain      DomainRecord        @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  step        ProvisionStepType
+  status      ProvisionStepStatus @default(pending)
+  attempts    Int                 @default(0)
+  maxAttempts Int                 @default(5)
+  lastError   String?
+  metadata    Json?
+  startedAt   DateTime?
+  completedAt DateTime?
+  nextRetryAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([domainId, step])
+  @@index([status, nextRetryAt])
+}
+
+model DomainEmailAlias {
+  id                 String       @id @default(cuid())
+  domainId           String
+  domain             DomainRecord @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  alias              String
+  forwardTo          String
+  enabled            Boolean      @default(true)
+  isPrimary          Boolean      @default(false)
+  remoteRuleId       String?
+  verifiedAt         DateTime?
+  verificationToken  String?      @unique
+  verificationSentAt DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([domainId, alias])
+  @@index([forwardTo])
+}
+
+model DomainAuditLog {
+  id         String       @id @default(cuid())
+  domainId   String
+  domain     DomainRecord @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  actorId    String
+  actorEmail String
+  action     String
+  ipHash     String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime     @default(now())
+
+  @@index([domainId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model DomainExpiryNotice {
+  id            String       @id @default(cuid())
+  domainId      String
+  domain        DomainRecord @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  termExpiresAt DateTime
+  daysBefore    Int
+  sentAt        DateTime     @default(now())
+  channel       String       @default("email")
+
+  @@unique([domainId, termExpiresAt, daysBefore])
+  @@index([sentAt])
+}
+
+model ReauthChallenge {
+  id         String    @id @default(cuid())
+  userId     String
+  purpose    String
+  resourceId String
+  method     String
+  otpHash    String?
+  tokenHash  String?   @unique
+  attempts   Int       @default(0)
+  verifiedAt DateTime?
+  consumedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, purpose, resourceId])
+  @@index([expiresAt])
+}
+
+model WorkspaceAsset {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder      String
+  sha256      String
+  key         String   @unique
+  publicUrl   String
+  posterKey   String?
+  posterUrl   String?
+  mimeType    String
+  bytes       Int
+  width       Int
+  height      Int
+  altText     String?
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, sha256, folder])
+  @@index([workspaceId, createdAt])
+  @@index([userId])
+}
+
+model EmailSendJob {
+  id                 String                 @id @default(cuid())
+  campaignType       String
+  customerCampaignId String?
+  platformCampaignId String?
+  workspaceId        String
+  status             String                 @default("queued")
+  totalRecipients    Int                    @default(0)
+  processedCount     Int                    @default(0)
+  sentCount          Int                    @default(0)
+  failedCount        Int                    @default(0)
+  batchSize          Int                    @default(25)
+  cursorIndex        Int                    @default(0)
+  lastError          String?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  deliveries         EmailDeliveryAttempt[]
+
+  @@index([status, updatedAt])
+  @@index([customerCampaignId])
+  @@index([platformCampaignId])
+}
+
+model EmailDeliveryAttempt {
+  id           String       @id @default(cuid())
+  jobId        String
+  job          EmailSendJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  recipientId  String?
+  email        String
+  firstName    String?
+  unsubToken   String
+  status       String       @default("pending")
+  attempts     Int          @default(0)
+  lastSmtpCode String?
+  error        String?
+  messageId    String?
+  sentAt       DateTime?
+  nextRetryAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([jobId, email])
+  @@index([jobId, status, nextRetryAt])
+}
+
+model BroadcastSnapshot {
+  id                 String                @id @default(cuid())
+  campaignType       String
+  workspaceId        String?
+  customerCampaignId String?               @unique
+  customerCampaign   CustomerMailCampaign? @relation(fields: [customerCampaignId], references: [id], onDelete: Cascade)
+  platformCampaignId String?               @unique
+  platformCampaign   NewsletterCampaign?   @relation(fields: [platformCampaignId], references: [id], onDelete: Cascade)
+
+  subject            String
+  preheader          String?
+  documentJson       Json
+  renderedHtml       String
+  plainText          String
+  assetUrls          String[]
+  renderVersion      String
+  sha256             String
+  recipientCount     Int                   @default(0)
+  sentAt             DateTime              @default(now())
+  createdAt          DateTime              @default(now())
+
+  @@index([workspaceId, sentAt])
+  @@index([campaignType, sentAt])
+}
+
+model PublicityConsent {
+  id                   String                  @id @default(cuid())
+  workspaceId          String
+  userId               String
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  pageId               String?                 @unique
+  microSaasItemId      String?                 @unique
+  microSaasItem        MicroSaasItem?          @relation(fields: [microSaasItemId], references: [id], onDelete: Cascade)
+  landingPageId        String?                 @unique
+  landingPage          LandingPage?            @relation(fields: [landingPageId], references: [id], onDelete: Cascade)
+
+  listedInDirectory    Boolean                 @default(false)
+  featuredInBroadcasts Boolean                 @default(false)
+
+  consentedAt          DateTime?
+  consentedBy          String?
+  revokedAt            DateTime?
+  revokedBy            String?
+  consentVersion       String                  @default("2026-12-v1")
+  source               String                  @default("settings")
+
+  events               PublicityConsentEvent[]
+
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@index([workspaceId, listedInDirectory])
+  @@index([workspaceId, featuredInBroadcasts])
+  @@index([listedInDirectory, revokedAt])
+  @@index([featuredInBroadcasts, revokedAt])
+}
+
+model PublicityConsentEvent {
+  id                   String           @id @default(cuid())
+  consentId            String
+  consent              PublicityConsent @relation(fields: [consentId], references: [id], onDelete: Cascade)
+  actorId              String
+  action               String
+  listedInDirectory    Boolean
+  featuredInBroadcasts Boolean
+  consentVersion       String
+  consentCopyVersion   String           @default("2026-12-v1")
+  source               String
+  ipHash               String?
+  createdAt            DateTime         @default(now())
+
+  @@index([consentId, createdAt])
+}
+
+model Lead {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  pageId         String?
+  domainRecordId String?
+  domainRecord   DomainRecord? @relation(fields: [domainRecordId], references: [id], onDelete: SetNull)
+  domainName     String
+  name           String
+  email          String
+  phoneE164      String?
+  message        String?
+  status         LeadStatus    @default(new)
+  ipHash         String?
+  referrer       String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([workspaceId, createdAt])
+  @@index([domainRecordId, status, createdAt])
+  @@index([pageId, createdAt])
 }
 
 

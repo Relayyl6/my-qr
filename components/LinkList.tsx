@@ -220,9 +220,13 @@ export default function LinkList({
                 {/* Header row: Label & primary actions */}
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 min-w-0">
-                    <h3 className="text-[14px] font-semibold text-[#11140F] dark:text-white truncate" title={link.label || 'Untitled link'}>
+                    <Link
+                      href={`/links/${link.id}`}
+                      className="text-[14px] font-semibold text-[#11140F] dark:text-white hover:text-[#2F6B4F] dark:hover:text-[#34D399] truncate transition-colors"
+                      title={link.label || 'Untitled link'}
+                    >
                       {link.label || 'Untitled link'}
-                    </h3>
+                    </Link>
                     {link.isArchived ? (
                       <span className="text-[10px] text-[#B8842E] bg-[#B8842E]/10 rounded-full px-2 py-0.5 shrink-0 font-medium">
                         Paused

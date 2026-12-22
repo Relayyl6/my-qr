@@ -128,7 +128,7 @@ export default function AdminDomainOrdersManager({ initialOrders }: { initialOrd
           <div className="flex items-center gap-2">
             <Globe className="w-5 h-5 text-emerald-600 dark:text-[#34D399]" />
             <h3 className="font-semibold text-[16px] text-[#11140F] dark:text-white">
-              NameLaunch Registrar &amp; Custom Email Fleet ({orders.length})
+              Domain Registrar &amp; Custom Email Fleet ({orders.length})
             </h3>
           </div>
           <p className="text-[12.5px] text-[#11140F]/50 dark:text-white/50 mt-0.5">
