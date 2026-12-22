@@ -7,7 +7,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
       title: 'DynamicQR Public REST API',
       version: '1.2.0',
       description:
-        'Full Appendix E programmatic API for DynamicQR short links, QR rendering, aliases, conditional routing rules, analytics rollups, pages, templates, looks, Wi-Fi codes, bulk imports, custom domains, signed webhooks (DQR-Signature), agent proposals, and plan usage. Errors follow RFC 9457 (application/problem+json).',
+        'Programmatic REST API for DynamicQR short links, QR rendering and styles, back-half aliases, conditional routing rules, analytics rollups, pages, templates, publish-time Looks, Wi-Fi codes, bulk imports, custom domains, signed webhooks (DQR-Signature), agent proposals, and plan usage. Errors follow RFC 9457 (application/problem+json).',
     },
     servers: [{ url: `${baseUrl}/api/v1` }],
     components: {
@@ -66,6 +66,9 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
       '/links/{id}/qr': {
         get: { summary: 'Render SVG QR or scan-check JSON metadata', operationId: 'renderLinkQr', responses: { '200': { description: 'SVG or JSON QR payload' } } },
       },
+      '/links/{id}/qr-style': {
+        put: { summary: 'Update saved QR styling with scannability validation', operationId: 'updateLinkQrStyle', responses: { '200': { description: 'Updated QR style' }, '422': { description: 'Failed scannability check' } } },
+      },
       '/links/{id}/aliases': {
         get: { summary: 'List preserved back-half aliases', operationId: 'listLinkAliases', responses: { '200': { description: 'Aliases' } } },
         post: { summary: 'Attach an additional back-half alias', operationId: 'createLinkAlias', responses: { '201': { description: 'Created alias' } } },
@@ -94,14 +97,20 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
       '/pages/{id}/publish': {
         post: { summary: 'Publish a page (paid or 1x free 30-day trial)', operationId: 'publishPage', responses: { '200': { description: 'Published page' }, '402': { description: 'Trial exhausted' } } },
       },
+      '/pages/{id}/publication': {
+        get: { summary: 'Inspect page publication and free-trial timeline', operationId: 'getPagePublication', responses: { '200': { description: 'Publication state' } } },
+      },
+      '/pages/{id}/extend': {
+        post: { summary: 'Grant the one-time 5-day free trial extension', operationId: 'extendPageTrial', responses: { '200': { description: 'Extended trial' }, '409': { description: 'Already used' } } },
+      },
       '/pages/{id}/vcf': {
         get: { summary: 'Download vCard 3.0 (.vcf) for a page', operationId: 'downloadPageVcf', responses: { '200': { description: 'text/vcard payload' } } },
       },
       '/templates': {
-        get: { summary: 'List the 50 canonical page templates (Appendix A)', operationId: 'listTemplates', responses: { '200': { description: 'Template catalog' } } },
+        get: { summary: 'List available page templates', operationId: 'listTemplates', responses: { '200': { description: 'Template catalog' } } },
       },
       '/looks': {
-        get: { summary: 'List the 18 publish-time Looks (Appendix D)', operationId: 'listLooks', responses: { '200': { description: 'Looks catalog' } } },
+        get: { summary: 'List publish-time Looks for storefronts and digital cards', operationId: 'listLooks', responses: { '200': { description: 'Looks catalog' } } },
       },
       '/wifi': {
         post: { summary: 'Create a write-only Wi-Fi QR code (never echoes password)', operationId: 'createWifiQr', responses: { '201': { description: 'Wi-Fi QR SVG and metadata' } } },
@@ -113,6 +122,9 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
       '/imports/{id}': {
         get: { summary: 'Inspect a bulk import job and per-row results', operationId: 'getImport', responses: { '200': { description: 'Import job detail' } } },
       },
+      '/imports/{id}/apply': {
+        post: { summary: 'Commit a reviewed bulk import job', operationId: 'applyImport', responses: { '200': { description: 'Committed import job' } } },
+      },
       '/imports/{id}/undo': {
         post: { summary: 'Undo a committed bulk import job', operationId: 'undoImport', responses: { '200': { description: 'Reverted import job' } } },
       },
@@ -123,6 +135,12 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         get: { summary: 'List signed webhook endpoints', operationId: 'listWebhooks', responses: { '200': { description: 'Webhook endpoints' } } },
         post: { summary: 'Create webhook endpoint (DQR-Signature)', operationId: 'createWebhook', responses: { '201': { description: 'Created endpoint with one-time secret' } } },
         delete: { summary: 'Delete webhook endpoint', operationId: 'deleteWebhook', responses: { '200': { description: 'Deleted' } } },
+      },
+      '/webhooks/{id}/test': {
+        post: { summary: 'Send a signed DQR-Signature test webhook ping', operationId: 'testWebhook', responses: { '200': { description: 'Test delivery result' } } },
+      },
+      '/webhooks/{id}/deliveries': {
+        get: { summary: 'List recent webhook delivery attempts', operationId: 'listWebhookDeliveries', responses: { '200': { description: 'Delivery log' } } },
       },
       '/proposals': {
         get: { summary: 'List reviewable AI agent proposals', operationId: 'listProposals', responses: { '200': { description: 'Agent proposals' } } },

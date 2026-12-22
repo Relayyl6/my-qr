@@ -81,6 +81,7 @@ export default function DomainFleetOperabilities({
   const isUltra = userTier.toLowerCase() === 'ultra' || isAdmin;
   const isPlusOrUltra = ['plus', 'ultra'].includes(userTier.toLowerCase()) || isAdmin;
   const domainStatus = mapLegacyOrderStatus(order.status);
+  const isDomainActive = domainStatus === 'active';
   const canRenewDomain = canPerformDomainAction({ status: domainStatus }, 'renew_domain').allowed;
   const [eppReauthConfirmed, setEppReauthConfirmed] = useState(false);
   const eppCheck = canPerformDomainAction(
@@ -131,6 +132,10 @@ export default function DomainFleetOperabilities({
   const [bioPhone, setBioPhone] = useState(initialBio.phone || '');
   const [bioInstagram, setBioInstagram] = useState(initialBio.instagram || '');
   const [savingBio, setSavingBio] = useState(false);
+  const [bioMobileTab, setBioMobileTab] = useState<'edit' | 'preview'>('edit');
+  const [bioStatusMode, setBioStatusMode] = useState<'coming_soon' | 'live' | 'paused'>(
+    bioPageEnabled ? (isDomainActive ? 'live' : 'coming_soon') : 'paused'
+  );
   const [inquiries, setInquiries] = useState<any[]>(
     Array.isArray(initialBio.inquiries) ? initialBio.inquiries : []
   );
@@ -942,56 +947,105 @@ export default function DomainFleetOperabilities({
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-[12.5px] text-[#11140F] dark:text-white">
                     Instant Coming Soon &amp; Bio vCard Page
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10px] font-bold border border-blue-500/30">
+                  <span className="px-2 py-0.5 rounded-full bg-surface-2 text-muted-foreground text-[10px] font-mono font-bold border border-border">
                     Plus &amp; Ultra
                   </span>
-                  {isPlusOrUltra && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-[#34D399] text-[10px] font-bold">
-                      {bioPageEnabled ? 'Live & Active' : 'Disabled'}
-                    </span>
-                  )}
+                  <span className="px-2 py-0.5 rounded-full bg-brand/15 text-brand text-[10px] font-bold capitalize">
+                    {!bioPageEnabled
+                      ? 'Paused'
+                      : isDomainActive && bioStatusMode === 'live'
+                      ? 'Live'
+                      : 'Coming soon'}
+                  </span>
                 </div>
                 <p className="text-[11px] text-[#11140F]/60 dark:text-white/60 leading-relaxed mt-0.5">
-                  Hosts an instant digital business card with lead capture running directly on <strong>https://{order.domainName}</strong>.
+                  Hosts an instant digital business card with lead capture on <strong>https://{order.domainName}</strong>.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* 3-State Status Switch (replaces unlabeled checkbox) */}
+              <div
+                role="radiogroup"
+                aria-label="Bio page status"
+                className="inline-flex rounded-xl bg-surface-2 border border-border p-0.5 text-[11px] font-semibold"
+              >
+                {(
+                  [
+                    { id: 'coming_soon', label: 'Coming soon', disabled: false },
+                    { id: 'live', label: 'Live', disabled: !isDomainActive },
+                    { id: 'paused', label: 'Paused', disabled: false },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={bioStatusMode === opt.id}
+                    disabled={opt.disabled}
+                    title={opt.disabled ? 'Available once domain DNS & SSL provisioning completes' : undefined}
+                    onClick={() => {
+                      setBioStatusMode(opt.id);
+                      handleToggleBioPage(opt.id !== 'paused');
+                    }}
+                    className={`min-h-[34px] px-2.5 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      bioStatusMode === opt.id
+                        ? 'bg-brand text-brand-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
               <a
                 href={`/bio/${order.domainName}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-foreground border border-border font-semibold text-[11px] transition-colors flex items-center gap-1"
-                title="Preview the Bio page directly on this app before global root DNS propagation"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-foreground border border-border font-semibold text-[11px] transition-colors inline-flex items-center gap-1"
               >
-                <span>Preview Bio Hub</span>
+                <span>Open in new tab</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
-              <a
-                href={`https://${order.domainName}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition-all flex items-center gap-1"
-                title="Resolves on root nameservers once live registrar (DNA) credentials register the domain"
-              >
-                <span>Visit Live Domain</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-              <input
-                type="checkbox"
-                checked={bioPageEnabled}
-                onChange={(e) => handleToggleBioPage(e.target.checked)}
-                className="w-4 h-4 accent-emerald-600 cursor-pointer ml-1"
-              />
             </div>
           </div>
 
-          <div className="p-4 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5]/60 dark:bg-white/[0.02] space-y-3">
+          {!isDomainActive && (
+            <p className="text-[11px] text-muted-foreground">
+              &ldquo;Live&rdquo; mode unlocks automatically once DNS and SSL finish provisioning. Until then, your page stays ready in Coming soon mode.
+            </p>
+          )}
+
+          {/* Mobile Edit / Preview segmented toggle */}
+          <div className="lg:hidden grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-2 border border-border">
+            <button
+              type="button"
+              onClick={() => setBioMobileTab('edit')}
+              className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
+                bioMobileTab === 'edit' ? 'bg-brand text-brand-foreground' : 'text-muted-foreground'
+              }`}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => setBioMobileTab('preview')}
+              className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
+                bioMobileTab === 'preview' ? 'bg-brand text-brand-foreground' : 'text-muted-foreground'
+              }`}
+            >
+              Live Preview
+            </button>
+          </div>
+
+          {/* Split-View Editor + Live Phone Preview (Desktop split, Mobile tabbed) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className={`${bioMobileTab === 'edit' ? 'block' : 'hidden lg:block'} lg:col-span-7 p-4 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5]/60 dark:bg-white/[0.02] space-y-3`}>
             <h4 className="font-bold text-xs uppercase tracking-wider text-[#11140F]/70 dark:text-white/70">
               Customize Bio &amp; Digital Card
             </h4>
@@ -1071,6 +1125,60 @@ export default function DomainFleetOperabilities({
                 <span>Test vCard Download (.vcf)</span>
               </a>
             </div>
+          </div>
+
+          {/* Right Pane: Live Split-View Phone Preview (reflects unsaved draft edits live) */}
+          <div className={`${bioMobileTab === 'preview' ? 'block' : 'hidden lg:block'} lg:col-span-5`}>
+            <div className="rounded-[2rem] border-2 border-border bg-surface-1 p-5 shadow-md space-y-4 max-w-[320px] mx-auto">
+              <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                <span className="truncate">{order.domainName}</span>
+                <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border capitalize">
+                  {bioStatusMode.replace('_', ' ')}
+                </span>
+              </div>
+              {bioStatusMode === 'coming_soon' && (
+                <div className="rounded-xl bg-brand/10 border border-brand/25 px-3 py-1.5 text-[11px] font-medium text-brand text-center">
+                  Full website coming soon
+                </div>
+              )}
+              <div className="text-center space-y-2 pt-1">
+                <div className="w-12 h-12 rounded-2xl bg-brand/15 text-brand font-bold text-base flex items-center justify-center mx-auto">
+                  {(bioTitle || order.domainName).slice(0, 2).toUpperCase()}
+                </div>
+                <h5 className="text-base font-bold text-foreground truncate">
+                  {bioTitle || order.domainName}
+                </h5>
+                <p className="text-[11.5px] text-muted-foreground leading-relaxed line-clamp-3">
+                  {bioDesc || 'Save our digital contact card or send a direct message below.'}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <div className="w-full min-h-[38px] rounded-xl bg-brand text-brand-foreground text-xs font-semibold flex items-center justify-center">
+                  Save Contact (.vcf)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                  {bioWhatsapp && (
+                    <div className="rounded-xl bg-surface-2 border border-border py-2 text-center font-medium truncate px-2">
+                      WhatsApp
+                    </div>
+                  )}
+                  {bioPhone && (
+                    <div className="rounded-xl bg-surface-2 border border-border py-2 text-center font-medium truncate px-2">
+                      Call
+                    </div>
+                  )}
+                  {bioInstagram && (
+                    <div className="col-span-2 rounded-xl bg-surface-2 border border-border py-2 text-center font-medium truncate px-2">
+                      {bioInstagram.startsWith('@') ? bioInstagram : `@${bioInstagram}`}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-[10px] text-muted-foreground text-center pt-1 border-t border-border">
+                Messages go to {bioTitle || order.domainName}.
+              </p>
+            </div>
+          </div>
           </div>
         </div>
       )}

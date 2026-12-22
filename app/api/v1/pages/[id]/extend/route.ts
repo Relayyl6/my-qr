@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { prisma } from '@/lib/prisma';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { problemResponse } from '@/lib/api/v1/problem';
+import { EXTENSION_DAYS } from '@/lib/lifecycle/publication';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * POST /api/v1/pages/[id]/extend
+ * Grants the one-time 5-day free-trial extension on an eligible page.
+ */
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:write');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const page = await prisma.page.findFirst({
+    where: { id, createdById: auth.actor.userId },
+  });
+  if (!page) {
+    return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });
+  }
+
+  if (page.extensionUsed) {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Trial extension already used',
+      status: 409,
+      detail: 'The one-time 5-day extension has already been applied to this page.',
+    });
+  }
+
+  const baseEnd = page.freeEndsAt ? page.freeEndsAt.getTime() : Date.now();
+  const extensionEndsAt = new Date(Math.max(baseEnd, Date.now()) + EXTENSION_DAYS * 86_400_000);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.freePublishLedger.updateMany({
+      where: { userId: auth.actor.userId },
+      data: {
+        extensionUsed: true,
+        extensionGrantedAt: new Date(),
+        extensionSource: 'api_v1',
+        extensionEndsAt,
+      },
+    });
+    return tx.page.update({
+      where: { id: page.id },
+      data: {
+        publicationState: 'live_extension',
+        extensionUsed: true,
+        extensionEndsAt,
+      },
+    });
+  });
+
+  return NextResponse.json({
+    data: {
+      page_id: updated.id,
+      state: updated.publicationState,
+      extension_used: updated.extensionUsed,
+      extension_ends_at: extensionEndsAt.toISOString(),
+    },
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  });
+}

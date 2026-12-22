@@ -85,6 +85,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
       '/links/{id}',
       '/links/{id}/archive',
       '/links/{id}/qr',
+      '/links/{id}/qr-style',
       '/links/{id}/aliases',
       '/links/{id}/rules',
       '/analytics/query',
@@ -93,15 +94,20 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
       '/analytics/summary',
       '/pages',
       '/pages/{id}/publish',
+      '/pages/{id}/publication',
+      '/pages/{id}/extend',
       '/pages/{id}/vcf',
       '/templates',
       '/looks',
       '/wifi',
       '/imports',
       '/imports/{id}',
+      '/imports/{id}/apply',
       '/imports/{id}/undo',
       '/domains',
       '/webhooks',
+      '/webhooks/{id}/test',
+      '/webhooks/{id}/deliveries',
       '/proposals',
       '/proposals/{id}/apply',
       '/usage',
@@ -112,18 +118,24 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
 
     const expectedRouteFiles = [
       'app/api/v1/links/[id]/archive/route.ts',
+      'app/api/v1/links/[id]/qr-style/route.ts',
       'app/api/v1/analytics/breakdown/route.ts',
       'app/api/v1/analytics/summary/route.ts',
       'app/api/v1/pages/route.ts',
       'app/api/v1/pages/[id]/publish/route.ts',
+      'app/api/v1/pages/[id]/publication/route.ts',
+      'app/api/v1/pages/[id]/extend/route.ts',
       'app/api/v1/pages/[id]/vcf/route.ts',
       'app/api/v1/templates/route.ts',
       'app/api/v1/looks/route.ts',
       'app/api/v1/wifi/route.ts',
       'app/api/v1/imports/route.ts',
       'app/api/v1/imports/[id]/route.ts',
+      'app/api/v1/imports/[id]/apply/route.ts',
       'app/api/v1/imports/[id]/undo/route.ts',
       'app/api/v1/domains/route.ts',
+      'app/api/v1/webhooks/[id]/test/route.ts',
+      'app/api/v1/webhooks/[id]/deliveries/route.ts',
       'app/api/v1/proposals/[id]/apply/route.ts',
     ];
     for (const f of expectedRouteFiles) {
@@ -131,11 +143,57 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     }
   });
 
-  it('completes Settings with Notifications, Import History, OAuth Apps, and Workspace Delete confirm', () => {
+  it('eliminates internal engineering-brief jargon and competitor leaks from prod UI and OpenAPI', () => {
+    const specJson = JSON.stringify(generateOpenApiSpec());
+    assert.ok(!/Appendix [A-E]/i.test(specJson), 'OpenAPI spec must never mention internal Appendix labels');
+    assert.ok(!/Workstream [A-Z]/i.test(specJson), 'OpenAPI spec must never mention Workstream labels');
+
+    const docsSrc = readSrc('app/docs/page.tsx');
+    assert.ok(!/Appendix [A-E]/i.test(docsSrc));
+    assert.ok(docsSrc.includes('Run in Sandbox'));
+    assert.ok(docsSrc.includes('dqr_test_'));
+
+    const llmsSrc = readSrc('app/docs/llms.txt/route.ts');
+    assert.ok(llmsSrc.includes('If-Match: "1"'));
+    assert.ok(llmsSrc.includes('create_short_link'));
+
     const settingsSrc = readSrc('app/settings/page.tsx');
+    assert.ok(!settingsSrc.includes('(Workstream Z)'));
     assert.ok(settingsSrc.includes('Import History'));
     assert.ok(settingsSrc.includes('Always on'));
     assert.ok(settingsSrc.includes('OAuth 2.0 + PKCE Applications'));
     assert.ok(settingsSrc.includes('Delete Workspace'));
+
+    const compSrc = readSrc('components/landing/ComparisonSection.tsx');
+    assert.ok(!compSrc.includes('Linktree'));
+  });
+
+  it('ships Bio Hub split preview without unlabeled checkbox, /expired redirect, /admin/wrapped, and full /integrations directory', () => {
+    const bioAdmin = readSrc('components/DomainFleetOperabilities.tsx');
+    assert.ok(bioAdmin.includes('aria-label="Bio page status"'));
+    assert.ok(bioAdmin.includes('Live Preview'));
+
+    const shortRedirect = readSrc('app/id/[shortCode]/route.ts');
+    assert.ok(shortRedirect.includes("'/expired'"));
+
+    assert.equal(fs.existsSync(path.join(ROOT, 'app/admin/wrapped/page.tsx')), true);
+
+    const integrationsSrc = readSrc('components/integrations/IntegrationsDirectoryClient.tsx');
+    assert.ok(integrationsSrc.includes('Connect via MCP'));
+    assert.ok(integrationsSrc.includes('Test connection'));
+    assert.ok(integrationsSrc.includes('Build your own integration'));
+  });
+
+  it('hardens auth flow against missing AUTH_SECRET, orphaned signups, mixed-case emails, and deactivated accounts', () => {
+    const authLib = readSrc('lib/auth.ts');
+    assert.ok(authLib.includes('hasConfiguredAuthSecret'));
+    assert.ok(authLib.includes('shouldUseSecureCookie'));
+
+    const authActions = readSrc('app/auth-actions.ts');
+    assert.ok(authActions.includes('hasConfiguredAuthSecret()'));
+    assert.ok(authActions.includes("mode: 'insensitive'"));
+    assert.ok(authActions.includes('user.isDeactivated'));
+    assert.ok(authActions.includes('[signIn Error]:'));
+    assert.ok(authActions.includes('[signUp Error]:'));
   });
 });

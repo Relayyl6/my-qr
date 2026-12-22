@@ -53,12 +53,12 @@ export async function GET(
     return NextResponse.redirect(new URL('/not-found', request.url));
   }
 
-  // Enforce anonymous expiry & abuse block (Workstream Q)
-  if (
-    link.anonymousOwner?.blockedAt ||
-    (link.unclaimedExpiresAt && link.unclaimedExpiresAt.getTime() <= Date.now())
-  ) {
+  // Enforce anonymous abuse block and 30-day unclaimed expiry separately
+  if (link.anonymousOwner?.blockedAt) {
     return NextResponse.redirect(new URL('/inactive', request.url));
+  }
+  if (link.unclaimedExpiresAt && link.unclaimedExpiresAt.getTime() <= Date.now()) {
+    return NextResponse.redirect(new URL('/expired', request.url));
   }
 
   // Drafts / unpublished QR codes stay inactive until published

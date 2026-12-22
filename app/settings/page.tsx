@@ -986,7 +986,7 @@ export default function SettingsPage() {
                     </p>
                     {planPreview && tierKey !== 'free' && (
                       <div className="rounded-xl bg-surface-2 border border-border p-4 text-xs space-y-1.5">
-                        <p className="font-semibold text-foreground">Downgrade protection preview (Workstream Z)</p>
+                        <p className="font-semibold text-foreground">Downgrade protection preview</p>
                         <p className="text-muted-foreground">
                           Switching to Free includes a <strong>{planPreview.graceDays}-day grace window</strong>. Over-limit items: {planPreview.overLimits.links} links, {planPreview.overLimits.customDomains} custom domains, {planPreview.overLimits.pages} pages.
                         </p>

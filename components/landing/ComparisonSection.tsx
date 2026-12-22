@@ -59,7 +59,7 @@ const MATRIX_ROWS: ComparisonRow[] = [
     staticQr: { type: 'na' },
   },
   {
-    capability: 'Executive vCards (.vcf) & Mini Linktree',
+    capability: 'Executive vCards (.vcf) & Link-in-Bio',
     category: 'One-tap phonebook save + WhatsApp/IG tiles',
     dynamicQr: 'Built-in (.vcf + links)',
     bitly: { type: 'limited', text: 'Basic link-in-bio' },
@@ -90,7 +90,7 @@ const MATRIX_ROWS: ComparisonRow[] = [
   },
   {
     capability: 'Custom Domains, Edge DNS & Free SSL',
-    category: 'Cloudflare DNS, WHOIS privacy & email routing',
+    category: 'Automated DNS, WHOIS privacy & email routing',
     dynamicQr: 'Custom Domains (Free SSL)',
     bitly: { type: 'paid', text: 'Bring your own domain' },
     namecheap: { type: 'paid', text: 'SSL/Email paid upsells' },
@@ -181,16 +181,16 @@ export default function ComparisonSection() {
                 DynamicQR
               </TableHead>
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[125px]">
-                Bitly
+                Link Tools
               </TableHead>
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[130px]">
-                Namecheap
+                Registrars
               </TableHead>
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[130px]">
-                Linktree / Popl
+                Bio-Link Apps
               </TableHead>
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[125px]">
-                Mailchimp
+                Email Tools
               </TableHead>
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[135px]">
                 Static QR / Menus

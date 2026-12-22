@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
@@ -6,15 +6,34 @@ import { prisma } from './prisma';
 const COOKIE_NAME = 'qr_session';
 const DEV_FALLBACK_SECRET = 'dynamic-qr-dev-only-session-secret-not-for-prod-32c';
 
+export function hasConfiguredAuthSecret(): boolean {
+  const envSecret = (process.env.AUTH_SECRET || process.env.SESSION_SECRET || '').trim();
+  return envSecret.length >= 16;
+}
+
 function getAuthSecret(): string {
-  const envSecret = process.env.AUTH_SECRET || process.env.SESSION_SECRET;
-  if (envSecret && envSecret.length >= 16) {
+  const envSecret = (process.env.AUTH_SECRET || process.env.SESSION_SECRET || '').trim();
+  if (envSecret.length >= 16) {
     return envSecret;
   }
   if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview')) {
     throw new Error('AUTH_SECRET (min 16 chars) is required in production.');
   }
   return DEV_FALLBACK_SECRET;
+}
+
+function shouldUseSecureCookie(): boolean {
+  if (process.env.VERCEL === '1') return true;
+  try {
+    const hdrs = headers();
+    const proto = hdrs.get('x-forwarded-proto');
+    if (proto) return proto.split(',')[0].trim() === 'https';
+    const host = hdrs.get('host') || '';
+    if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) return false;
+  } catch {
+    // Fallback when called outside request header context
+  }
+  return process.env.NODE_ENV === 'production';
 }
 
 function sign(value: string): string {
@@ -55,7 +74,7 @@ export async function createSession(userId: string): Promise<void> {
   const token = sign(userId);
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: shouldUseSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 30, // 30 days

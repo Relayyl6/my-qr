@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, verifyPassword, createSession, destroySession } from '@/lib/auth';
+import { hashPassword, verifyPassword, createSession, destroySession, hasConfiguredAuthSecret } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { sendEmail, buildWelcomeEmailHtml } from '@/lib/email/send';
 
@@ -34,7 +34,15 @@ export async function signUp(prevState: AuthState, formData: FormData): Promise<
   }
 
   try {
-    const existing = await prisma.user.findUnique({ where: { email } });
+    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview') && !hasConfiguredAuthSecret()) {
+      console.error('[signUp Error]: AUTH_SECRET (min 16 chars) is missing in production environment.');
+      return { message: 'Sign-up is temporarily unavailable (server session secret is not configured).' };
+    }
+
+    const existing = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true },
+    });
     if (existing) {
       return { errors: { email: ['An account with this email already exists'] } };
     }
@@ -82,6 +90,7 @@ export async function signUp(prevState: AuthState, formData: FormData): Promise<
     revalidatePath('/');
     return { success: true };
   } catch (error) {
+    console.error('[signUp Error]:', error instanceof Error ? error.message : error);
     return { message: 'Failed to create account. Please try again.' };
   }
 }
@@ -95,7 +104,14 @@ export async function signIn(prevState: AuthState, formData: FormData): Promise<
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
+    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview') && !hasConfiguredAuthSecret()) {
+      console.error('[signIn Error]: AUTH_SECRET (min 16 chars) is missing in production environment.');
+      return { message: 'Sign-in is temporarily unavailable (server session secret is not configured).' };
+    }
+
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
     if (!user) {
       return { message: 'Invalid email or password.' };
     }
@@ -105,10 +121,19 @@ export async function signIn(prevState: AuthState, formData: FormData): Promise<
       return { message: 'Invalid email or password.' };
     }
 
+    if (user.isDeactivated) {
+      return { message: 'This account is currently deactivated. Please reactivate it to continue.' };
+    }
+
     await createSession(user.id);
     revalidatePath('/');
     return { success: true };
   } catch (error) {
+    console.error('[signIn Error]:', error instanceof Error ? error.message : error);
+    const msg = error instanceof Error ? error.message : '';
+    if (msg.includes('AUTH_SECRET')) {
+      return { message: 'Sign-in is temporarily unavailable (server session secret is not configured).' };
+    }
     return { message: 'Failed to sign in. Please try again.' };
   }
 }

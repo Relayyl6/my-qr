@@ -1,0 +1,621 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  Key,
+  Webhook,
+  Terminal,
+  Bot,
+  ExternalLink,
+  Search,
+  Copy,
+  Check,
+  Sparkles,
+  MessageSquare,
+  BarChart3,
+  Layers,
+  Code2,
+  CheckCircle2,
+  Loader2,
+  Plug,
+} from 'lucide-react';
+import { Dialog } from '@/components/ui/dialog';
+
+type IntegrationCategory =
+  | 'ai'
+  | 'automation'
+  | 'analytics'
+  | 'messaging'
+  | 'developer'
+  | 'crm'
+  | 'storage'
+  | 'creative';
+
+interface IntegrationDefinition {
+  id: string;
+  name: string;
+  category: IntegrationCategory;
+  summary: string;
+  minTier: 'free' | 'pro' | 'plus' | 'ultra';
+  auth: 'oauth' | 'api_key' | 'webhook' | 'mcp' | 'none';
+  status: 'available' | 'coming_soon';
+  recommended?: boolean;
+  href?: string;
+}
+
+const INTEGRATIONS: IntegrationDefinition[] = [
+  {
+    id: 'mcp-assistants',
+    name: 'AI Assistants (MCP)',
+    category: 'ai',
+    summary: 'Create short links, generate QR codes, and query analytics from Claude, ChatGPT, Cursor, or Copilot.',
+    minTier: 'free',
+    auth: 'mcp',
+    status: 'available',
+    recommended: true,
+  },
+  {
+    id: 'rest-api-sdk',
+    name: 'REST API & TypeScript SDK',
+    category: 'developer',
+    summary: 'Manage links, styles, routing rules, pages, and rollups programmatically with @dynamicqr/sdk.',
+    minTier: 'plus',
+    auth: 'api_key',
+    status: 'available',
+    recommended: true,
+    href: '/docs',
+  },
+  {
+    id: 'webhooks',
+    name: 'Signed Webhooks',
+    category: 'automation',
+    summary: 'Push real-time HMAC-SHA256 signed events (DQR-Signature) for scans, leads, and page updates.',
+    minTier: 'plus',
+    auth: 'webhook',
+    status: 'available',
+    recommended: true,
+    href: '/settings',
+  },
+  {
+    id: 'whatsapp',
+    name: 'WhatsApp Checkout & Handoff',
+    category: 'messaging',
+    summary: 'Built-in order bag handoff and click-to-chat inquiry links on storefronts, menus, and vCards.',
+    minTier: 'free',
+    auth: 'none',
+    status: 'available',
+    recommended: true,
+    href: '/pages',
+  },
+  {
+    id: 'ga4',
+    name: 'Google Analytics 4 & UTM',
+    category: 'analytics',
+    summary: 'Structured UTM campaign tagging and redirect attribution across every short link and QR code.',
+    minTier: 'free',
+    auth: 'none',
+    status: 'available',
+    href: '/#workspace?section=links',
+  },
+  {
+    id: 'meta-pixel',
+    name: 'Meta & TikTok Pixels',
+    category: 'analytics',
+    summary: 'Build retargeting audiences from physical print scans with consent-aware event tracking.',
+    minTier: 'plus',
+    auth: 'none',
+    status: 'available',
+    href: '/#workspace?section=links',
+  },
+  {
+    id: 'slack',
+    name: 'Slack Alerts',
+    category: 'messaging',
+    summary: 'Route lead captures and milestone notifications to your team channel via webhook URL.',
+    minTier: 'pro',
+    auth: 'webhook',
+    status: 'available',
+    href: '/settings',
+  },
+  // Bounded Coming Soon row (max 6)
+  {
+    id: 'zapier',
+    name: 'Zapier',
+    category: 'automation',
+    summary: 'Automate thousands of workflows on new leads, scan milestones, and link creation.',
+    minTier: 'plus',
+    auth: 'oauth',
+    status: 'coming_soon',
+  },
+  {
+    id: 'make',
+    name: 'Make',
+    category: 'automation',
+    summary: 'Visual scenario triggers and actions over DynamicQR OAuth 2.0 + PKCE.',
+    minTier: 'plus',
+    auth: 'oauth',
+    status: 'coming_soon',
+  },
+  {
+    id: 'google-sheets',
+    name: 'Google Sheets',
+    category: 'storage',
+    summary: 'Scheduled export of leads and scan rollups plus direct bulk link import from sheets.',
+    minTier: 'pro',
+    auth: 'oauth',
+    status: 'coming_soon',
+  },
+  {
+    id: 'hubspot',
+    name: 'HubSpot CRM',
+    category: 'crm',
+    summary: 'Sync captured digital business card leads and form inquiries directly into CRM contacts.',
+    minTier: 'plus',
+    auth: 'oauth',
+    status: 'coming_soon',
+  },
+  {
+    id: 'chrome-ext',
+    name: 'Chrome Extension',
+    category: 'developer',
+    summary: 'Shorten your active browser tab, generate a styled QR code, and copy in one click.',
+    minTier: 'free',
+    auth: 'oauth',
+    status: 'coming_soon',
+  },
+  {
+    id: 'canva',
+    name: 'Canva',
+    category: 'creative',
+    summary: 'Drop editable dynamic QR codes directly into flyers, menus, and packaging layouts.',
+    minTier: 'pro',
+    auth: 'oauth',
+    status: 'coming_soon',
+  },
+];
+
+const ASSISTANTS = ['Claude', 'ChatGPT', 'Cursor', 'Copilot', 'Perplexity'] as const;
+
+export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<'all' | 'recommended' | IntegrationCategory>('all');
+  const [sortBy, setSortBy] = useState<'recommended' | 'az'>('recommended');
+  const [connectAssistant, setConnectAssistant] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [testingMcp, setTestingMcp] = useState(false);
+  const [mcpTestResult, setMcpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const claudeSnippet = JSON.stringify(
+    { mcpServers: { dynamicqr: { url: mcpUrl } } },
+    null,
+    2
+  );
+  const samplePrompt = 'Create a short link for https://example.com/spring-menu with the back-half spring-menu';
+
+  const handleCopy = (key: string, value: string) => {
+    navigator.clipboard?.writeText(value);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+  };
+
+  const handleTestMcp = async () => {
+    setTestingMcp(true);
+    setMcpTestResult(null);
+    try {
+      const res = await fetch('/api/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.result?.serverInfo?.name) {
+        setMcpTestResult({
+          ok: true,
+          message: `Connected to ${data.result.serverInfo.name} (v${data.result.serverInfo.version || '1.0'}).`,
+        });
+      } else {
+        setMcpTestResult({
+          ok: false,
+          message: data?.error?.message || 'Sign in or pass an API key to test authenticated MCP tools.',
+        });
+      }
+    } catch {
+      setMcpTestResult({ ok: false, message: 'Could not reach /api/mcp.' });
+    } finally {
+      setTestingMcp(false);
+    }
+  };
+
+  const { available, comingSoon } = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matches = INTEGRATIONS.filter((item) => {
+      const matchSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q);
+      const matchCat =
+        category === 'all' ||
+        (category === 'recommended' ? Boolean(item.recommended) : item.category === category);
+      return matchSearch && matchCat;
+    });
+
+    const sorter = (a: IntegrationDefinition, b: IntegrationDefinition) => {
+      if (sortBy === 'az') return a.name.localeCompare(b.name);
+      return Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) || a.name.localeCompare(b.name);
+    };
+
+    return {
+      available: matches.filter((m) => m.status === 'available').sort(sorter),
+      comingSoon: matches.filter((m) => m.status === 'coming_soon').sort(sorter).slice(0, 6),
+    };
+  }, [search, category, sortBy]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/#workspace"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3"
+              aria-label="Back to workspace"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <div>
+              <p className="text-[11px] font-mono uppercase tracking-wider text-brand">
+                Integrations
+              </p>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                Connect your AI assistants, apps &amp; workflows
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/settings"
+              className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-medium inline-flex items-center gap-1.5"
+            >
+              <Plug className="w-4 h-4 text-brand" />
+              <span>Manage API &amp; Webhooks</span>
+            </Link>
+            <Link
+              href="/docs"
+              className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-1.5"
+            >
+              <span>API Docs</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </header>
+
+        {/* AI Assistants Hero Card */}
+        <section className="rounded-3xl bg-surface-1 border border-brand/30 p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/15 text-brand px-3 py-1 text-[11px] font-mono font-bold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              AI Assistants · Remote MCP Server
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              Use DynamicQR directly from your AI assistant
+            </h2>
+            <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
+              Create short links, generate scannable QR codes, update destinations, and inspect campaign analytics by asking your assistant through our authenticated MCP endpoint.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {ASSISTANTS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    setMcpTestResult(null);
+                    setConnectAssistant(name);
+                  }}
+                  className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Bot className="w-4 h-4 text-brand" />
+                  <span>{name}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMcpTestResult(null);
+                  setConnectAssistant('Another MCP tool');
+                }}
+                className="min-h-[44px] px-3 text-xs font-semibold text-brand hover:underline cursor-pointer"
+              >
+                Connect another tool →
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 rounded-2xl bg-surface-2 border border-border p-5 space-y-3">
+            <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+              <span>MCP Endpoint</span>
+              <button
+                type="button"
+                onClick={() => handleCopy('hero-url', mcpUrl)}
+                className="inline-flex items-center gap-1 text-brand font-semibold cursor-pointer"
+              >
+                {copiedKey === 'hero-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedKey === 'hero-url' ? 'Copied' : 'Copy URL'}</span>
+              </button>
+            </div>
+            <code className="block rounded-xl bg-surface-1 border border-border px-3 py-2.5 text-xs font-mono break-all text-foreground">
+              {mcpUrl}
+            </code>
+            <p className="text-[11.5px] text-muted-foreground">
+              8 scoped tools: <code className="font-mono">create_short_link</code>, <code className="font-mono">create_qr_code</code>, <code className="font-mono">list_links</code>, <code className="font-mono">get_link</code>, <code className="font-mono">update_destination</code>, <code className="font-mono">get_analytics_summary</code>, <code className="font-mono">list_templates</code>, <code className="font-mono">create_page_from_template</code>.
+            </p>
+          </div>
+        </section>
+
+        {/* Search, Categories & Sort */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search integrations by name or category…"
+                className="w-full min-h-[44px] rounded-xl bg-surface-1 border border-border pl-10 pr-3 text-sm"
+              />
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'recommended' | 'az')}
+              aria-label="Sort integrations"
+              className="min-h-[44px] rounded-xl bg-surface-1 border border-border px-3.5 text-sm"
+            >
+              <option value="recommended">Sort: Recommended</option>
+              <option value="az">Sort: A–Z</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'recommended', label: 'Recommended' },
+                { id: 'ai', label: 'AI' },
+                { id: 'automation', label: 'Automation' },
+                { id: 'analytics', label: 'Analytics' },
+                { id: 'messaging', label: 'Messaging' },
+                { id: 'developer', label: 'Developer' },
+                { id: 'crm', label: 'CRM & Sales' },
+                { id: 'storage', label: 'Storage' },
+                { id: 'creative', label: 'Creative' },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategory(cat.id)}
+                className={`min-h-[38px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer ${
+                  category === cat.id
+                    ? 'bg-brand text-brand-foreground border-brand'
+                    : 'bg-surface-1 text-muted-foreground border-border hover:text-foreground'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Available Integrations Grid */}
+        <section className="space-y-3">
+          <h2 className="text-base font-bold">Available Now ({available.length})</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {available.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-surface-1 border border-border p-5 flex flex-col justify-between gap-4 hover:border-brand/50 transition-colors"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase text-muted-foreground">
+                      {item.category}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {item.recommended && (
+                        <span className="px-2 py-0.5 rounded-full bg-brand/15 text-brand text-[10px] font-mono font-bold uppercase">
+                          Recommended
+                        </span>
+                      )}
+                      {item.minTier !== 'free' && (
+                        <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] font-mono uppercase text-muted-foreground">
+                          {item.minTier}+
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <h3 className="text-base font-bold">{item.name}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{item.summary}</p>
+                </div>
+
+                {item.id === 'mcp-assistants' ? (
+                  <button
+                    type="button"
+                    onClick={() => setConnectAssistant('Claude')}
+                    className="w-full min-h-[40px] rounded-xl bg-brand text-brand-foreground text-xs font-semibold cursor-pointer"
+                  >
+                    Connect via MCP
+                  </button>
+                ) : (
+                  <Link
+                    href={item.href || '/settings'}
+                    className="w-full min-h-[40px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <span>Configure</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Coming Soon Row (bounded <= 6) */}
+        {comingSoon.length > 0 && (
+          <section className="space-y-3 pt-2">
+            <h2 className="text-base font-bold text-muted-foreground">Coming Soon</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {comingSoon.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-2xl bg-surface-1/60 border border-border/80 p-5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase text-muted-foreground">{item.category}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-surface-2 text-[10px] font-mono uppercase text-muted-foreground">
+                      Planned · {item.minTier}+
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold">{item.name}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{item.summary}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Build Your Own Card */}
+        <section className="rounded-2xl bg-surface-1 border border-border p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-brand font-mono text-xs font-bold uppercase">
+              <Code2 className="w-4 h-4" />
+              <span>Build your own integration</span>
+            </div>
+            <h2 className="text-base font-bold">OpenAPI 3.1.0, TypeScript SDK &amp; Signed Webhooks</h2>
+            <p className="text-xs text-muted-foreground">
+              Explore live endpoints, generate sandbox keys, or inspect our machine-readable <code className="font-mono">/docs/llms.txt</code> index.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/docs"
+              className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <span>Read API Docs</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/settings"
+              className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Key className="w-3.5 h-3.5 text-brand" />
+              <span>API Settings</span>
+            </Link>
+          </div>
+        </section>
+      </div>
+
+      {/* Guided 4-Step MCP Connect Sheet */}
+      <Dialog
+        open={Boolean(connectAssistant)}
+        onClose={() => setConnectAssistant(null)}
+        mobileSheet={true}
+        size="lg"
+        title={`Connect ${connectAssistant || 'AI Assistant'} via MCP`}
+        description="Follow these 4 steps to let your assistant create links, QR codes, and read analytics."
+      >
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl bg-surface-2 border border-border p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-foreground">1. Copy your MCP Server URL</span>
+              <button
+                type="button"
+                onClick={() => handleCopy('sheet-url', mcpUrl)}
+                className="min-h-[34px] px-2.5 rounded-lg bg-surface-1 border border-border font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedKey === 'sheet-url' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedKey === 'sheet-url' ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+            <code className="block font-mono break-all text-muted-foreground">{mcpUrl}</code>
+          </div>
+
+          <div className="rounded-xl bg-surface-2 border border-border p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-foreground">2. Add to your assistant config</span>
+              <button
+                type="button"
+                onClick={() => handleCopy('sheet-json', claudeSnippet)}
+                className="min-h-[34px] px-2.5 rounded-lg bg-surface-1 border border-border font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedKey === 'sheet-json' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedKey === 'sheet-json' ? 'Copied' : 'Copy JSON'}</span>
+              </button>
+            </div>
+            <pre className="rounded-lg bg-surface-1 border border-border p-3 font-mono text-[11px] overflow-x-auto">
+              {claudeSnippet}
+            </pre>
+          </div>
+
+          <div className="rounded-xl bg-surface-2 border border-border p-4 space-y-1.5">
+            <span className="font-bold text-foreground block">3. Authorize scopes</span>
+            <p className="text-muted-foreground">
+              Pass your API key (<code className="font-mono">dqr_live_</code> or <code className="font-mono">dqr_test_</code>) as a Bearer header. Scopes: <code className="font-mono">links:read</code>, <code className="font-mono">links:write</code>, <code className="font-mono">analytics:read</code>, <code className="font-mono">pages:write</code>.
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-surface-2 border border-border p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-foreground">4. Try a sample prompt</span>
+              <button
+                type="button"
+                onClick={() => handleCopy('sheet-prompt', samplePrompt)}
+                className="min-h-[34px] px-2.5 rounded-lg bg-surface-1 border border-border font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedKey === 'sheet-prompt' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedKey === 'sheet-prompt' ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+            <p className="italic text-muted-foreground">&ldquo;{samplePrompt}&rdquo;</p>
+          </div>
+
+          {mcpTestResult && (
+            <div
+              role="status"
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                mcpTestResult.ok
+                  ? 'bg-brand/10 border-brand/30 text-brand'
+                  : 'bg-destructive/10 border-destructive/30 text-destructive'
+              }`}
+            >
+              {mcpTestResult.message}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button
+              type="button"
+              disabled={testingMcp}
+              onClick={handleTestMcp}
+              className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground font-semibold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {testingMcp ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              <span>Test connection</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setConnectAssistant(null)}
+              className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border font-semibold cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

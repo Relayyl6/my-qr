@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { prisma } from '@/lib/prisma';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { problemResponse } from '@/lib/api/v1/problem';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * GET /api/v1/pages/[id]/publication
+ */
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:read');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const page = await prisma.page.findFirst({
+    where: { id, createdById: auth.actor.userId },
+  });
+  if (!page) {
+    return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });
+  }
+
+  return NextResponse.json({
+    data: {
+      page_id: page.id,
+      state: page.publicationState,
+      first_published_at: page.firstPublishedAt ? page.firstPublishedAt.toISOString() : null,
+      free_ends_at: page.freeEndsAt ? page.freeEndsAt.toISOString() : null,
+      extension_ends_at: page.extensionEndsAt ? page.extensionEndsAt.toISOString() : null,
+      extension_used: page.extensionUsed,
+      public_url: `/p/${page.slug}`,
+    },
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  });
+}
