@@ -88,84 +88,69 @@ interface PlatformToolsSectionProps {
 }
 
 /**
- * Workstream I: Expanding-Panel Gallery (Desktop, hover + click) +
- * Single-Open Scroll-Driven Accordion (Mobile, opens next & closes previous as you scroll,
- * while still allowing manual tap to open any tool).
+ * Workstream I:
+ * - Desktop (>= lg): Hover + click expanding-panel gallery.
+ * - Mobile (< lg): Sticky center-locked scroll stage where only one card is open at a time;
+ *   scrolling down or back up advances/reverses the active card smoothly, and tapping any
+ *   card immediately opens it and syncs the scroll runway.
  */
 export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsSectionProps) {
   const [activeId, setActiveId] = useState<PlatformToolId>('storefront');
   const activeIdRef = useRef<PlatformToolId>('storefront');
   const ignoreScrollUntilRef = useRef<number>(0);
-  const lastScrollYRef = useRef<number>(0);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mobileListRef = useRef<HTMLDivElement | null>(null);
-  const mobileHeaderRefs = useRef<Record<PlatformToolId, HTMLButtonElement | null>>({
-    storefront: null,
-    vcard: null,
-    mailing: null,
-    shortener: null,
-    wifi: null,
-    pages: null,
-  });
+  const mobileTrackRef = useRef<HTMLDivElement | null>(null);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
 
-  // Mobile single-open scroll switcher: as the user scrolls through the section,
-  // smoothly opens whichever card's header enters the focal zone and closes the previous one.
+  // Scrub active mobile card directly from scroll progress through the sticky runway
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    lastScrollYRef.current = window.scrollY;
     let rafId: number | null = null;
 
-    const evaluateScroll = () => {
+    const syncFromScroll = () => {
       rafId = null;
       if (window.innerWidth >= 1024) return;
       if (Date.now() < ignoreScrollUntilRef.current) return;
 
-      const listEl = mobileListRef.current;
-      if (!listEl) return;
-      const listRect = listEl.getBoundingClientRect();
+      const track = mobileTrackRef.current;
+      if (!track) return;
+
+      const rect = track.getBoundingClientRect();
       const vh = window.innerHeight;
-      // Only run while the accordion list is actively in view
-      if (listRect.bottom < vh * 0.15 || listRect.top > vh * 0.85) return;
-
-      const deltaY = window.scrollY - lastScrollYRef.current;
-      lastScrollYRef.current = window.scrollY;
-      // Require intentional user scroll movement
-      if (Math.abs(deltaY) < 6) return;
-
-      // Bias focal line slightly lower when scrolling down, slightly higher when scrolling up
-      const focalY = deltaY > 0 ? vh * 0.42 : vh * 0.32;
-      let bestId: PlatformToolId | null = null;
-      let bestDist = Infinity;
-
-      for (const tool of PLATFORM_TOOLS) {
-        const btn = mobileHeaderRefs.current[tool.id];
-        if (!btn) continue;
-        const rect = btn.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > vh) continue;
-        const centerY = rect.top + rect.height / 2;
-        const dist = Math.abs(centerY - focalY);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestId = tool.id;
+      const scrollable = Math.max(1, rect.height - vh);
+      // Only actively scrub once the sticky stage has engaged
+      if (rect.top > 0 || rect.bottom < vh) {
+        if (rect.top > 0 && activeIdRef.current !== PLATFORM_TOOLS[0].id) {
+          activeIdRef.current = PLATFORM_TOOLS[0].id;
+          startTransition(() => setActiveId(PLATFORM_TOOLS[0].id));
+        } else if (rect.bottom < vh && activeIdRef.current !== PLATFORM_TOOLS[PLATFORM_TOOLS.length - 1].id) {
+          const lastId = PLATFORM_TOOLS[PLATFORM_TOOLS.length - 1].id;
+          activeIdRef.current = lastId;
+          startTransition(() => setActiveId(lastId));
         }
+        return;
       }
 
-      if (bestId && bestId !== activeIdRef.current && bestDist < vh * 0.24) {
-        // Lock out scroll re-evaluation until the 250ms CSS height transition finishes
-        ignoreScrollUntilRef.current = Date.now() + 480;
-        activeIdRef.current = bestId;
-        startTransition(() => setActiveId(bestId));
+      const progress = Math.min(0.9999, Math.max(0, -rect.top / scrollable));
+      const nextIdx = Math.min(
+        PLATFORM_TOOLS.length - 1,
+        Math.max(0, Math.floor(progress * PLATFORM_TOOLS.length))
+      );
+      const nextId = PLATFORM_TOOLS[nextIdx].id;
+
+      if (nextId !== activeIdRef.current) {
+        activeIdRef.current = nextId;
+        startTransition(() => setActiveId(nextId));
       }
     };
 
     const onScroll = () => {
       if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(evaluateScroll);
+      rafId = window.requestAnimationFrame(syncFromScroll);
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -190,13 +175,28 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
     }
   };
 
-  const selectTool = (id: PlatformToolId, scrollTarget?: HTMLElement | null) => {
+  const selectTool = (id: PlatformToolId) => {
     playAudioClick();
-    // Give manual tap priority for 900ms so scrolling settle never overrides user choice
-    ignoreScrollUntilRef.current = Date.now() + 900;
     activeIdRef.current = id;
     startTransition(() => setActiveId(id));
-    if (scrollTarget && typeof window !== 'undefined' && window.innerWidth < 1024) {
+  };
+
+  const selectMobileTool = (id: PlatformToolId, idx: number, scrollTarget?: HTMLElement | null) => {
+    playAudioClick();
+    activeIdRef.current = id;
+    ignoreScrollUntilRef.current = Date.now() + 650;
+    startTransition(() => setActiveId(id));
+
+    // Align scroll runway to the tapped card's slice so continued scrolling starts from here
+    const track = mobileTrackRef.current;
+    if (track && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const rect = track.getBoundingClientRect();
+      const trackTop = window.scrollY + rect.top;
+      const scrollable = Math.max(1, rect.height - window.innerHeight);
+      const targetProgress = (idx + 0.5) / PLATFORM_TOOLS.length;
+      const targetY = trackTop + targetProgress * scrollable;
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    } else if (scrollTarget) {
       window.requestAnimationFrame(() => {
         scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
@@ -206,182 +206,228 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
-      selectTool(PLATFORM_TOOLS[(idx + 1) % PLATFORM_TOOLS.length].id);
+      const nextIdx = (idx + 1) % PLATFORM_TOOLS.length;
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        selectMobileTool(PLATFORM_TOOLS[nextIdx].id, nextIdx);
+      } else {
+        selectTool(PLATFORM_TOOLS[nextIdx].id);
+      }
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
-      selectTool(PLATFORM_TOOLS[(idx - 1 + PLATFORM_TOOLS.length) % PLATFORM_TOOLS.length].id);
+      const prevIdx = (idx - 1 + PLATFORM_TOOLS.length) % PLATFORM_TOOLS.length;
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        selectMobileTool(PLATFORM_TOOLS[prevIdx].id, prevIdx);
+      } else {
+        selectTool(PLATFORM_TOOLS[prevIdx].id);
+      }
     } else if (e.key === 'Home') {
       e.preventDefault();
-      selectTool(PLATFORM_TOOLS[0].id);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        selectMobileTool(PLATFORM_TOOLS[0].id, 0);
+      } else {
+        selectTool(PLATFORM_TOOLS[0].id);
+      }
     } else if (e.key === 'End') {
       e.preventDefault();
-      selectTool(PLATFORM_TOOLS[PLATFORM_TOOLS.length - 1].id);
+      const last = PLATFORM_TOOLS.length - 1;
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        selectMobileTool(PLATFORM_TOOLS[last].id, last);
+      } else {
+        selectTool(PLATFORM_TOOLS[last].id);
+      }
     }
   };
+
+  const activeIdx = Math.max(0, PLATFORM_TOOLS.findIndex((t) => t.id === activeId));
 
   return (
     <section
       id="tools"
-      className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-border font-sans space-y-8"
+      className="py-12 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-border font-sans"
     >
-      <div className="max-w-2xl space-y-2.5">
-        <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-brand">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Complete Platform Suite</span>
+      {/* Desktop Header + Expanding-Panel Gallery (>= lg) */}
+      <div className="hidden lg:block space-y-8">
+        <div className="max-w-2xl space-y-2.5">
+          <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-brand">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Complete Platform Suite</span>
+          </div>
+          <h2 className="text-[clamp(1.75rem,1.2rem+2.2vw,2.5rem)] font-bold tracking-tight leading-[1.08] text-foreground">
+            Every physical-to-digital workflow, built natively.
+          </h2>
         </div>
-        <h2 className="text-[clamp(1.75rem,1.2rem+2.2vw,2.5rem)] font-bold tracking-tight leading-[1.08] text-foreground">
-          Every physical-to-digital workflow, built natively.
-        </h2>
-      </div>
 
-      {/* Desktop Expanding-Panel Gallery (>= lg) */}
-      <div className="hidden lg:flex gap-3 h-[460px]" role="region" aria-label="Platform suite gallery">
-        {PLATFORM_TOOLS.map((tool, idx) => {
-          const Icon = tool.icon;
-          const active = tool.id === activeId;
-          return (
-            <div
-              key={tool.id}
-              onMouseEnter={() => hoverDesktopTool(tool.id)}
-              onMouseLeave={cancelHoverDesktopTool}
-              className={`relative rounded-3xl overflow-hidden border border-border bg-surface-1 transition-[flex-grow] duration-300 ease-out ${
-                active ? 'flex-[5]' : 'flex-[0.9] hover:flex-[1.1]'
-              }`}
-            >
-              <img
-                src={tool.screenshot}
-                alt={tool.screenshotAlt}
-                width={1200}
-                height={760}
-                loading="lazy"
-                className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-300 ${
-                  active ? 'opacity-100' : 'opacity-25'
+        <div className="flex gap-3 h-[460px]" role="region" aria-label="Platform suite gallery">
+          {PLATFORM_TOOLS.map((tool, idx) => {
+            const Icon = tool.icon;
+            const active = tool.id === activeId;
+            return (
+              <div
+                key={tool.id}
+                onMouseEnter={() => hoverDesktopTool(tool.id)}
+                onMouseLeave={cancelHoverDesktopTool}
+                className={`relative rounded-3xl overflow-hidden border border-border bg-surface-1 transition-[flex-grow] duration-300 ease-out ${
+                  active ? 'flex-[5]' : 'flex-[0.9] hover:flex-[1.1]'
                 }`}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/45 to-background/10" />
-
-              {active ? (
-                <div
-                  id={`panel-${tool.id}`}
-                  role="region"
-                  aria-label={tool.name}
-                  className="relative z-10 h-full p-7 flex flex-col justify-end gap-3"
-                >
-                  <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-brand">
-                    <Icon className="w-4 h-4" />
-                    <span>{tool.name}</span>
-                  </div>
-                  <p className="text-base text-foreground max-w-md leading-relaxed">
-                    {tool.shortDesc}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={onOpenWorkspace}
-                    className="self-start min-h-[44px] px-5 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    <span>{tool.ctaLabel}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  aria-expanded={false}
-                  aria-controls={`panel-${tool.id}`}
-                  onClick={() => selectTool(tool.id)}
-                  onKeyDown={(e) => handleKeyDown(e, idx)}
-                  className="relative z-10 w-full h-full p-4 flex flex-col items-center justify-between text-foreground cursor-pointer"
-                >
-                  <span className="w-9 h-9 rounded-full bg-surface-2/80 border border-border flex items-center justify-center">
-                    <Plus className="w-4 h-4" />
-                  </span>
-                  <span
-                    className="text-xs font-semibold tracking-tight whitespace-nowrap"
-                    style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
-                  >
-                    {tool.name}
-                  </span>
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Mobile & Tablet Single-Open Scroll Accordion (< lg) */}
-      <div ref={mobileListRef} className="lg:hidden space-y-2.5">
-        {PLATFORM_TOOLS.map((tool, idx) => {
-          const Icon = tool.icon;
-          const active = tool.id === activeId;
-          return (
-            <div key={tool.id} className="rounded-2xl border border-border bg-surface-1 overflow-hidden">
-              <button
-                ref={(el) => {
-                  mobileHeaderRefs.current[tool.id] = el;
-                }}
-                type="button"
-                aria-expanded={active}
-                aria-controls={`mobile-panel-${tool.id}`}
-                onClick={(e) => selectTool(tool.id, e.currentTarget.parentElement)}
-                onKeyDown={(e) => handleKeyDown(e, idx)}
-                className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={tool.screenshot}
-                    alt=""
-                    width={44}
-                    height={44}
-                    loading="lazy"
-                    aria-hidden="true"
-                    className="w-11 h-11 rounded-xl object-cover object-top shrink-0 border border-border"
-                  />
-                  <div className="min-w-0">
-                    <span className="text-sm font-semibold text-foreground flex items-center gap-1.5 truncate">
-                      <Icon className="w-3.5 h-3.5 text-brand shrink-0" />
-                      <span className="truncate">{tool.name}</span>
-                    </span>
-                  </div>
-                </div>
-                <Plus
-                  className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${
-                    active ? 'rotate-45 text-brand' : ''
+                <img
+                  src={tool.screenshot}
+                  alt={tool.screenshotAlt}
+                  width={1200}
+                  height={760}
+                  loading="lazy"
+                  className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-300 ${
+                    active ? 'opacity-100' : 'opacity-25'
                   }`}
                 />
-              </button>
+                <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/45 to-background/10" />
 
-              <div
-                id={`mobile-panel-${tool.id}`}
-                role="region"
-                className={`grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none ${
-                  active ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-                }`}
-              >
-                <div className="overflow-hidden">
-                  <div className="px-3.5 pb-4 space-y-3">
-                    <img
-                      src={tool.screenshot}
-                      alt={tool.screenshotAlt}
-                      width={960}
-                      height={540}
-                      loading="lazy"
-                      className="w-full aspect-video object-cover object-top rounded-xl border border-border"
-                    />
-                    <p className="text-sm text-muted-foreground leading-relaxed">{tool.shortDesc}</p>
+                {active ? (
+                  <div
+                    id={`panel-${tool.id}`}
+                    role="region"
+                    aria-label={tool.name}
+                    className="relative z-10 h-full p-7 flex flex-col justify-end gap-3"
+                  >
+                    <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-brand">
+                      <Icon className="w-4 h-4" />
+                      <span>{tool.name}</span>
+                    </div>
+                    <p className="text-base text-foreground max-w-md leading-relaxed">
+                      {tool.shortDesc}
+                    </p>
                     <button
                       type="button"
                       onClick={onOpenWorkspace}
-                      className="min-h-[44px] px-4 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="self-start min-h-[44px] px-5 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
                     >
                       <span>{tool.ctaLabel}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    aria-controls={`panel-${tool.id}`}
+                    onClick={() => selectTool(tool.id)}
+                    onKeyDown={(e) => handleKeyDown(e, idx)}
+                    className="relative z-10 w-full h-full p-4 flex flex-col items-center justify-between text-foreground cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-surface-2/80 border border-border flex items-center justify-center">
+                      <Plus className="w-4 h-4" />
+                    </span>
+                    <span
+                      className="text-xs font-semibold tracking-tight whitespace-nowrap"
+                      style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                    >
+                      {tool.name}
+                    </span>
+                  </button>
+                )}
               </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Mobile & Tablet Sticky Center-Locked Scroll Stage (< lg) */}
+      <div
+        ref={mobileTrackRef}
+        className="lg:hidden relative"
+        style={{ height: `${PLATFORM_TOOLS.length * 58}svh` }}
+      >
+        <div className="sticky top-0 h-[100svh] flex flex-col justify-center gap-3 py-3">
+          <div className="flex items-end justify-between gap-2">
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-wider text-brand">
+                <Sparkles className="w-3 h-3" />
+                <span>Complete Platform Suite</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight leading-tight text-foreground">
+                Every workflow, built natively.
+              </h2>
             </div>
-          );
-        })}
+            <span className="shrink-0 px-2 py-0.5 rounded-full bg-surface-1 border border-border text-[10.5px] font-mono text-muted-foreground">
+              {activeIdx + 1} / {PLATFORM_TOOLS.length}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            {PLATFORM_TOOLS.map((tool, idx) => {
+              const Icon = tool.icon;
+              const active = tool.id === activeId;
+              return (
+                <div
+                  key={tool.id}
+                  className={`rounded-2xl border bg-surface-1 overflow-hidden transition-colors duration-200 ${
+                    active ? 'border-brand/45 shadow-md' : 'border-border'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={active}
+                    aria-controls={`mobile-panel-${tool.id}`}
+                    onClick={(e) => selectMobileTool(tool.id, idx, e.currentTarget.parentElement)}
+                    onKeyDown={(e) => handleKeyDown(e, idx)}
+                    className="w-full min-h-[48px] px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={tool.screenshot}
+                        alt=""
+                        width={36}
+                        height={36}
+                        loading="lazy"
+                        aria-hidden="true"
+                        className="w-8 h-8 rounded-lg object-cover object-top shrink-0 border border-border"
+                      />
+                      <span className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5 truncate">
+                        <Icon className="w-3.5 h-3.5 text-brand shrink-0" />
+                        <span className="truncate">{tool.name}</span>
+                      </span>
+                    </div>
+                    <Plus
+                      className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${
+                        active ? 'rotate-45 text-brand' : ''
+                      }`}
+                    />
+                  </button>
+
+                  <div
+                    id={`mobile-panel-${tool.id}`}
+                    role="region"
+                    className={`grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none ${
+                      active ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="px-3 pb-3 space-y-2.5">
+                        <img
+                          src={tool.screenshot}
+                          alt={tool.screenshotAlt}
+                          width={960}
+                          height={540}
+                          loading="lazy"
+                          className="w-full aspect-[16/9] max-h-[165px] object-cover object-top rounded-xl border border-border"
+                        />
+                        <p className="text-xs text-muted-foreground leading-relaxed">{tool.shortDesc}</p>
+                        <button
+                          type="button"
+                          onClick={onOpenWorkspace}
+                          className="h-9 px-4 rounded-full bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>{tool.ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </section>
   );
