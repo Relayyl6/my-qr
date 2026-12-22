@@ -18,15 +18,27 @@ model User {
   stripeSubscriptionId String?
   isDeactivated        Boolean        @default(false)
   deactivatedAt        DateTime?
+  // M1 additive Workspace & Settings fields
+  themePreference      String?        // 'system' | 'light' | 'dark'
+  onboardingDismissedAt DateTime?
+  activeWorkspaceId    String?
+  lastLoginAt          DateTime?
+  avatarAssetId        String?
+  avatarUrl            String?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
   
-  links             QrLink[]
-  customDomains     CustomDomain[]
-  aiCredit          AiCredit?
-  aiInvocations     AiInvocation[]
-  customerMailLists CustomerMailList[]
-  domainOrders      DomainOrder[]
+  links                QrLink[]
+  customDomains        CustomDomain[]
+  aiCredit             AiCredit?
+  aiInvocations        AiInvocation[]
+  customerMailLists    CustomerMailList[]
+  domainOrders         DomainOrder[]
+  ownedWorkspaces      Workspace[]       @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+  preferences          UserPreferences?
+  sessions             UserSession[]
+  totpCredential       TotpCredential?
 }
 
 model QrLink {
@@ -472,5 +484,124 @@ model DomainContact {
 
   @@index([domainName, createdAt])
 }
+
+// ── M1: Workspaces, Auth Sessions, TOTP, Preferences & Audit Log (Workstream AG) ──
+
+model Workspace {
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  logoAssetId       String?
+  timezone          String   @default("Africa/Lagos")
+  defaultDomainId   String?
+  agentInstructions String?  // Ultra-only length-capped instructions (cannot override safety)
+  ownerId           String
+  owner             User     @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  members           WorkspaceMember[]
+  invites           WorkspaceInvite[]
+  auditLogs         AuditLog[]
+
+  @@index([ownerId])
+  @@index([slug])
+}
+
+model WorkspaceMember {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         String    @default("viewer") // 'owner' | 'admin' | 'editor' | 'viewer' | 'billing_admin'
+  joinedAt     DateTime  @default(now())
+  lastActiveAt DateTime  @default(now())
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId, role])
+}
+
+model WorkspaceInvite {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email           String
+  role            String    @default("viewer") // 'admin' | 'editor' | 'viewer' | 'billing_admin'
+  tokenHash       String    @unique
+  invitedByUserId String
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([workspaceId, email])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorType        String    // 'user' | 'api_key' | 'oauth' | 'mcp' | 'agent' | 'system'
+  actorId          String
+  actorLabel       String
+  onBehalfOfUserId String?
+  action           String
+  resourceType     String
+  resourceId       String?
+  beforeJson       Json?
+  afterJson        Json?
+  ipHash           String?
+  userAgent        String?
+  createdAt        DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, actorType, createdAt])
+  @@index([resourceType, resourceId])
+}
+
+model UserPreferences {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language         String   @default("en")
+  timezone         String   @default("Africa/Lagos")
+  reducedMotion    Boolean? // null = follow system prefers-reduced-motion
+  lastCreateTool   String?  // W1 remembered create hub tool
+  notifyDigest     Boolean  @default(true)
+  agentDigestEmail Boolean  @default(true)
+  autoApplyClasses String[] @default([]) // Ultra opt-in only, never destructive
+  updatedAt        DateTime @updatedAt
+}
+
+model UserSession {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  deviceLabel  String?
+  ipHash       String?
+  userAgent    String?
+  lastActiveAt DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model TotpCredential {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretEncrypted     String
+  recoveryCodesHashed String[]  @default([])
+  verifiedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
 
 

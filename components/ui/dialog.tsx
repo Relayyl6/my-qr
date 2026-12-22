@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { enter } from '@/lib/motion';
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -46,10 +47,11 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Unified Dialog / Mobile Bottom-Sheet primitive (Workstream N3).
- * - Portal-mounted over the entire viewport (including sidebar & sticky headers) with a 72% token scrim + blur.
- * - Never mutates opacity on page ancestors.
- * - Focus trap & return, ESC & backdrop close, body scroll lock, 44px close target, 90dvh max-height.
+ * Unified Dialog / Mobile Bottom-Sheet primitive (Workstreams N3, O2, O3, AB).
+ * - Portal-mounted over the entire viewport with valid Tailwind 3.4.1 scrim (`bg-overlay/[0.72] backdrop-blur-sm`).
+ * - Focus moves inside AFTER enter animation finishes (O2).
+ * - Mobile bottom sheet supports swipe-to-dismiss (`80px` or `0.5 px/ms`), `overscroll-behavior: contain`,
+ *   safe-area bottom padding, and >=44px close touch target.
  */
 export function Dialog({
   open,
@@ -67,8 +69,10 @@ export function Dialog({
   const headingId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const dragStartRef = useRef<{ y: number; time: number } | null>(null);
   onCloseRef.current = onClose;
 
   useEffect(() => {
@@ -78,7 +82,13 @@ export function Dialog({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const focusTimer = window.setTimeout(() => {
+    const isMobile = window.innerWidth < 768;
+    const scrimHandle = enter(scrimRef.current, 'fade');
+    const panelHandle = enter(panelRef.current, mobileSheet && isMobile ? 'sheet' : 'dialog');
+
+    let cancelled = false;
+    panelHandle.finished.then(() => {
+      if (cancelled) return;
       const panel = panelRef.current;
       if (!panel) return;
       const focusables = getFocusableElements(panel);
@@ -87,7 +97,7 @@ export function Dialog({
       } else {
         panel.focus({ preventScroll: true });
       }
-    }, 30);
+    });
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -117,19 +127,38 @@ export function Dialog({
 
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.clearTimeout(focusTimer);
+      cancelled = true;
+      scrimHandle.cancel();
+      panelHandle.cancel();
       document.removeEventListener('keydown', handleKeyDown, true);
       document.body.style.overflow = prevOverflow;
       previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, mobileSheet]);
 
   if (!open || typeof document === 'undefined') return null;
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!mobileSheet || window.innerWidth >= 768) return;
+    dragStartRef.current = { y: e.touches[0].clientY, time: performance.now() };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current || !panelRef.current) return;
+    const dy = e.changedTouches[0].clientY - dragStartRef.current.y;
+    const dt = Math.max(1, performance.now() - dragStartRef.current.time);
+    const velocity = dy / dt; // px/ms
+    dragStartRef.current = null;
+    if (dy >= 80 || velocity >= 0.5) {
+      onCloseRef.current();
+    }
+  };
+
   return createPortal(
     <div
+      ref={scrimRef}
       className={cn(
-        'fixed inset-0 z-[100] flex justify-center bg-overlay/72 backdrop-blur-sm transition-opacity',
+        'fixed inset-0 z-[100] flex justify-center bg-overlay/[0.72] backdrop-blur-sm',
         mobileSheet ? 'items-end md:items-center md:p-6' : 'items-center p-4 md:p-6'
       )}
       onMouseDown={(e) => {
@@ -146,22 +175,31 @@ export function Dialog({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative w-full bg-surface1 text-foreground border border-border shadow-2xl flex flex-col overflow-hidden focus:outline-none',
+          'relative w-full bg-surface-1 text-foreground border border-border shadow-2xl flex flex-col overflow-hidden overscroll-contain focus:outline-none',
           mobileSheet
-            ? 'max-h-[90dvh] rounded-t-3xl md:rounded-2xl pb-[env(safe-area-inset-bottom)] md:pb-0'
+            ? 'max-h-[90dvh] rounded-t-3xl md:rounded-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-0'
             : 'max-h-[90dvh] rounded-2xl',
           SIZE_CLASSES[size],
           className
         )}
       >
         {mobileSheet && (
-          <div className="flex justify-center pt-2.5 pb-1 md:hidden shrink-0" aria-hidden="true">
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="flex justify-center pt-2.5 pb-1 md:hidden shrink-0 cursor-grab touch-none"
+            aria-hidden="true"
+          >
             <span className="h-1 w-10 rounded-full bg-border" />
           </div>
         )}
 
         {!bare && (title || !hideCloseButton) && (
-          <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border shrink-0">
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border shrink-0"
+          >
             <div className="min-w-0">
               {title && (
                 <h2 id={headingId} className="text-base font-semibold tracking-tight text-foreground">
@@ -179,7 +217,7 @@ export function Dialog({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface2 transition-colors cursor-pointer shrink-0"
+                className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -203,7 +241,7 @@ export function Dialog({
         </div>
 
         {footer && (
-          <div className="sticky bottom-0 px-5 py-3.5 border-t border-border bg-surface1 shrink-0">
+          <div className="sticky bottom-0 px-5 py-3.5 border-t border-border bg-surface-1 shrink-0">
             {footer}
           </div>
         )}

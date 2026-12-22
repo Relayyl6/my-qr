@@ -1,8 +1,9 @@
 /**
- * Single authoritative Entitlements Matrix (Workstream X).
+ * Single authoritative Entitlements Matrix (Workstream X — Pass-2 Verified).
  * - `null` always means Unlimited (never `999999` or `$999.00`).
  * - Supports `anonymous | free | pro | plus | ultra` tiers.
  * - Supports `create` (current plan only) and `use` (current plan + active downgrade grace from Z).
+ * - Canonical E14 status mapping: `403 entitlement_required` (feature gate), `402 limit_reached` (quota cap).
  */
 
 import { TIER_PRICING, type PlanTier } from './plans';
@@ -16,6 +17,15 @@ export const ACTOR_TIER_ORDER: readonly ActorTier[] = [
   'plus',
   'ultra',
 ] as const;
+
+export type RoutingDayScheduleLevel =
+  | 'none'
+  | 'weekdays_weekends'
+  | 'custom_recurring'
+  | 'multi_calendar_holidays';
+
+export type RoutingTimezoneLevel = 'none' | 'all' | 'per_branch_sync';
+export type SandboxAccessLevel = 'none' | 'read_only_quota' | 'full';
 
 export interface EntitlementConfig {
   /** null = unlimited */
@@ -34,14 +44,19 @@ export interface EntitlementConfig {
   qr_export_svg_pdf: boolean;
   qr_export_bulk_styled: boolean;
   routing_time_slots: number | null;
+  routing_day_schedule: RoutingDayScheduleLevel;
+  routing_timezones: RoutingTimezoneLevel;
   routing_device_os: boolean;
   routing_geo_country: boolean;
   routing_webhooks: boolean;
   link_activation_expiry: boolean;
   analytics_range_days: number;
   analytics_location_heatmap: boolean;
+  /** null = unlimited rows; 100 on Free within 7-day range (Brief T3) */
+  analytics_csv_export_rows: number | null;
   analytics_map_compare_utm: boolean;
   analytics_pdf_scheduled_ai: boolean;
+  analytics_custom_layout: boolean;
   pages_live: number | null;
   pages_free_trial_business_page: boolean;
   page_templates_count: number;
@@ -50,12 +65,13 @@ export interface EntitlementConfig {
   studio_custom_css: boolean;
   studio_version_history: number;
   custom_domains: number | null;
+  /** Controls removal of "Made with DynamicQR" badge */
   white_label: boolean;
   mailing_subscribers: number | null;
   email_blocks_media: boolean;
   email_blocks_promo_spotlight: boolean;
   email_blocks_per_recipient_wrapped: boolean;
-  /** Stored in minor USD cents to keep integer math exact (needs-decision reconciled in audit doc) */
+  /** Stored in minor USD cents to keep integer math exact (Appendix C.3 needs-decision) */
   ai_credits_monthly_cents: number;
   bulk_import_rows_per_job: number;
   wrapped_story: boolean;
@@ -65,12 +81,16 @@ export interface EntitlementConfig {
   mcp_writes_per_day: number;
   rest_api_live_keys: boolean;
   sandbox_keys_oauth: boolean;
+  sandbox_access: SandboxAccessLevel;
   agents_inline_brief: boolean;
   agents_link_campaign: boolean;
   agents_daily_background: boolean;
   agents_command_bar_plans: boolean;
+  agents_auto_apply: boolean;
+  agents_workspace_instructions: boolean;
   workspace_seats: number;
   activity_log_days: number;
+  activity_log_csv_export: boolean;
   looks_vcard_count: number;
   looks_business_count: number;
   looks_fonts_corners: boolean;
@@ -83,7 +103,7 @@ export type EntitlementKey = keyof EntitlementConfig;
 export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
   anonymous: {
     links_total: 5,
-    scans_monthly: 1000,
+    scans_monthly: 0, // Display-only basic counts (no monthly breakdown)
     custom_back_half: false,
     aliases_per_link: 0,
     redirect_301: false,
@@ -97,14 +117,18 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     qr_export_svg_pdf: false,
     qr_export_bulk_styled: false,
     routing_time_slots: 0,
+    routing_day_schedule: 'none',
+    routing_timezones: 'none',
     routing_device_os: false,
     routing_geo_country: false,
     routing_webhooks: false,
     link_activation_expiry: false,
     analytics_range_days: 0,
     analytics_location_heatmap: false,
+    analytics_csv_export_rows: 0,
     analytics_map_compare_utm: false,
     analytics_pdf_scheduled_ai: false,
+    analytics_custom_layout: false,
     pages_live: 0,
     pages_free_trial_business_page: false,
     page_templates_count: 0,
@@ -127,12 +151,16 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     mcp_writes_per_day: 0,
     rest_api_live_keys: false,
     sandbox_keys_oauth: false,
+    sandbox_access: 'none',
     agents_inline_brief: false,
     agents_link_campaign: false,
     agents_daily_background: false,
     agents_command_bar_plans: false,
+    agents_auto_apply: false,
+    agents_workspace_instructions: false,
     workspace_seats: 1,
     activity_log_days: 0,
+    activity_log_csv_export: false,
     looks_vcard_count: 0,
     looks_business_count: 0,
     looks_fonts_corners: false,
@@ -155,14 +183,18 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     qr_export_svg_pdf: false,
     qr_export_bulk_styled: false,
     routing_time_slots: 0,
+    routing_day_schedule: 'none',
+    routing_timezones: 'none',
     routing_device_os: false,
     routing_geo_country: false,
     routing_webhooks: false,
     link_activation_expiry: false,
     analytics_range_days: 7,
     analytics_location_heatmap: false,
+    analytics_csv_export_rows: 100,
     analytics_map_compare_utm: false,
     analytics_pdf_scheduled_ai: false,
+    analytics_custom_layout: false,
     pages_live: 1,
     pages_free_trial_business_page: true,
     page_templates_count: 14,
@@ -185,12 +217,16 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     mcp_writes_per_day: 20,
     rest_api_live_keys: false,
     sandbox_keys_oauth: false,
+    sandbox_access: 'none',
     agents_inline_brief: true,
     agents_link_campaign: false,
     agents_daily_background: false,
     agents_command_bar_plans: false,
+    agents_auto_apply: false,
+    agents_workspace_instructions: false,
     workspace_seats: 1,
     activity_log_days: 30,
+    activity_log_csv_export: false,
     looks_vcard_count: 3,
     looks_business_count: 2,
     looks_fonts_corners: false,
@@ -213,14 +249,18 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     qr_export_svg_pdf: false,
     qr_export_bulk_styled: false,
     routing_time_slots: 2,
+    routing_day_schedule: 'weekdays_weekends',
+    routing_timezones: 'none',
     routing_device_os: true,
     routing_geo_country: false,
     routing_webhooks: false,
     link_activation_expiry: false,
     analytics_range_days: 30,
     analytics_location_heatmap: true,
+    analytics_csv_export_rows: 100,
     analytics_map_compare_utm: false,
     analytics_pdf_scheduled_ai: false,
+    analytics_custom_layout: false,
     pages_live: 3,
     pages_free_trial_business_page: false,
     page_templates_count: 32,
@@ -243,12 +283,16 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     mcp_writes_per_day: 100,
     rest_api_live_keys: false,
     sandbox_keys_oauth: false,
+    sandbox_access: 'none',
     agents_inline_brief: true,
     agents_link_campaign: true,
     agents_daily_background: false,
     agents_command_bar_plans: false,
+    agents_auto_apply: false,
+    agents_workspace_instructions: false,
     workspace_seats: 1,
     activity_log_days: 90,
+    activity_log_csv_export: false,
     looks_vcard_count: 6,
     looks_business_count: 6,
     looks_fonts_corners: true,
@@ -271,14 +315,18 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     qr_export_svg_pdf: true,
     qr_export_bulk_styled: false,
     routing_time_slots: 5,
+    routing_day_schedule: 'custom_recurring',
+    routing_timezones: 'all',
     routing_device_os: true,
     routing_geo_country: true,
     routing_webhooks: true,
     link_activation_expiry: true,
     analytics_range_days: 90,
     analytics_location_heatmap: true,
+    analytics_csv_export_rows: 1000,
     analytics_map_compare_utm: true,
     analytics_pdf_scheduled_ai: false,
+    analytics_custom_layout: false,
     pages_live: 10,
     pages_free_trial_business_page: false,
     page_templates_count: 44,
@@ -301,12 +349,16 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     mcp_writes_per_day: 500,
     rest_api_live_keys: false,
     sandbox_keys_oauth: true,
+    sandbox_access: 'read_only_quota',
     agents_inline_brief: true,
     agents_link_campaign: true,
     agents_daily_background: true,
     agents_command_bar_plans: false,
+    agents_auto_apply: false,
+    agents_workspace_instructions: false,
     workspace_seats: 3,
     activity_log_days: 365,
+    activity_log_csv_export: true,
     looks_vcard_count: 7,
     looks_business_count: 9,
     looks_fonts_corners: true,
@@ -329,14 +381,18 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     qr_export_svg_pdf: true,
     qr_export_bulk_styled: true,
     routing_time_slots: null,
+    routing_day_schedule: 'multi_calendar_holidays',
+    routing_timezones: 'per_branch_sync',
     routing_device_os: true,
     routing_geo_country: true,
     routing_webhooks: true,
     link_activation_expiry: true,
     analytics_range_days: 365,
     analytics_location_heatmap: true,
+    analytics_csv_export_rows: null,
     analytics_map_compare_utm: true,
     analytics_pdf_scheduled_ai: true,
+    analytics_custom_layout: true,
     pages_live: null,
     pages_free_trial_business_page: false,
     page_templates_count: 50,
@@ -359,12 +415,16 @@ export const ENTITLEMENTS: Record<ActorTier, EntitlementConfig> = {
     mcp_writes_per_day: 2000,
     rest_api_live_keys: true,
     sandbox_keys_oauth: true,
+    sandbox_access: 'full',
     agents_inline_brief: true,
     agents_link_campaign: true,
     agents_daily_background: true,
     agents_command_bar_plans: true,
+    agents_auto_apply: true,
+    agents_workspace_instructions: true,
     workspace_seats: 10,
     activity_log_days: 730,
+    activity_log_csv_export: true,
     looks_vcard_count: 8,
     looks_business_count: 10,
     looks_fonts_corners: true,
@@ -385,8 +445,12 @@ export interface EntitlementCheckResult {
   allowed: boolean;
   key: EntitlementKey;
   effectiveTier: ActorTier;
-  limit: number | boolean | null;
+  limit: number | boolean | string | null;
   used: number;
+  /** true when blocked by a numeric quota cap (HTTP 402 limit_reached); false for feature gate (HTTP 403 entitlement_required) */
+  isQuotaCap: boolean;
+  httpStatus: 200 | 402 | 403;
+  errorCode: null | 'limit_reached' | 'entitlement_required';
   reason: string | null;
   upgradeTo: PlanTier | null;
   upgradePriceMonthlyUsd: number | null;
@@ -428,6 +492,8 @@ export function findLowestUnlockingTier(
     const val = ENTITLEMENTS[tier][key];
     if (typeof val === 'boolean') {
       if (val) return tier;
+    } else if (typeof val === 'string') {
+      if (val !== 'none') return tier;
     } else if (val === null || val >= neededUsage) {
       return tier;
     }
@@ -437,8 +503,8 @@ export function findLowestUnlockingTier(
 
 /**
  * Single authoritative entitlement check function (Workstream X).
- * - For boolean gates: `allowed = Boolean(value)`
- * - For numeric gates: `limit === null` means unlimited (`allowed = true`); otherwise `usage <= limit`
+ * - Boolean / enum gates return `403 entitlement_required` (`isQuotaCap: false`).
+ * - Numeric caps (`limit !== null && usage > limit`) return `402 limit_reached` (`isQuotaCap: true`).
  */
 export function checkEntitlement(
   actor: EntitlementActor,
@@ -458,6 +524,9 @@ export function checkEntitlement(
         effectiveTier,
         limit,
         used: usage,
+        isQuotaCap: false,
+        httpStatus: 200,
+        errorCode: null,
         reason: null,
         upgradeTo: null,
         upgradePriceMonthlyUsd: null,
@@ -470,6 +539,45 @@ export function checkEntitlement(
       effectiveTier,
       limit,
       used: usage,
+      isQuotaCap: false,
+      httpStatus: 403,
+      errorCode: 'entitlement_required',
+      reason:
+        effectiveTier === 'anonymous'
+          ? 'Create an account to unlock this feature.'
+          : `Requires ${upgradeTo ? upgradeTo.toUpperCase() : 'a higher'} plan.`,
+      upgradeTo,
+      upgradePriceMonthlyUsd:
+        upgradeTo && upgradeTo !== 'free' ? TIER_PRICING[upgradeTo].monthlyUsd : null,
+    };
+  }
+
+  if (typeof limit === 'string') {
+    if (limit !== 'none') {
+      return {
+        allowed: true,
+        key,
+        effectiveTier,
+        limit,
+        used: usage,
+        isQuotaCap: false,
+        httpStatus: 200,
+        errorCode: null,
+        reason: null,
+        upgradeTo: null,
+        upgradePriceMonthlyUsd: null,
+      };
+    }
+    const upgradeTo = findLowestUnlockingTier(key, 1);
+    return {
+      allowed: false,
+      key,
+      effectiveTier,
+      limit,
+      used: usage,
+      isQuotaCap: false,
+      httpStatus: 403,
+      errorCode: 'entitlement_required',
       reason:
         effectiveTier === 'anonymous'
           ? 'Create an account to unlock this feature.'
@@ -481,26 +589,16 @@ export function checkEntitlement(
   }
 
   // Unlimited (`null`)
-  if (limit === null) {
-    return {
-      allowed: true,
-      key,
-      effectiveTier,
-      limit: null,
-      used: usage,
-      reason: null,
-      upgradeTo: null,
-      upgradePriceMonthlyUsd: null,
-    };
-  }
-
-  if (usage <= limit) {
+  if (limit === null || usage <= limit) {
     return {
       allowed: true,
       key,
       effectiveTier,
       limit,
       used: usage,
+      isQuotaCap: false,
+      httpStatus: 200,
+      errorCode: null,
       reason: null,
       upgradeTo: null,
       upgradePriceMonthlyUsd: null,
@@ -514,6 +612,9 @@ export function checkEntitlement(
     effectiveTier,
     limit,
     used: usage,
+    isQuotaCap: true,
+    httpStatus: 402,
+    errorCode: 'limit_reached',
     reason:
       effectiveTier === 'anonymous'
         ? `Anonymous limit reached (${limit}). Create a free account to continue.`

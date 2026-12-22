@@ -4,21 +4,42 @@ import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
 
 const COOKIE_NAME = 'qr_session';
-const SECRET = process.env.AUTH_SECRET || 'dynamic-qr-micro-saas-secret-key-32-chars-minimum-prod';
+const DEV_FALLBACK_SECRET = 'dynamic-qr-dev-only-session-secret-not-for-prod-32c';
+
+function getAuthSecret(): string {
+  const envSecret = process.env.AUTH_SECRET || process.env.SESSION_SECRET;
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+  if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview')) {
+    throw new Error('AUTH_SECRET (min 16 chars) is required in production.');
+  }
+  return DEV_FALLBACK_SECRET;
+}
 
 function sign(value: string): string {
-  const signature = crypto.createHmac('sha256', SECRET).update(value).digest('base64url');
+  const signature = crypto.createHmac('sha256', getAuthSecret()).update(value).digest('base64url');
   return `${value}.${signature}`;
 }
 
 function verify(signedValue: string): string | null {
   const [value, signature] = signedValue.split('.');
   if (!value || !signature) return null;
-  const expected = crypto.createHmac('sha256', SECRET).update(value).digest('base64url');
-  if (crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+  const expected = crypto.createHmac('sha256', getAuthSecret()).update(value).digest('base64url');
+  const sigBuf = Buffer.from(signature);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length) return null;
+  if (crypto.timingSafeEqual(sigBuf, expBuf)) {
     return value;
   }
   return null;
+}
+
+export function isPlatformAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!adminEmail) return false;
+  return email.trim().toLowerCase() === adminEmail;
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -39,6 +60,14 @@ export async function createSession(userId: string): Promise<void> {
     path: '/',
     maxAge: 60 * 60 * 24 * 30, // 30 days
   });
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { lastLoginAt: new Date() },
+    });
+  } catch {
+    // Non-fatal if column isn't generated yet during rolling update
+  }
 }
 
 export async function destroySession(): Promise<void> {
@@ -64,30 +93,42 @@ export async function getCurrentUser() {
     try {
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, email: true, name: true, tier: true, stripeCustomerId: true, isDeactivated: true },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          tier: true,
+          stripeCustomerId: true,
+          isDeactivated: true,
+          activeWorkspaceId: true,
+          avatarUrl: true,
+        },
       });
       if (user) {
-        const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-        if (user.email.toLowerCase() === adminEmail) {
+        if (isPlatformAdminEmail(user.email)) {
           user.tier = 'ultra';
+        }
+        if (user.avatarUrl) {
+          return user;
         }
         try {
           const avatarRecord = await prisma.aiCache.findUnique({
             where: { key: `user_avatar_${user.id}` },
           });
-          const avatarUrl = (avatarRecord?.value as any)?.avatarUrl || null;
-          return { ...user, avatarUrl };
+          const legacyAvatarUrl = (avatarRecord?.value as { avatarUrl?: string } | null)?.avatarUrl || null;
+          return { ...user, avatarUrl: legacyAvatarUrl };
         } catch {
           return { ...user, avatarUrl: null };
         }
       }
       return user;
-    } catch (error: any) {
-      const msg = String(error?.message || '');
+    } catch (error: unknown) {
+      const err = error as { code?: string; message?: string };
+      const msg = String(err?.message || '');
       const isTransientConn =
         attempt === 0 &&
-        (error?.code === 'P1017' ||
-          error?.code === 'P1001' ||
+        (err?.code === 'P1017' ||
+          err?.code === 'P1001' ||
           msg.includes('closed the connection') ||
           msg.includes('ConnectionReset'));
       if (isTransientConn) {

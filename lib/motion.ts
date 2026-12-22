@@ -1,7 +1,9 @@
 /**
  * Single motion module wrapping anime.js v5 (Workstream AB).
- * Components never import animejs directly; all durations and easings read from CSS tokens
- * and automatically respect `prefers-reduced-motion` + unmount cleanup.
+ * - Components never import animejs directly.
+ * - All durations/easings read from CSS tokens and honour `prefers-reduced-motion`.
+ * - WeakMap auto-cancels conflicting in-flight animations on the same element.
+ * - expand()/collapse() animate `grid-template-rows: 0fr <-> 1fr` (never pixel height hacks).
  */
 
 export type MotionPreset = 'fade' | 'dialog' | 'sheet' | 'slideUp' | 'pop';
@@ -16,10 +18,39 @@ const NOOP_HANDLE: MotionHandle = {
   finished: Promise.resolve(),
 };
 
+const activeAnimations = new WeakMap<Element, MotionHandle>();
+
+function registerActive(el: Element, handle: MotionHandle): MotionHandle {
+  const previous = activeAnimations.get(el);
+  if (previous) {
+    previous.cancel();
+  }
+  activeAnimations.set(el, handle);
+  handle.finished.finally(() => {
+    if (activeAnimations.get(el) === handle) {
+      activeAnimations.delete(el);
+    }
+  });
+  return handle;
+}
+
+export function cancelElementMotion(el: Element | null): void {
+  if (!el) return;
+  const existing = activeAnimations.get(el);
+  if (existing) {
+    existing.cancel();
+    activeAnimations.delete(el);
+  }
+}
+
 let userReducedMotionOverride: boolean | null = null;
 
 export function setReducedMotionPreference(reduced: boolean | null): void {
   userReducedMotionOverride = reduced;
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.reducedMotion =
+      reduced === null ? 'system' : reduced ? 'true' : 'false';
+  }
 }
 
 export function prefersReducedMotion(): boolean {
@@ -28,7 +59,22 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function readDurationTokenMs(tokenName: '--motion-fast' | '--motion-base' | '--motion-slow', fallback: number): number {
+export function readMotionTokens(): { fast: number; base: number; slow: number; ease: string } {
+  const fast = readDurationTokenMs('--motion-fast', 150);
+  const base = readDurationTokenMs('--motion-base', 220);
+  const slow = readDurationTokenMs('--motion-slow', 320);
+  const ease =
+    typeof window !== 'undefined' && typeof document !== 'undefined'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--ease-standard').trim() ||
+        'cubic-bezier(0.22, 1, 0.36, 1)'
+      : 'cubic-bezier(0.22, 1, 0.36, 1)';
+  return { fast, base, slow, ease };
+}
+
+function readDurationTokenMs(
+  tokenName: '--motion-fast' | '--motion-base' | '--motion-slow',
+  fallback: number
+): number {
   if (typeof window === 'undefined' || typeof document === 'undefined') return fallback;
   const raw = getComputedStyle(document.documentElement).getPropertyValue(tokenName).trim();
   if (!raw) return fallback;
@@ -53,6 +99,7 @@ function applyInstantStyles(el: HTMLElement | SVGElement, styles: Partial<CSSSty
 export function enter(el: HTMLElement | null, preset: MotionPreset = 'fade'): MotionHandle {
   if (!el) return NOOP_HANDLE;
   if (prefersReducedMotion()) {
+    cancelElementMotion(el);
     applyInstantStyles(el, { opacity: '1', transform: 'none' });
     return NOOP_HANDLE;
   }
@@ -72,11 +119,11 @@ export function enter(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mo
   const finished = loadAnime()
     .then((mod) => {
       if (cancelled) return;
-      const animate = mod.animate;
-      const inst = animate(el, {
+      const inst = mod.animate(el, {
         ...fromMap[preset],
         duration,
         ease: 'outCubic',
+        loop: false,
       });
       animInstance = inst;
       return inst.then?.(() => undefined);
@@ -85,18 +132,19 @@ export function enter(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mo
       applyInstantStyles(el, { opacity: '1', transform: 'none' });
     });
 
-  return {
+  return registerActive(el, {
     cancel: () => {
       cancelled = true;
       animInstance?.cancel?.();
     },
     finished,
-  };
+  });
 }
 
 export function exit(el: HTMLElement | null, preset: MotionPreset = 'fade'): MotionHandle {
   if (!el) return NOOP_HANDLE;
   if (prefersReducedMotion()) {
+    cancelElementMotion(el);
     applyInstantStyles(el, { opacity: '0' });
     return NOOP_HANDLE;
   }
@@ -120,6 +168,7 @@ export function exit(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mot
         ...toMap[preset],
         duration,
         ease: 'inCubic',
+        loop: false,
       });
       animInstance = inst;
       return inst.then?.(() => undefined);
@@ -128,13 +177,13 @@ export function exit(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mot
       applyInstantStyles(el, { opacity: '0' });
     });
 
-  return {
+  return registerActive(el, {
     cancel: () => {
       cancelled = true;
       animInstance?.cancel?.();
     },
     finished,
-  };
+  });
 }
 
 export function countUp(
@@ -145,6 +194,7 @@ export function countUp(
 ): MotionHandle {
   if (!el) return NOOP_HANDLE;
   if (prefersReducedMotion() || from === to) {
+    cancelElementMotion(el);
     el.textContent = format(to);
     return NOOP_HANDLE;
   }
@@ -161,6 +211,7 @@ export function countUp(
         val: to,
         duration,
         ease: 'outExpo',
+        loop: false,
         onUpdate: () => {
           if (!cancelled) el.textContent = format(state.val);
         },
@@ -175,13 +226,13 @@ export function countUp(
       el.textContent = format(to);
     });
 
-  return {
+  return registerActive(el, {
     cancel: () => {
       cancelled = true;
       animInstance?.cancel?.();
     },
     finished,
-  };
+  });
 }
 
 export function staggerIn(els: HTMLElement[], stepMs = 28): MotionHandle {
@@ -204,6 +255,7 @@ export function staggerIn(els: HTMLElement[], stepMs = 28): MotionHandle {
         delay: mod.stagger(stepMs),
         duration,
         ease: 'outCubic',
+        loop: false,
       });
       animInstance = inst;
       return inst.then?.(() => undefined);
@@ -225,6 +277,7 @@ export function drawPath(svgPath: SVGGeometryElement | null): MotionHandle {
   if (!svgPath) return NOOP_HANDLE;
   const length = typeof svgPath.getTotalLength === 'function' ? svgPath.getTotalLength() : 0;
   if (prefersReducedMotion() || length <= 0) {
+    cancelElementMotion(svgPath);
     svgPath.style.strokeDasharray = 'none';
     svgPath.style.strokeDashoffset = '0';
     return NOOP_HANDLE;
@@ -244,6 +297,7 @@ export function drawPath(svgPath: SVGGeometryElement | null): MotionHandle {
         strokeDashoffset: [length, 0],
         duration,
         ease: 'outCubic',
+        loop: false,
       });
       animInstance = inst;
       return inst.then?.(() => undefined);
@@ -252,23 +306,74 @@ export function drawPath(svgPath: SVGGeometryElement | null): MotionHandle {
       svgPath.style.strokeDashoffset = '0';
     });
 
-  return {
+  return registerActive(svgPath, {
     cancel: () => {
       cancelled = true;
       animInstance?.cancel?.();
     },
     finished,
-  };
+  });
 }
 
 export function collapse(el: HTMLElement | null): MotionHandle {
   if (!el) return NOOP_HANDLE;
+  cancelElementMotion(el);
+  const { base, ease } = readMotionTokens();
+  el.style.display = 'grid';
+  el.style.transition = prefersReducedMotion()
+    ? 'none'
+    : `grid-template-rows ${base}ms ${ease}`;
   el.style.gridTemplateRows = '0fr';
+  el.setAttribute('aria-hidden', 'true');
   return NOOP_HANDLE;
 }
 
 export function expand(el: HTMLElement | null): MotionHandle {
   if (!el) return NOOP_HANDLE;
+  cancelElementMotion(el);
+  const { base, ease } = readMotionTokens();
+  el.style.display = 'grid';
+  el.style.transition = prefersReducedMotion()
+    ? 'none'
+    : `grid-template-rows ${base}ms ${ease}`;
   el.style.gridTemplateRows = '1fr';
+  el.removeAttribute('aria-hidden');
   return NOOP_HANDLE;
+}
+
+export function slideIndicator(el: HTMLElement | null, translateX: number): MotionHandle {
+  if (!el) return NOOP_HANDLE;
+  if (prefersReducedMotion()) {
+    cancelElementMotion(el);
+    el.style.transform = `translate3d(${translateX}px, 0, 0)`;
+    return NOOP_HANDLE;
+  }
+
+  let cancelled = false;
+  let animInstance: { cancel?: () => void } | null = null;
+  const duration = readDurationTokenMs('--motion-base', 220);
+
+  const finished = loadAnime()
+    .then((mod) => {
+      if (cancelled) return;
+      const inst = mod.animate(el, {
+        translateX,
+        duration,
+        ease: 'outCubic',
+        loop: false,
+      });
+      animInstance = inst;
+      return inst.then?.(() => undefined);
+    })
+    .catch(() => {
+      el.style.transform = `translate3d(${translateX}px, 0, 0)`;
+    });
+
+  return registerActive(el, {
+    cancel: () => {
+      cancelled = true;
+      animInstance?.cancel?.();
+    },
+    finished,
+  });
 }
