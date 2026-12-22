@@ -32,6 +32,7 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
     Array<{ id: string; shortCode: string; destinationUrl: string; label: string | null }>
   >([]);
   const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
 
   useEffect(() => {
     setTab(defaultTab);
@@ -57,21 +58,40 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
 
   const handleClaimAction = async (keep: boolean) => {
     setClaiming(true);
+    setClaimError(null);
     try {
-      await fetch('/api/anon/claim', {
+      const res = await fetch('/api/anon/claim', {
         method: keep ? 'POST' : 'DELETE',
         headers: buildAnonHeaders(),
       });
+      const data = await res.json().catch(() => ({}));
+
+      if (keep && (!res.ok || (data.claimedCount === 0 && data.remainingUnclaimed > 0))) {
+        setClaimError(
+          data.error ||
+            'Could not save your quick links right now. Please try again or discard them.'
+        );
+        return;
+      }
+
       clearStoredAnonDevice();
-    } catch {
-      // ignore
-    } finally {
-      setClaiming(false);
       setPendingClaimLinks([]);
       onClose();
-      if (keep && typeof window !== 'undefined') {
-        window.location.reload();
+
+      if (keep && data.claimedCount > 0 && typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem(
+            'dqr_just_claimed_banner',
+            `Saved ${data.claimedCount} quick link${data.claimedCount === 1 ? '' : 's'} to your Short Links.`
+          );
+          sessionStorage.setItem('dqr_post_claim_section', 'shortener');
+        } catch {}
+        window.location.href = '/?section=shortener#workspace?section=shortener';
       }
+    } catch {
+      setClaimError('Network error while saving your quick links. Please try again.');
+    } finally {
+      setClaiming(false);
     }
   };
 
@@ -119,6 +139,11 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
               </div>
             ))}
           </div>
+          {claimError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {claimError}
+            </div>
+          )}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"

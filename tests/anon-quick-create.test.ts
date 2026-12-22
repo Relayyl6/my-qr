@@ -67,3 +67,39 @@ test('Device-persisted anonymous token resolves across header/body fallback and 
   assert.ok(scrapeSrc.includes('export async function GET'));
   assert.ok(scrapeSrc.includes('metadata:'));
 });
+
+test('Anonymous claim mirrors into Short Links, honors admin unlimited quota, and clears cookie reliably', () => {
+  const claimSrc = fs.readFileSync(
+    path.join(process.cwd(), 'app/api/anon/claim/route.ts'),
+    'utf8'
+  );
+  assert.ok(claimSrc.includes('isEffectiveAdminEmail'));
+  assert.ok(claimSrc.includes("type: 'shortener'"));
+  assert.ok(claimSrc.includes('rootShortCode'));
+  assert.ok(claimSrc.includes('maxAge: 0'));
+
+  const shellSrc = fs.readFileSync(
+    path.join(process.cwd(), 'components/WorkspaceShell.tsx'),
+    'utf8'
+  );
+  assert.ok(shellSrc.includes("dqr_post_claim_section"));
+  assert.ok(shellSrc.includes('href="/analytics"'));
+  assert.ok(shellSrc.includes('href="/pages"'));
+  assert.ok(shellSrc.includes('href="/integrations"'));
+  assert.ok(shellSrc.includes('href="/settings"'));
+  assert.ok(shellSrc.includes('href="/admin/wrapped"'));
+  // Ensure mobile drawer specifically includes PLATFORM links (check count >= 2 for desktop + mobile)
+  assert.ok((shellSrc.match(/href="\/analytics"/g) || []).length >= 2);
+  assert.ok((shellSrc.match(/href="\/pages"/g) || []).length >= 2);
+  assert.ok((shellSrc.match(/href="\/integrations"/g) || []).length >= 2);
+  assert.ok((shellSrc.match(/href="\/settings"/g) || []).length >= 2);
+  assert.ok((shellSrc.match(/href="\/admin\/wrapped"/g) || []).length >= 2);
+
+  const dropdownSrc = fs.readFileSync(
+    path.join(process.cwd(), 'components/NewToolDropdown.tsx'),
+    'utf8'
+  );
+  assert.ok(dropdownSrc.includes('animate-ping'));
+  assert.ok(dropdownSrc.includes('Wanna create a business profile?'));
+  assert.ok(dropdownSrc.includes('virtual business card'));
+});

@@ -253,6 +253,19 @@ export async function PUT(req: NextRequest) {
       },
     });
 
+    // If this shortener is linked to a claimed root QrLink, sync destination & label
+    if (typeof prevSpec.linkedQrLinkId === "string" && prevSpec.linkedQrLinkId) {
+      await prisma.qrLink
+        .updateMany({
+          where: { id: prevSpec.linkedQrLinkId, userId: user.id },
+          data: {
+            destinationUrl: updatedSpec.destinationUrl,
+            label: title,
+          },
+        })
+        .catch(() => {});
+    }
+
     return NextResponse.json({ success: true, shortener: updated });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

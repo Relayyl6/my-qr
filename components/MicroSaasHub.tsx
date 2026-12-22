@@ -1632,6 +1632,7 @@ export default function MicroSaasHub({
               <div className="grid grid-cols-1 gap-3 md:hidden">
                 {shorteners.map((link) => {
                   const spec = link.spec || {};
+                  const shortPath = spec.rootShortCode ? `/${spec.rootShortCode}` : `/s/${link.slug}`;
                   return (
                     <div
                       key={link.id}
@@ -1648,7 +1649,7 @@ export default function MicroSaasHub({
                             )}
                           </div>
                           <div className="font-mono text-xs text-[#2F6B4F] dark:text-[#34D399] font-semibold truncate">
-                            /s/{link.slug}
+                            {shortPath}
                           </div>
                           <div className="font-mono text-[11px] text-[#11140F]/50 dark:text-white/50 truncate mt-0.5">
                             {spec.destinationUrl}
@@ -1669,7 +1670,7 @@ export default function MicroSaasHub({
                       <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/10 space-y-2">
                         <div className="grid grid-cols-3 gap-1.5">
                           <a
-                            href={`/s/${link.slug}`}
+                            href={shortPath}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="min-h-[36px] px-2 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 border border-[#11140F]/8 dark:border-white/10"
@@ -1679,7 +1680,7 @@ export default function MicroSaasHub({
                           </a>
                           <button
                             type="button"
-                            onClick={() => handleCopyLink(`/s/${link.slug}`, link.id)}
+                            onClick={() => handleCopyLink(shortPath, link.id)}
                             className="min-h-[36px] px-2 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/8 dark:border-white/10"
                           >
                             {copiedId === link.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
@@ -1759,11 +1760,12 @@ export default function MicroSaasHub({
                 <tbody className="divide-y divide-[#11140F]/5 dark:divide-white/5">
                   {shorteners.map((link) => {
                     const spec = link.spec || {};
+                    const shortPath = spec.rootShortCode ? `/${spec.rootShortCode}` : `/s/${link.slug}`;
                     return (
                       <tr key={link.id} className="hover:bg-[#F7F8F5]/60 dark:hover:bg-white/[0.04] transition-colors">
                         <td className="py-3.5 font-medium text-[#11140F] dark:text-white">
                           <div className="font-bold text-sm">{link.title}</div>
-                          <div className="font-mono text-xs text-[#2F6B4F] dark:text-emerald-400 font-semibold tracking-tight">/s/{link.slug}</div>
+                          <div className="font-mono text-xs text-[#2F6B4F] dark:text-emerald-400 font-semibold tracking-tight">{shortPath}</div>
                         </td>
                         <td className="py-3.5 max-w-xs truncate text-[#11140F]/70 dark:text-white/70 font-mono text-[11px]">
                           {spec.destinationUrl}
@@ -1826,14 +1828,14 @@ export default function MicroSaasHub({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleCopyLink(`/s/${link.slug}`, link.id)}
+                              onClick={() => handleCopyLink(shortPath, link.id)}
                               className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors cursor-pointer border border-transparent dark:border-white/10"
                               title="Copy Short URL"
                             >
                               {copiedId === link.id ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                             <a
-                              href={`/s/${link.slug}`}
+                              href={shortPath}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors border border-transparent dark:border-white/10"
@@ -4314,7 +4316,7 @@ export default function MicroSaasHub({
                   {quickQrItem.title}
                 </h3>
                 <p className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                  /s/{quickQrItem.slug}
+                  {quickQrItem.spec?.rootShortCode ? `/${quickQrItem.spec.rootShortCode}` : `/s/${quickQrItem.slug}`}
                 </p>
               </div>
               <button
@@ -4329,7 +4331,7 @@ export default function MicroSaasHub({
             <div className="bg-white p-4 rounded-2xl shadow-inner border border-gray-100 flex items-center justify-center mx-auto w-fit">
               <StyledQrCode
                 id={`quick-qr-svg-${quickQrItem.id}`}
-                value={`${APP_URL}/s/${quickQrItem.slug}`}
+                value={`${APP_URL}${quickQrItem.spec?.rootShortCode ? `/${quickQrItem.spec.rootShortCode}` : `/s/${quickQrItem.slug}`}`}
                 isPreviewProtected={!quickQrItem.active}
                 size={200}
                 level="H"
@@ -4391,7 +4393,7 @@ export default function MicroSaasHub({
               </button>
               <button
                 type="button"
-                onClick={() => handleCopyLink(`/s/${quickQrItem.slug}`, quickQrItem.id)}
+                onClick={() => handleCopyLink(quickQrItem.spec?.rootShortCode ? `/${quickQrItem.spec.rootShortCode}` : `/s/${quickQrItem.slug}`, quickQrItem.id)}
                 className="min-h-[44px] px-3 py-2 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 {copiedId === quickQrItem.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}

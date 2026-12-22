@@ -41,7 +41,7 @@ import Dialog from './ui/dialog';
 import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
 import NameLaunchService from './NameLaunchService';
-import NewToolDropdown from './NewToolDropdown';
+import NewToolDropdown, { NewToolSuggestionStrip } from './NewToolDropdown';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { signOut } from '@/app/auth-actions';
 import { getStoredPreferences } from '@/lib/theme';
@@ -168,8 +168,22 @@ export default function WorkspaceShell({
   >([]);
   const [claimingDeviceLinks, setClaimingDeviceLinks] = useState(false);
   const [claimBanner, setClaimBanner] = useState<string | null>(null);
+  const [deviceClaimError, setDeviceClaimError] = useState<string | null>(null);
   const sidebarNavRef = React.useRef<HTMLDivElement | null>(null);
   const sidebarScrollReadyRef = React.useRef(false);
+
+  // Show post-claim confirmation banner after redirect/reload
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const pendingBanner = sessionStorage.getItem('dqr_just_claimed_banner');
+      if (pendingBanner) {
+        sessionStorage.removeItem('dqr_just_claimed_banner');
+        setClaimBanner(pendingBanner);
+        window.setTimeout(() => setClaimBanner(null), 5000);
+      }
+    } catch {}
+  }, []);
 
   // Persist anonymous links created on this device (via cookie OR localStorage token) into signed-in account
   useEffect(() => {
@@ -190,22 +204,38 @@ export default function WorkspaceShell({
 
   const handleResolveDeviceClaim = async (keep: boolean) => {
     setClaimingDeviceLinks(true);
+    setDeviceClaimError(null);
     try {
       const res = await fetch('/api/anon/claim', {
         method: keep ? 'POST' : 'DELETE',
         headers: buildAnonHeaders(),
       });
       const data = await res.json().catch(() => ({}));
+
+      if (keep && (!res.ok || (data.claimedCount === 0 && data.remainingUnclaimed > 0))) {
+        setDeviceClaimError(
+          data.error ||
+            'Could not save your quick links right now. Please try again or discard them.'
+        );
+        return;
+      }
+
       clearStoredAnonDevice();
       setDeviceClaimLinks([]);
+
       if (keep && data.claimedCount > 0) {
-        setClaimBanner(
-          `Saved ${data.claimedCount} quick link${data.claimedCount === 1 ? '' : 's'} from this device to your account.`
-        );
-        window.location.reload();
+        const message = `Saved ${data.claimedCount} quick link${data.claimedCount === 1 ? '' : 's'} to your Short Links.`;
+        setClaimBanner(message);
+        try {
+          localStorage.setItem(storageSectionKey, 'shortener');
+          localStorage.setItem(storageTabKey, 'shortener');
+          sessionStorage.setItem('dqr_just_claimed_banner', message);
+          sessionStorage.setItem('dqr_post_claim_section', 'shortener');
+        } catch {}
+        window.location.href = '/?section=shortener#workspace?section=shortener';
       }
     } catch {
-      setDeviceClaimLinks([]);
+      setDeviceClaimError('Network error while saving your quick links. Please try again.');
     } finally {
       setClaimingDeviceLinks(false);
     }
@@ -252,11 +282,20 @@ export default function WorkspaceShell({
     let targetSection: WorkspaceSection | null = null;
     let targetMicroTab: 'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi' | null = null;
 
+    // 0. Check post-claim redirect target (e.g. just claimed an anonymous short link)
+    try {
+      const postClaimSec = sessionStorage.getItem('dqr_post_claim_section') as WorkspaceSection | null;
+      if (postClaimSec && VALID_SECTIONS.includes(postClaimSec)) {
+        sessionStorage.removeItem('dqr_post_claim_section');
+        targetSection = postClaimSec;
+      }
+    } catch (e) {}
+
     // 1. Check URL search params or hash (e.g. ?section=vcard or #workspace?section=vcard)
     try {
       const searchParams = new URLSearchParams(window.location.search);
       const searchSec = (searchParams.get('section') || searchParams.get('tab')) as WorkspaceSection | null;
-      if (searchSec && VALID_SECTIONS.includes(searchSec)) {
+      if (!targetSection && searchSec && VALID_SECTIONS.includes(searchSec)) {
         targetSection = searchSec;
       }
       if (searchParams.get('bulk') === '1' || window.location.hash.includes('bulk=1')) {
@@ -403,6 +442,10 @@ export default function WorkspaceShell({
     setMobileDrawerOpen(false);
     if (section === 'bulk') {
       setShowBulkModal(true);
+      return;
+    }
+    if (section === 'pages') {
+      router.push('/pages/new');
       return;
     }
     if (VALID_SECTIONS.includes(section as WorkspaceSection)) {
@@ -904,6 +947,19 @@ export default function WorkspaceShell({
                 </Link>
 
                 <Link
+                  href="/admin/wrapped"
+                  className={`rounded-xl text-[12.5px] font-medium transition-all ${
+                    sidebarCollapsed
+                      ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'
+                      : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'
+                  }`}
+                  title="Wrapped Studio"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0 opacity-75" />
+                  {!sidebarCollapsed && <span className="truncate flex-1 text-left">Wrapped Studio</span>}
+                </Link>
+
+                <Link
                   href="/admin/ai-usage"
                   className={`rounded-xl text-[12.5px] font-medium transition-all ${
                     sidebarCollapsed
@@ -1112,15 +1168,39 @@ export default function WorkspaceShell({
 
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-1">
                 <div className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#11140F]/45 dark:text-white/45 px-2.5">
-                  ALTERNATE NAVIGATION
+                  PLATFORM
                 </div>
                 <Link
-                  href="/pricing"
+                  href="/analytics"
                   onClick={() => setMobileDrawerOpen(false)}
                   className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
                 >
-                  <CreditCard className="w-[18px] h-[18px] text-blue-500" />
-                  <span>Pricing Plans</span>
+                  <TrendingUp className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Analytics</span>
+                </Link>
+                <Link
+                  href="/pages"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                >
+                  <Layers className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Pages</span>
+                </Link>
+                <Link
+                  href="/integrations"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                >
+                  <Compass className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Integrations</span>
+                </Link>
+                <Link
+                  href="/settings"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                >
+                  <Settings className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Settings</span>
                 </Link>
                 <button
                   type="button"
@@ -1130,73 +1210,69 @@ export default function WorkspaceShell({
                   }}
                   className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-left cursor-pointer"
                 >
-                  <Layers className="w-[18px] h-[18px] text-purple-600 dark:text-purple-400" />
-                  <span>Bulk Import (AI)</span>
+                  <Share2 className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Bulk Import</span>
                 </button>
                 <Link
-                  href="/product-tour?tour=true"
+                  href="/pricing"
                   onClick={() => setMobileDrawerOpen(false)}
-                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all text-left"
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
                 >
-                  <Compass className="w-[18px] h-[18px] text-emerald-500" />
-                  <span>Product Tour</span>
+                  <CreditCard className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Pricing</span>
                 </Link>
+
+                {isAdmin && (
+                  <>
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 transition-all"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Shield className="w-[18px] h-[18px] text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="truncate">Admin Console</span>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/admin/wrapped"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                    >
+                      <Sparkles className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                      <span className="truncate">Wrapped Studio</span>
+                    </Link>
+
+                    <Link
+                      href="/admin/ai-usage"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                    >
+                      <Activity className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                      <span className="truncate">AI Telemetry</span>
+                    </Link>
+
+                    <Link
+                      href="/admin/analytics"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                    >
+                      <TrendingUp className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                      <span className="truncate">Analytics Hub</span>
+                    </Link>
+
+                    <Link
+                      href="/admin/sessions"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                    >
+                      <Video className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                      <span className="truncate">Session Replay</span>
+                    </Link>
+                  </>
+                )}
               </div>
-
-              {isAdmin && (
-                <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-1">
-                  <div className="text-[11px] font-mono uppercase tracking-wider font-bold text-emerald-600 dark:text-emerald-400 px-2.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Shield className="w-3.5 h-3.5" />
-                      ADMIN SOVEREIGNTY
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
-                      PROD
-                    </span>
-                  </div>
-
-                  <Link
-                    href="/admin"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[14px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Shield className="w-[18px] h-[18px] text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="truncate">Admin Console</span>
-                    </div>
-                    <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
-                      SUPER
-                    </span>
-                  </Link>
-
-                  <Link
-                    href="/admin/ai-usage"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium text-purple-700 dark:text-purple-400 hover:bg-purple-500/10 transition-all"
-                  >
-                    <Activity className="w-[18px] h-[18px] text-purple-600 dark:text-purple-400 shrink-0" />
-                    <span className="truncate">AI Telemetry</span>
-                  </Link>
-
-                  <Link
-                    href="/admin/analytics"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 transition-all"
-                  >
-                    <TrendingUp className="w-[18px] h-[18px] text-blue-600 dark:text-blue-400 shrink-0" />
-                    <span className="truncate">Analytics Hub</span>
-                  </Link>
-
-                  <Link
-                    href="/admin/sessions"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-500/10 transition-all"
-                  >
-                    <Video className="w-[18px] h-[18px] text-rose-600 dark:text-rose-400 shrink-0" />
-                    <span className="truncate">Session Replay</span>
-                  </Link>
-                </div>
-              )}
             </div>
 
             {user && (
@@ -1272,27 +1348,33 @@ export default function WorkspaceShell({
         )}
         {/* Compact Single-Band App Bar (Workstream AA: content starts <= 120px) */}
         {activeSection !== 'overview' && (
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-border min-h-[48px]">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={() => handleSelectSection('overview')}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
-              >
-                Home
-              </button>
-              <span className="text-muted-foreground/50">/</span>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
-                {activeMeta.title}
-              </h1>
-            </div>
+          <div className="space-y-2 pb-3 border-b border-border">
+            <div className="flex items-center justify-between gap-3 min-h-[48px]">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSection('overview')}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                >
+                  Home
+                </button>
+                <span className="text-muted-foreground/50">/</span>
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
+                  {activeMeta.title}
+                </h1>
+              </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <NewToolDropdown
-                activeSection={activeSection}
-                onCreateTool={handleCreateToolFromHeader}
-              />
+              <div className="flex items-center gap-2 shrink-0">
+                <NewToolDropdown
+                  activeSection={activeSection}
+                  onCreateTool={handleCreateToolFromHeader}
+                />
+              </div>
             </div>
+            <NewToolSuggestionStrip
+              activeSection={activeSection}
+              onCreateTool={handleCreateToolFromHeader}
+            />
           </div>
         )}
 
@@ -1438,6 +1520,14 @@ export default function WorkspaceShell({
               </div>
             ))}
           </div>
+          {deviceClaimError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {deviceClaimError}{' '}
+              <Link href="/pricing" className="underline font-semibold ml-1">
+                View plans
+              </Link>
+            </div>
+          )}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
