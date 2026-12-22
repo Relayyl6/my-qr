@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
+import { extractPageCustomContent } from '@/lib/pages/templateContent';
 import { PublishedPageView } from '@/components/pages/PublishedPageView';
 
 export const dynamic = 'force-dynamic';
@@ -187,6 +188,7 @@ export default async function CanonicalPublicPage({
   const subtitle = typeof doc.subtitle === 'string' ? doc.subtitle : undefined;
   const ctaLabel = typeof doc.ctaLabel === 'string' ? doc.ctaLabel : undefined;
   const ctaUrl = typeof doc.ctaUrl === 'string' ? doc.ctaUrl : undefined;
+  const customContent = extractPageCustomContent(doc);
 
   return (
     <PublishedPageView
@@ -199,6 +201,7 @@ export default async function CanonicalPublicPage({
       template={matchedTemplate}
       ctaLabel={ctaLabel}
       ctaUrl={ctaUrl}
+      customContent={customContent}
       blocks={blocks}
       isOwner={isOwner}
     />

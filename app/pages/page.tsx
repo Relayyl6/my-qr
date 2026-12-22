@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
+import { extractPageCustomContent } from '@/lib/pages/templateContent';
 import { PagesHubClient } from '@/components/pages/PagesHubClient';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,8 @@ export default async function PagesHubPage() {
           subtitle: typeof doc.subtitle === 'string' ? doc.subtitle : '',
           ctaLabel: typeof doc.ctaLabel === 'string' ? doc.ctaLabel : '',
           ctaUrl: typeof doc.ctaUrl === 'string' ? doc.ctaUrl : '',
+          templateId: p.templateId || (typeof doc.templateId === 'string' ? doc.templateId : null),
+          customContent: extractPageCustomContent(doc),
           kind: p.kind,
           lookId: p.lookId,
           publicationState: p.publicationState,

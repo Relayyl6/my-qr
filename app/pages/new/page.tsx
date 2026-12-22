@@ -11,7 +11,12 @@ import {
 } from '@/lib/pages/templates';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { TemplateThumbnail } from '@/components/pages/TemplateThumbnail';
+import { TemplateFieldsEditor } from '@/components/pages/TemplateFieldsEditor';
 import { getTemplatePreview } from '@/lib/pages/templatePreviews';
+import {
+  buildDefaultPageContent,
+  type PageCustomContent,
+} from '@/lib/pages/templateContent';
 
 const CATEGORY_LABELS: Record<PageTemplateCategory | 'all', string> = {
   all: 'All templates',
@@ -65,6 +70,9 @@ export default function NewPageFlow() {
   const [subtitle, setSubtitle] = useState('');
   const [ctaLabel, setCtaLabel] = useState('');
   const [ctaUrl, setCtaUrl] = useState('');
+  const [customContent, setCustomContent] = useState<PageCustomContent>(() =>
+    buildDefaultPageContent(PAGE_TEMPLATE_OUTLINES[0].id)
+  );
   const [lookId, setLookId] = useState(PAGE_TEMPLATE_OUTLINES[0].defaultLookId);
   const [listedInDirectory, setListedInDirectory] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -135,10 +143,14 @@ export default function NewPageFlow() {
     if (tplId) {
       const found = PAGE_TEMPLATE_OUTLINES.find((t) => t.id === tplId);
       if (found) {
+        const spec = getTemplatePreview(found.id);
         setIsScratchMode(false);
         setSelectedTemplate(found);
         setLookId(found.defaultLookId);
         setTitle(found.name);
+        setSubtitle(spec.tagline);
+        setCtaLabel(spec.cta);
+        setCustomContent(buildDefaultPageContent(found.id));
         const generated = `${found.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
         triggerSlugCheck(generated, true);
         setStep(2);
@@ -149,6 +161,9 @@ export default function NewPageFlow() {
       setSelectedTemplate(blank);
       setLookId(blank.defaultLookId);
       setTitle('');
+      setSubtitle('');
+      setCtaLabel('');
+      setCustomContent(buildDefaultPageContent(blank.id));
       triggerSlugCheck(`my-page-${Math.floor(100 + Math.random() * 900)}`, true);
       setStep(2);
     }
@@ -184,13 +199,15 @@ export default function NewPageFlow() {
   }, [category, tierFilter, search]);
 
   const handleSelectTemplate = (tpl: PageTemplateOutline) => {
+    const spec = getTemplatePreview(tpl.id);
     setIsScratchMode(false);
     setSelectedTemplate(tpl);
     setLookId(tpl.defaultLookId);
     setTitle(tpl.name);
-    setSubtitle('');
-    setCtaLabel('');
+    setSubtitle(spec.tagline);
+    setCtaLabel(spec.cta);
     setCtaUrl('');
+    setCustomContent(buildDefaultPageContent(tpl.id));
     setError(null);
     const generated = `${tpl.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     triggerSlugCheck(generated, true);
@@ -207,6 +224,7 @@ export default function NewPageFlow() {
     setSubtitle('');
     setCtaLabel('');
     setCtaUrl('');
+    setCustomContent(buildDefaultPageContent(blank.id));
     setError(null);
     triggerSlugCheck(`my-page-${Math.floor(100 + Math.random() * 900)}`, true);
     setStep(2);
@@ -235,6 +253,14 @@ export default function NewPageFlow() {
           subtitle: subtitle.trim(),
           ctaLabel: ctaLabel.trim() || undefined,
           ctaUrl: ctaUrl.trim() || undefined,
+          monogram: customContent.monogram?.trim() || undefined,
+          badgeText: customContent.badgeText?.trim() || undefined,
+          secondaryCtaLabel: customContent.secondaryCtaLabel?.trim() || undefined,
+          secondaryCtaUrl: customContent.secondaryCtaUrl?.trim() || undefined,
+          contactRows: customContent.contactRows,
+          stats: customContent.stats,
+          items: customContent.items,
+          socials: customContent.socials,
           publishNow,
         }),
       });
@@ -564,6 +590,12 @@ export default function NewPageFlow() {
                     </label>
                   </div>
 
+                  <TemplateFieldsEditor
+                    templateId={selectedTemplate.id}
+                    value={customContent}
+                    onChange={setCustomContent}
+                  />
+
                   {error && (
                     <div className="rounded-lg bg-destructive/10 border border-destructive/30 px-2.5 py-2 text-xs text-destructive">
                       {error}
@@ -677,6 +709,7 @@ export default function NewPageFlow() {
                     titleOverride={title}
                     subtitleOverride={subtitle}
                     ctaOverride={ctaLabel}
+                    customContent={customContent}
                     showCrown={false}
                     className="rounded-[24px] border-0"
                   />

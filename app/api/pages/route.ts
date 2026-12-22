@@ -6,17 +6,33 @@ import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
+import { normalizePageUrl } from '@/lib/pages/templateContent';
 
 export const dynamic = 'force-dynamic';
 
-function normalizeCtaUrl(raw?: string): string {
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return '';
-  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
-  return '';
-}
+const ContactRowSchema = z.object({
+  icon: z.enum(['phone', 'mail', 'pin', 'globe', 'clock']),
+  value: z.string().trim().max(160),
+});
+
+const StatItemSchema = z.object({
+  value: z.string().trim().max(32),
+  label: z.string().trim().max(48),
+});
+
+const ContentItemSchema = z.object({
+  label: z.string().trim().max(120),
+  meta: z.string().trim().max(160).optional(),
+  price: z.string().trim().max(40).optional(),
+  url: z.string().trim().max(500).optional(),
+});
+
+const SocialsSchema = z.object({
+  instagram: z.string().trim().max(160).optional(),
+  whatsapp: z.string().trim().max(64).optional(),
+  email: z.string().trim().max(160).optional(),
+  website: z.string().trim().max(300).optional(),
+});
 
 const CreatePageSchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -41,6 +57,14 @@ const CreatePageSchema = z.object({
   subtitle: z.string().max(240).optional(),
   ctaLabel: z.string().max(80).optional(),
   ctaUrl: z.string().max(500).optional(),
+  monogram: z.string().max(4).optional(),
+  badgeText: z.string().max(64).optional(),
+  secondaryCtaLabel: z.string().max(80).optional(),
+  secondaryCtaUrl: z.string().max(500).optional(),
+  contactRows: z.array(ContactRowSchema).max(8).optional(),
+  stats: z.array(StatItemSchema).max(6).optional(),
+  items: z.array(ContentItemSchema).max(20).optional(),
+  socials: SocialsSchema.optional(),
   publishNow: z.boolean().default(false),
 });
 
@@ -108,13 +132,45 @@ export async function POST(req: NextRequest) {
     },
   }));
 
-  const safeCtaUrl = normalizeCtaUrl(parsed.data.ctaUrl);
+  const safeCtaUrl = normalizePageUrl(parsed.data.ctaUrl);
+  const safeSecondaryCtaUrl = normalizePageUrl(parsed.data.secondaryCtaUrl);
+  const sanitizedItems = parsed.data.items
+    ?.filter((it) => it.label.trim().length > 0)
+    .map((it) => ({
+      label: it.label.trim(),
+      meta: it.meta?.trim() || '',
+      price: it.price?.trim() || '',
+      url: normalizePageUrl(it.url),
+    }));
+  const sanitizedContacts = parsed.data.contactRows
+    ?.filter((r) => r.value.trim().length > 0)
+    .map((r) => ({ icon: r.icon, value: r.value.trim() }));
+  const sanitizedStats = parsed.data.stats
+    ?.filter((s) => s.value.trim().length > 0 || s.label.trim().length > 0)
+    .map((s) => ({ value: s.value.trim(), label: s.label.trim() }));
+  const sanitizedSocials = parsed.data.socials
+    ? {
+        instagram: parsed.data.socials.instagram?.trim() || '',
+        whatsapp: parsed.data.socials.whatsapp?.trim() || '',
+        email: parsed.data.socials.email?.trim() || '',
+        website: normalizePageUrl(parsed.data.socials.website),
+      }
+    : undefined;
+
   const doc = {
     version: 2,
     title: parsed.data.title,
     subtitle: parsed.data.subtitle || '',
     ctaLabel: parsed.data.ctaLabel || '',
     ctaUrl: safeCtaUrl,
+    monogram: parsed.data.monogram?.trim().toUpperCase() || '',
+    badgeText: parsed.data.badgeText?.trim() || '',
+    secondaryCtaLabel: parsed.data.secondaryCtaLabel?.trim() || '',
+    secondaryCtaUrl: safeSecondaryCtaUrl,
+    ...(sanitizedContacts !== undefined ? { contactRows: sanitizedContacts } : {}),
+    ...(sanitizedStats !== undefined ? { stats: sanitizedStats } : {}),
+    ...(sanitizedItems !== undefined ? { items: sanitizedItems } : {}),
+    ...(sanitizedSocials !== undefined ? { socials: sanitizedSocials } : {}),
     templateId: template?.id || null,
     lookId: look.id,
     blocks: initialBlocks,

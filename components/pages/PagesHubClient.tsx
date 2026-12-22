@@ -27,6 +27,11 @@ import {
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { TemplateThumbnail } from '@/components/pages/TemplateThumbnail';
+import { TemplateFieldsEditor } from '@/components/pages/TemplateFieldsEditor';
+import {
+  buildDefaultPageContent,
+  type PageCustomContent,
+} from '@/lib/pages/templateContent';
 import { Dialog } from '@/components/ui/dialog';
 
 export interface PageHubRow {
@@ -36,6 +41,8 @@ export interface PageHubRow {
   subtitle?: string;
   ctaLabel?: string;
   ctaUrl?: string;
+  templateId?: string | null;
+  customContent?: PageCustomContent;
   kind: string;
   lookId: string;
   publicationState: string;
@@ -85,7 +92,18 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
       const found = initialPages.find((p) => p.slug === editSlug);
       if (found) {
         setEditError(null);
-        setEditingPage({ ...found });
+        const defaults = buildDefaultPageContent(found.templateId || undefined);
+        setEditingPage({
+          ...found,
+          customContent: {
+            ...defaults,
+            ...(found.customContent || {}),
+            items: found.customContent?.items ?? defaults.items,
+            contactRows: found.customContent?.contactRows ?? defaults.contactRows,
+            stats: found.customContent?.stats ?? defaults.stats,
+            socials: { ...(defaults.socials || {}), ...(found.customContent?.socials || {}) },
+          },
+        });
       }
     }
     if (params.get('notice') === 'trial_used_draft') {
@@ -654,7 +672,18 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
                           type="button"
                           onClick={() => {
                             setEditError(null);
-                            setEditingPage({ ...p });
+                            const defaults = buildDefaultPageContent(p.templateId || undefined);
+                            setEditingPage({
+                              ...p,
+                              customContent: {
+                                ...defaults,
+                                ...(p.customContent || {}),
+                                items: p.customContent?.items ?? defaults.items,
+                                contactRows: p.customContent?.contactRows ?? defaults.contactRows,
+                                stats: p.customContent?.stats ?? defaults.stats,
+                                socials: { ...(defaults.socials || {}), ...(p.customContent?.socials || {}) },
+                              },
+                            });
                           }}
                           aria-label={`Edit ${p.title}`}
                           className="h-8 w-8 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center cursor-pointer"
@@ -698,7 +727,7 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
         open={Boolean(editingPage)}
         onClose={closeEditDialog}
         title="Edit page"
-        size="sm"
+        size="lg"
       >
         {editingPage && (
           <form
@@ -707,6 +736,7 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
               setEditSaving(true);
               setEditError(null);
               try {
+                const cc = editingPage.customContent || {};
                 const res = await fetch(`/api/pages/${encodeURIComponent(editingPage.id)}`, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
@@ -716,6 +746,14 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
                     ctaLabel: editingPage.ctaLabel || '',
                     ctaUrl: editingPage.ctaUrl || '',
                     lookId: editingPage.lookId,
+                    monogram: cc.monogram || '',
+                    badgeText: cc.badgeText || '',
+                    secondaryCtaLabel: cc.secondaryCtaLabel || '',
+                    secondaryCtaUrl: cc.secondaryCtaUrl || '',
+                    contactRows: cc.contactRows,
+                    stats: cc.stats,
+                    items: cc.items,
+                    socials: cc.socials,
                   }),
                 });
                 const d = await res.json().catch(() => ({}));
@@ -807,6 +845,12 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
                 ))}
               </select>
             </label>
+            <TemplateFieldsEditor
+              templateId={editingPage.templateId}
+              value={editingPage.customContent || buildDefaultPageContent(editingPage.templateId || undefined)}
+              onChange={(nextContent) => setEditingPage({ ...editingPage, customContent: nextContent })}
+              compact
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"

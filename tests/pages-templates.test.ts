@@ -5,6 +5,12 @@ import {
   createPageDocumentFromTemplate,
 } from '../lib/pages/templates';
 import { TEMPLATE_PREVIEWS, applyLookToPreviewSpec } from '../lib/pages/templatePreviews';
+import {
+  buildDefaultPageContent,
+  extractPageCustomContent,
+  getTemplateFieldConfig,
+  mergePageContentIntoSpec,
+} from '../lib/pages/templateContent';
 import { LOOKS_CATALOG } from '../lib/looks/catalog';
 
 test('Workstreams U & V: Appendix A has exact 50 templates, exact category & tier counts, and valid Looks', () => {
@@ -66,4 +72,43 @@ test('All 50 page templates have unique visual preview specimens with broad layo
   assert.notEqual(gold.bg, base.bg);
   assert.notEqual(gold.bg, paper.bg);
   assert.equal(paper.font, 'serif');
+
+  // Verify every single one of the 50 templates builds complete editable fields and merges cleanly
+  for (const tpl of PAGE_TEMPLATE_OUTLINES) {
+    const spec = TEMPLATE_PREVIEWS[tpl.id];
+    const defaults = buildDefaultPageContent(tpl.id);
+    const fieldCfg = getTemplateFieldConfig(spec);
+    assert.ok(defaults.monogram && defaults.monogram.length >= 1, `Missing monogram default for ${tpl.id}`);
+    assert.ok(fieldCfg.itemsSectionTitle.length > 0, `Missing items title for ${tpl.id}`);
+
+    const merged = mergePageContentIntoSpec(spec, {
+      title: 'Custom Brand',
+      subtitle: 'Custom Tagline',
+      monogram: 'CB',
+      ctaLabel: 'Custom Action',
+      secondaryCtaLabel: 'Second Action',
+      badgeText: 'Custom Badge',
+      items: [{ label: 'Custom Item', meta: 'Note', price: '₦5,000', url: 'https://example.com' }],
+      contactRows: [{ icon: 'phone', value: '+2348000000000' }],
+      stats: [{ value: '99%', label: 'Score' }],
+    });
+    assert.equal(merged.brand, 'Custom Brand');
+    assert.equal(merged.monogram, 'CB');
+    assert.equal(merged.cta, 'Custom Action');
+    assert.equal(merged.secondaryCta, 'Second Action');
+    assert.equal(merged.badgeText, 'Custom Badge');
+    assert.equal(merged.items[0]?.label, 'Custom Item');
+    assert.equal(merged.contactRows?.[0]?.value, '+2348000000000');
+    assert.equal(merged.stats?.[0]?.value, '99%');
+
+    const roundTrip = extractPageCustomContent({
+      monogram: 'CB',
+      badgeText: 'Featured',
+      secondaryCtaLabel: 'Find Store',
+      secondaryCtaUrl: 'javascript:alert(1)',
+      items: [{ label: 'Coffee', meta: 'Hot', price: '₦3,500', url: 'example.com/coffee' }],
+    });
+    assert.equal(roundTrip.secondaryCtaUrl, ''); // javascript: rejected
+    assert.equal(roundTrip.items?.[0]?.url, 'https://example.com/coffee');
+  }
 });

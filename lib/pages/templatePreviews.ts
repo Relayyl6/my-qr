@@ -61,6 +61,7 @@ export interface TemplatePreviewItem {
   label: string;
   meta?: string;
   price?: string;
+  url?: string;
 }
 
 export interface TemplatePreviewSpec {
@@ -1030,10 +1031,10 @@ export const TEMPLATE_PREVIEWS: Record<string, TemplatePreviewSpec> = {
     cta: 'Get instant quote',
     motif: 'wrench',
     items: [
-      { label: 'AC Servicing', price: '₦12k', meta: '#A7F3D0' },
-      { label: 'Plumbing Fix', price: '₦10k', meta: '#BAE6FD' },
-      { label: 'Solar Audit', price: 'Free', meta: '#FDE68A' },
-      { label: 'Same-Day Tech', meta: '#D1D5DB' },
+      { label: 'AC Servicing', price: '₦12k', meta: '#059669' },
+      { label: 'Plumbing Fix', price: '₦10k', meta: '#0284C7' },
+      { label: 'Solar Audit', price: 'Free', meta: '#D97706' },
+      { label: 'Same-Day Tech', meta: '#334155' },
     ],
   },
 
@@ -1287,14 +1288,14 @@ export const TEMPLATE_PREVIEWS: Record<string, TemplatePreviewSpec> = {
     tagline: 'Suites, resorts & city branches',
     monogram: 'GH',
     layout: 'link_stack',
-    bg: '#B8BCBF',
-    surface: '#F7F5F1',
+    bg: '#F3F4F6',
+    surface: '#FFFFFF',
     ink: '#FFFFFF',
-    muted: '#F3F4F6',
+    muted: '#CBD5E1',
     accent: '#2563EB',
     accentInk: '#FFFFFF',
     secondary: '#E5E7EB',
-    headerBg: 'linear-gradient(180deg, #9CA3AF 0%, #B8BCBF 100%)',
+    headerBg: 'linear-gradient(180deg, #1E293B 0%, #334155 100%)',
     font: 'sans',
     radius: 'md',
     cta: 'Book your stay',

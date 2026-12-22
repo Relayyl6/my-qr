@@ -4,17 +4,33 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ensureActiveWorkspace, recordAuditEvent } from '@/lib/rbac/workspace';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
+import { normalizePageUrl } from '@/lib/pages/templateContent';
 
 export const dynamic = 'force-dynamic';
 
-function normalizeCtaUrl(raw?: string): string {
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return '';
-  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
-  return '';
-}
+const ContactRowSchema = z.object({
+  icon: z.enum(['phone', 'mail', 'pin', 'globe', 'clock']),
+  value: z.string().trim().max(160),
+});
+
+const StatItemSchema = z.object({
+  value: z.string().trim().max(32),
+  label: z.string().trim().max(48),
+});
+
+const ContentItemSchema = z.object({
+  label: z.string().trim().max(120),
+  meta: z.string().trim().max(160).optional(),
+  price: z.string().trim().max(40).optional(),
+  url: z.string().trim().max(500).optional(),
+});
+
+const SocialsSchema = z.object({
+  instagram: z.string().trim().max(160).optional(),
+  whatsapp: z.string().trim().max(64).optional(),
+  email: z.string().trim().max(160).optional(),
+  website: z.string().trim().max(300).optional(),
+});
 
 const UpdatePageSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
@@ -22,6 +38,14 @@ const UpdatePageSchema = z.object({
   ctaLabel: z.string().max(80).optional(),
   ctaUrl: z.string().max(500).optional(),
   lookId: z.string().trim().min(1).optional(),
+  monogram: z.string().max(4).optional(),
+  badgeText: z.string().max(64).optional(),
+  secondaryCtaLabel: z.string().max(80).optional(),
+  secondaryCtaUrl: z.string().max(500).optional(),
+  contactRows: z.array(ContactRowSchema).max(8).optional(),
+  stats: z.array(StatItemSchema).max(6).optional(),
+  items: z.array(ContentItemSchema).max(20).optional(),
+  socials: SocialsSchema.optional(),
 });
 
 async function findOwnedPage(pageId: string, userId: string) {
@@ -76,8 +100,52 @@ export async function PATCH(
     ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
     ...(parsed.data.subtitle !== undefined ? { subtitle: parsed.data.subtitle } : {}),
     ...(parsed.data.ctaLabel !== undefined ? { ctaLabel: parsed.data.ctaLabel } : {}),
-    ...(parsed.data.ctaUrl !== undefined ? { ctaUrl: normalizeCtaUrl(parsed.data.ctaUrl) } : {}),
+    ...(parsed.data.ctaUrl !== undefined ? { ctaUrl: normalizePageUrl(parsed.data.ctaUrl) } : {}),
     ...(parsed.data.lookId !== undefined ? { lookId: parsed.data.lookId } : {}),
+    ...(parsed.data.monogram !== undefined ? { monogram: parsed.data.monogram.trim().toUpperCase() } : {}),
+    ...(parsed.data.badgeText !== undefined ? { badgeText: parsed.data.badgeText.trim() } : {}),
+    ...(parsed.data.secondaryCtaLabel !== undefined
+      ? { secondaryCtaLabel: parsed.data.secondaryCtaLabel.trim() }
+      : {}),
+    ...(parsed.data.secondaryCtaUrl !== undefined
+      ? { secondaryCtaUrl: normalizePageUrl(parsed.data.secondaryCtaUrl) }
+      : {}),
+    ...(parsed.data.contactRows !== undefined
+      ? {
+          contactRows: parsed.data.contactRows
+            .filter((r) => r.value.trim().length > 0)
+            .map((r) => ({ icon: r.icon, value: r.value.trim() })),
+        }
+      : {}),
+    ...(parsed.data.stats !== undefined
+      ? {
+          stats: parsed.data.stats
+            .filter((s) => s.value.trim().length > 0 || s.label.trim().length > 0)
+            .map((s) => ({ value: s.value.trim(), label: s.label.trim() })),
+        }
+      : {}),
+    ...(parsed.data.items !== undefined
+      ? {
+          items: parsed.data.items
+            .filter((it) => it.label.trim().length > 0)
+            .map((it) => ({
+              label: it.label.trim(),
+              meta: it.meta?.trim() || '',
+              price: it.price?.trim() || '',
+              url: normalizePageUrl(it.url),
+            })),
+        }
+      : {}),
+    ...(parsed.data.socials !== undefined
+      ? {
+          socials: {
+            instagram: parsed.data.socials.instagram?.trim() || '',
+            whatsapp: parsed.data.socials.whatsapp?.trim() || '',
+            email: parsed.data.socials.email?.trim() || '',
+            website: normalizePageUrl(parsed.data.socials.website),
+          },
+        }
+      : {}),
   };
 
   const updated = await prisma.page.update({
