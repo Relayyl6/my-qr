@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
   Link2,
   Loader2,
@@ -58,6 +59,9 @@ export default function WorkspaceLocked() {
   const [error, setError] = useState<string | null>(null);
   const [latest, setLatest] = useState<AnonLinkRow | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadLinks = useCallback(async () => {
     try {
@@ -104,6 +108,8 @@ export default function WorkspaceLocked() {
         body: JSON.stringify({
           destinationUrl: finalDestination,
           label: label.trim() || undefined,
+          tracking: tracking ?? undefined,
+          qrStyle: { fgColor: qrColor, bgColor: '#FFFFFF' },
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -111,14 +117,15 @@ export default function WorkspaceLocked() {
         setError(data.error || 'Could not create link. Please check the URL and try again.');
         return;
       }
+      const item = data.link || data;
       const createdRow: AnonLinkRow = {
-        id: data.link.id,
-        shortCode: data.link.shortCode,
-        shortUrl: data.link.shortUrl,
-        destinationUrl: data.link.destinationUrl,
-        label: data.link.label ?? null,
+        id: item.id,
+        shortCode: item.shortCode,
+        shortUrl: item.shortUrl,
+        destinationUrl: item.destinationUrl,
+        label: item.label ?? null,
         scanCount: 0,
-        createdAt: data.link.createdAt ?? new Date().toISOString(),
+        createdAt: item.createdAt ?? new Date().toISOString(),
       };
       setLatest(createdRow);
       setLinks((prev) => [createdRow, ...prev]);
@@ -132,16 +139,19 @@ export default function WorkspaceLocked() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this link? Printed QR codes will stop working.')) return;
+  const handleConfirmDelete = async (id: string) => {
+    setDeletingId(id);
     try {
       const res = await fetch(`/api/anon/links/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setLinks((prev) => prev.filter((l) => l.id !== id));
         if (latest?.id === id) setLatest(null);
+        setConfirmDeleteId(null);
       }
     } catch {
       // ignore
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -207,12 +217,24 @@ export default function WorkspaceLocked() {
                   ? 'bg-warning/10 text-warning border-warning/25'
                   : 'bg-surface-1 text-muted-foreground border-border'
               }`}
+              aria-label={`${used} of ${limit} free links used`}
             >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  atLimit ? 'bg-destructive' : nearLimit ? 'bg-warning' : 'bg-brand'
-                }`}
-              />
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                {Array.from({ length: limit }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                      idx < used
+                        ? atLimit
+                          ? 'bg-destructive'
+                          : nearLimit
+                          ? 'bg-warning'
+                          : 'bg-brand'
+                        : 'bg-border'
+                    }`}
+                  />
+                ))}
+              </span>
               <span>{atLimit ? `${limit} of ${limit} used` : `${used} of ${limit} free links`}</span>
             </div>
           </div>
@@ -321,38 +343,69 @@ export default function WorkspaceLocked() {
                       </button>
                     </div>
 
-                    {mode === 'qr_code' && (
-                      <div className="space-y-2 pt-1">
-                        <span className="text-xs font-medium text-muted-foreground block">
-                          Preset QR color (sign up for custom colors)
-                        </span>
-                        <div role="radiogroup" aria-label="Preset QR color" className="flex items-center gap-3">
-                          {QR_PALETTES.map((p) => {
-                            const selected = qrColor === p.color;
-                            return (
-                              <button
-                                key={p.color}
-                                type="button"
-                                role="radio"
-                                aria-checked={selected}
-                                aria-label={p.label}
-                                onClick={() => setQrColor(p.color)}
-                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center cursor-pointer"
-                              >
-                                <span
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform ${
-                                    selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface-1 scale-105' : 'border border-border'
-                                  }`}
-                                  style={{ backgroundColor: p.color }}
-                                >
-                                  {selected && <Check className="w-3.5 h-3.5 text-white" />}
-                                </span>
-                              </button>
-                            );
-                          })}
+                    {/* More options disclosure (Q2) */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowMoreOptions((v) => !v)}
+                        aria-expanded={showMoreOptions}
+                        className="min-h-[44px] text-xs font-semibold text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${showMoreOptions ? 'rotate-180' : ''}`}
+                        />
+                        <span>More options (title &amp; QR colour)</span>
+                      </button>
+
+                      {showMoreOptions && (
+                        <div className="mt-2 p-4 rounded-2xl bg-surface-2/70 border border-border space-y-3">
+                          <div className="space-y-1">
+                            <label htmlFor="quick-create-label" className="text-xs font-medium text-muted-foreground">
+                              Title (optional)
+                            </label>
+                            <input
+                              id="quick-create-label"
+                              type="text"
+                              maxLength={80}
+                              value={label}
+                              onChange={(e) => setLabel(e.target.value)}
+                              placeholder="e.g. Summer Menu Poster"
+                              className="w-full h-11 rounded-xl bg-surface-1 border border-border px-3.5 text-sm text-foreground placeholder:text-muted-foreground"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <span className="text-xs font-medium text-muted-foreground block">
+                              Preset QR color (all 4.5:1+ print safe)
+                            </span>
+                            <div role="radiogroup" aria-label="Preset QR color" className="flex items-center gap-2">
+                              {QR_PALETTES.map((p) => {
+                                const selected = qrColor === p.color;
+                                return (
+                                  <button
+                                    key={p.color}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={selected}
+                                    aria-label={p.label}
+                                    onClick={() => setQrColor(p.color)}
+                                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    <span
+                                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform ${
+                                        selected ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface-1 scale-105' : 'border border-border'
+                                      }`}
+                                      style={{ backgroundColor: p.color }}
+                                    >
+                                      {selected && <Check className="w-3.5 h-3.5 text-white" />}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
 
                     {error && (
                       <div role="alert" className="rounded-xl bg-destructive/10 border border-destructive/30 px-3.5 py-2.5 text-xs text-foreground">
@@ -441,25 +494,48 @@ export default function WorkspaceLocked() {
                     <p className="text-xs text-muted-foreground truncate">{l.destinationUrl}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="hidden xs:inline-flex rounded-full bg-surface-2 border border-border px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
-                      {l.scanCount} scans
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(l.id, l.shortUrl)}
-                      aria-label={`Copy ${l.shortUrl}`}
-                      className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center cursor-pointer"
-                    >
-                      {copiedId === l.id ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(l.id)}
-                      aria-label={`Delete ${l.shortUrl}`}
-                      className="min-h-[44px] min-w-[44px] rounded-xl text-destructive hover:bg-destructive/10 inline-flex items-center justify-center cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {confirmDeleteId === l.id ? (
+                      <div className="flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-2.5 py-1">
+                        <span className="text-xs font-medium text-destructive">Delete?</span>
+                        <button
+                          type="button"
+                          disabled={deletingId === l.id}
+                          onClick={() => handleConfirmDelete(l.id)}
+                          className="min-h-[36px] px-2.5 rounded-lg bg-destructive text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {deletingId === l.id ? 'Deleting…' : 'Delete'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[36px] px-2.5 rounded-lg bg-surface-1 border border-border text-xs font-medium cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="hidden xs:inline-flex rounded-full bg-surface-2 border border-border px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
+                          {l.scanCount} scans
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(l.id, l.shortUrl)}
+                          aria-label={`Copy ${l.shortUrl}`}
+                          className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-border inline-flex items-center justify-center cursor-pointer"
+                        >
+                          {copiedId === l.id ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(l.id)}
+                          aria-label={`Delete ${l.shortUrl}`}
+                          className="min-h-[44px] min-w-[44px] rounded-xl text-destructive hover:bg-destructive/10 inline-flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}

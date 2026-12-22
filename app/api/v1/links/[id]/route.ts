@@ -52,14 +52,19 @@ export async function GET(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, isArchived: false },
+    where: {
+      id,
+      userId: auth.actor.userId,
+      environment: auth.actor.environment,
+      isArchived: false,
+    },
   });
   if (!link) {
     return problemResponse({
       code: 'not_found',
       title: 'Link not found',
       status: 404,
-      detail: `Link "${id}" does not exist in this workspace.`,
+      detail: `Link "${id}" does not exist in this ${auth.actor.environment} workspace.`,
     });
   }
 
@@ -68,7 +73,7 @@ export async function GET(
       data: serializeLink(link),
       request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
     },
-    { headers: { ETag: `"v${link.version}"` } }
+    { headers: { ETag: `"${link.version}"` } }
   );
 }
 
@@ -88,25 +93,33 @@ export async function PATCH(
 
   const { id } = await params;
   const existing = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, isArchived: false },
+    where: {
+      id,
+      userId: auth.actor.userId,
+      environment: auth.actor.environment,
+      isArchived: false,
+    },
   });
   if (!existing) {
     return problemResponse({
       code: 'not_found',
       title: 'Link not found',
       status: 404,
-      detail: `Link "${id}" does not exist in this workspace.`,
+      detail: `Link "${id}" does not exist in this ${auth.actor.environment} workspace.`,
     });
   }
 
   const ifMatch = req.headers.get('if-match');
-  if (ifMatch && ifMatch.replace(/"/g, '') !== `v${existing.version}`) {
-    return problemResponse({
-      code: 'stale_version',
-      title: 'Version conflict',
-      status: 412,
-      detail: `Expected version v${existing.version}, received ${ifMatch}.`,
-    });
+  if (ifMatch) {
+    const cleaned = ifMatch.replace(/^W\//i, '').replace(/"/g, '').replace(/^v/i, '').trim();
+    if (cleaned !== String(existing.version)) {
+      return problemResponse({
+        code: 'stale_version',
+        title: 'Version conflict',
+        status: 412,
+        detail: `Expected version "${existing.version}", received ${ifMatch}.`,
+      });
+    }
   }
 
   const body = (await req.json().catch(() => null)) as {
@@ -150,7 +163,7 @@ export async function PATCH(
       data: serializeLink(updated),
       request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
     },
-    { headers: { ETag: `"v${updated.version}"` } }
+    { headers: { ETag: `"${updated.version}"` } }
   );
 }
 
@@ -170,7 +183,12 @@ export async function DELETE(
 
   const { id } = await params;
   const existing = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, isArchived: false },
+    where: {
+      id,
+      userId: auth.actor.userId,
+      environment: auth.actor.environment,
+      isArchived: false,
+    },
   });
   if (!existing) {
     return problemResponse({

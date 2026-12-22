@@ -28,6 +28,7 @@ export const APP_ROUTE_SEGMENTS = [
   'pricing',
   'privacy',
   'product-tour',
+  'q',
   'r',
   'refund',
   's',

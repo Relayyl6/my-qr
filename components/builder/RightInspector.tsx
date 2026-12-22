@@ -149,7 +149,7 @@ export function RightInspector({
       <div>
         <span className="text-[11.5px] font-bold uppercase tracking-wider text-emerald-400 mb-1 flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-          <span>Figma AI Copilot</span>
+          <span>Studio Inline Assist</span>
         </span>
         <p className="text-[11.5px] text-white/60 leading-relaxed">
           Natural-language design system engine. Restyle tokens, build responsive sections, or generate high-converting copy.

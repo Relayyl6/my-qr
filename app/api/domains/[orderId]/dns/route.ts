@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import {
   fetchZoneDnsRecords,
   createZoneDnsRecord,
@@ -13,15 +13,21 @@ export const dynamic = 'force-dynamic';
 
 async function getAuthorizedOrder(orderId: string) {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-  const isAdmin = user && user.email.toLowerCase() === adminEmail;
+  if (!user) return null;
 
+  const isAdmin = isPlatformAdminEmail(user.email);
   const order = await prisma.domainOrder.findUnique({ where: { id: orderId } });
   if (!order) return null;
 
-  // Authorization check: User must own the order or be super admin
-  if (!isAdmin && user && order.userId && order.userId !== user.id) {
-    return null;
+  // Strict authorization: caller MUST be authenticated owner or super admin
+  if (!isAdmin) {
+    const ownsByUserId = Boolean(order.userId && order.userId === user.id);
+    const ownsByEmail = Boolean(
+      !order.userId && order.userEmail.toLowerCase() === user.email.toLowerCase()
+    );
+    if (!ownsByUserId && !ownsByEmail) {
+      return null;
+    }
   }
 
   return order;

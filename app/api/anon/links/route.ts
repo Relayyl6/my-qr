@@ -73,6 +73,8 @@ export async function POST(req: NextRequest) {
     const body = (await req.json().catch(() => ({}))) as {
       destinationUrl?: string;
       label?: string;
+      tracking?: Record<string, unknown> | null;
+      qrStyle?: Record<string, unknown> | null;
     };
 
     const validation = validateDestinationUrl(body.destinationUrl || '');
@@ -164,6 +166,8 @@ export async function POST(req: NextRequest) {
         qrPayloadKind: 'root',
         destinationUrl: validation.url,
         label: body.label?.trim().slice(0, 80) || 'Quick Link',
+        tracking: body.tracking ? (body.tracking as object) : undefined,
+        qrStyle: body.qrStyle ? (body.qrStyle as object) : undefined,
         userId: null,
         anonymousOwnerId: owner.id,
         unclaimedExpiresAt: expiresAt,
@@ -173,13 +177,21 @@ export async function POST(req: NextRequest) {
 
     const shortUrl = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
 
+    const serialized = {
+      id: link.id,
+      shortCode: link.shortCode,
+      shortUrl,
+      destinationUrl: link.destinationUrl,
+      label: link.label,
+      scanCount: 0,
+      createdAt: link.createdAt.toISOString(),
+      unclaimedExpiresAt: expiresAt.toISOString(),
+    };
+
     const res = NextResponse.json(
       {
-        id: link.id,
-        shortCode: link.shortCode,
-        shortUrl,
-        destinationUrl: link.destinationUrl,
-        unclaimedExpiresAt: expiresAt.toISOString(),
+        ...serialized,
+        link: serialized,
         remaining: Math.max(0, quota.remaining - 1),
         limit: quota.limit,
       },

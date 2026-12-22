@@ -1,7 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import {
   provisionDomainAndEmail,
   setupCloudflareSpamShield,
@@ -23,16 +23,17 @@ import { APP_URL } from '@/lib/config';
 
 export async function getUserDomainOrders(emailQuery?: string) {
   const user = await getCurrentUser();
-  const email = (emailQuery || user?.email || '').toLowerCase().trim();
-  if (!user && !email) return [];
+  if (!user) return [];
+
+  const isAdmin = isPlatformAdminEmail(user.email);
+  const safeEmail = isAdmin && emailQuery ? emailQuery.toLowerCase().trim() : user.email.toLowerCase().trim();
 
   const orders = await prisma.domainOrder.findMany({
-    where: {
-      OR: [
-        ...(user ? [{ userId: user.id }] : []),
-        ...(email ? [{ userEmail: email }] : []),
-      ],
-    },
+    where: isAdmin && emailQuery
+      ? { userEmail: safeEmail }
+      : {
+          OR: [{ userId: user.id }, { userEmail: safeEmail }],
+        },
     orderBy: { createdAt: 'desc' },
   });
 
@@ -865,21 +866,47 @@ export async function getDomainContacts(domainName: string) {
   const user = await getCurrentUser();
   if (!user) return [];
 
+  const normalized = domainName.toLowerCase().trim();
+  if (!isPlatformAdminEmail(user.email)) {
+    const owned = await prisma.domainOrder.findFirst({
+      where: {
+        domainName: normalized,
+        OR: [{ userId: user.id }, { userEmail: user.email.toLowerCase() }],
+      },
+      select: { id: true },
+    });
+    if (!owned) return [];
+  }
+
   return prisma.domainContact.findMany({
-    where: { domainName: domainName.toLowerCase() },
+    where: { domainName: normalized },
     orderBy: { createdAt: 'desc' },
     take: 50,
   });
 }
 
 /**
- * Delete a contact inquiry from the domain's inbox
+ * Delete a contact inquiry from the domain's inbox (strict ownership check)
  */
 export async function deleteDomainContact(contactId: string) {
   const user = await getCurrentUser();
   if (!user) return { success: false, message: 'Unauthorized' };
 
   try {
+    const contact = await prisma.domainContact.findUnique({ where: { id: contactId } });
+    if (!contact) return { success: false, message: 'Inquiry not found.' };
+
+    if (!isPlatformAdminEmail(user.email)) {
+      const owned = await prisma.domainOrder.findFirst({
+        where: {
+          domainName: contact.domainName.toLowerCase(),
+          OR: [{ userId: user.id }, { userEmail: user.email.toLowerCase() }],
+        },
+        select: { id: true },
+      });
+      if (!owned) return { success: false, message: 'Unauthorized' };
+    }
+
     await prisma.domainContact.delete({
       where: { id: contactId },
     });

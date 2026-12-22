@@ -27,7 +27,11 @@ export async function GET(req: NextRequest) {
   }
 
   const links = await prisma.qrLink.findMany({
-    where: { userId: auth.actor.userId, isArchived: false },
+    where: {
+      userId: auth.actor.userId,
+      environment: auth.actor.environment,
+      isArchived: false,
+    },
     orderBy: { createdAt: 'desc' },
     take: 50,
   });
@@ -84,9 +88,13 @@ export async function POST(req: NextRequest) {
   const tier = auth.actor.tier;
   const maxLinks = ENTITLEMENTS[tier]?.links_total ?? 5;
   const currentCount = await prisma.qrLink.count({
-    where: { userId: auth.actor.userId, isArchived: false },
+    where: {
+      userId: auth.actor.userId,
+      environment: auth.actor.environment,
+      isArchived: false,
+    },
   });
-  if (maxLinks !== null && currentCount >= maxLinks) {
+  if (auth.actor.environment === 'live' && maxLinks !== null && currentCount >= maxLinks) {
     return problemResponse({
       code: 'limit_reached',
       title: 'Link limit reached',
@@ -132,6 +140,7 @@ export async function POST(req: NextRequest) {
     data: {
       shortCode: code,
       slugFold: code.toLowerCase(),
+      environment: auth.actor.environment,
       rootAllowed: true,
       qrPayloadKind: 'root',
       destinationUrl: urlCheck.url,

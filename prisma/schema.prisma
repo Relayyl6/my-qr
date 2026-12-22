@@ -83,6 +83,7 @@ model QrLink {
   frozenReason       String?
 
   // M3 additive Short URL, QR Style, Tracking & Import fields (R, S, P, M)
+  environment        String          @default("live") // 'live' | 'sandbox'
   slugFold           String?
   rootAllowed        Boolean         @default(true)
   qrPayloadKind      String          @default("legacy_id") // 'root' | 'legacy_id'
@@ -108,6 +109,7 @@ model QrLink {
   @@index([shortCode])
   @@index([slugFold])
   @@index([userId])
+  @@index([userId, environment])
   @@index([deactivatedUserId])
   @@index([customDomainId])
   @@index([anonymousOwnerId])
@@ -123,6 +125,7 @@ model RoutingRule {
   conditions  Json     // { device?: 'ios'|'android'|'desktop', country?: 'NG', timeRange?: {...}, language?: 'en', scanCount?: {gt: 10} }
   destination String
   label       String?
+  frozenAt    DateTime?
   createdAt   DateTime @default(now())
 
   @@index([qrLinkId, priority])
@@ -223,6 +226,7 @@ model CustomDomain {
   links           QrLink[]
   domainRecord    DomainRecord?
   pages           Page[]
+  frozenAt        DateTime?
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -440,6 +444,7 @@ model CustomerMailList {
   ctaText        String?  @default("Subscribe to Updates")
   successMessage String?
   doubleOptIn    Boolean  @default(true)
+  frozenAt       DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -503,6 +508,7 @@ model MicroSaasItem {
   slugFold             String?
   rootAllowed          Boolean              @default(true)
   qrPayloadKind        String               @default("legacy_s")
+  tracking             Json?
   moderationStatus     String               @default("approved")
   isArchived           Boolean              @default(false)
   listedInDirectory    Boolean              @default(false)
@@ -619,6 +625,7 @@ model WorkspaceMember {
   role         String    @default("viewer") // 'owner' | 'admin' | 'editor' | 'viewer' | 'billing_admin'
   joinedAt     DateTime  @default(now())
   lastActiveAt DateTime  @default(now())
+  frozenAt     DateTime?
 
   @@unique([workspaceId, userId])
   @@index([userId])
@@ -732,6 +739,7 @@ enum RedemptionState {
   applied
   released
   expired
+  refunded
 }
 
 enum BillingCurrency {
@@ -1214,6 +1222,10 @@ model DomainRecord {
   registrationYears       Int                   @default(1)
 
   // Money & FX Audit Snapshot (Pass-2 Spec Lock)
+  chargedMinor            Int?
+  currency                String?
+  upstreamUsdCents        Int?
+  fxRateSnapshot          Decimal?              @db.Decimal(12, 4)
   fxSource                String?
   fxRoundingRule          String?
 

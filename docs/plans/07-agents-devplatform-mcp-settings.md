@@ -757,7 +757,7 @@ model ApiRequestLog {
 ```
 
 Also add additive fields to `QrLink` (for Appendix E1–E5):
-- `version Int @default(1)` (drives `ETag: "v1"` and `If-Match` optimistic concurrency `412 stale_version`)
+- `version Int @default(1)` (drives `ETag: "1"` and `If-Match` optimistic concurrency `412 stale_version`)
 - `environment String @default("live")` (`'live' | 'sandbox'` — enforces complete sandbox namespace isolation!)
 - `slugFold String?` (`@@unique([environment, customDomainId, slugFold])` — keeps sandbox slugs isolated from live slugs)
 - `qrStyleJson Json?` (persisted QR style from `PUT /api/v1/links/{id}/qr-style`)
@@ -821,9 +821,9 @@ Every route returns `request_id: "req_<hex>"`, sets `X-Request-Id` and `X-RateLi
 |---|---|---|---|
 | **E0** | `GET /api/v1/me` | Any valid token | Returns `{ actor_type, workspace: { id, name, plan, timezone }, role, scopes, environment }`. |
 | **E13** | `GET /api/v1/usage` | `links:read` | Returns authoritative plan limits (`null` = unlimited, never `999999`), active counts, AI budget cents, MCP daily writes used/limit, and active Workstream Z `grace` object. |
-| **E1** | `POST /api/v1/links` | `links:write` | Supports `Idempotency-Key`, validates destination (`validateDestinationUrl`), optional `back_half` (checked against `RESERVED_ROOT_SLUGS` + `slugFold`), optional `domain_id`, optional `tracking` (`LinkRecordTracking`), returns `201` with `ETag: "v1"`, `short_url`, and initial `qr.scan_check`. |
+| **E1** | `POST /api/v1/links` | `links:write` | Supports `Idempotency-Key`, validates destination (`validateDestinationUrl`), optional `back_half` (checked against `RESERVED_ROOT_SLUGS` + `slugFold`), optional `domain_id`, optional `tracking` (`LinkRecordTracking`), returns `201` with `ETag: "1"`, `short_url`, and initial `qr.scan_check`. |
 | **E1** | `GET /api/v1/links` | `links:read` | Keyset cursor pagination (`cursor`, `limit` 1..100, `status`, `q`, `tag`), returns `{ data, next_cursor, has_more, request_id }`. |
-| **E1, E3** | `GET /api/v1/links/[id]` | `links:read` | Returns full link + `ETag: "v{version}"`, `aliases[]`, `tracking`, `qr_style`, `rules_count`. |
+| **E1, E3** | `GET /api/v1/links/[id]` | `links:read` | Returns full link + `ETag: "{version}"`, `aliases[]`, `tracking`, `qr_style`, `rules_count`. |
 | **E1, E3** | `PATCH /api/v1/links/[id]` | `links:write` | **Optimistic Concurrency:** Requires `If-Match: "v{n}"` (or optional header validated when present; strict `412 stale_version` on mismatch). Updates `destination`, `title`, `status` (`active \| paused`), `tracking`, `activates_at`, `expires_at` (gated by `link_activation_expiry`), increments `version`, emits `link.updated` webhook. |
 | **E3** | `POST /api/v1/links/[id]/archive` | `links:delete` | Soft-archives link (`isArchived = true`, `published = false`), emits `link.archived` webhook, writes audit log. |
 | **E4** | `POST /api/v1/links/[id]/aliases` | `links:write` | Enforces `ENTITLEMENTS[tier].aliases_per_link` (`1/3/10/50`) and `validateCustomBackHalf()`. Returns `409 slug_unavailable` with `reason: 'reserved' | 'case_conflict'` + up to 3 suggestions when taken. Preserves old codes when changing back-half so printed QR codes never break. |
@@ -1189,7 +1189,7 @@ flowchart LR
   - **`E8` vCard:** supports `?version=3.0|4.0`, `Content-Disposition: attachment; filename="{slug}.vcf"`, `X-VCard-Version`; note exact `VERSION:3.0` (RFC 2426, Brief `E8`) vs `4.0` (RFC 6350) parity with `lib/vcard.ts`.
   - **`E9` Wi-Fi:** rename `title?` -> **`label?`**, include **`kind: "wifi"`** in response; `GET /api/v1/wifi/[id]` returns `password: { set: boolean }` (never plaintext or `null`).
   - **`E10` Imports:** req `{ kind, mode: "create", dry_run, source: { format, data }, options?: { status, tracking } }`; res `{ id: "imp_*", state, summary: { ok, warning, error, duplicate, over_quota }, plan_cost: { new_published, new_drafts }, rows }`; `GET` includes `error_report_url`; `POST /undo` enforces `24h` window skipping edited/scanned items & reporting skipped list.
-  - **`E11` Webhooks:** headers `X-DQR-Signature: t={ts},v1={hex}` (multi-`v1` overlap), `X-DQR-Event`, `X-DQR-Delivery-Id`; envelope `{ id: "evt_*", type, api_version: "2026-12-01", created_at, workspace_id, data }`; `link.scan_batch.data = { link_id, window: { from, to }, count, by_device, by_country, resolved_rules }`.
+  - **`E11` Webhooks:** headers `DQR-Signature: t={ts},v1={hex}` (multi-`v1` overlap), `DQR-Event`, `DQR-Delivery-Id`; envelope `{ id: "evt_*", type, api_version: "2026-12-01", created_at, workspace_id, data }`; `link.scan_batch.data = { link_id, window: { from, to }, count, by_device, by_country, resolved_rules }`.
   - **`E12` Proposals:** REST v1 serializer maps `?state=open` -> `{ id: "prp_*", agent, title, state, risk, actions: [{ id, tool, summary, diff: { before, after }, reversible }], expires_at }`; `POST /apply` accepts `{ action_ids, inputs?, confirm_irreversible? }`, returns `{ id, state, applied, undo: { available, expires_at } }`. Alias/rename `links.update_destination` & `links.pause` in `ToolRegistry`.
   - **`E13` `GET /api/v1/usage`:** explicit `AF.4` row returning `{ plan, period: { from, to, timezone }, limits: { links, scans, time_rules, ai_credit: { used_minor, limit_minor, currency }, custom_domains, aliases_per_link: { limit } }, grace: null | { active, from_plan, effective_at, ends_at, over_limit }, free_trial, request_id }`.
   - **`E14` `ERROR_REGISTRY` (RFC 9457 `application/problem+json`):** every response includes `{ type, title, status, detail, instance, code, request_id, ...extra }`. Exact keys: `403 entitlement_required` (`entitlement, upgrade_to, allowed_from?`), `409 slug_unavailable` (`reason, suggestions[]`), `422 qr_not_scannable` (`reason`), `429 rate_limited` (`retry_after_sec` + `Retry-After`).

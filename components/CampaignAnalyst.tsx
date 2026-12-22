@@ -4,13 +4,8 @@ import { useState, useEffect } from 'react';
 import {
   getCampaignAnalysisAction,
   executeAnalystDecisionAction,
-  askAnalystCopilotAction,
-  executeCopilotFunctionAction,
   CampaignAnalysisResult,
-  CampaignCopilotResult,
-  CopilotExecutionResult,
 } from '@/lib/ai/features/campaign-analyst';
-import type { CopilotFunctionCall } from '@/lib/ai/prompts/campaign-copilot.v1';
 import {
   Sparkles,
   RefreshCw,
@@ -32,14 +27,9 @@ import {
   Wifi,
   Link2,
   Contact,
-  Send,
-  Copy,
   Wand2,
   Activity,
   ExternalLink,
-  Terminal,
-  Play,
-  BookmarkPlus,
 } from 'lucide-react';
 import { CampaignAnalystSkeleton } from '@/components/WorkspaceSkeletons';
 import { evaluatePublishRequirements } from '@/lib/plans';
@@ -49,29 +39,6 @@ interface CampaignAnalystProps {
   userTier?: string;
   isAdmin?: boolean;
 }
-
-const COPILOT_QUICK_PROMPTS: { label: string; prompt: string; mode: 'qa' | 'playbook' }[] = [
-  {
-    label: 'Audit Mailing Lists',
-    prompt: 'Tell me more about my mailing lists, subscriber counts, and what campaigns to prepare next.',
-    mode: 'qa',
-  },
-  {
-    label: 'Draft Broadcast Email',
-    prompt: 'Draft a customer mailing list relaunch broadcast featuring my top QR & storefront.',
-    mode: 'playbook',
-  },
-  {
-    label: 'Create Funnel Assets',
-    prompt: 'Design a 3-stage cross-tool funnel timeline and prepare a new QR draft & branded shortlink.',
-    mode: 'playbook',
-  },
-  {
-    label: 'Audit Routing & Stale Links',
-    prompt: 'Audit my iOS/Android/Desktop split, peak hours, and stale links to execute Smart Routing rules.',
-    mode: 'qa',
-  },
-];
 
 function navigateWorkspaceSection(section: string) {
   if (typeof window === 'undefined') return;
@@ -87,17 +54,6 @@ export default function CampaignAnalyst({ userTier = 'free', isAdmin = false }: 
   const [applyingTitle, setApplyingTitle] = useState<string | null>(null);
   const [decisionFeedback, setDecisionFeedback] = useState<string | null>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
-  // Compounded AI Copilot & Playbook state
-  const [copilotQuery, setCopilotQuery] = useState('');
-  const [copilotLoading, setCopilotLoading] = useState(false);
-  const [copilotResult, setCopilotResult] = useState<CampaignCopilotResult | null>(null);
-  const [copilotError, setCopilotError] = useState<string | null>(null);
-  const [copiedEmailDraft, setCopiedEmailDraft] = useState(false);
-  const [executingFnId, setExecutingFnId] = useState<string | null>(null);
-  const [fnResults, setFnResults] = useState<Record<string, CopilotExecutionResult & { error?: string }>>({});
-  const [savingEmailDraft, setSavingEmailDraft] = useState(false);
-  const [savedEmailFeedback, setSavedEmailFeedback] = useState<string | null>(null);
 
   const isEligible = isAdmin || ['pro', 'plus', 'ultra'].includes(userTier.toLowerCase());
   const analystEvaluation = evaluatePublishRequirements({
@@ -144,82 +100,6 @@ export default function CampaignAnalyst({ userTier = 'free', isAdmin = false }: 
       setTimeout(() => setDecisionFeedback(null), 4000);
     } finally {
       setApplyingTitle(null);
-    }
-  };
-
-  const handleAskCopilot = async (questionText?: string, mode: 'qa' | 'playbook' = 'qa') => {
-    const q = (questionText ?? copilotQuery).trim();
-    if (!q) return;
-    setCopilotQuery(q);
-    setCopilotLoading(true);
-    setCopilotError(null);
-    setFnResults({});
-    setSavedEmailFeedback(null);
-    try {
-      const res = await askAnalystCopilotAction({ question: q, mode });
-      if (res.error || !res.copilot) {
-        setCopilotError(res.error || 'Unable to run AI strategist right now.');
-        return;
-      }
-      setCopilotResult(res);
-    } catch (err: any) {
-      setCopilotError(err?.message || 'Unable to run AI strategist right now.');
-    } finally {
-      setCopilotLoading(false);
-    }
-  };
-
-  const handleInvokeCopilotFunction = async (fn: CopilotFunctionCall) => {
-    if (fn.tool === 'navigate_tool' && fn.params?.section) {
-      navigateWorkspaceSection(fn.params.section);
-      return;
-    }
-    setExecutingFnId(fn.id);
-    try {
-      const res = await executeCopilotFunctionAction({
-        tool: fn.tool,
-        params: fn.params,
-      });
-      setFnResults((prev) => ({ ...prev, [fn.id]: res }));
-      if (fn.tool !== 'navigate_tool') {
-        fetchInsights(true);
-      }
-    } catch (err: any) {
-      setFnResults((prev) => ({
-        ...prev,
-        [fn.id]: {
-          success: false,
-          tool: fn.tool,
-          message: err?.message || 'Execution failed.',
-          error: err?.message || 'Execution failed.',
-        },
-      }));
-    } finally {
-      setExecutingFnId(null);
-    }
-  };
-
-  const handleSaveBroadcastDraft = async () => {
-    const draft = copilotResult?.copilot?.emailCampaignDraft;
-    if (!draft) return;
-    setSavingEmailDraft(true);
-    setSavedEmailFeedback(null);
-    try {
-      const res = await executeCopilotFunctionAction({
-        tool: 'save_mail_campaign_draft',
-        params: {
-          listId: draft.listId,
-          listName: draft.listName,
-          subject: draft.subject,
-          body: draft.body,
-        },
-      });
-      setSavedEmailFeedback(res.message);
-      fetchInsights(true);
-    } catch (err: any) {
-      setSavedEmailFeedback(err?.message || 'Could not save broadcast draft.');
-    } finally {
-      setSavingEmailDraft(false);
     }
   };
 
@@ -683,387 +563,37 @@ export default function CampaignAnalyst({ userTier = 'free', isAdmin = false }: 
               </div>
             )}
 
-            {/* Compounded AI Copilot & Function Execution Engine */}
-            <div className="rounded-2xl border border-[#2F6B4F]/25 dark:border-[#34D399]/25 bg-gradient-to-br from-emerald-50/50 via-white to-white dark:from-[#0E1813] dark:via-[#11140F] dark:to-[#11140F] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
-                    <Wand2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-[14px] font-bold text-[#11140F] dark:text-white">
-                      Adaptive AI Copilot &amp; Site Function Engine
-                    </h4>
-                    <p className="text-[11.5px] text-[#11140F]/60 dark:text-white/60">
-                      Query any tool, inspect structured breakdowns, and execute live database actions across QR routing, drafts &amp; mailing lists
-                    </p>
-                  </div>
+            {/* Workstream AE: Inline Review-First Agent Handoff (No Chatbot Surface) */}
+            <div className="rounded-2xl border border-[#2F6B4F]/20 dark:border-[#34D399]/20 bg-emerald-50/40 dark:bg-[#0E1813] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0 mt-0.5">
+                  <Wand2 className="w-4 h-4" />
                 </div>
-              </div>
-
-              {/* Quick AI Prompt Chips */}
-              <div className="flex flex-wrap gap-2">
-                {COPILOT_QUICK_PROMPTS.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    disabled={copilotLoading}
-                    onClick={() => handleAskCopilot(chip.prompt, chip.mode)}
-                    className="min-h-[36px] px-3 py-1.5 rounded-full bg-white dark:bg-white/[0.06] border border-[#11140F]/12 dark:border-white/12 hover:border-[#2F6B4F] dark:hover:border-[#34D399] text-[11.5px] font-semibold text-[#11140F] dark:text-white transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Custom Question Bar */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleAskCopilot(copilotQuery, 'qa');
-                }}
-                className="flex flex-col sm:flex-row gap-2"
-              >
-                <input
-                  type="text"
-                  value={copilotQuery}
-                  onChange={(e) => setCopilotQuery(e.target.value)}
-                  placeholder="Ask about mailing lists, routing rules, or tell AI to create a QR/shortlink draft…"
-                  className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-black/30 text-[12.5px] text-[#11140F] dark:text-white placeholder:text-[#11140F]/40 dark:placeholder:text-white/40 focus:outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399]"
-                />
-                <button
-                  type="submit"
-                  disabled={copilotLoading || !copilotQuery.trim()}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0"
-                >
-                  {copilotLoading ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Thinking…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Ask AI</span>
-                    </>
-                  )}
-                </button>
-              </form>
-
-              {copilotError && (
-                <div className="text-[12px] text-red-600 dark:text-red-400">{copilotError}</div>
-              )}
-
-              {copilotResult?.copilot && (
-                <div className="rounded-xl bg-white dark:bg-[#0E1017] border border-[#11140F]/10 dark:border-white/10 p-4 space-y-4 animate-in fade-in">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <div className="space-y-0.5">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#34D399]/12 text-[#2F6B4F] dark:text-[#34D399] text-[10px] font-mono uppercase font-semibold">
-                        {copilotResult.copilot.presentationStyle.replace(/_/g, ' ')}
-                      </span>
-                      <div className="font-bold text-[14px] text-[#11140F] dark:text-white pt-0.5">
-                        {copilotResult.copilot.headline}
-                      </div>
-                    </div>
-                    <span className="text-[10.5px] font-mono text-[#11140F]/45 dark:text-white/45 shrink-0">
-                      {copilotResult.cached ? 'Cached' : `${copilotResult.latencyMs}ms`}
-                    </span>
-                  </div>
-
-                  <p className="text-[12.5px] text-[#11140F]/80 dark:text-white/80 leading-relaxed">
-                    {copilotResult.copilot.answer}
+                <div>
+                  <h4 className="text-[14px] font-bold text-[#11140F] dark:text-white">
+                    Review-first workspace actions
+                  </h4>
+                  <p className="text-[12px] text-[#11140F]/65 dark:text-white/65">
+                    Every change opens a diff you approve before writing. Press{' '}
+                    <kbd className="px-1.5 py-0.5 rounded border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/10 font-mono text-[10.5px]">
+                      ⌘K
+                    </kbd>{' '}
+                    and type <span className="font-mono text-[#2F6B4F] dark:text-[#34D399]">Do:</span> to draft routing, link fixes, or broadcasts.
                   </p>
-
-                  {/* Adaptive Presentation Blocks */}
-                  {copilotResult.copilot.blocks && copilotResult.copilot.blocks.length > 0 && (
-                    <div className="space-y-3">
-                      {copilotResult.copilot.blocks.map((block, bIdx) => {
-                        if (block.kind === 'metric_strip' && block.metrics && block.metrics.length > 0) {
-                          return (
-                            <div
-                              key={bIdx}
-                              className="rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-[#141720] p-3 space-y-2"
-                            >
-                              <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/55 dark:text-white/55 font-semibold">
-                                {block.title}
-                              </div>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                {block.metrics.map((m, mIdx) => (
-                                  <div
-                                    key={mIdx}
-                                    className="sm:border-r last:border-r-0 border-[#11140F]/10 dark:border-white/10 pr-2"
-                                  >
-                                    <div className="text-[10.5px] text-[#11140F]/55 dark:text-white/55">
-                                      {m.label}
-                                    </div>
-                                    <div className="text-[15px] font-bold font-mono text-[#11140F] dark:text-white truncate">
-                                      {m.value}
-                                    </div>
-                                    {m.hint && (
-                                      <div className="text-[10px] text-[#2F6B4F] dark:text-[#34D399]">
-                                        {m.hint}
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        }
-
-                        if (block.kind === 'comparison_table' && block.columns && block.rows) {
-                          return (
-                            <div
-                              key={bIdx}
-                              className="rounded-xl border border-[#11140F]/10 dark:border-white/10 overflow-hidden"
-                            >
-                              <div className="px-3 py-2 bg-[#F7F8F5] dark:bg-[#141720] border-b border-[#11140F]/10 dark:border-white/10 text-[11px] font-mono font-semibold uppercase text-[#11140F]/70 dark:text-white/70">
-                                {block.title}
-                              </div>
-                              <div className="overflow-x-auto">
-                                <table className="w-full text-left text-[12px]">
-                                  <thead className="bg-[#F7F8F5]/60 dark:bg-white/[0.02] text-[10.5px] font-mono uppercase text-[#11140F]/55 dark:text-white/55 border-b border-[#11140F]/10 dark:border-white/10">
-                                    <tr>
-                                      {block.columns.map((col, cIdx) => (
-                                        <th key={cIdx} className="py-2 px-3 whitespace-nowrap">
-                                          {col}
-                                        </th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-[#11140F]/8 dark:divide-white/8">
-                                    {block.rows.map((row, rIdx) => (
-                                      <tr key={rIdx}>
-                                        {row.map((cell, cellIdx) => (
-                                          <td
-                                            key={cellIdx}
-                                            className={`py-2 px-3 ${
-                                              cellIdx === 0
-                                                ? 'font-semibold text-[#11140F] dark:text-white'
-                                                : 'font-mono text-[#11140F]/75 dark:text-white/75'
-                                            }`}
-                                          >
-                                            {cell}
-                                          </td>
-                                        ))}
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          );
-                        }
-
-                        if (block.kind === 'timeline' && block.steps && block.steps.length > 0) {
-                          return (
-                            <div
-                              key={bIdx}
-                              className="rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5]/70 dark:bg-[#141720] p-3.5 space-y-3"
-                            >
-                              <div className="text-[11px] font-mono font-semibold uppercase text-[#11140F]/65 dark:text-white/65">
-                                {block.title}
-                              </div>
-                              <div className="relative pl-4 border-l-2 border-[#34D399]/40 space-y-3">
-                                {block.steps.map((step, sIdx) => (
-                                  <div key={sIdx} className="relative">
-                                    <span className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-[#34D399] ring-4 ring-white dark:ring-[#141720]" />
-                                    <div className="text-[10px] font-mono uppercase font-bold text-[#2F6B4F] dark:text-[#34D399]">
-                                      {step.phase}
-                                    </div>
-                                    <div className="text-[12.5px] font-bold text-[#11140F] dark:text-white">
-                                      {step.title}
-                                    </div>
-                                    <div className="text-[11.5px] text-[#11140F]/70 dark:text-white/70 leading-snug">
-                                      {step.detail}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <div
-                            key={bIdx}
-                            className="rounded-xl border-l-4 border-[#34D399] bg-[#F7F8F5] dark:bg-[#141720] p-3 space-y-1"
-                          >
-                            <div className="text-[11.5px] font-bold text-[#11140F] dark:text-white">
-                              {block.title}
-                            </div>
-                            {block.note && (
-                              <p className="text-[12px] text-[#11140F]/75 dark:text-white/75 leading-relaxed">
-                                {block.note}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Real Executable Site Functions */}
-                  {copilotResult.copilot.functionCalls && copilotResult.copilot.functionCalls.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
-                        <Terminal className="w-3.5 h-3.5" />
-                        <span>Executable Site Functions (Live Account Mutations)</span>
-                      </div>
-                      <div className="space-y-2">
-                        {copilotResult.copilot.functionCalls.map((fn) => {
-                          const execRes = fnResults[fn.id];
-                          const isRunning = executingFnId === fn.id;
-                          return (
-                            <div
-                              key={fn.id}
-                              className="rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-[#F7F8F5]/80 dark:bg-[#141720] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                            >
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="px-1.5 py-0.5 rounded bg-[#11140F]/8 dark:bg-white/10 text-[10px] font-mono text-[#11140F]/70 dark:text-white/70">
-                                    {fn.tool}
-                                  </span>
-                                  {fn.params?.shortCode && (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] text-[10px] font-mono">
-                                      /id/{fn.params.shortCode}
-                                    </span>
-                                  )}
-                                  {fn.params?.listName && (
-                                    <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[10px] font-mono">
-                                      {fn.params.listName}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[12.5px] font-bold text-[#11140F] dark:text-white">
-                                  {fn.label}
-                                </div>
-                                <div className="text-[11px] text-[#11140F]/65 dark:text-white/65">
-                                  {fn.description}
-                                </div>
-                                {execRes && (
-                                  <div
-                                    className={`text-[11.5px] font-medium pt-0.5 flex items-center gap-2 flex-wrap ${
-                                      execRes.success
-                                        ? 'text-[#2F6B4F] dark:text-[#34D399]'
-                                        : 'text-red-600 dark:text-red-400'
-                                    }`}
-                                  >
-                                    <span>{execRes.message}</span>
-                                    {execRes.success && execRes.navigateSection && (
-                                      <button
-                                        type="button"
-                                        onClick={() => navigateWorkspaceSection(execRes.navigateSection!)}
-                                        className="underline font-semibold cursor-pointer"
-                                      >
-                                        Open Tool →
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-
-                              <button
-                                type="button"
-                                disabled={isRunning}
-                                onClick={() => handleInvokeCopilotFunction(fn)}
-                                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-all disabled:opacity-50 ${
-                                  execRes?.success
-                                    ? 'bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399] border border-[#34D399]/40'
-                                    : fn.tool === 'navigate_tool'
-                                    ? 'bg-white dark:bg-white/10 text-[#11140F] dark:text-white border border-[#11140F]/15 dark:border-white/15 hover:border-[#2F6B4F]'
-                                    : 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] hover:opacity-90'
-                                }`}
-                              >
-                                {isRunning ? (
-                                  <>
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    <span>Running…</span>
-                                  </>
-                                ) : execRes?.success ? (
-                                  <>
-                                    <CheckCircle className="w-3.5 h-3.5" />
-                                    <span>Executed</span>
-                                  </>
-                                ) : fn.tool === 'navigate_tool' ? (
-                                  <>
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                    <span>Open Tool</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Play className="w-3 h-3 fill-current" />
-                                    <span>Execute Function</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {copilotResult.copilot.emailCampaignDraft && (
-                    <div className="rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-[#141720] p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-[11px] font-mono font-semibold uppercase text-[#2F6B4F] dark:text-[#34D399]">
-                          Ready Mailing List Broadcast Draft
-                        </span>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const draft = copilotResult?.copilot?.emailCampaignDraft;
-                              if (!draft) return;
-                              navigator.clipboard.writeText(
-                                `Subject: ${draft.subject}\n\n${draft.body}`
-                              );
-                              setCopiedEmailDraft(true);
-                              setTimeout(() => setCopiedEmailDraft(false), 2000);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 border border-[#11140F]/10 dark:border-white/10 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            {copiedEmailDraft ? <Check className="w-3 h-3 text-[#34D399]" /> : <Copy className="w-3 h-3" />}
-                            <span>{copiedEmailDraft ? 'Copied' : 'Copy Draft'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={savingEmailDraft}
-                            onClick={handleSaveBroadcastDraft}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#11140F] dark:bg-white text-white dark:text-[#080907] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                          >
-                            {savingEmailDraft ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <BookmarkPlus className="w-3 h-3" />
-                            )}
-                            <span>{savingEmailDraft ? 'Saving…' : 'Save Draft to List'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => navigateWorkspaceSection('mailing')}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] text-[11px] font-semibold cursor-pointer"
-                          >
-                            Open Mailing Lists →
-                          </button>
-                        </div>
-                      </div>
-                      {savedEmailFeedback && (
-                        <div className="text-[11.5px] font-medium text-[#2F6B4F] dark:text-[#34D399]">
-                          {savedEmailFeedback}
-                        </div>
-                      )}
-                      <div className="text-[12px] font-bold text-[#11140F] dark:text-white">
-                        Subject: {copilotResult.copilot.emailCampaignDraft.subject}
-                      </div>
-                      <pre className="text-[11.5px] font-sans whitespace-pre-wrap text-[#11140F]/75 dark:text-white/75 leading-relaxed">
-                        {copilotResult.copilot.emailCampaignDraft.body}
-                      </pre>
-                    </div>
-                  )}
                 </div>
-              )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })
+                  );
+                }}
+                className="min-h-[44px] px-4 rounded-xl bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Open Command Planner</span>
+              </button>
             </div>
 
             {/* Link Performance Matrix */}

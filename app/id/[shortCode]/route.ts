@@ -23,12 +23,19 @@ export async function GET(
     return NextResponse.redirect(new URL('/not-found', request.url));
   }
 
-  // Sanitize and decode the incoming shortCode strictly
-  const shortCode = decodeURIComponent(rawShortCode).toLowerCase().trim();
+  // Sanitize and decode the incoming shortCode strictly (preserve original case for Base62!)
+  const rawDecoded = decodeURIComponent(rawShortCode).trim();
+  const folded = rawDecoded.toLowerCase();
 
-  // 1. Find link with its ordered conditional routing rules and landing page
-  const link = await prisma.qrLink.findUnique({
-    where: { shortCode },
+  // 1. Find link: exact Base62 match first, then case-folded slugFold / case-insensitive match
+  const link = await prisma.qrLink.findFirst({
+    where: {
+      OR: [
+        { shortCode: rawDecoded },
+        { slugFold: folded },
+        { shortCode: { equals: folded, mode: 'insensitive' } },
+      ],
+    },
     include: {
       user: {
         select: { tier: true },
@@ -113,7 +120,7 @@ export async function GET(
   });
 
   const finalDestination = isLandingPage
-    ? new URL(`/page/${shortCode}`, request.url).toString()
+    ? new URL(`/page/${link.shortCode}`, request.url).toString()
     : evaluation.destination;
   const ruleFiredId = isLandingPage ? null : evaluation.ruleFiredId;
 

@@ -18,11 +18,6 @@ import {
   CheckCircle2,
   Wifi,
 } from 'lucide-react';
-import {
-  getClientCoordinates,
-  getTelemetrySessionId,
-  hasCalibratedGeoCookie,
-} from '@/lib/telemetry/clientGeo';
 import { ScanAnalyticsSkeleton } from '@/components/WorkspaceSkeletons';
 
 interface BreakdownRow {
@@ -162,7 +157,6 @@ export default function ScanAnalyticsModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<AnalyticsPayload | null>(null);
-  const [calibratingGeo, setCalibratingGeo] = useState(false);
   const [calibratedLabel, setCalibratedLabel] = useState<string | null>(null);
   const [geoNotice, setGeoNotice] = useState<{ text: string; tone: 'success' | 'warn' } | null>(null);
   const [showManualPin, setShowManualPin] = useState(false);
@@ -175,68 +169,6 @@ export default function ScanAnalyticsModal({
     setMounted(true);
     setCalibratedLabel(readCalibratedCookieLabel());
   }, []);
-
-  const handleCalibrateGps = async (silent = false) => {
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      if (!silent) {
-        setGeoNotice({
-          text: 'Browser geolocation unavailable — pin your device area below.',
-          tone: 'warn',
-        });
-        setShowManualPin(true);
-      }
-      return;
-    }
-    if (!silent) {
-      setCalibratingGeo(true);
-      setGeoNotice(null);
-    }
-    try {
-      const fix = await getClientCoordinates();
-      const sessionId = getTelemetrySessionId();
-      const res = await fetch('/api/telemetry/visit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'geo_update',
-          sessionId,
-          clientLat: fix.lat,
-          clientLng: fix.lng,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok && json.geo) {
-        const label =
-          json.geo.formattedCity ||
-          [json.geo.locality, json.geo.city, json.geo.region].filter(Boolean).join(', ') ||
-          'GPS Calibrated';
-        setCalibratedLabel(label);
-        setShowManualPin(false);
-        if (!silent) {
-          setGeoNotice({
-            text: `Locked to ${label} (${Math.round(fix.accuracy)}m accuracy) — future scans from this device/network will log exact precision.`,
-            tone: 'success',
-          });
-        }
-      } else if (!silent) {
-        setGeoNotice({
-          text: 'Could not reverse-geocode coordinates — try pinning your area manually.',
-          tone: 'warn',
-        });
-        setShowManualPin(true);
-      }
-    } catch (err: any) {
-      if (!silent) {
-        setGeoNotice({
-          text: `${err?.message || 'Location permission declined or unavailable on desktop'} — pin your area below to override ISP routing.`,
-          tone: 'warn',
-        });
-        setShowManualPin(true);
-      }
-    } finally {
-      if (!silent) setCalibratingGeo(false);
-    }
-  };
 
   const handleSaveManualPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,21 +226,6 @@ export default function ScanAnalyticsModal({
     if (!isOpen) return;
     loadAnalytics(days);
     setCalibratedLabel(readCalibratedCookieLabel());
-
-    if (
-      !hasCalibratedGeoCookie() &&
-      typeof navigator !== 'undefined' &&
-      navigator.permissions?.query
-    ) {
-      navigator.permissions
-        .query({ name: 'geolocation' as PermissionName })
-        .then((status) => {
-          if (status.state === 'granted') {
-            handleCalibrateGps(true);
-          }
-        })
-        .catch(() => {});
-    }
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -441,41 +358,22 @@ export default function ScanAnalyticsModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/50">
-                    Real-time telemetry ({data.item.kind === 'microsaas' ? data.item.subType.toUpperCase() : 'QR CODE'})
+                    IP-based edge telemetry ({data.item.kind === 'microsaas' ? data.item.subType.toUpperCase() : 'QR CODE'})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCalibrateGps(false)}
-                    disabled={calibratingGeo}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                      calibratedLabel
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-[#34D399]'
-                        : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
-                    }`}
-                    title="Lock this browser's exact GPS/Wi-Fi location (defeats carrier IP routing like Lagos or Warri)"
-                  >
-                    {calibratingGeo ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : calibratedLabel ? (
+                  {calibratedLabel && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-[#34D399] text-[10.5px] font-semibold">
                       <CheckCircle2 className="w-3 h-3" />
-                    ) : (
-                      <MapPin className="w-3 h-3" />
-                    )}
-                    <span>
-                      {calibratingGeo
-                        ? 'Calibrating GPS...'
-                        : calibratedLabel
-                        ? `Location Locked: ${calibratedLabel}`
-                        : 'Calibrate Precise GPS'}
+                      <span>Area Pinned: {calibratedLabel}</span>
                     </span>
-                  </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setShowManualPin((v) => !v)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-[#11140F]/12 dark:border-white/15 text-[10.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 cursor-pointer"
-                    title="Manually pin your browser area if Windows/Desktop geolocation is blocked"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#11140F]/12 dark:border-white/15 text-[10.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white hover:bg-[#EEF0EA] dark:hover:bg-white/10 cursor-pointer"
+                    title="Optional: pin your test area for ISP-routed networks (no browser location prompt)"
                   >
-                    Pin Area
+                    <MapPin className="w-3 h-3" />
+                    <span>{calibratedLabel ? 'Change Pin' : 'Pin Test Area'}</span>
                   </button>
                 </div>
                 <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#EEF0EA] dark:bg-white/[0.06] text-[11px] font-semibold">
@@ -504,7 +402,7 @@ export default function ScanAnalyticsModal({
                 data.summary.topLocationSource !== 'manual_pin' && (
                   <div className="px-3 py-2 rounded-xl border border-amber-500/25 bg-amber-500/8 text-[11px] text-amber-800 dark:text-amber-300 flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      Seeing an ISP gateway city (like Lagos or Warri)? Telcos route IPs centrally. Lock GPS or pin your area for exact LGA accuracy.
+                      Locations are resolved from anonymous edge IP headers — never browser GPS. Optional area pin overrides carrier IP hubs for local testing.
                     </span>
                   </div>
                 )}

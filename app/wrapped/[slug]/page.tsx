@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -38,7 +39,11 @@ export default async function WrappedStoryPage({
       isOwner ||
       (doc.status === 'published' && doc.publicShareEnabled && !doc.revokedAt);
 
-    if (isReadable && Array.isArray(doc.slidesJson)) {
+    if (!isReadable) {
+      notFound();
+    }
+
+    if (Array.isArray(doc.slidesJson)) {
       const redactLocations = Boolean(!doc.showLocationsPublic && !isOwner);
       const rawSlides = doc.slidesJson as unknown as WrappedStory['slides'];
       const slides = rawSlides

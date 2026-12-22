@@ -17,6 +17,9 @@ function stripEmojis(str: string): string {
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const body = await req.json();
     const { query, history = [], workspaceContext = {} } = body;
 
