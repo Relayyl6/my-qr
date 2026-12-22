@@ -25,7 +25,7 @@ flowchart LR
 ```
 
 **Execution Order:**
-1. **Workstream N (PRs N-1 to N-5):** Fix broken Tailwind v4 utilities in Tailwind 3.4.1 (`backdrop-blur-xs`, `shadow-xs`, `shadow-2xs`, `outline-hidden`, `bg-overlay/72`), ship all 19 shared UI primitives, enforce ESLint color/token guardrails, and migrate all 52 bespoke modal/drawer overlays onto `<Dialog>` / `<Sheet>`.
+1. **Workstream N (PRs N-1 to N-5):** Fix broken Tailwind v4 utilities in Tailwind 3.4.1 (`backdrop-blur-xs`, `shadow-elevation-1`, `shadow-2xs`, `outline-hidden`, `bg-overlay/[0.72]`), ship all 19 shared UI primitives, enforce ESLint color/token guardrails, and migrate all 52 bespoke modal/drawer overlays onto `<Dialog>` / `<Sheet>`.
 2. **Workstream AB (PRs AB-1 to AB-3):** Refactor `lib/motion.ts` to subpath dynamic imports (`animejs/animation`, `animejs/timeline`, `animejs/easings/spring`, `animejs/events`, `animejs/scope`, `animejs/draggable`, `animejs/utils`, `animejs/svg`), eliminate idle `will-change`, wire all 10 UI surfaces, and lock the `<= 18 KB` gzipped landing JS budget.
 3. **Workstream AA (PRs AA-1 to AA-3):** Collapse the 3 stacked header bands (`~260–310px`) into one sticky App Bar (`56px` desktop / `48px` mobile) + optional `44px` tab bar + `36px` priority notice slot; enforce 1 theme control per screen via Zustand; rebuild sidebar into 8 destinations + `+ Create` + `Settings`; remove `Preview Promo` / `Test Promo Modal` from user chrome and purge all `999999` / `$999.00`.
 4. **Workstream AC (PRs AC-1 to AC-3):** Delete `All Tools` (`section=all`) and redirect legacy routes to Home; remove stray sidebar chevron overlap and embedded Overview Copilot chat; ship server-computed `Needs Attention`, rollup-backed `This Week`, `Recent` 5 items, quiet `>= 80%` capped usage line, and collapsed cached `AI Brief` with 10s timeout.
@@ -47,8 +47,8 @@ A direct automated AST/regex audit across all **100** files in `components/` and
 | Raw `rgb()` / `rgba()` / `hsl()` (non-`var()`) | **63** in `components/` | `PrintTemplateModal.tsx` (12), `VCardInteractiveView.tsx` (8), `StudioAndAnalyticsSection.tsx` (7), `ExportCustomizerModal.tsx` (6), `ShowcaseCardGrid.tsx` (5), `RoutingEngineSection.tsx` (4) | Hardcoded shadows/scrims ignore theme inversion. |
 | Off-token Tailwind palette classes (`emerald-*`, `blue-*`, `rose-*`, `slate-*`) | **9,056** in `components/` | `DomainFleetOperabilities.tsx:948,971` (off-palette `bg-blue-500/15` on Preview Bio Hub), `WorkspaceShell.tsx:1034,1045,1096,1105` (rainbow blue/purple/rose nav icons) | Competes with brand emerald & semantic surface hierarchy. |
 | **Broken Tailwind v4 `backdrop-blur-xs`** (invalid in TW 3.4.1) | **39** across **18** files | `MicroSaasHub.tsx` (9), `CustomerMailingListManager.tsx` (8), `AdminPlatformMailingList.tsx` (4), `ShowcaseCardGrid.tsx` (4), `WorkspaceShell.tsx:939`, `WorkspaceHeaderActions.tsx:76`, `ConfirmModal.tsx:51`, `DnsManagerModal.tsx:139`, `ExportCustomizerModal.tsx:409`, `PrintTemplateModal.tsx:1001`, `PublishDraftBar.tsx:198` | Compiles to **zero CSS** — causes washed-out grey overlay over Guest Wi-Fi & other screens. |
-| **Broken Tailwind v4 `shadow-xs` / `shadow-2xs` / `outline-hidden`** | **391** (`249` + `51` + `91`) | `WorkspaceShell.tsx:516,540,635`, `HeaderNav.tsx:251,267,316`, `AccountSettingsModal.tsx:436` (`outline-hidden`), `PlanUsageMeter.tsx:43,62` | Silently ignored by Tailwind 3.4.1 compiler. |
-| **Broken `bg-overlay/72` opacity modifier** in `components/ui/dialog.tsx:132` | **1** (critical) | `components/ui/dialog.tsx:132` (`bg-overlay/72`) | Tailwind 3.4.1 opacity scale only includes `/70` and `/75` (not `/72`) unless bracketed (`bg-overlay/[0.72]`). Currently `<Dialog>` renders **transparent scrim with zero darkness**! |
+| **Broken Tailwind v4 `shadow-elevation-1` / `shadow-2xs` / `outline-hidden`** | **391** (`249` + `51` + `91`) | `WorkspaceShell.tsx:516,540,635`, `HeaderNav.tsx:251,267,316`, `AccountSettingsModal.tsx:436` (`outline-hidden`), `PlanUsageMeter.tsx:43,62` | Silently ignored by Tailwind 3.4.1 compiler. |
+| **Broken `bg-overlay/[0.72]` opacity modifier** in `components/ui/dialog.tsx:132` | **1** (critical) | `components/ui/dialog.tsx:132` (`bg-overlay/[0.72]`) | Tailwind 3.4.1 opacity scale only includes `/70` and `/75` (not `/72`) unless bracketed (`bg-overlay/[0.72]`). Currently `<Dialog>` renders **transparent scrim with zero darkness**! |
 | **Dead `tailwindcss-animate` classes** (`animate-in`, `fade-in`, `zoom-in-95`, `slide-in-from-left`) | **18+** files | `AuthModal.tsx:61,65`, `ConfirmModal.tsx:51,60`, `DeleteConfirmModal.tsx:40,44`, `WorkspaceShell.tsx:939,943` | `tailwind.config.ts:72` has `plugins: []` and `tailwindcss-animate` is not in `package.json`; all are no-ops. |
 | **Competing focus ring overrides** | **3** primitives + modals | `components/ui/button.tsx:37` (`focus-visible:outline-none focus-visible:ring-1`), `components/ui/tabs.tsx:87`, `components/ui/badge.tsx:23` | Overrides `app/globals.css:73-76` single `:focus-visible` ring. |
 | **Competitor brand names still live in UI** | **33** hits in 2 files | `components/landing/ComparisonSection.tsx:23-222` (`Bitly`, `Linktree / Popl`, `Mini Linktree`), `components/VCardInteractiveView.tsx:40,231,1018,1133,1225,1513,1515,1649` (`Linktree Style`, `settingsTab === 'linktree'`) | Violates zero-competitor policy; missed because `tests/no-competitors.test.ts` only checks 10 hardcoded files. |
@@ -140,8 +140,8 @@ Workstream N requires **no Prisma schema migrations** (zero-downtime; purely CSS
 | `bg-blue-600` / `bg-blue-500/15 text-blue-700` (`DomainFleetOperabilities.tsx:948,971`) | 23+ | `bg-secondary text-secondary-foreground` (buttons) or `bg-info/15 text-info` (informational badges) |
 | `bg-[#B8842E]/15 text-[#B8842E]` / `bg-amber-500/10 text-amber-600` | 48+ | `bg-warning/15 text-warning` |
 | `bg-rose-500/10 text-rose-600` / `bg-red-600` | 140+ | `bg-destructive/15 text-destructive` / `bg-destructive text-destructive-foreground` |
-| `bg-black/60 backdrop-blur-xs` / `bg-[#11140F]/40 backdrop-blur-xs` / `bg-overlay/72` | 52 | `bg-overlay/[0.72] backdrop-blur-sm` (inside `<Dialog>`/`<Sheet>` only) |
-| `shadow-2xs` / `shadow-xs` | 300 | `shadow-elevation-1` |
+| `bg-black/60 backdrop-blur-xs` / `bg-[#11140F]/40 backdrop-blur-xs` / `bg-overlay/[0.72]` | 52 | `bg-overlay/[0.72] backdrop-blur-sm` (inside `<Dialog>`/`<Sheet>` only) |
+| `shadow-2xs` / `shadow-elevation-1` | 300 | `shadow-elevation-1` |
 | `shadow-sm` / `shadow-[0_10px_30px_rgba(0,0,0,0.5)]` | 95+ | `shadow-elevation-2` |
 | `shadow-2xl` / `shadow-[0_24px_60px_-10px_rgba(0,0,0,0.45)]` | 64+ | `shadow-elevation-3` |
 | `outline-hidden` | 91 | Remove (rely on global `:focus-visible` in `app/globals.css:73-76`) |
@@ -187,7 +187,7 @@ Create `.eslintrc.json` and a zero-dependency local ESLint plugin rule (`eslint-
     1. Raw hex literals `#[0-9a-fA-F]{3,8}\b`
     2. Raw `rgba?(...)` or `hsla?(...)` not starting with `var(`
     3. Arbitrary Tailwind colors `(?:bg|text|border|ring|fill|stroke|from|via|to)-\[(?:#|rgb|hsl)`
-    4. Invalid Tailwind 3.4.1 v4 classes (`backdrop-blur-xs`, `shadow-2xs`, `shadow-xs`, `outline-hidden`, `bg-overlay/72`)
+    4. Invalid Tailwind 3.4.1 v4 classes (`backdrop-blur-xs`, `shadow-2xs`, `shadow-elevation-1`, `outline-hidden`, `bg-overlay/[0.72]`)
     5. Non-Dialog `fixed inset-0` modal wrappers outside `components/ui/dialog.tsx` and `components/ui/sheet.tsx`
     6. Competitor brand strings (`/bitly|tinyurl|linktree|linktr\.ee|popl|framer\s+(?:engine|mode|style)/i`) across ALL files in `components/` and `app/`.
   - **Strict Allowlist** (explicitly documented per-file reason):
@@ -236,7 +236,7 @@ All 19 primitives live under `components/ui/` with a barrel export `components/u
 
 | PR | Title & Scope | Exact Files Migrated | Acceptance Gate |
 |---|---|---|---|
-| **PR N-1** | Tokens, Tailwind fixes, ESLint guard & WCAG AA contrast | `app/globals.css`, `tailwind.config.ts`, `.eslintrc.json`, `scripts/lint-tokens.ts`, `tests/design-system.test.ts`, `app/layout.tsx` (`bg-background text-foreground`) | `npm test` passes extended WCAG AA contrast across light/dark/system; zero `bg-overlay/72`, zero idle `.animate-hero-cloud`. |
+| **PR N-1** | Tokens, Tailwind fixes, ESLint guard & WCAG AA contrast | `app/globals.css`, `tailwind.config.ts`, `.eslintrc.json`, `scripts/lint-tokens.ts`, `tests/design-system.test.ts`, `app/layout.tsx` (`bg-background text-foreground`) | `npm test` passes extended WCAG AA contrast across light/dark/system; zero `bg-overlay/[0.72]`, zero idle `.animate-hero-cloud`. |
 | **PR N-2** | Complete 19 UI primitives + `<Dialog>` / `<Sheet>` motion & scrim fix | All files in `components/ui/*`, `lib/stores/toast.ts`, `components/ui/index.ts`, mount `<Toaster />` in `app/layout.tsx` | Dialog scrim computed alpha `0.72`, `backdrop-filter: blur(4px)`, ancestor `opacity === "1"`, focus trap/return pass. |
 | **PR N-3** | Core shell, auth, search & confirm modals + Competitor cleanup | `AuthModal.tsx`, `ConfirmModal.tsx`, `DeleteConfirmModal.tsx`, `SearchCommandModal.tsx`, `PublishDraftBar.tsx`, `AccountSettingsModal.tsx`, `WorkspaceHeaderActions.tsx`, `ComparisonSection.tsx` (replace `Bitly` / `Linktree / Popl` columns with generic `"Legacy Link Shorteners"` & `"Single-Purpose Bio Tools"`), `VCardInteractiveView.tsx` (rename `'linktree'` state -> `'links'`, strip Linktree comments) | 0 competitor strings across entire repo (`tests/no-competitors.test.ts` scans all `components/` + `app/`); all 8 core modals use `<Dialog>`. |
 | **PR N-4** | Workspace tool pages & 25 workspace modals | `DnsManagerModal.tsx`, `ExportCustomizerModal.tsx`, `PrintTemplateModal.tsx`, `ScanAnalyticsModal.tsx`, `LinkList.tsx` (3 modals), `PageEditor.tsx`, `MicroSaasHub.tsx` (9 modals + remove `backdrop-blur-xs` & raw hex), `CustomerMailingListManager.tsx` (8 modals), `DomainFleetOperabilities.tsx` (fix blue Preview Bio Hub button & labeled `<Checkbox>`), `BrandedDomainsManager.tsx`, `NameLaunchService.tsx`, `LinkForm.tsx`, `CampaignAnalyst.tsx`, `PlanUsageMeter.tsx` | Guest Wi-Fi + Bulk Import scrim crisp with zero greyed-out bleed; 0 `backdrop-blur-xs` in workspace tools. |
@@ -246,7 +246,7 @@ All 19 primitives live under `components/ui/` with a barrel export `components/u
 
 1. **Unit & Static Tests (`tests/design-system.test.ts`, `tests/no-competitors.test.ts`):**
    - Extend `tests/design-system.test.ts` to assert WCAG AA (`>= 4.5:1` text, `>= 3.0:1` UI controls) across **all** token pairs in `:root` (light) and `.dark` (dark), including `--foreground`/`--surface-1`, `--foreground`/`--surface-2`, `--muted-foreground`/`--surface-1`, `--muted-foreground`/`--surface-2`, `--brand-foreground`/`--brand`, `--success-foreground`/`--success`, `--warning-foreground`/`--warning`, `--destructive-foreground`/`--destructive`, and `--brand`/`--surface-1`.
-   - Assert `scripts/lint-tokens.ts` exits `0` (zero raw hex/rgb/hsl/arbitrary colors outside allowlist, zero `fixed inset-0` outside `dialog.tsx`/`sheet.tsx`, zero `backdrop-blur-xs`/`shadow-xs`/`shadow-2xs`/`outline-hidden`).
+   - Assert `scripts/lint-tokens.ts` exits `0` (zero raw hex/rgb/hsl/arbitrary colors outside allowlist, zero `fixed inset-0` outside `dialog.tsx`/`sheet.tsx`, zero `backdrop-blur-xs`/`shadow-elevation-1`/`shadow-2xs`/`outline-hidden`).
    - Expand `tests/no-competitors.test.ts` to recursively walk **every** `.ts`/`.tsx` file in `components/` and `app/` (no hardcoded 10-file list!).
 2. **Playwright Visual Regression & Computed-Style Assertions (`tests/e2e/design-system.spec.ts`):**
    - Viewports: `320×568`, `375×667`, `440×956`, `1280×800` in both `light` and `dark` color schemes.
@@ -860,3 +860,47 @@ All components live under `components/home/` using `components/ui/*` tokens and 
 1. `feat(home): add Prisma indexes/columns and pure greeting, usage-warning, and needs-attention engines (AC)`
 2. `feat(home): add GET /api/home/summary and manual POST /api/home/ai-brief with 10s timeout (AC)`
 3. `feat(home): ship WorkspaceHome replacing All Tools and Overview Copilot, with E2E verification (AC)`
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `N, AB, AA, AC`)
+
+> Locked against `brief_extracted.txt` lines `617–657` & `1445–1560`. These exact specs supersede any looser wording earlier in this file.
+
+- **N (Design Unification, `L617–657`):**
+  - N1 writes all 4 required sections into `docs/audit-2026-12.md`: *Token source of truth*, per-`file:line | current value | existing token` mapping table, *Proposed additions* with justification, and Guest Wi-Fi grey-state root cause **with before screenshot** (`docs/audit-assets/n1-guest-wifi-before.png`).
+  - `scripts/lint-tokens.ts` explicitly bans raw hex/rgb/hsl, arbitrary color classes, AND **inline JSX `style={{ color, background, backgroundColor, borderColor, fill, stroke }}` color literals** outside allowlist (`app/globals.css`, `tailwind.config.ts`, QR defaults, email inline renderer).
+  - Fix failing contrast by correcting token usage before changing token values; flag any token-value change as `needs-decision`.
+  - `Dialog` body container enforces `overflow-y-auto` internal scroll.
+  - Strict N4 migration order (pure visual — zero feature/copy mixing): **1.** `Dialog`/`Sheet` + Guest Wi-Fi + Bulk Import; **2.** Workspace shell; **3.** All 13 dashboard tool pages; **4.** Landing & Pricing (after B+K); **5.** Public pages (Bio Hub, Wrapped viewer, promo modal, published Pages). Competitor cleanup ships in a separate chore PR.
+  - Playwright visual matrix runs **`colorSchemes: ['dark', 'light', 'system']`** across every migrated page + **every dialog open state**, plus `:focus-visible` ring audit across FAQ, Dialogs, Tabs, and Buttons (removing heavy default browser blue outline). Check for existing token/primitive showcase route (update if present, create only if absent).
+- **AB (Motion System, `L1499–1523`):**
+  - `expand(el)` / `collapse(el)` animate **`grid-template-rows: 0fr <-> 1fr`** (never `height` pixel hacks) matching Brief `I` (`L327`).
+  - Add `WeakMap<Element, MotionHandle>` per-element active-animation registry in `lib/motion.ts` to auto-cancel conflicting in-flight animations. Under `prefersReducedMotion()`, force `loop: false` + `autoplay: false` globally.
+  - Sidebar collapse/expand: labels slide **`8px`**, set `aria-hidden="true"` / `inert` when collapsed, chevron rotates `180deg`, content margin driven by `--sidebar-width` CSS variable (single reflow at end).
+  - Surface details: Toasts enter/exit via `lib/motion.ts`; list/Pages grid stagger runs **on first load only**; charts include bar growth & animate once per data change (not on hover); Routing simulator includes **playhead** animation; Page Studio includes **selection handle pop**. Simple hover/focus/color transitions stay CSS.
+  - Tests: assert no helper animates disallowed layout properties (`top`/`left`/`margin`/`padding`), final states + focus order identical with reduced motion ON vs OFF, and sidebar rAF frame-budget smoke test.
+- **AA (App Shell, `L1445–1498`):**
+  - `AppBar` left cluster includes **breadcrumb + `<h1>` title** (`Workspace / Domains & Email`) and desktop sidebar toggle. `formatQuotaChip(used, null)` displays **`"Unlimited"`** (never `999999`).
+  - Notice slot allows per-session dismiss returning on next login (matching Z, or documents `billing_past_due` as an explicit safety exception).
+  - Landing `ThemeCycleButton` wrapped in `<Tooltip content={`Theme: ${modeLabel}`}>`.
+  - Top `+ Create` button opens the 6-item entitlement-gated dropdown menu (`Short link, QR code, Page, vCard, Wi-Fi, Bulk import`) reusing `CreateHub` (`W1`).
+  - Exact `AA3` destination sub-tabs (supersedes earlier table):
+    - **Links:** `All links | Shortener | QR library & Studio | Import | Print sheets`
+    - **Pages:** `Business Pages | Digital vCards | Templates & Looks`
+    - **Analytics:** `Overview | Links & Pages | Insights | Reports`
+    - **Audience:** `Mailing Lists | Subscribers | Broadcasts | Leads | Wrapped`
+    - **Domains:** `Branded Domains | Register & Email | Bio hubs`
+    - **Integrations:** `Directory | Connected apps | MCP | Build your own`
+    - **Admin:** `Users | Promos | AI Usage | Analytics | Sessions | Wrapped Studio | Trust and Safety`
+    - **`Product Tour`** moved to Help menu (`/product-tour`).
+  - Zero locks on primary nav items; **sole exception**: `Settings -> API` shows a lock chip below the tier that includes it.
+  - Active sidebar item renders `3px` accent bar **and filled icon**; `Home` renders a `6px` `bg-warning` dot when `needsAttentionCount > 0`.
+  - Playwright/axe checks: visual snapshots in **`system`, `light`, `dark`**, landmark roles + skip link, keyboard-operable info popover, accessible names on collapsed rail items.
+- **AC (Home, `L1524–1560`):**
+  - Desktop places **`NEEDS ATTENTION`** (left) and **`THIS WEEK`** (right) **side-by-side** (`grid-cols-2`, collapsing cleanly when Needs Attention is empty). `THIS WEEK` displays `Scans` (+%), `Leads`, and **`Top: /{shortCode}`**.
+  - `RECENT` merges top 5 by `updatedAt DESC` across **`QrLink`, `Page`, `MicroSaasItem`, AND `CustomerMailCampaign` (broadcast)**.
+  - Collapsed `AiBriefCard` displays cached **one-sentence summary + timestamp + `[ Read more ]` + `[ Refresh ]`**; 10s first-brief timeout falls back cleanly to **`"Generate brief"`** button.
+  - Quiet usage line copy: **`"4 of 5 links used. See plans"`**.
+  - Tests: `1280×800` above-the-fold Create card assertion, `axe` pass on Home, and zero literal `"999"` anywhere on page.

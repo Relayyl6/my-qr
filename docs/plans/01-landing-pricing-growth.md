@@ -13,7 +13,7 @@ Every workstream in this document obeys six platform-wide invariants verified ag
 
 1. **Token-Only Styling (`app/globals.css:6-70`, `tailwind.config.ts:17-64`):** New and refactored UI components consume semantic HSL tokens (`bg-background`, `bg-surface-1`, `bg-surface-2`, `bg-surface-3`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand-foreground`, `bg-overlay`, `text-success`, `text-warning`, `text-destructive`, `ring-ring`) rather than raw hex literals (`#11140F`, `#F7F8F5`, `#34D399`).
 2. **Single Motion Wrapper (`lib/motion.ts:1-274`):** Zero direct imports of `animejs` inside React components. All programmatic transitions (`enter`, `exit`, `expand`, `collapse`, `staggerIn`, `drawPath`, and new `springSnapBack`) live in `lib/motion.ts`, read `--motion-fast` (150ms) / `--motion-base` (220ms) / `--motion-slow` (320ms), and short-circuit under `prefersReducedMotion()`.
-3. **Single Overlay Primitive (`components/ui/dialog.tsx:54-216`):** All modals, sheets, and popovers requiring backdrop scrims mount via `createPortal(..., document.body)` at `z-[100]` (`bg-overlay/72 backdrop-blur-sm`) so they sit above fixed headers and sidebars without mutating ancestor opacity.
+3. **Single Overlay Primitive (`components/ui/dialog.tsx:54-216`):** All modals, sheets, and popovers requiring backdrop scrims mount via `createPortal(..., document.body)` at `z-[100]` (`bg-overlay/[0.72] backdrop-blur-sm`) so they sit above fixed headers and sidebars without mutating ancestor opacity.
 4. **Single Entitlement & Pricing Authority (`lib/entitlements.ts`, `lib/plans.ts`, `lib/promos/quote.ts`):** Zero hardcoded quotas, zero `999999` magic numbers (`null` = Unlimited), zero client-side discount math, and zero discrepancies between advertised limits and enforced limits.
 5. **Single Short-URL Authority (`lib/short-url.ts:100-118`):** Every displayed short link and QR payload in landing demos, playbooks, QuickCreate results, and `/links/[id]` is built exclusively through `formatShortUrl()` producing root-level `https://{host}/{code}`.
 6. **Zero Competitor Names & Zero Unverified Metrics:** No competitor brand names (`Bitly`, `TinyURL`, `Namecheap`, `GoDaddy`, `Linktree`, `Popl`, `Mailchimp`, `Framer`) and no invented marketing numbers (`$1,800/yr`, `94.2%`, `+38%`, `12,000+ live scans`, `$140+/mo`) anywhere in public UI surfaces.
@@ -78,8 +78,8 @@ None required exclusively for Workstream A. (Workstream A mounts `<QuickCreate m
      :root {
        --header-height: 3.5rem;              /* 56px on <=400px */
        --announcement-bar-height: 0px;
-       --hero-h1-size: clamp(1.75rem, 1.45rem + 1.35vw, 3.25rem); /* 28px@320, 29.6px@360, 30.1px@375, 32px@440, 52px@1280+ */
-       --hero-body-size: clamp(0.875rem, 0.84rem + 0.18vw, 1.0625rem); /* 14px@320 -> 15px@440 -> 17px@1280 */
+       --hero-h1-size: clamp(1.75rem, 0.97rem + 3.75vw, 3.25rem); /* 28px@320, 29px@360, 29.6px@375, 32px@440, 52px@973+ */
+       --hero-body-size: clamp(0.875rem, 0.71rem + 0.83vw, 1.0625rem); /* 14px@320, 14.5px@375, 15px@440, 17px@683+ */
        --hero-pad-x: clamp(0.875rem, 0.5rem + 1.5vw, 2rem);       /* 14px -> 32px */
        --hero-pad-y: clamp(0.75rem, 0.5rem + 1.25vw, 2.5rem);     /* 12px -> 40px */
        --cta-height: clamp(2.75rem, 2.65rem + 0.25vw, 3rem);      /* 44px -> 48px */
@@ -151,8 +151,8 @@ None required exclusively for Workstream A. (Workstream A mounts `<QuickCreate m
   - Brand `<a>` has `aria-label="DynamicQR home"` and `min-h-[44px] min-w-[44px]` so mark-only mode at `320px` remains an accessible 44px touch target.
 - **Compact Segmented Switch (`<=400px` vs `>=400px`):**
   - Replace broken `xs:` classes on lines 273–274:
-    - Below `400px` (`<xs`): compact pills `App` / `Tour` with `px-2.5 min-h-[40px]` and `text-[0.75rem]`.
-    - `>=400px` (`xs:`): `Workspace` / `Overview` with `px-3.5 sm:px-4 min-h-[40px]`.
+    - Below `400px` (`<xs`): compact pills `App` / `Tour` with `px-2.5 min-h-[44px]` and `text-[0.75rem]`.
+    - `>=400px` (`xs:`): `Workspace` / `Overview` with `px-3.5 sm:px-4 min-h-[44px]`.
   - Add `role="tablist"` / `role="tab"` / `aria-selected` semantics to the switch.
 - **Right Controls (`<=400px`):**
   - Search button: `min-w-[44px] min-h-[44px]` (`w-11 h-11 md:h-10 md:w-[210px] lg:w-[250px]`) — hides on `<360px` into the user/menu popover OR stays `44×44` when signed-out by collapsing the `"Log in"` text button below `sm:` and shortening primary CTA to `"Sign up"` (`px-3 min-h-[44px] text-[0.75rem]`).
@@ -960,7 +960,7 @@ model SiteModalEvent {
   }
   ```
 - **O2 Desktop Two-Pane Card (`md:` `>=768px`):**
-  - Mounted via `<Dialog bare mobileSheet={true} className="md:w-[min(880px,calc(100vw-48px))] md:max-w-none md:p-0">` so portal scrim (`bg-overlay/72 backdrop-blur-sm z-[100]`) covers the entire viewport including sidebar and sticky header.
+  - Mounted via `<Dialog bare mobileSheet={true} className="md:w-[min(880px,calc(100vw-48px))] md:max-w-none md:p-0">` so portal scrim (`bg-overlay/[0.72] backdrop-blur-sm z-[100]`) covers the entire viewport including sidebar and sticky header.
   - Single unified card — **never** a card nested inside another card.
   - `md:grid md:grid-cols-[60%_40%]` (60% content pane left, 40% `<HeroArt>` media pane right).
   - `44×44` glass-backed close button (`bg-overlay/55 backdrop-blur-md text-primary-foreground border border-border/40`) anchored `top-3 right-3` over the media pane (`z-20`, high contrast in both light and dark modes).
@@ -1359,3 +1359,52 @@ Phase 3 (Pricing & Product Showcase Polish):
 Phase 4 (Full Verification Gate):
   └── `npm test` (all unit + API/IDOR suites) + Playwright 8-viewport matrix + zero-geolocation assertion + visual snapshots
 ```
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `A, B, I, K, O, Q`)
+
+> Locked against `brief_extracted.txt` lines `103–472` & `658–968`. These exact specs supersede any looser wording or legacy snippet earlier in this file.
+
+- **A (Hero & Landing, `L103–114`):**
+  - `@media (max-height: 700px)`: `.hero-stage { gap: 0.75rem; } .hero-preview { margin-top: 0.5rem; transform: translateY(0); }`.
+  - Mobile `<header>`: `h-14` (`52–56px`), `pt-[env(safe-area-inset-top)]`, `whitespace-nowrap`, mark-only below `360px`; all interactive controls `>=44px` hit target.
+  - Screenshot on narrow portrait sits inside a rounded frame with `object-top` + bottom linear-gradient fade, **never cropped mid-chart**; H1 & CTAs fully above fold at `320×568` & `375×667`.
+  - `A.5.4 All Landing Sections Fluid Audit`: apply `clamp()` typography/padding to `RoutingEngineSection`, `PlatformToolsSection`, `StudioAndAnalyticsSection`, `IndustryPlaybooksSection`, `ComparisonSection`, and `ClosingCtaSection`.
+  - Playwright matrix includes `320×568`, `375×667`, `390×844`, `412×915`, `440×956`, `667×375` landscape, `768×1024`, `1280×800`, and **`200%` text zoom** with zero overlap over H1/CTAs.
+- **B (Pricing, `L115–140`):**
+  - Delete `components/PricingTable.tsx:679-687` (`"Instant Automated Activation"`) and the hardcoded `"Market comparison"` card inside `ComprehensiveFeatureMatrix.tsx`. Replace `"One subscription, six tools"` grid with `<Link href="/#tools">Explore all six tools on the home page →</Link>`.
+  - Single-line trust strip copy: `"Cancel anytime · Printed QR codes keep working · Cards, transfer, USSD, Apple Pay"`. Audit promise against Workstream Z in `docs/audit-2026-12.md`.
+  - FAQ accordion removes heavy browser default blue outline in favor of one token-based `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background`.
+  - Mobile plan selector defaults to signed-in user's **current plan**, else `Pro` (`"Most popular"`), or `?plan=` override; `?interval=monthly|yearly` synced in URL; `aria-current="true"` on active tab/dot. Desktop cards trimmed to 4–5 `topFeatures` + `"See all features"` expander.
+  - Comparison table: sticky `left-0` first column w/ edge-fade shadow on mobile, `"Highlight differences only"` toggle, consistent `Show all {N} capabilities / Show fewer` across categories, `<thead>` shows exact discounted `dueNowMinor` (or explicit `"List price"` label).
+  - Canonical `PromoCode` schema lives solely in `02` (`stackableWithYearly @default(false)`); mapper lives at `lib/promos/mapper.ts` (`dbPromoToSpec`).
+  - Parity test asserts `PLANS.free.links === ENTITLEMENTS.free.links_total === ENTITLEMENTS.anonymous.links_total === 5`.
+- **I (Platform Suite Gallery, `L319–329`):**
+  - Add `ctaLabel` (e.g., `"Explore storefronts →"`). Desktop expanded panel renders `tool.shortDesc` + `tool.ctaLabel`. Mobile collapsed strip renders cropped thumbnail + label left + `+` right. One open at a time, first open by default; pause auto-advance on hover/focus; **zero auto-advance under `prefers-reduced-motion: reduce`**.
+  - `expand()`/`collapse()` animate `grid-template-rows: 0fr <-> 1fr` via `lib/motion.ts` (matching `03`).
+- **K (Industry Playbooks, `L415–472`):**
+  - Chips render icon + label only (zero metrics/sub-labels), auto-scroll active chip into view on mobile.
+  - Stage card uses fixed `min-height` per breakpoint (`min-h-[500px] sm:min-h-[420px] lg:min-h-[380px]`) for zero CLS; left/top slot shows 2-line outcome headline, 1 short sentence, single CTA, and optional sourced `proof: { value, label, source, asOf }` (hidden when absent).
+  - `"Simulated preview"` micro-badge. `aria-valuetext={`${formattedTime}, ${resolution.label}`}` + `44×44` `−15m`/`+15m` keyboard stepper buttons.
+  - `validateNoOverlappingRules(rules)` in `PlaybookCatalogSchema.superRefine()` + unknown-`optionId` fallback test. Lazy-mount `<RoutingSimulator>` via `IntersectionObserver` (`rootMargin: '200px'`); explicit `width`/`height` on screen imagery.
+  - Playwright captures all 4 industries at `375×667`, `440×956`, and `1280×800`.
+- **O (Site Modals, `L658–780`):**
+  - Canonical `SiteModalConfig` lives in `02` (extended with `includeRoutes`, `excludeRoutes` defaulting to `["/checkout", "/signup", "/login", "/domains", "/admin", "/app", "/bio/", "/c/", "/m/", "/p/", "/wrapped/"]`, `bodyParagraphs[]`, `bullets[]` max 3, `trustLine`, `primaryCtaAction`, and `mediaJson: { assetId, alt, decorative, focalPoint }`, `alt` required when `!decorative`).
+  - Desktop card: `min-h-[520px] max-h-[min(680px,100dvh-48px)]`, left `p-10 max-w-[460px]`, CTA `mt-auto`, eyebrow `13px` mono uppercase `0.08em`, headline `32/38px` w700 3-line max `text-wrap: balance`, body `16/26px`, bullets `20px` circle + `15/22px`, CTA `48px px-6 min-w-[220px]` pill, trust `16px` lock + `13px` muted, media inset `12px`, close `36px` circle (plain when no media). Motion: card `200ms` (`opacity`, `translateY 12->0`, `scale 0.98->1`), scrim `150ms`, exit `150ms`, reduced-motion `100ms` opacity-only; focus enters **after** enter animation ends.
+  - Mobile bottom sheet: swipe threshold **`80px` or `0.5 px/ms`**, `overscroll-behavior: contain`, `px-5 pt-4`, `26/30px` H / `15/24px` body / `14/20px` bullets (`<=2` visible at `320×568`), `12px` no-banner close inset, `16px` keyboard clearance via `visualViewport`, `pb-[calc(1rem+env(safe-area-inset-bottom))]`.
+  - `HeroArt`: `try_free` phone tilted `-12°`, `2px` `--muted-foreground` stroke, **icon-only** floating chips (menu/calendar/tag — zero text), 3 pulsing 4-pt sparkles (`3s`, off under reduced motion); `promo` `56px` label, dashed divider, `16px` mono code, confetti dots; `alt="" aria-hidden="true"`.
+  - `try_free` exact copy: eyebrow `"Wait a second"`, H `"Want to try DynamicQR for free?"`, body `"Make a dynamic QR code or short link in seconds. No account needed to start."`, bullets from `PLANS.free` (`"{n} dynamic links, free forever"`, `"No credit card needed"`, `"Upgrade when you're ready"`), CTA `"Create your first code →"` (navigates to `/#quick-create` if absent), trust `"No credit card required"` (no `"Maybe later"`). Default triggers: desktop `exit_intent` (`>=20s`), mobile `scroll_depth` (`>=60%` + `>=15s` dwell).
+  - `promo` exact copy: `52px` attached email + `"Get code"` row (mobile stacked `12px` gap), trust `"We'll email the code. No spam."`, success `"Code sent to {email}"` + copyable mono chip (`"Code copied"` 2s) + `"Use code at checkout →"`, 3 inline error states (`13px`, `aria-live="polite"`, incl. `"Too many requests, try again in a few minutes"`), visibility-gated `1s` `aria-hidden` countdown + static accessible end date.
+  - `shouldShowSiteModal()`: typing suppression **`5s`** (not `10s`), cooldown key scoped by **`accountId ?? 'anon'`**, and `Save-Data: on` suppression.
+  - Admin logs `shown | dismissed | cta_clicked | converted`, provides multi-line validated route include/exclude lists, clickable token chips (`{{discount_label}}`, `{{ends_at}}`, `{{code}}`), and F image uploader.
+  - Playwright: both variants at `320×568`, `375×667`, `440×956`, `768×1024`, `1280×800`; assert focus trap, ESC close, zero DOM text containing `"Cooldown"`, emulated-keyboard sticky footer visible, zero geolocation prompts.
+- **Q (Anonymous Quick-Create, `L850–968`):**
+  - Layout: `max-w-[1100px] p-5 lg:p-10 lg:grid-cols-[58fr_42fr]`, tabs `h-12` w/ inverse-curve corners + icons + `Arrow`/`Home`/`End`; counter `"{used} of {limit} free links"` (`text-warning` at `used === limit - 1`, `"{limit} of {limit} used"` at cap).
+  - Exact copy: H2s `"Shorten a long link. No sign-up needed."` / `"Create a QR code you can edit anytime."`, subcopy `"Make up to 5 free links and keep them when you sign up."`, placeholder `"Paste your long link here"`, CTAs `"Shorten link →"` / `"Create QR code →"` (`h-14` desktop / `h-[52px]` mobile, `min-w-[168px]`), shared destination field, legal `"By creating a link you agree to the Terms and Privacy Policy."`, footer `"Already have an account? Log in"` & `"Explore product tour →"`, `"Link options"` muted label, locked back-half `"Create an account to choose your own"`, swatches `role="radiogroup"` (`32px`/`44px` hit), `300ms` debounced QR preview + skeleton `"Your QR code appears here"`, loading spinner + `"Creating…"` + `aria-busy` + `read-only` + shimmer, bot note `"Quick check to keep the free tool safe"`, bare-domain auto-`https://` notice + Retry button.
+  - Result & Q3 copy: `200ms` cross-fade w/ held `min-height`, `"Your link is live"` (`tabindex="-1"`, takes focus), `56px` middle-truncated short-link row + `48px` `"Copy"`→`"Copied"` 2s, `EditLinkDestinationDialog` (re-checks reputation), disabled export rows (`300 DPI PNG`, `SVG`, `PDF` — `"Unlocks when you sign up"`), Short link tab QR shares same record, strip `"Live now. Sign up to keep, edit and track it."` + `"Sign up free →"`. Limit state (`5 of 5`) **replaces the entire form** with `48px` icon tile, `"You've used your 5 free links"`, `"Sign up and keep my links →"`, `"Log in"`, and compact Q2 list.
+  - Q2 list: `"Your links ({n})"` + `"Sign up to keep them →"`, `min-h-[72px]`, scan chip hidden `<360px` / stacked `<640px`, `44px` overflow menu (`Edit destination, Add tracking, Download QR, Delete`), delete confirm `"Printed QR codes will stop working."`, expiry warning pill **`<= 7 days`**, mobile sticky bar `56px` (`"2 links saved to this browser"` / `"Save to account"`) hidden when keyboard open.
+  - Canonical fields: `AnonymousOwner` (`secretHash`, `lastSeenAt`, `status: 'active'|'claimed'|'blocked'|'expired'`), `QrLink` (`ownerType`, `tracking`, `qrStyle`, `reputation: { state, checkedAt, source }`, `unclaimedExpiresAt` = `30d` default). Non-secret list cached in `localStorage`; behind-flag `"Email me a manage link"`. Typed error codes: `limit_reached | reputation_blocked | rate_limited | challenge_failed | invalid_url`.
+  - Claim dialog on signup **or login**: `"Add your {n} links to your account?"` (`"Add to my account"` / `"Not now"`), concurrent two-account race test. Abuse: periodic re-scan serving neutral `"link disabled"` page w/ `"Report abuse"` link into Trust & Safety queue, per-ASN rate limit, friendly `"This link expired"` page (`/inactive?reason=expired`).
+  - Playwright: `320×568`, `375×667`, `440×956`, `768×1024`, `1280×800`; empty/loading/error/result/limit screenshots for both tabs; arrow-key tabs; add tracking; non-overlap sticky bar; zero console errors; flagged-link 1-scan-cycle integration test.

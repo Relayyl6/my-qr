@@ -682,7 +682,7 @@ model WebhookEndpoint {
   createdByUserId     String
   url                 String   // Strictly HTTPS, SSRF-validated
   description         String?
-  events              String[] // ['link.created','link.updated','link.archived','scan.recorded','page.published','page.trial_expiring','import.completed','proposal.created']
+  events              String[] // Canonical 9 + additive: ['link.created','link.updated','link.scan_batch','page.published','page.paused','lead.created','broadcast.sent','domain.status_changed','subscription.changed','link.archived']
   secretEncrypted     String   // AES-256-GCM encrypted `whsec_...`
   previousSecretEncrypted String? // Valid during 24h rotation overlap window
   secretOverlapEndsAt DateTime?
@@ -864,7 +864,7 @@ Configure root `package.json` with `"workspaces": ["packages/*"]` (zero external
   - `packages/sdk/src/errors.ts`: `DynamicQRError` class parsing RFC 9457 `application/problem+json` (`type`, `code`, `title`, `status`, `detail`, `errors`, `requestId`, `retryAfterSeconds`).
   - `packages/sdk/src/http.ts`: Fetch transport with automatic `Authorization: Bearer`, automatic `Idempotency-Key` UUID generation on mutating retries, exponential backoff with jitter on `429` (honoring `Retry-After`) & `5xx` (max 3 retries), and `AsyncIterable` keyset pagination (`for await (const link of dqr.links.listAll())`).
   - `packages/sdk/src/resources/*.ts`: Typed resource clients: `me`, `usage`, `links` (including `archive`, `aliases`, `qr`, `qrStyle`, `rules`, `simulateRules`), `analytics` (`summary`, `timeseries`, `breakdown`), `pages` (`publish`, `publication`, `extend`, `vcf`), `templates`, `looks`, `wifi`, `imports`, `webhooks`, `proposals`, `domains`.
-  - `packages/sdk/src/webhooks.ts`: `dqr.webhooks.verify({ payload, signatureHeader, secret, toleranceSeconds = 300 })` — parses multi-`v1` overlap signatures (`t=...,v1=...,v1=...`), verifies HMAC-SHA256 in constant time, enforces timestamp replay tolerance, and returns typed `WebhookEvent`.
+  - `packages/sdk/src/webhooks.ts`: **static** `DynamicQR.webhooks.verify(rawBody, signatureHeader, secret, { toleranceSec = 300 })` — parses multi-`v1` overlap signatures (`t=...,v1=...,v1=...`), verifies HMAC-SHA256 in constant time, enforces timestamp replay tolerance, and returns typed `WebhookEvent`.
 
 ## AF.3 / AF.6 — Full `/docs` MDX Documentation Site
 
@@ -1150,3 +1150,60 @@ flowchart LR
 - `npm test` passes `100%` (unit, RBAC ceiling, cross-workspace IDOR, SSRF, prompt-injection red-team, webhook overlap, OpenAPI drift, docs snippet type-check & secret scanner, MCP PKCE & daily write cap).
 - Playwright responsive & visual checks pass at `320×568`, `375×667`, `440×956`, and `1280×800` in both light and dark themes + `prefers-reduced-motion: reduce`.
 - `npm run verify:appendix-b` exits `0` with all 17 sections of `docs/audit-2026-12.md` verified by objective evidence.
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `AG, AE, AF, W, App B, App E`)
+
+> Locked against `brief_extracted.txt` lines `1232–1293`, `1627–1876`, `1957–1975`, & `2011–2451`. These exact specs supersede any looser wording earlier in this file.
+
+- **AG (Settings & RBAC, `L1828–1876`):**
+  - `UserPreferences` adds `language String @default("en")`. `Workspace` adds `defaultDomainId String?`.
+  - Billing page shows: next charge, active promo (`C`), invoices list, payment method summary, and Workstream Z 3-milestone timeline.
+  - Members page: search input, exact columns (`Member, Email, 2FA, Role, Last active, Added`), `resend invite` action (`POST /api/settings/members/invites/[id]/resend`), locked `"Invite member"` w/ quiet explanation when full, and collapsible read-only **Role Permission Matrix** card (matching `/docs`).
+  - Security page adds **`recent sign-ins`** table (timestamp, device, approx location/IP hash, method).
+  - Activity log formats agents as `agent:{agentId} (on behalf of {userEmailOrName})`.
+  - OAuth apps table adds **`users` count** + `POST /api/settings/oauth-apps/[id]/rotate-secret`; `http://localhost`/`127.0.0.1` redirect URIs allowed for **sandbox only** (rejected for live non-first-party apps); Register form adds `description`, `logo`, and public/confidential toggle.
+  - Token expiry presets: `30d | 90d | 365d | never (tier-gated)`. API Usage adds **`rateLimitHits` (`429`)** series. Agent Activity adds per-category cadence controls + Ultra-only opt-in `autoApplyClasses` (off by default, never destructive).
+  - Tests: invite expiry & reuse rejection, revoked tokens fail immediately, `axe` pass on Settings nav, API page, token sheet, Members, Activity log.
+- **AE (Agentic Infrastructure, `L1627–1740`):**
+  - `AgentRun` adds `promptVersion String` (Admin telemetry approval rates grouped by `(agentId, promptVersion)`). `Proposal` adds `evidenceJson Json` rendered as `Evidence:` links in `ProposalSheet`.
+  - `link_doctor` checks 60-day zero-scan links, duplicates, and missing tracking. Add 8 one-page spec files under **`docs/agents/{agentId}.md`**.
+  - `SuggestionStrip` collapsed by default (never animated for attention); ProposalSheet button label **`Dismiss`**; streaming step list includes **`Cancel`** button; inline text rewrites show **diff to accept/reject**.
+  - Daily cron adds `DailyScanRollup` anomaly detection, `domain_setup` health checks, and Y/Z notice draft proposals.
+  - Safety: strip ASCII control chars in `lib/agents/sanitize.ts`, **mask lead PII (email/phone) in agent context by default**, add **per-agent kill switch**, per-user/per-workspace rate limits, never render raw model text as HTML.
+  - Evals: add scheduled **nightly live subset** with regression alert hook. Ultra adds `Workspace.agentInstructions String?` (length-capped, cannot override safety rules).
+  - Tests: agent cannot invoke tool outside allowlist/scopes; applying a proposal executes the exact same service as the UI.
+- **AF & Appendix E (Developer Platform, `L1741–1827`, `2011–2451`):**
+  - Optional subdomain rewrite `api.{domain}/v1 -> /api/v1`.
+  - **Global Appendix E Wire Invariants (`E0`):** (1) **Prefixed opaque public IDs** (`lnk_`, `als_`, `pg_`, `imp_`, `wh_`, `evt_`, `prp_`, `ast_`, `req_`), (2) **`snake_case` JSON** keys across every REST v1 request/response, (3) UTC ISO-8601 timestamps, (4) integer minor units + ISO `currency` (`{ amount_minor, currency }`, `ai_credit: { used_minor, limit_minor, currency }`), (5) `null` = unlimited / not set, (6) `Idempotency-Key` accepted on every `POST`, (7) `request_id: "req_..."` (`X-Request-Id`) returned on **every** response. **`If-Match`/`ETag` use bare quoted integers (`"1"`, `"2"` — not `"v1"`).**
+  - **Tier Clarification:** `Free/Pro` use Appendix E routes via first-party session cookie / OAuth MCP (`W3`); programmatic `dqr_test_` requires Plus+, `dqr_live_` requires Ultra (flagged if product owner widens).
+  - **`E1` `POST /api/v1/links`:** req `{ destination, title?, back_half?, domain_id?, tags?, tracking?: { params, conflict_policy }, qr?: { fg, bg, dot_shape, eye_frame, eye_ball, ecc, margin_modules?, logo?: { asset_id, size_pct } } }`; `201` w/ `ETag: "1"` & `{ id, title, kind, status, code, short_url, destination, final_url, aliases, qr: { payload, scan_check: { decodes, contrast_ratio, modules }, render_url }, version, created_at, updated_at, request_id }`.
+  - **`E2` `GET /api/v1/links/[id]/qr`:** arbitrary bounded `size` (`128..4096`), `sheet` params (`cols, rows, label`), optional one-off style override query params without mutating saved style, `Cache-Control: private, max-age=300`, `X-DQR-Payload`, `X-DQR-Scan-Check: ok`, `as=json` returns `{ format, payload, data, scan_check }`.
+  - **`E3` `PATCH /api/v1/links/[id]`:** `If-Match: "1"` -> `ETag: "2"`, re-validates & re-scans destination reputation, returns `previous_destination`, `qr_payload_changed: false`, `printed_codes_affected: false`, `reputation: { state, checked_at }`.
+  - **`E4` `POST /api/v1/links/[id]/aliases`:** add `primary Boolean @default(false)` on `LinkAlias`; req `{ code, make_primary?: boolean }`; res `{ id: "als_*", link_id, code, short_url, primary, previous_primary, previous_still_active, aliases_used, aliases_limit }`.
+  - **`E5` Rules & Simulate:** `PUT /rules` req `{ timezone, rules, fallback }`, res `{ link_id, version, usage: { time_rules: { used, limit } }, warnings: [{ code, rule_id }] }`. `POST /rules:simulate` req **`{ at, os, country }`**, res **`{ matched: { rule_id, label } | null, destination, local_time, weekday, evaluated: [{ rule_id, matched, reason? }] }`**.
+  - **`E6` Analytics:** `/timeseries` params `scope, metric, interval (hour|day), from, to, compare? (previous_period), tz?`; res `{ metric, interval, timezone, range, series: [{ date, value, previous }], totals: { value, previous, delta_pct }, data_quality: { bots_excluded, unique_is_approximate } }`. `/breakdown` `dimension` includes **`hour`**; rows `{ key, value, share_pct, previous, delta_pct }`. Out-of-retention range returns **`403 entitlement_required` with `allowed_from`**. Zero raw IPs/UAs/visitor IDs.
+  - **`E7` Pages:** `POST /pages` accepts `slots`, `collections`, `lead_form`; returns `{ id: "pg_*", kind, public_url, look: { id, min_tier }, publication: { state }, checklist: [{ slot, done }], version }`. `POST /pages/[id]/publish` returns `publication: { state, first_published_at, free_ends_at, extension_available_from, extension_used }`, `look_requested`, `look_applied`, `look_note`. `GET /templates` & `GET /looks` annotate **`min_tier`** & **`locked`**.
+  - **`E8` vCard:** supports `?version=3.0|4.0`, `Content-Disposition: attachment; filename="{slug}.vcf"`, `X-VCard-Version`; note exact `VERSION:3.0` (RFC 2426, Brief `E8`) vs `4.0` (RFC 6350) parity with `lib/vcard.ts`.
+  - **`E9` Wi-Fi:** rename `title?` -> **`label?`**, include **`kind: "wifi"`** in response; `GET /api/v1/wifi/[id]` returns `password: { set: boolean }` (never plaintext or `null`).
+  - **`E10` Imports:** req `{ kind, mode: "create", dry_run, source: { format, data }, options?: { status, tracking } }`; res `{ id: "imp_*", state, summary: { ok, warning, error, duplicate, over_quota }, plan_cost: { new_published, new_drafts }, rows }`; `GET` includes `error_report_url`; `POST /undo` enforces `24h` window skipping edited/scanned items & reporting skipped list.
+  - **`E11` Webhooks:** headers `X-DQR-Signature: t={ts},v1={hex}` (multi-`v1` overlap), `X-DQR-Event`, `X-DQR-Delivery-Id`; envelope `{ id: "evt_*", type, api_version: "2026-12-01", created_at, workspace_id, data }`; `link.scan_batch.data = { link_id, window: { from, to }, count, by_device, by_country, resolved_rules }`.
+  - **`E12` Proposals:** REST v1 serializer maps `?state=open` -> `{ id: "prp_*", agent, title, state, risk, actions: [{ id, tool, summary, diff: { before, after }, reversible }], expires_at }`; `POST /apply` accepts `{ action_ids, inputs?, confirm_irreversible? }`, returns `{ id, state, applied, undo: { available, expires_at } }`. Alias/rename `links.update_destination` & `links.pause` in `ToolRegistry`.
+  - **`E13` `GET /api/v1/usage`:** explicit `AF.4` row returning `{ plan, period: { from, to, timezone }, limits: { links, scans, time_rules, ai_credit: { used_minor, limit_minor, currency }, custom_domains, aliases_per_link: { limit } }, grace: null | { active, from_plan, effective_at, ends_at, over_limit }, free_trial, request_id }`.
+  - **`E14` `ERROR_REGISTRY` (RFC 9457 `application/problem+json`):** every response includes `{ type, title, status, detail, instance, code, request_id, ...extra }`. Exact keys: `403 entitlement_required` (`entitlement, upgrade_to, allowed_from?`), `409 slug_unavailable` (`reason, suggestions[]`), `422 qr_not_scannable` (`reason`), `429 rate_limited` (`retry_after_sec` + `Retry-After`).
+  - **`E15` MCP `tools/call`:** JSON-RPC 2.0 `{ jsonrpc: "2.0", id, result: { isError, content: [{ type: "text", text }], structuredContent } }` + `mcp_write_cap_exceeded`.
+  - **`E16` `@dynamicqr/sdk`:** `new DynamicQR({ apiKey, baseUrl? })`, `dqr.links.create({ destination, backHalf?, tracking?, qr? })`, `dqr.links.setRules(id, ...)`, `dqr.links.list(params?)` (`AsyncIterable`), `dqr.qr.render(linkId, { format, size, dpi? })`, static `DynamicQR.webhooks.verify(rawBody, signatureHeader, secret, { toleranceSec = 300 })`; `DynamicQRError` mirrors exact `E14` fields. Planned Python SDK mirrors in `snake_case`.
+  - **SDK/Docs (`AF2/AF3/AF6`):** `npm provenance`, `packages/sdk/examples/`, CI sandbox contract tests; browser warning (secret keys never in browser); top-bar links (`Documentation | API reference | MCP server | Changelog`); `guides/add-tracking.mdx`; `"Edit this page"` + `"Was this helpful?"` on **every** page; `"Try it"` console accepts **`dqr_test_` in memory only**; snippet folders include `request.json` + `meta.yaml`, CI **executes `curl` + TS + Python** against sandbox and diffs `response.json` w/ volatile placeholders; `<ApiExample>` shows response headers & collapses >24 lines w/ `"Show all"`; code blocks support filename title, language label, Copy stripping `$`/line numbers + live region, highlighting, diff lines, placeholder chips (`{{DQR_API_KEY}}`, `{{LINK_ID}}`, `{{WEBHOOK_SECRET}}`, sandbox auto-fill only), `13px` min mono, edge fade, `"Open in Postman"` / `"Download OpenAPI"`.
+  - Tests: key hashing, IDOR across `/api/v1/*`, webhook tampered payload/signature rejection.
+- **W (Create Hub, Integrations & MCP, `L1232–1293`):**
+  - Remember `lastCreateTool` per user; `"Bulk import"` link under card launching M; AA3 `+ Create` menu reuses W1.
+  - All 9 category chips: `Recommended, AI, Automation, Analytics, CRM and sales, Messaging, Payments, Storage, Developer`; sort `Recommended | A–Z`.
+  - Hero headline **`"Use DynamicQR from your AI assistant"`**, `"Connect another tool"` link, original AB prompt→link+QR illustration (static under reduced motion). Step 4 includes copyable sample prompt before `"Test connection"`. Pre-connect shows scopes + data received; **zero raw visitor identifiers** sent to integrations.
+  - Phase 1 adds **`Slack`** (Messaging, Pro, lead & milestone alerts) and AI assistants list includes **`Claude, ChatGPT, Copilot, Perplexity, Cursor`**. (Flag Phase 3 competitor email brands against `tests/no-competitors.test.ts` as `needs-decision`.)
+  - MCP: verify protocol details against current spec/SDK at implementation time; bounded/paginated/secret-free output; **per-minute burst limits** + assistant-explainable rate-limit errors.
+  - Tests: tool input schemas, MCP & web create same record shape, zero secrets in tool output, Playwright for Connected apps list & hub card.
+- **Appendix B (`L1957–1975`):**
+  - `scripts/verify-appendix-b.ts` enforces per-finding status enum **`fixed | deferred | needs-decision`** (`implementation_stage` optional column).
+  - §4 retains before screenshot `docs/audit-assets/n1-guest-wifi-before.png`; §9 uses canonical `/inactive?reason=expired`; §12 measures chrome heights **per route** (`/`, `/links`, `/analytics`, `/pages`, `/integrations`, `/settings/profile`) before/after; §14 reconciles to `06`'s exact **19** `data-capability` keys.

@@ -2,7 +2,7 @@
 ## Domains & Business Email, Bio Hub & vCard, Block Email Composer & Media Pipeline, Broadcast Snapshots, and Publicity Consent
 
 **Target Stack:** Next.js 14.2.5 (App Router), React 18.2, Tailwind CSS 3.4, Prisma 5.0 on Neon Postgres, Zod 3.23, Zustand 5.1, `animejs` 5.1 (wrapped exclusively by `lib/motion.ts`), Nodemailer 10.1, AWS S3 SDK v3 (Neon Object Storage).  
-**Design System Contract:** All UI MUST use existing semantic CSS variables from `app/globals.css` & `tailwind.config.ts` (`bg-background`, `bg-surface1`/`bg-surface-1`, `bg-surface2`/`bg-surface-2`, `bg-surface3`/`bg-surface-3`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand-foreground`, `text-success`, `text-warning`, `text-destructive`, `bg-overlay/72`), unified `<Dialog mobileSheet>` from `components/ui/dialog.tsx`, and `lib/motion.ts` primitives. Zero competitor names or internal infrastructure vendor names in customer-facing UI.
+**Design System Contract:** All UI MUST use existing semantic CSS variables from `app/globals.css` & `tailwind.config.ts` (`bg-background`, `bg-surface1`/`bg-surface-1`, `bg-surface-2`/`bg-surface-2`, `bg-surface3`/`bg-surface-3`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand-foreground`, `text-success`, `text-warning`, `text-destructive`, `bg-overlay/[0.72]`), unified `<Dialog mobileSheet>` from `components/ui/dialog.tsx`, and `lib/motion.ts` primitives. Zero competitor names or internal infrastructure vendor names in customer-facing UI.
 
 ---
 
@@ -636,13 +636,13 @@ model Lead {
      - Computes `nextChangeLabel` (e.g. `"Closes at 11:00 PM"` or `"Opens Tue 9:00 AM"`).
 
 3. **`lib/bio/themes.ts` (6 Curated Themes + WCAG AA Contrast Solver)**
-   - Defines 6 themes as pure CSS custom property maps (`--bio-bg`, `--bio-surface`, `--bio-surface-2`, `--bio-border`, `--bio-fg`, `--bio-muted`, `--bio-accent`, `--bio-accent-fg`):
-     1. `forest` (Warm Ivory `#F7F8F5` + Deep Pine `#2F6B4F`)
-     2. `editorial` (Pure Paper `#FFFFFF` + Ink `#11140F`)
-     3. `obsidian` (Deep Charcoal `#0C0F0D` + Mint `#34D399`)
-     4. `sandstone` (Warm Linen `#FAF6F0` + Umber `#8A4B2A`)
-     5. `cobalt` (Crisp Slate `#F4F7FB` + Royal Cobalt `#1D4ED8`)
-     6. `terracotta` (Soft Clay `#FDF7F4` + Terracotta `#B43E24`)
+   - Defines 6 exact Brief `L1` themes as pure CSS custom property maps (`--bio-bg`, `--bio-surface`, `--bio-surface-2`, `--bio-border`, `--bio-fg`, `--bio-muted`, `--bio-accent`, `--bio-accent-fg`), plus `themeId === 'auto'` honoring `prefers-color-scheme`:
+     1. `midnight` (Deep Charcoal `#0C0F0D` + Mint `#34D399` — default)
+     2. `paper` (Pure Paper `#FFFFFF` + Ink `#11140F`)
+     3. `sand` (Warm Linen `#FAF6F0` + Umber `#8A4B2A`)
+     4. `mono` (Neutral Crisp Slate `#F4F5F6` + Charcoal `#111827`)
+     5. `aurora` (Deep Forest `#0B1A16` + Emerald Glow `#10B981`)
+     6. `glass` (Translucent Frosted Surface over Subtle Brand Gradient)
    - `contrastRatio(hexA: string, hexB: string): number` (WCAG 2.1 relative luminance formula).
    - `resolveAccentContrast(accentHex: string, surfaceHex: string): { accent: string; accentFg: string; ratioOnSurface: number }`:
      - Picks `#FFFFFF` or `#0B0F0C` for `accentFg` guaranteeing `>= 4.5:1` button text contrast; if custom `accentHex` fails `>= 4.5:1` against both white and black (mid-tone yellow/neon), iteratively darkens/lightens luminance in HSL until `>= 4.5:1` is met.
@@ -1253,7 +1253,7 @@ model BroadcastSnapshot {
 
 ### Shared `<BroadcastDetailsModal>` (`components/email/BroadcastDetailsModal.tsx`)
 Replaces BOTH hand-rolled details modals in `CustomerMailingListManager.tsx:1327-1403` and `AdminPlatformMailingList.tsx:1077-1156`:
-- **Container:** Uses `<Dialog open={open} onClose={onClose} mobileSheet size="xl" title={campaign.subject} description={sentMetadata}>` from `components/ui/dialog.tsx` (portal-mounted over viewport with `bg-overlay/72`, focus trap, ESC close, 44px close button, bottom sheet on `<768px`).
+- **Container:** Uses `<Dialog open={open} onClose={onClose} mobileSheet size="xl" title={campaign.subject} description={sentMetadata}>` from `components/ui/dialog.tsx` (portal-mounted over viewport with `bg-overlay/[0.72]`, focus trap, ESC close, 44px close button, bottom sheet on `<768px`).
 - **Two Accessible Tabs (`role="tablist"`):**
   1. **`Overview & Delivery` Tab:**
      - Summary metric cards (Status badge, Delivered / Failed / Total counts, Provider, Render Version, Immutable SHA-256 fingerprint truncated with copy-full-hash button + verified green check).
@@ -1272,13 +1272,13 @@ Replaces BOTH hand-rolled details modals in `CustomerMailingListManager.tsx:1327
          title={`Sandboxed email preview: ${snapshot.subject}`}
          srcDoc={previewHtml}
          className={cn(
-           'mx-auto bg-white border border-border rounded-xl shadow-xs transition-[width] duration-200',
+           'mx-auto bg-white border border-border rounded-xl shadow-elevation-1 transition-[width] duration-200',
            previewDevice === 'mobile' ? 'w-[375px] max-w-full h-[560px]' : 'w-full max-w-[640px] h-[600px]'
          )}
        />
        ```
        - **Zero scripts, zero same-origin access, zero forms, zero popups, zero `dangerouslySetInnerHTML`!**
-     - **Plain Text View:** Monospace `<pre className="whitespace-pre-wrap break-words rounded-xl bg-surface2 border border-border p-4 text-xs text-foreground font-mono max-h-[560px] overflow-y-auto">`.
+     - **Plain Text View:** Monospace `<pre className="whitespace-pre-wrap break-words rounded-xl bg-surface-2 border border-border p-4 text-xs text-foreground font-mono max-h-[560px] overflow-y-auto">`.
      - **Legacy Broadcast Empty State (`snapshot === null`):**
        - Displays an explicit semantic callout card: `"Immutable snapshot not stored"` with subcopy `"This broadcast was dispatched before immutable email snapshots were enabled. Delivery logs remain available in the Overview tab."` (If legacy `bodyHtml` exists, offers an optional `"View legacy raw HTML (sandboxed)"` disclosure rendering inside `<iframe sandbox="" srcDoc={legacyHtml} />` — never `dangerouslySetInnerHTML`!).
 - **Responsive Viewports:** At `320px`/`375px`/`440px`, renders as a `90dvh` bottom sheet; iframe constrains to `max-w-full` so zero horizontal scroll occurs; controls wrap cleanly with `44px` tap targets.
@@ -1446,7 +1446,7 @@ Add fast-query moderation & consent fields on existing `MicroSaasItem` and `Land
 ## H.5 UI Components, Responsive Mobile-First Spec & Accessibility
 
 1. **Reusable `<PublicityConsentCard>` (`components/consent/PublicityConsentCard.tsx`)**
-   - Clean, non-dark-pattern opt-in component using semantic tokens (`bg-surface2`, `border-border`, `text-foreground`, `text-muted-foreground`):
+   - Clean, non-dark-pattern opt-in component using semantic tokens (`bg-surface-2`, `border-border`, `text-foreground`, `text-muted-foreground`):
      - Two independent `role="switch"` controls (`min-h-[44px]` rows, **always default `false`** on create):
        1. **`List in DynamicQR Public Showcase`** — *"Allow visitors to discover this published page in our public showcase directory."*
        2. **`Allow Feature in DynamicQR Spotlight Broadcasts`** — *"Allow DynamicQR to feature this page's title, avatar, and link in community newsletter spotlights."*
@@ -1516,3 +1516,38 @@ To guarantee zero broken foreign keys and clean incremental deploys on Neon Post
 - `npm run lint` && `npx tsc --noEmit`
 - `npm test` (all `tests/*.test.ts` pass via `tsx --test`)
 - `npx playwright test` across `320px`, `375px`, `440px`, and `1280px` viewports with zero horizontal scroll (`scrollWidth <= innerWidth`), zero console errors, and zero competitor/vendor string leaks.
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `E, L, F, G, H`)
+
+> Locked against `brief_extracted.txt` lines `220–318` & `473–551`. These exact specs supersede any looser wording earlier in this file.
+
+- **E (Domains & Business Email, `L220–261`):**
+  - `DomainRecord` money fields: add `fxSource String?` and `fxRoundingRule String?`; expose `{ chargedMinor, currency, upstreamUsdCents, fxRateSnapshot, fxSource, fxRoundingRule }` in `GET /api/domains` DTO. Standardize column name **`paystackAuthCode`** (aliasing `autoRenewAuthorizationRef`).
+  - DNS Zod validation: FQDN names, record allowlist (`A, AAAA, CNAME, MX, TXT`), IPv4/IPv6 syntax, MX priority `0–65535`, TXT `<=255` chars/chunk, TTL `60–86400s`.
+  - Failure & diagnostics: typed `DnsDiagnosticCode = 'nxdomain' | 'wrong_target' | 'caa_blocked' | 'proxy_detected' | 'timeout'` + copyable expected record table; step retry requires `retryCount < 5` + idempotency key; terminal `register` failure triggers Paystack Refund API (`failed -> refund_pending -> refunded`); daily reconciliation cron scans **`active`** domains too (detecting drift & `transferred_out`); `Idempotency-Key` on checkout init + `AbortSignal.timeout(10_000)` in `registrarAdapter.ts`.
+  - Email & lapse: auto-provision SPF/DKIM/DMARC during `configuring_email`; forwarding rate cap + spam-score reject + abuse suspend flag; pause mail routing on domain expiry with dates in 30/7/1d notices. Model registrar grace (days 1–30) & redemption (days 31–60); **domain ownership is independent of plan changes (Z)**.
+  - Mobile tabs: `activeTabRef.scrollIntoView({ inline: 'center', block: 'nearest' })` + reachable pinned primary action on `<640px`.
+  - Tests: full 12-status × action transition matrix test in `tests/domain-state.test.ts` + CI check asserting zero vendor strings & empty/loading/error states across all 6 tabs.
+- **L (Bio Hub & vCard, `L473–551`):**
+  - Use unified **8-kind `Page` model** from `06` (`doc`/`publishedDoc`/`publicationState`/`domainRecordId`/`seoIndexable`/`publicity`/`branding`). Remove duplicate `model Page` from `05`.
+  - Exact Brief `L1` themes: `midnight | paper | sand | mono | aurora | glass` (default `'midnight'`) + `'auto'` honoring `prefers-color-scheme`.
+  - Public page: coming-soon banner **`"Full website coming soon"`**, `seoIndexable Boolean @default(false)` (`noindex, nofollow` unless opted in or `coming_soon`), canonical link to custom domain **only** when `status === 'active'`, never present fallback app URL as primary brand address, LCP `<2s` on 4G check.
+  - Contact form: `autoComplete="name"|"email"|"tel"`, `<label htmlFor>`, inline confirmation `"Message sent to {brand}."`, `Lead.consentTextSnapshot`, `Lead.notificationStatus` (`pending|sent|failed`, retried by cron), per-page `captchaEnabled` switch.
+  - vCard: safe `${safeSlug}.vcf` `Content-Disposition`, CRLF (`\r\n`), 75-octet folding, `;,\` escaping, `<=30KB` photo cap, manual iOS Safari & Android Chrome test note in `docs/audit-2026-12.md`. **Note:** verify `VERSION:3.0` (RFC 2426, Brief `E8` & mobile compatibility) vs `4.0` (RFC 6350) consistently in `lib/vcard.ts`.
+  - Admin split-view: shares identical `<BioHubRenderer>` component, secondary `"Open in new tab"` link, collapsible card #8 **`SEO`** (`indexable` default off + OG upload), `"Open in Studio v2"` link, Instagram `@`/URL normaliser, mobile sticky Save/Publish bar.
+  - Tests: unit `live` rejected when `domainStatus !== 'active'`, draft edits never leak before Publish, Playwright screenshots for **both `coming-soon` AND `live`** at `320/375/440/1280px`, zero infra strings, axe + bottom-sheet focus trap.
+- **F (Email Composer, `L262–297`):**
+  - `EmailDocument.theme: { background, accent, fontStack }` (replacing bare `accentColor`) + optional `header: { logoAssetId?, navLinks? }`, `image.fullBleed?: boolean`, `assetId`/`posterAssetId` referencing `WorkspaceAsset`, `"Promotional Launch"` starter preset.
+  - `wrapped` block Zod schema carries `wrappedId`, `mode`, `variant: 'teaser'|'stat-grid'|'single-metric'`, `metric?`, `periodLabel`, `ctaLabel?`, `resolvedSnapshot?`.
+  - `columns` block compiles to fluid hybrid MSO-safe 2-column table stacking single-column `<480px`.
+  - `sharp` strips EXIF/GPS metadata on upload (unit test asserts stripped GPS tags), WebP/JPEG poster frame generated for animated GIFs.
+  - Composer: autosave indicator (`"Saved 4s ago"`), `5/hr` test-send limit, 7-item pre-send checklist, RFC 8058 `List-Unsubscribe-Post` verified in test.
+- **G (Broadcast Preview, `L298–310`):**
+  - `renderRecipientPreviewCopy()` supports all 4 Brief merge tags (`{{first_name}}`, `{{workspace_name}}`, `{{promo_code}}`, `{{unsubscribe_url}}`) + aliases `{{list_name}}`/`{{site_url}}`.
+  - Toolbar adds **`"Copy HTML"`** and **`"Download .eml"`** alongside `sandbox=""` `srcdoc`. Mobile modal is **full-screen sheet (`h-[100dvh] rounded-none md:h-auto md:max-h-[90dvh] md:rounded-2xl`)**.
+- **H (Publicity Consent, `L311–318`):**
+  - `<PublicityConsentCard>` heading copy: **`"Feature on the DynamicQR public site / newsletters"`** above the 2 independent default-`OFF` switches.
+  - Store `consentCopyVersion String` on `PublicityConsentEvent`. Wire into `PageCreateFlow (/pages/new)`.

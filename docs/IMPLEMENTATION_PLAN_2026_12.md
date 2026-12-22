@@ -1,9 +1,8 @@
-# DynamicQR Platform Upgrade — Unified Master Implementation Plan (2026-12)
+# DynamicQR Platform Upgrade — Unified Master Implementation Plan (2026-12, Pass-2 Verified)
 
-> **Status:** **AUDIT-VERIFIED — READY FOR EXECUTION** (33 workstreams `A`–`AG` + Appendices `A`–`E` + Definition of Done). Independently audited by 8th Coverage Auditor agent; all 6 P0 contradictions, 9 P1 mismatches, 12 P2 omissions, and Preamble fixes resolved. **Zero stubs, zero hardcoded fake data, zero competitor names in UI.**
-> **Source Brief:** `DynamicQR_Engineering_Brief.docx` (2,451 extracted lines / 276,658 chars).
-> **Baseline Commit:** `main` at `4b05711` (51/51 unit tests passing, `tsc --noEmit` exit 0).
-> **Individual Plan Sources:** [`docs/plans/01-*.md`](./plans/01-landing-pricing-growth.md) through [`docs/plans/07-*.md`](./plans/07-agents-devplatform-mcp-settings.md) (verbatim full contents preserved in Parts 1–7 below).
+> **Status:** **PASS-2 DEEP-BRIEF VERIFIED — READY FOR EXECUTION** (all `2,451` lines of `DynamicQR_Engineering_Brief.docx` read verbatim across 4 parallel deep-read auditors + direct coordinator read). Zero stubs, zero hardcoded fake data, zero competitor names in UI.
+> **Baseline Commit:** `main` at `4b05711` (plans initially committed at `f635f89`; Pass-2 deep spec locks & contradiction fixes applied across all 7 plan files below).
+> **Individual Plan Sources:** [`docs/plans/01-*.md`](./plans/01-landing-pricing-growth.md) through [`docs/plans/07-*.md`](./plans/07-agents-devplatform-mcp-settings.md) (verbatim full contents preserved in Parts 1–7 below, each ending with its authoritative **Deep Brief Line-by-Line Spec Lock (Pass 2)**).
 
 ---
 
@@ -14,223 +13,169 @@
 3. [Cross-Plan Conflict Resolutions (Canonical SSOT)](#3-cross-plan-conflict-resolutions-canonical-ssot)
 4. [Consolidated Prisma Migration Batch Plan](#4-consolidated-prisma-migration-batch-plan)
 5. [Master Execution Sequence (Phases 0–6)](#5-master-execution-sequence-phases-06)
-6. [Global Architectural Invariants & Pre-Merge CI Gate](#6-global-architectural-invariants--pre-merge-ci-gate)
+6. [Global Architectural Invariants, Appendix E Wire Conventions & Final Report Checklist](#6-global-architectural-invariants-appendix-e-wire-conventions--final-report-checklist)
 7. [Appendix C — Brief Defaults (7A) & Codebase `needs-decision` Items (7B)](#7-appendix-c--brief-defaults-7a--codebase-needs-decision-items-7b)
-8. [Independent Coverage Audit Log (8th Agent Reconciliation)](#8-independent-coverage-audit-log-8th-agent-reconciliation)
+8. [Pass-1 & Pass-2 Deep Brief Audit Log](#8-pass-1--pass-2-deep-brief-audit-log)
 9. [Complete Implementation Plans (Parts 1–7, Verbatim)](#9-complete-implementation-plans-parts-17-verbatim)
 
 ---
 
 ## 1. Executive Cross-Workstream Summary
 
-Pass #4 verification revealed a consistent pattern across the repo: many foundation `lib/` engines exist and pass unit tests in isolation, while **UI screens, API routes, and Prisma schema tables are still partial, legacy, or unwired**. This master plan closes every single gap across all 33 workstreams (`A`–`AG`) and Appendices `A`–`E` with exact file paths, Prisma schemas, Zod/API contracts, responsive specs (`320px`, `375px`, `440px`, `1280px`), accessibility guarantees, automated tests, and single-workstream commit plans.
+Every single workstream (`A`–`AG`), Definition of Done bullet (`21/21`), and Appendix (`A`–`E`) has been verified **line by line** against `DynamicQR_Engineering_Brief.docx` (`2,451` extracted lines / `276,658` chars). Many `lib/` engines exist today and pass unit tests in isolation, while UI screens, API routes, and Prisma schema tables remain partial, legacy, or unwired. Parts 1–7 provide the complete zero-stub blueprint — exact Prisma models, Zod/API contracts, pixel/responsive specs (`320px`–`1280px`), exact UI copy, a11y rules, automated tests, and single-workstream commits.
 
 ---
 
 ## 2. Workstream Index (A–AG & Appendices A–E)
 
-| Workstream | Title | Plan Part | Source File |
+| Ref | Title | Plan Part | Source File |
 |---|---|---|---|
 | **A** | Hero & landing layout on small phones | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
 | **B** | Pricing page de-clutter & SSOT | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
-| **C** | Promo & discount engine (replaces percent-only model) | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
+| **C** | Promo & discount engine | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
 | **D** | Promo modal (public & admin form) | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
 | **E** | Domains & business email audit & hardening | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
-| **F** | Block-based email composer & hardened media pipeline | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
-| **G** | Broadcast details immutable snapshot & sandboxed preview | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
+| **F** | Block-based email composer & media pipeline | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
+| **G** | Broadcast details immutable snapshot & preview | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
 | **H** | Publicity consent ledger & spotlight governance | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
 | **I** | Platform suite expanding-panel gallery | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
 | **J** | Wrapped composable story recap | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
 | **K** | Industry playbooks & live routing simulator | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
-| **L** | Bio Hub public page, RFC 6350 vCard & admin split-view | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
+| **L** | Bio Hub public page, vCard & admin split-view | Part 5 | `docs/plans/05-domains-bio-email-consent.md` |
 | **M** | Registry-driven 5-step bulk import engine | Part 4 | `docs/plans/04-links-qr-tracking-import.md` |
-| **N** | Design unification (existing semantic tokens everywhere) | Part 3 | `docs/plans/03-design-motion-shell-home.md` |
-| **O** | Site modals (two-pane desktop / bottom sheet mobile) & geolocation removal | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
-| **P** | Tracking (UTM) dialog for short links & QR codes | Part 4 | `docs/plans/04-links-qr-tracking-import.md` |
+| **N** | Design unification (existing semantic tokens) | Part 3 | `docs/plans/03-design-motion-shell-home.md` |
+| **O** | Site modals (two-pane / bottom sheet) & geo removal | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
+| **P** | Tracking (UTM) dialog | Part 4 | `docs/plans/04-links-qr-tracking-import.md` |
 | **Q** | Anonymous quick-create & claim lifecycle | Part 1 | `docs/plans/01-landing-pricing-growth.md` |
 | **R** | Short-link URL format (`formatShortUrl()` SSOT) | Part 4 | `docs/plans/04-links-qr-tracking-import.md` |
-| **S** | Links list, `/links/[id]`, edit sheet & unified QR Studio | Part 4 | `docs/plans/04-links-qr-tracking-import.md` |
+| **S** | Links list, `/links/[id]`, edit sheet & QR Studio | Part 4 | `docs/plans/04-links-qr-tracking-import.md` |
 | **T** | Analytics hub & retained per-item modal | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
 | **U** | Unified Pages & 3-step create flow | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
-| **V** | Page Studio v2 (visual editor) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
-| **W** | Create Hub, `/integrations` directory & remote MCP server | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
-| **X** | Entitlements matrix SSOT (`null` = unlimited, zero `999999`) | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
+| **V** | Page Studio v2 | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
+| **W** | Create Hub, `/integrations` & remote MCP server | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
+| **X** | Entitlements matrix SSOT (`null` = unlimited) | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
 | **Y** | Free-tier 30-day business page publishing | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
 | **Z** | Downgrade & 30-day grace window | Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
-| **AA** | App shell (one compact header, one theme control, icon-first rail) | Part 3 | `docs/plans/03-design-motion-shell-home.md` |
+| **AA** | App shell (one header, one theme control, short rail) | Part 3 | `docs/plans/03-design-motion-shell-home.md` |
 | **AB** | Motion system (`animejs@5.1.0` via `lib/motion.ts`) | Part 3 | `docs/plans/03-design-motion-shell-home.md` |
 | **AC** | Home dashboard (replaces "All Tools") | Part 3 | `docs/plans/03-design-motion-shell-home.md` |
-| **AD** | Looks (publish-time templates & capability parity contract) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
+| **AD** | Looks (publish-time templates & parity contract) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
 | **AE** | Agentic infrastructure on Vercel AI SDK (no chatbot) | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
 | **AF** | Developer platform (REST API v1, SDKs, MDX `/docs`) | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
-| **AG** | Settings area, multi-member workspaces & RBAC | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
-| **App. A** | All 50 template outlines (`Free 14 / Pro 18 / Plus 12 / Ultra 6` — 50/50 exact match) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
-| **App. B** | Audit document reconciliation & CI verifier (`docs/audit-2026-12.md` — 17/17 sections) | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
-| **App. C** | Defaults (7A) & codebase `needs-decision` items (7B) | Preamble §7 + Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
-| **App. D** | 18 starting Looks (`8` vCards + `10` storefronts/business/menus — 18/18 exact match) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
-| **App. E** | Complete REST API & SDK contracts (`E1`–`E16`) | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
+| **AG** | Settings, multi-member workspaces & RBAC | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
+| **App. A** | All 50 templates (`Free 14 / Pro 18 / Plus 12 / Ultra 6` — 50/50 exact) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
+| **App. B** | Audit doc outline & CI verifier (`17/17` sections) | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
+| **App. C** | Defaults (7A) & codebase `needs-decision` items (7B) | §7 + Part 2 | `docs/plans/02-promos-entitlements-lifecycle.md` |
+| **App. D** | 18 starting Looks (`8` vCards + `10` storefront/profile — 18/18 exact) | Part 6 | `docs/plans/06-analytics-wrapped-pages-looks.md` |
+| **App. E** | Complete REST API, MCP & SDK contracts (`E1`–`E16`) | Part 7 | `docs/plans/07-agents-devplatform-mcp-settings.md` |
 
 ---
 
 ## 3. Cross-Plan Conflict Resolutions (Canonical SSOT)
 
-All overlapping Prisma models, service modules, HTTP status codes, and enum definitions across Parts 1–7 are locked below. **These canonical rules override any narrower snippet when implementing migrations or APIs:**
+These canonical decisions supersede any narrower or legacy snippet inside Parts 1–7:
 
-| Model / Contract | Appears In | Canonical Resolution (Exact Field / Value Names) |
-|---|---|---|
-| `PromoCode` | Part 1 (`01:259`), Part 2 (`02:106`) | **Part 2 (`02:106`) is canonical.** Exact fields: `startsAt`, `endsAt` (UTC converted via `lagosEndOfDayToUtcIso()`), `newSubscribersOnly`, `eligiblePlans`, `eligibleIntervals`, `type`, `valueMinor`, `currency`, `duration`, `cycles`, `maxRedemptions`, `perAccountLimit`, `stackableWithYearly`. Part 1 reads strictly via `lib/promos/quote.ts`. |
-| `SiteModalConfig` + `SiteModalEvent` | Part 1 (`01:827,853`), Part 2 (`02:387`) | **Union of Part 1 + Part 2.** Base fields from Part 2 (`slug`, `enabled`, `promoId`, `badgeTemplate`, `headlineTemplate`, `bodyTemplate`, `ctaLabelTemplate`, `heroArtKey`, `audience`, `triggerKind`, `triggerValue`, `cooldownDays`, `maxPerSession`, `includeRoutes`, `excludeRoutes`) + Part 1's `SiteModalEvent` analytics table referencing `modalId`. |
-| `McpDailyUsage` vs `McpDailyWriteCounter` | Part 2 (`02:633`), Part 7 (`07:939`) | **Merge into ONE table: `McpDailyWriteCounter`** keyed by `@@unique([workspaceId, dayKey])`, where `dayKey` is `YYYY-MM-DD` in **`Africa/Lagos`** timezone (matching platform authoring/rollup timezone across `C`, `T`, `J`, `W`). Limits read from `ENTITLEMENTS[tier].mcp_writes_per_day` (`20/100/500/2000`). |
-| `Page` & `PageKind` | Part 5 (`05:495`), Part 6 (`06:746-815`) | **Part 6 (`06:767-815`) is canonical.** Core columns: `doc`, `publishedDoc`, `docVersion`, `publicationState`, `freeEndsAt`, `pausedAt`, `lookId`, `lookOverrides`, `domainRecordId`, `moderationStatus`, `listedInDirectory`, `featuredInBroadcasts`, `workspaceId`. Legacy `05` column names (`draftContent`, `publishedContent`) map cleanly to `doc`/`publishedDoc`. Exact `PageKind` enum (Brief `U`): `link_in_bio \| digital_card \| business_profile \| storefront \| menu \| booking \| event \| landing`. Canonical `PageCollection.kind`: `menu_items \| products \| services \| hours \| links`. |
-| `DomainRecord` vs `CustomDomain` | Part 5 (`05:120`), Parts 4/6/7 | **`DomainRecord` is canonical** (including `autoRenewAuthorizationRef` for Paystack reusable card consent). `CustomDomain` is treated solely as a legacy alias in docs/migration scripts. |
-| `AnonymousOwner` & Anon TTL | Part 1 (`01:1071-1122`), Part 2 (`02:1050`), App C #1 | **Canonical `30-day` TTL (`UNCLAIMED_LINK_TTL_DAYS = 30`).** Cookie hash column: `secretHash`. `QrLink` uses **`unclaimedExpiresAt`** (preserving `expiresAt` strictly for Plus/Ultra scheduled link expiry). Expired links redirect to `/inactive?reason=expired` with `shortCode` tombstoned indefinitely (never hijacked). |
-| URL Reputation Module | Part 1 (`01:1182`), Part 4 (`04:585`) | **Single canonical module: `lib/security/reputation.ts`**, env var `GOOGLE_SAFE_BROWSING_API_KEY`, timeout `1200ms`. Shared across `Q`, `S`, `M`, `AF`, and `W`. Do **not** create `lib/url/reputation.ts`. |
-| `entitlement_required` vs `limit_reached` HTTP status | Part 2 (`02:674`), Part 7 (`07:776-778`), Brief `E14` | **`403 entitlement_required`** (plan/feature gate) and **`402 limit_reached` / `ai_budget_exceeded`** (numeric quota/budget cap). `422 reputation_blocked` and `422 qr_not_scannable` for safety/scannability failures. |
-| `QrStyle` Canonical Schema | Part 4 (`04:535-558`), Part 7 (`07:830`), Brief `E1`/`S4` | Internal schema lives in `packages/qr`: `quietZoneModules >= 4`, `logo.coveragePct <= 20` (forces `errorCorrection: 'H'`). REST v1 (`E1`/`E2`) serializes canonical snake_case (`dot_shape`, `eye_frame`, `eye_ball`, `margin_modules`, `logo.size_pct`, `fg`, `bg`). |
-| `EmailBlock` (`wrapped`) & `MergeTag` | Part 5 (`05:997-1042`), Part 6 (`06:642-656`), Brief `F` | Canonical `wrapped` block: `{ id, type: 'wrapped', wrappedId, mode: 'workspace'\|'per_recipient', variant: 'teaser'\|'stat-grid'\|'single-metric', metric?, periodLabel, ctaUrl, ctaLabel?, resolvedSnapshot? }`. Canonical merge tags: `{{first_name}}`, `{{workspace_name}}`, `{{promo_code}}`, `{{unsubscribe_url}}` (plus aliases `{{list_name}}`, `{{site_url}}`). |
-| `BioThemeId` & `ArchetypeKey` | Part 5 (`05:568`), Part 6 (`06:578`) | Exact Brief enums: `BioThemeId = midnight \| paper \| sand \| mono \| aurora \| glass`; `ArchetypeKey = night_owl \| early_bird \| weekend_warrior \| global_reach \| local_hero \| steady_climber \| burst_launcher`. |
-| `User`, `QrLink`, `MicroSaasItem` Extensions | Parts 1, 3, 4, 7 | Combine into **one additive migration per model**: `User` (`themePreference`, `onboardingDismissedAt`, `activeWorkspaceId`, `lastLoginAt`, `avatarAssetId` replacing expiring `AiCache`); `QrLink` (`workspaceId`, `anonymousOwnerId`, `unclaimedExpiresAt`, `expiresAt`, `folderId`, `trackingJson`, `qrConfigJson`, `routingRulesJson`, `shortCodeCanonical`, `version`, `idempotencyKey`, `blockedAt`, `blockReason`, `deletedAt`); `MicroSaasItem` (`workspaceId`, `shortCodeCanonical`, `version`, `isPublic`, `publicityConsentId`, `lookId`, `lookOverrides`, `freeTrialExpiresAt`, `pausedAt`). |
-| `Workspace` Scoping & RBAC | Part 7 (`07:82-200`) vs Parts 2/4/5/6 | `Workspace` + `WorkspaceMember` (`owner \| admin \| editor \| billing_admin \| viewer`) ships in **Migration Batch M1**. All new rows carry `workspaceId`; existing rows backfilled deterministically to each user's personal `Workspace`. |
+| Model / Contract | Canonical Resolution (Authoritative Across All 7 Parts) |
+|---|---|
+| `PromoCode` & Mapper | **`02:C.2` is canonical** (`startsAt`, `endsAt` Lagos EOD UTC, `newSubscribersOnly`, `eligiblePlans`, `eligibleIntervals`, **`stackableWithYearly @default(false)`**). Single mapper: **`lib/promos/mapper.ts` (`dbPromoToSpec`)**. |
+| `SiteModalConfig` + `SiteModalEvent` | **Union of `02:D.2` + `01:O.2`** (`slug`, `enabled`, `promoId`, templates, `heroArtKey`, `audience`, `triggerKind`, `triggerValue`, `cooldownDays`, `maxPerSession`, `includeRoutes`, `excludeRoutes`, `bodyParagraphs[]`, `bullets[]`, `trustLine`, `primaryCtaAction`, `mediaJson`) + `SiteModalEvent` (`modalId`; logs `shown, dismissed, cta_clicked, converted`). |
+| `McpDailyWriteCounter` | **Single table** keyed by `@@unique([workspaceId, dayKey])` (`YYYY-MM-DD` in **`Africa/Lagos`**). Replaces `McpDailyUsage`. |
+| `Page`, `PageKind` & `BioPage` | **`06:U.2` is canonical** (8-kind `PageKind`: `link_in_bio, digital_card, business_profile, storefront, menu, booking, event, landing`; `PageCollection.kind`: `menu_items, products, services, hours, links`; `doc`, `publishedDoc`, `docVersion`, `publicationState`, `freeEndsAt`, `pausedAt`, `lookId`, `lookOverrides`, `domainRecordId`, `seoIndexable`, `templateVersion`, `moderationStatus`, `listedInDirectory`, `featuredInBroadcasts`). Legacy `BioPage` (`L`) folds into `Page`. |
+| `DomainRecord` & Root Rewrite | **`DomainRecord` is canonical** (incl. `paystackAuthCode`, `fxSource`, `fxRoundingRule`). Custom domain `/` rewrites to `/p/${page.slug}` when `isDomainRoot = true`, else falls back to `/bio/${hostname}`. |
+| `QrLink` Columns & Anon TTL | Canonical columns: **`tracking`**, **`qrStyle`**, **`unclaimedExpiresAt`** (`UNCLAIMED_LINK_TTL_DAYS = 30`), **`expiresAt`** (Plus/Ultra scheduled expiry only), **`notes`**, **`reputation`**. `AnonymousOwner` uses **`secretHash`**, `lastSeenAt`, `status`. Expired anon links serve `/inactive?reason=expired` with `shortCode` tombstoned indefinitely. |
+| URL Reputation & Simulator | Single reputation module: **`lib/security/reputation.ts`** (`GOOGLE_SAFE_BROWSING_API_KEY`, `1200ms`). Single simulator component: **`components/routing/RoutingSimulator.tsx`**. Analytics accepts `?link={id}` alias alongside `?scope=...&id=...`. |
+| Geolocation Policy | **Zero automatic GPS prompts anywhere** (including `ScanAnalyticsModal` — `06:374` popover removed to match `01` deleting `clientGeo.ts`). |
+| `expand()` / `collapse()` | Animate **`grid-template-rows: 0fr <-> 1fr`** via `lib/motion.ts` (never `height` px hacks). |
+| Locked-Look Publish & Downgrade | **AD4/Y:** Locked Look keeps Y's **2 normal buttons**, publishes w/ last allowed Look + `"Publishing with {Fallback}. {Look} is included in {Tier}."`. **AD8/Z:** Post-grace pages **keep rendering their current Look**; only editing above-tier overrides locks! |
+| `entitlement_required` vs `limit_reached` | **`403 entitlement_required`** (`entitlement, upgrade_to, allowed_from?`) for plan gates; **`402 limit_reached` / `ai_budget_exceeded`** for quota/budget caps; **`422 reputation_blocked`** & **`422 qr_not_scannable`** (`reason`); **`429 rate_limited`** (`retry_after_sec` + `Retry-After`). |
+| `QrStyle`, `EmailBlock`, `MergeTag`, `BioThemeId`, `ArchetypeKey` | `QrStyle`: `logo <= 20%` (forces `H`), `quietZone >= 4`, REST v1 snake_case. `wrapped` block: `{ id, type: 'wrapped', wrappedId, mode, variant, metric?, periodLabel, ctaUrl, ctaLabel?, resolvedSnapshot? }`. `MergeTag`: `{{first_name}}`, `{{workspace_name}}`, `{{promo_code}}`, `{{unsubscribe_url}}` (+ aliases). `BioThemeId`: `midnight, paper, sand, mono, aurora, glass`. `ArchetypeKey`: `global_reach, night_owl, early_bird, weekend_warrior, local_hero, steady_climber, burst_launcher`. |
+| `vCard` Version | Reconcile `VERSION:3.0` (RFC 2426, Brief `E8` & broad iOS/Android compatibility) vs `4.0` (RFC 6350) explicitly inside `lib/vcard.ts` & `?version=3.0|4.0`. |
+| `Badge` & `Tailwind 3.4.1` | Exact badge copy: **`"Made with DynamicQR"`** (never `"Powered by"`). Valid classes: **`bg-overlay/[0.72]`**, **`bg-surface-2`**, **`shadow-elevation-1`**. |
 
 ---
 
 ## 4. Consolidated Prisma Migration Batch Plan
 
-All migrations run on a Neon branch first (`npx prisma validate && npx prisma migrate dev --name <batch>`) with additive columns, nullable foreign keys until backfill finishes, and zero downtime:
+All migrations run on a Neon branch first (`npx prisma validate && npx prisma migrate dev --name <batch>`):
 
-| Batch | Name | Models Added / Altered | Unlocks Workstreams |
+| Batch | Name | Models Added / Altered | Unlocks |
 |---|---|---|---|
-| **M1** | `m1_workspaces_auth_rbac` | `Workspace`, `WorkspaceMember`, `WorkspaceInvite`, `AuditLog`, `UserPreferences`, `UserSession`, `TotpCredential`, `User` additive cols | `AG`, base for all scoped models |
-| **M2** | `m2_promos_billing_lifecycle` | `PromoCode`, `PriceQuote`, `PromoRedemption`, `PromoClaimEligibility`, `PaymentWebhookEvent`, `Subscription`, `SiteModalConfig`, `SiteModalEvent`, `PromoBannerConfig`, `FreePublishLedger`, `PublicationNoticeLog`, `GraceWindow`, `AnonymousOwner` | `C`, `D`, `O`, `Q`, `X`, `Y`, `Z` |
-| **M3** | `m3_links_qr_import` | `QrLink` additive cols, `MicroSaasItem` additive cols, `LinkAlias`, `ShortCodeMetrics`, `LinkFolder`, `LinkActivity`, `QrBrandKit`, `ImportJob`, `ImportJobRow`, `ImportMappingPreset`, `CustomerMailCampaign` index | `R`, `P`, `S`, `M`, `AC` |
-| **M4** | `m4_domains_email_consent` | `DomainRecord`, `ProvisionStep`, `DomainEmailAlias`, `DomainAuditLog`, `DomainExpiryNotice`, `ReauthChallenge`, `WorkspaceAsset`, `EmailSendJob`, `EmailDeliveryAttempt`, `BroadcastSnapshot`, `PublicityConsent`, `PublicityConsentEvent`, `Lead` additive cols | `E`, `L`, `F`, `G`, `H` |
-| **M5** | `m5_pages_looks_analytics_wrapped` | `Page`, `PageVersion`, `PageCollection`, `PageCollectionRow`, `PageAsset`, `AnalyticsEvent`, `DailyScanRollup`, `AnalyticsLayout`, `ScheduledAnalyticsReport`, `WrappedDocument`, `RollupBackfillCursor`, `WrappedGenerationJob`, `WrappedEmailDispatch` | `T`, `J`, `U`, `V`, `AD` |
-| **M6** | `m6_agents_devplatform_mcp` | `AgentRun`, `Proposal`, `WorkspaceAiBudget`, `ApiKey`, `OAuthApp`, `OAuthAuthorizationCode`, `OAuthToken`, `WebhookEndpoint`, `WebhookDelivery`, `IdempotencyRecord`, `ApiRequestLog`, `McpDailyWriteCounter` | `AE`, `AF`, `W`, Appendix `E` |
+| **M1** | `m1_workspaces_auth_rbac` | `Workspace` (`defaultDomainId`, `agentInstructions`), `WorkspaceMember`, `WorkspaceInvite`, `AuditLog`, `UserPreferences` (`language`), `UserSession`, `TotpCredential`, `User` additive cols | `AG`, workspace scoping |
+| **M2** | `m2_promos_billing_lifecycle` | `PromoCode`, `PriceQuote`, `PromoRedemption`, `PromoClaimEligibility`, `PaymentWebhookEvent`, `Subscription`, `SiteModalConfig`, `SiteModalEvent`, `PromoBannerConfig`, `FreePublishLedger`, `PublicationNoticeLog`, `GraceWindow`, `AnonymousOwner` | `C, D, O, Q, X, Y, Z` |
+| **M3** | `m3_links_qr_import` | `QrLink` additive cols (`tracking`, `qrStyle`, `unclaimedExpiresAt`, `notes`, `reputation`), `MicroSaasItem` additive cols, `LinkAlias` (`primary`), `ShortCodeMetrics`, `LinkFolder`, `LinkActivity`, `QrBrandKit`, `ImportJob`, `ImportJobRow`, `ImportMappingPreset`, `CustomerMailCampaign` index | `R, P, S, M, AC` |
+| **M4** | `m4_domains_email_consent` | `DomainRecord` (`paystackAuthCode`, `fxSource`, `fxRoundingRule`), `ProvisionStep`, `DomainEmailAlias`, `DomainAuditLog`, `DomainExpiryNotice`, `ReauthChallenge`, `WorkspaceAsset`, `EmailSendJob`, `EmailDeliveryAttempt`, `BroadcastSnapshot`, `PublicityConsent`, `PublicityConsentEvent` (`consentCopyVersion`), `Lead` (`consentTextSnapshot`, `notificationStatus`) | `E, L, F, G, H` |
+| **M5** | `m5_pages_looks_analytics_wrapped` | `Page` (`templateVersion`, `seoIndexable`), `PageVersion`, `PageCollection`, `PageCollectionRow`, `PageAsset`, `AnalyticsEvent`, `DailyScanRollup`, `AnalyticsLayout`, `ScheduledAnalyticsReport`, `WrappedDocument` (`themeJson`, `timezone`, `sourceWatermark`, `hideLabelsPublic`), `RollupBackfillCursor`, `WrappedGenerationJob`, `WrappedEmailDispatch` | `T, J, U, V, AD` |
+| **M6** | `m6_agents_devplatform_mcp` | `AgentRun` (`promptVersion`), `Proposal` (`evidenceJson`), `WorkspaceAiBudget`, `ApiKey`, `OAuthApp`, `OAuthAuthorizationCode`, `OAuthToken`, `WebhookEndpoint`, `WebhookDelivery`, `IdempotencyRecord`, `ApiRequestLog`, `McpDailyWriteCounter` (`dayKey`) | `AE, AF, W, App E` |
 
 ---
 
 ## 5. Master Execution Sequence (Phases 0–6)
 
 ```text
-Phase 0 — Verification & Baseline Freeze
-  └── Reconcile docs/audit-2026-12.md (App. B), add scripts/verify-appendix-b.ts, run M1 migration + personal workspace backfill on Neon branch
-
-Phase 1 — Design System, Motion, Shell, RBAC & Billing SSOT (Foundations)
-  ├── N  (Design tokens, ESLint raw-hex guard, shared primitives in components/ui/)
-  ├── AB (animejs@5.1.0 typed presets in lib/motion.ts across 10 surfaces)
-  ├── AA (Compact single header, single theme control, short icon-first rail w/ complete sub-tabs)
-  ├── AG (Settings routes, multi-member Workspace, RBAC can() ceiling, real sessions/TOTP/passkeys hook/avatar asset; Profile links to Account Menu theme control)
-  ├── X  (ENTITLEMENTS SSOT w/ routing_day_schedule & routing_timezones; Free CSV export 100 rows; zero 999999 & $999.00)
-  ├── C  (Promo quote engine + Paystack/Stripe alignment + Lagos EOD UTC boundary + 22 Dec->22 Jan & version-pinning tests)
-  ├── Y  (Free-tier 30-day business page publishing + 5-day one-time extension)
-  └── Z  (Downgrade & 30-day grace window + dunning + freezing)
-
-Phase 2 — Public Surface, Modals, Anonymous Quick-Create & Short URLs
-  ├── A  (Hero & landing fluid clamp() typography + xs/xxs breakpoints)
-  ├── B  (De-cluttered pricing page reading PLANS/ENTITLEMENTS + remove competitor cards)
-  ├── O/D (Unified SiteModal two-pane desktop / bottom sheet mobile + HeroArt + Save-Data suppression + zero auto-geolocation + admin form)
-  ├── I  (Platform Suite expanding-panel gallery + mobile accordion)
-  ├── K  (Industry Playbooks cleanup + interactive RoutingSimulator)
-  ├── Q  (Anonymous quick-create API wiring, 30d unclaimedExpiresAt, tombstone non-hijack, lib/security/reputation.ts, claim-on-signup/login)
-  └── R  (formatShortUrl() everywhere; CSPRNG rejection sampling; CI guard against /id/ and /s/ concat; single-hop legacy redirects)
-
-Phase 3 — Core Product Surfaces (Links, QR, Import, Domains, Bio, Email, Consent)
-  ├── P  (Tracking UTM dialog wired into LinkList, QrCodeCard, /links/[id], autocomplete=off, inline mobile discard confirm)
-  ├── S  (Links list rebuild, /links/[id], Edit side sheet w/ If-Match + aliases, QR Studio scannability <=20% logo & >=4 quiet zone)
-  ├── M  (Registry-driven 5-step resumable Bulk Import engine w/ all 5 kinds + safe AI organizer)
-  ├── E  (DomainRecord provisioning state machine, autoRenewAuthorizationRef, per-toggle autosave, vendor leak removal, re-auth EPP)
-  ├── H  (PublicityConsent ledger + moderationStatus === 'approved' spotlight governance)
-  ├── L  (Bio Hub public page, Brief L1 themes, RFC 6350 vCard, admin split-view preview, Lead Inquiries link)
-  ├── F  (Block-based EmailDocument composer, all 4 Brief MergeTags, unified wrapped block + hardened WorkspaceAsset pipeline)
-  └── G  (BroadcastSnapshot immutable archive + sandboxed Preview tab)
-
-Phase 4 — Analytics, Wrapped, Unified Pages, Studio v2, Looks & Home
-  ├── AC (WorkspaceHome replacing All Tools & conversational Overview Copilot)
-  ├── T  (Analytics Hub sidebar page + Free CSV within range + retained per-item ScanAnalyticsModal)
-  ├── J  (DailyScanRollup pipeline, WrappedDocument snapshots, Brief J1 archetypes, Story viewer, OG cards, Studio, unified email block)
-  ├── AD (18 Appendix D Looks + 19-capability parity contract + LookRenderer)
-  ├── U  (Unified Pages, Brief U PageKind enum + 3-step create flow + all 50 Appendix A templates)
-  └── V  (Page Studio v2 visual editor + menu_items/products/services/hours/links collections + publish quality gate)
-
-Phase 5 — Agentic AI, Developer Platform, Create Hub & MCP
-  ├── AE (Vercel AI SDK ToolRegistry, Command Bar `Do:`, ProposalSheet on <Sheet>/<Dialog>, opt-in Ultra autoApplyClasses, atomic AI credit budget; delete Copilot chat)
-  ├── AF (REST API v1 Bearer dqr_live_/dqr_test_, RFC 9457 w/ 422 reputation_blocked, 12m Deprecation/Sunset headers, canonical 9 webhooks + api_version, E1-E16, packages/qr, packages/sdk, full MDX /docs + /docs/llms.txt)
-  └── W  (Create Hub, /integrations directory w/ GA4/GTM/Meta/TikTok + zero vendor names, OAuth 2.0 + PKCE remote MCP server w/ 8 ToolRegistry tools & daily write caps)
-
-Phase 6 — Full Release Verification Gate
-  ├── `npx prisma validate && npx prisma generate` + idempotent backfill test
-  ├── `$env:NODE_OPTIONS="--max-old-space-size=2048"; .\node_modules\.bin\tsc --noEmit` (root + packages/qr + packages/sdk)
-  ├── `.\node_modules\.bin\tsx --test --test-concurrency=2 tests/*.test.ts` (all unit, RBAC, IDOR, SSRF, prompt-injection, OpenAPI drift, docs secret scanner)
-  ├── Playwright matrix at `320×568`, `375×667`, `440×956`, `1280×800` (light & dark, `prefers-reduced-motion: reduce`, zero horizontal overflow, >=44px tap targets)
-  └── `npm run verify:appendix-b` (all 17 sections of docs/audit-2026-12.md objectively verified)
+Phase 0: Reconcile docs/audit-2026-12.md (App. B) + scripts/verify-appendix-b.ts + M1 migration & backfill
+Phase 1: N -> AB -> AA -> AG -> X -> C -> Y -> Z (Foundations, RBAC, Billing, Lifecycles)
+Phase 2: A -> B -> O/D -> I -> K -> Q -> R (Public surface, Modals, Anon Quick-Create, Short URLs)
+Phase 3: P -> S -> M -> E -> H -> L -> F -> G (Core Product, Domains, Bio, Email, Consent)
+Phase 4: AC -> T -> J -> AD -> U -> V (Home, Analytics, Wrapped, Looks, Unified Pages, Studio v2)
+Phase 5: AE -> AF -> W (Agents, REST v1/SDK/MDX Docs, Create Hub/Integrations/MCP)
+Phase 6: Full CI Gate + 8-Viewport Playwright + 3-Theme Matrix + Appendix B Verifier + Final Report
 ```
 
 ---
 
-## 6. Global Architectural Invariants & Pre-Merge CI Gate
+## 6. Global Architectural Invariants, Appendix E Wire Conventions & Final Report Checklist
 
-1. **Single Sources of Truth:**
-   - Pricing: `PLANS` (`lib/plans.ts` / `lib/entitlements.ts`) — zero hardcoded `$0.50/$5/$15/$50` or `$999.00`.
-   - Limits & Feature Gates: `ENTITLEMENTS` (`lib/entitlements.ts`) — `null` means unlimited; **zero `999999`**.
-   - Authorization: `can(actor, action, resource)` (`lib/rbac/can.ts`) strictly separated from `checkEntitlement()`.
-   - Short URLs: `formatShortUrl()` (`lib/short-url.ts`) — **zero `/id/` or `/s/` concatenation** in UI or exports (legacy routes redirect in 1 hop).
-   - Design Tokens: Existing `app/globals.css` & `tailwind.config.ts` semantic tokens only (`--brand`, `--surface-1/2/3`, `--overlay`, `--success`, `--warning`, `--motion-*`).
-   - Modals / Sheets: `components/ui/dialog.tsx` (`<Dialog mobileSheet>` / `<Sheet>`) only — **zero ad-hoc `fixed inset-0` or `fixed inset-y-0` overlays**.
-   - Theme Control: **Exactly one** theme switcher in the Account Menu (`AA2`); Settings Profile links to it rather than duplicating it.
-   - Motion: `lib/motion.ts` (`animejs@5.1.0`) only, respecting `prefers-reduced-motion`.
-   - Agent Actions: `ToolRegistry` (`lib/tools/registry.ts`) with `<ProposalSheet />` confirmation — **no conversational chatbot sidebar**.
-2. **Zero Competitor / Vendor Leaks:** Automated test `tests/no-competitors.test.ts` blocks `Bitly`, `TinyURL`, `Linktree`, `Popl`, `Framer`, `Dub`, `Namecheap`, `GoDaddy`, `Mailchimp`, `Canva`, `Cloudflare` (including `cloudflare-dns` UI label — replaced with `custom-domains-dns`!), `NameLaunch`, and `Edge SSL Verified` from user-facing UI strings.
-3. **Zero Fabricated Metrics or Hardcoded Sample Data:** Real DB queries or honest empty states everywhere.
-4. **One Commit per Workstream Slice:** Keep commits scoped with migrations, types, UI, and tests together; never leave broken intermediate states.
+1. **SSOT Invariants:** `PLANS` (pricing), `ENTITLEMENTS` (`null` = unlimited, zero `999999`/`999`/`$999`), `can()` strictly separate from `checkEntitlement()`, `formatShortUrl()` (zero `/id/`, `/s/`, `/q/`, `/r/` concat), existing semantic tokens + single `:focus-visible` ring (**fixing the heavy default blue outline on FAQ**), `<Dialog>`/`<Sheet>` only, **one** theme control in Account Menu (`AA2`; Profile links to it), `lib/motion.ts` (`animejs@5.1.0`), `ToolRegistry` (zero chatbot sidebar).
+2. **Appendix E Wire Conventions (`E0`):** Prefixed opaque IDs (`lnk_`, `als_`, `pg_`, `imp_`, `wh_`, `evt_`, `prp_`, `ast_`, `req_`), `snake_case` JSON, UTC ISO-8601, minor-unit money + `currency`, `null` = unlimited/unset, `Idempotency-Key` on every `POST`, `request_id: "req_..."` (`X-Request-Id`) on every response, bare-integer `If-Match`/`ETag` (`"1"`).
+3. **Zero Competitor / Vendor Leaks:** `tests/no-competitors.test.ts` blocks `Bitly, TinyURL, Linktree, Popl, Framer, Dub, Namecheap, GoDaddy, Mailchimp, Canva, Cloudflare, NameLaunch, Edge SSL Verified` in UI strings (note: Phase 3 email brands in Brief `W5` flagged `needs-decision`).
+4. **Brief Final Report Checklist (`L21`):** Final delivery report must list: (a) what changed per workstream, (b) migrations to run, (c) env vars added, (d) anything deferred and why, (e) Wrapped rollup backfill steps & share-image renderer chosen, and (f) slug migration report from `R`.
 
 ---
 
 ## 7. Appendix C — Brief Defaults (7A) & Codebase `needs-decision` Items (7B)
 
-### 7A. Engineering Brief Appendix C Defaults (Exact 8 Items, Lines 1976–1984)
+### 7A. Engineering Brief Appendix C Defaults (Exact 8 Items, `L1976–1984`)
 
-| # | Brief Default | Implemented In |
+| # | Brief Default | Plan Location |
 |---|---|---|
-| **1** | Unclaimed anonymous links expire after a configurable period (suggested **30 days**), with warnings and a friendly expired page. Conflicts with `"permanent short links"` copy — flag/update copy. | Part 1 (`Q`, `UNCLAIMED_LINK_TTL_DAYS=30`, `unclaimedExpiresAt`, tombstoned `shortCode`) |
-| **2** | Anonymous visitors: **4 preset QR colours + 512px PNG**. Free account: **custom colour + 300 DPI PNG**. **SVG & PDF: Plus+**. | Part 1 (`Q`), Part 2 (`X`), Part 4 (`S`) |
+| **1** | Unclaimed anonymous links expire after **30 days** w/ warnings & friendly expired page (`/inactive?reason=expired`); flag `"permanent"` marketing copy conflict. | Part 1 (`Q`) |
+| **2** | Anon: 4 preset QR colors + 512px PNG. Free: custom color + 300 DPI PNG. Plus+: SVG & PDF. | Part 1 (`Q`), Part 2 (`X`), Part 4 (`S`) |
 | **3** | Custom back-halves require an account. | Part 1 (`Q`), Part 4 (`R`/`S`) |
-| **4** | Free accounts publish **one business page free for 30 days**, one-time **5-day extension**, paused restorable page afterwards. **Two buttons only** at publish time. | Part 2 (`Y`) |
-| **5** | After downgrade, higher-tier features keep working for **30 days**. Afterwards they freeze, **but every printed link and QR code keeps redirecting**. | Part 2 (`Z`) |
-| **6** | Generated short codes: **5-character Base62** with case-folded unique index (`slugFold`). Legacy path prefixes resolve forever. | Part 4 (`R`) |
-| **7** | Click-count reset is removed (or Ultra-only, behind confirm + audit entry). | Part 4 (`S`) |
-| **8** | Free digital card (**vCard**) stays permanent, matching pricing card copy. | Part 2 (`Y`/`X`), Part 5 (`L`) |
+| **4** | Free business page trial: **30d** + one-time **5d** extension + paused restorable page (**2 buttons only**). | Part 2 (`Y`) |
+| **5** | Downgrade: **30d** grace window; after grace, features freeze but **every printed link & QR code keeps redirecting**. | Part 2 (`Z`) |
+| **6** | Generated short codes: **5-char Base62** + case-folded unique index (`slugFold`); legacy prefixes resolve forever. | Part 4 (`R`) |
+| **7** | Click-count reset removed (or Ultra-only behind confirm + audit entry). | Part 4 (`S`) |
+| **8** | Free digital card (**vCard**) stays permanent. | Part 2 (`Y`/`X`), Part 5 (`L`) |
 
-### 7B. Codebase-Discovered `needs-decision` Items (Exact Mirror of Part 2 `C.1–C.8`)
+### 7B. Codebase-Discovered `needs-decision` Items (Mirror of Part 2 `C.1–C.8`)
 
-| ID | Decision Area | Recommended Production Default | Status & Action Needed |
+| ID | Decision Area | Recommended Default | Status & Action Needed |
 |---|---|---|---|
-| **C.1** | Authoritative Platform Timezone | **`Africa/Lagos` (`UTC+1`)** for promos, rollups, `McpDailyWriteCounter.dayKey`, default workspace TZ | **Default Adopted** (fix `adminCreatePromoCode` to call `lagosEndOfDayToUtcIso()`) |
-| **C.2** | Unclaimed Anonymous Link TTL (`Q6`) | **`30 days`** (`UNCLAIMED_LINK_TTL_DAYS=30`) + updated marketing copy | **`needs-decision`** — sign off on 30d TTL vs copy update |
-| **C.3** | Monthly AI Credit Allowance (`X`) | Margin-safe **`$0.25 / $1.50 / $4.50 / $9.00`** (`25/150/450/900` cents) vs legacy UI `$0.50/$5/$15/$50` | **`needs-decision`** — confirm cap; single constant drives UI + enforcement |
-| **C.4** | Paystack First-Charge + Renewal Plan Codes (`C`) | `PAYSTACK_PLAN_{PRO,PLUS,ULTRA}_{MONTHLY,YEARLY}_NGN` attached post-first-charge | **`needs-decision`** — create 6 production Paystack Plan Codes in dashboard |
-| **C.5** | Semantic Design Token Additions (`N2`) | Existing `--brand`, `--surface-1/2/3`, `--overlay`, `--success`, `--warning`, `--motion-*` only | **Confirmation Requested** |
-| **C.6** | Workspace Seat Caps (`X`/`AG`) | **`1 / 1 / 3 / 10`** (`workspace_seats`) vs legacy Ultra `"Unlimited Seats"` copy | **`needs-decision`** — confirm caps vs extra-seat add-ons |
-| **C.7** | Teams & Enterprise SSO (`AG`) | Deferred behind `ENABLE_ENTERPRISE_SSO=false` | **`needs-decision`** — confirm Phase 2 deferral |
-| **C.8** | REST API Rate Limits, SDK License & Lifecycle Windows | Ultra `600 req/min` (burst `100`), Plus sandbox `60 req/min` (burst `20`); `MIT` SDK license; `30d+5d+90d` free business page; `30d/90d` grace + `1/3/5/7d` dunning | **`needs-decision`** — confirm limits, license & windows |
+| **C.1** | Platform Timezone | **`Africa/Lagos` (`UTC+1`)** for promos, rollups, `McpDailyWriteCounter.dayKey` | **Default Adopted** |
+| **C.2** | Unclaimed Anon Link TTL | **`30 days`** (`UNCLAIMED_LINK_TTL_DAYS=30`) + updated QuickCreate copy | **`needs-decision`** |
+| **C.3** | Monthly AI Credit Allowance | **`$0.25 / $1.50 / $4.50 / $9.00`** (note Brief `E13` example shows `500` = `$5.00` on Pro) | **`needs-decision`** |
+| **C.4** | Paystack Recurring Plan Codes | Create 6 production `PAYSTACK_PLAN_{PRO,PLUS,ULTRA}_{MONTHLY,YEARLY}_NGN` codes | **`needs-decision`** |
+| **C.5** | Semantic Design Tokens (`N2`) | Existing HSL tokens in `app/globals.css` & `tailwind.config.ts` only | **Confirmation Requested** |
+| **C.6** | Workspace Seat Caps | **`1 / 1 / 3 / 10`** (`workspace_seats`) vs legacy Ultra `"Unlimited"` copy | **`needs-decision`** |
+| **C.7** | Teams & Enterprise SSO | Deferred behind `ENABLE_ENTERPRISE_SSO=false` | **`needs-decision`** |
+| **C.8** | Rate Limits / SDK License / Windows | Ultra `600 req/min`, Plus sandbox `60 req/min`, `MIT`, `30d+5d+90d` & `30d/90d` + `1/3/5/7d` | **`needs-decision`** |
 
 ---
 
-## 8. Independent Coverage Audit Log (8th Agent Reconciliation)
+## 8. Pass-1 & Pass-2 Deep Brief Audit Log
 
-Cross-referenced against `brief_extracted.txt` (`2,451` lines) by independent read-only Coverage Auditor:
-- **Appendix A:** `50/50` exact match (Free `14` / Pro `18` / Plus `12` / Ultra `6`).
-- **Appendix B:** `17/17` sections + `scripts/verify-appendix-b.ts`.
-- **Appendix D:** `18/18` exact match (`8` vCard + `10` Storefront/profile/menu).
-- **Stub/TODO scan:** `0` hits across all 7 plan files.
-- **All 6 P0 contradictions patched:** (1) Anon TTL `30d` + `unclaimedExpiresAt` + `secretHash` + tombstone; (2) `403 entitlement_required` vs `402 limit_reached`; (3) `422 reputation_blocked` + `E15`/`E16` labels; (4) Canonical `Page` + Brief `U` `PageKind` + `DomainRecord`; (5) `McpDailyWriteCounter.dayKey` (`Africa/Lagos`); (6) `QrStyle` `<=20%` logo / `>=4` quiet zone + snake_case REST v1.
-- **All 9 P1 mismatches patched:** Brief `J1` `ArchetypeKey`, Brief `L1` `BioThemeId`, unified `EmailBlock` (`wrapped`) + 4 `MergeTag`s, `E9` Wi-Fi `WPA3/WPA2/WPA/nopass` + `{ set: boolean }`, Free CSV export (`100` rows within 7d range), `AF1` `12m` `Deprecation`/`Sunset` + canonical 9 webhook events + `api_version`, `AG1`/`AA2` single theme control + passkeys hook, `W5` GA4/GTM/Meta/TikTok + zero vendor names (`custom-domains-dns`), single `lib/security/reputation.ts`.
-- **All 12 P2 items patched:** `E2` `format=sheet`/`dpi=300`/`as=json`/`X-DQR-*`, `E4` `reason`+suggestions, missing `AF3` docs guides/footer controls, `AA3` sub-tabs, `X` `routing_day_schedule`/`routing_timezones`, `O` `Save-Data` + `overscroll-behavior`, `P` input attrs + inline discard confirm, `C.6` `22 Dec->22 Jan` & version-pinning tests, `AE` `<Sheet>`/`<Dialog>` + opt-in `autoApplyClasses`, `R` rejection sampling, `E` `autoRenewAuthorizationRef`, `H` `moderationStatus === 'approved'`, `V` `menu_items` collection kind.
+- **Pass 1 (8th Independent Coverage Auditor):** Caught and patched 6 P0 contradictions, 9 P1 mismatches, 12 P2 omissions, and Preamble §§3 & 7.
+- **Pass 2 (4 Parallel Deep Line-by-Line Auditors covering 100% of `L1–2,451`):**
+  - **Auditor 1 (`L103–657`, `A–N`):** Fixed fluid `clamp()` math in `A`, header `40px -> 44px`, FAQ `:focus-visible` ring, `01` vs `02` `PromoCode`/`SiteModalConfig` conflict, Tailwind 3.4.1 invalid classes (`bg-overlay/[0.72]`, `bg-surface-2`, `shadow-elevation-1`), `I` vs `03` `expand()`/`collapse()`, `06:623` `ArchetypeKey` internal contradiction, `05:639` `BioThemeId` internal contradiction, `E` FX/refund/active-domain-reconciliation/DNS validation, `F` `EmailDocument.theme` & `wrapped` block & EXIF stripping, `G` full-screen mobile sheet & `.eml` export, `H` umbrella heading & `consentCopyVersion`, `K` proof point & overlap validator, `L` `VERSION:3.0` & `"Full website coming soon"`, `M` Print ZIP `manifest.csv` & CSV formula injection, `N` inline-style lint rule & strict N4 order.
+  - **Auditor 2 (`L658–1,293`, `O–W`):** Fixed `06:374` GPS popover contradiction, `04:216` custom domain root rewrite, `tracking`/`qrStyle`/`RoutingSimulator`/`?link=` unification, exact `O` measurements/copy/`80px`/`5s`/`rotate(-12)` icon-only chips/`Save-Data`, exact `P` 1/2/3 section order/chips/regex/mobile attrs, exact `Q` `58/42`/copy/`<=7d`/limit form replacement/claim dialog, exact `R` reserved words + `/q/` & `/r/` concat test, exact `S` `<=20%` logo & `>=4` quiet zone & `notes`, exact `T` `compare`/`custom`/`tag`/`campaign`/colour-blind series, exact `U` `templateVersion`/`status`/Step 1+2 copy, exact `V` `768px` Tablet/Inspector/a11y, exact `W` `Slack` Phase 1 + `Copilot`/`Perplexity` + 9 category chips.
+  - **Auditor 3 (`L1,294–1,876`, `X–AG`):** Fixed `X` `Basic counts`/`routing_day_schedule`/`routing_timezones`/`analytics_custom_layout`/`sandbox_access`/`agents_auto_apply`/`"Made with DynamicQR"`/static contract test, `Y` exact 4-nudge budget/`"Keep as draft"`/AD4 2-button publish, `Z` post-grace Look preservation (AD8)/`earliest members`/3 missing post-grace rows/per-session dismiss + first-login toast + billing timeline, `AA` `Bio hubs` under `Domains`/`MCP` under `Integrations`/`Wrapped Studio` & `Trust and Safety` under `Admin`/`Product Tour` in Help/filled active icon/`Home` dot, `AB` `WeakMap` cancel + `8px` slide + `loop: false`, `AC` 2-col desktop row + `Top: /{shortCode}` + 5 recent items incl. `Page` & broadcast, `AD` `cardRatio` + 5 fixtures incl. `dir="rtl"` + Change Look rollback, `AE` `promptVersion`/`evidenceJson`/PII masking/kill switch/`docs/agents/*.md`, `AF` subdomain/CI curl+TS+Python execution/`request.json`+`meta.yaml`/24-line collapse, `AG` `language`/`defaultDomainId`/recent sign-ins/`Permission Matrix` in UI/`429` hits/OAuth `users`+`rotate-secret`.
+  - **Auditor 4 (`L1,899–2,451`, `App A–E`):** Locked `50/50` Appendix A templates (fixed `#32–#50` `Kind` column + `#28/#34/#43/#46/#50` wording), `17/17` Appendix B sections (`fixed | deferred | needs-decision` status enum + `§4` screenshot + `§12` per-route heights + `§14` 19 keys), `18/18` Appendix D Looks (`menu` extension note), `E0` global wire conventions, and every single `E1–E16` request/response field, header, status code, `If-Match: "1"`, stale webhook event fix at `07:685`, static `DynamicQR.webhooks.verify(...)`, and `setRules`/`dqr.qr.render`/`dqr.links.list` SDK signatures.
 
 ---
 
 ## 9. Complete Implementation Plans (Parts 1–7, Verbatim)
 
-> Every part below is included verbatim from `docs/plans/01-*.md` through `docs/plans/07-*.md` with zero summarization loss. Where any overlapping snippet appears, **Section 3 (Cross-Plan Conflict Resolutions)** is authoritative.
+> Every part below is included verbatim from `docs/plans/01-*.md` through `docs/plans/07-*.md` (each ending with its Pass-2 **Deep Brief Line-by-Line Spec Lock**). Where any earlier paragraph differs from a Pass-2 lock or Section 3, **Section 3 and the Pass-2 lock are authoritative.**
 
 
 
@@ -256,7 +201,7 @@ Every workstream in this document obeys six platform-wide invariants verified ag
 
 1. **Token-Only Styling (`app/globals.css:6-70`, `tailwind.config.ts:17-64`):** New and refactored UI components consume semantic HSL tokens (`bg-background`, `bg-surface-1`, `bg-surface-2`, `bg-surface-3`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand-foreground`, `bg-overlay`, `text-success`, `text-warning`, `text-destructive`, `ring-ring`) rather than raw hex literals (`#11140F`, `#F7F8F5`, `#34D399`).
 2. **Single Motion Wrapper (`lib/motion.ts:1-274`):** Zero direct imports of `animejs` inside React components. All programmatic transitions (`enter`, `exit`, `expand`, `collapse`, `staggerIn`, `drawPath`, and new `springSnapBack`) live in `lib/motion.ts`, read `--motion-fast` (150ms) / `--motion-base` (220ms) / `--motion-slow` (320ms), and short-circuit under `prefersReducedMotion()`.
-3. **Single Overlay Primitive (`components/ui/dialog.tsx:54-216`):** All modals, sheets, and popovers requiring backdrop scrims mount via `createPortal(..., document.body)` at `z-[100]` (`bg-overlay/72 backdrop-blur-sm`) so they sit above fixed headers and sidebars without mutating ancestor opacity.
+3. **Single Overlay Primitive (`components/ui/dialog.tsx:54-216`):** All modals, sheets, and popovers requiring backdrop scrims mount via `createPortal(..., document.body)` at `z-[100]` (`bg-overlay/[0.72] backdrop-blur-sm`) so they sit above fixed headers and sidebars without mutating ancestor opacity.
 4. **Single Entitlement & Pricing Authority (`lib/entitlements.ts`, `lib/plans.ts`, `lib/promos/quote.ts`):** Zero hardcoded quotas, zero `999999` magic numbers (`null` = Unlimited), zero client-side discount math, and zero discrepancies between advertised limits and enforced limits.
 5. **Single Short-URL Authority (`lib/short-url.ts:100-118`):** Every displayed short link and QR payload in landing demos, playbooks, QuickCreate results, and `/links/[id]` is built exclusively through `formatShortUrl()` producing root-level `https://{host}/{code}`.
 6. **Zero Competitor Names & Zero Unverified Metrics:** No competitor brand names (`Bitly`, `TinyURL`, `Namecheap`, `GoDaddy`, `Linktree`, `Popl`, `Mailchimp`, `Framer`) and no invented marketing numbers (`$1,800/yr`, `94.2%`, `+38%`, `12,000+ live scans`, `$140+/mo`) anywhere in public UI surfaces.
@@ -321,8 +266,8 @@ None required exclusively for Workstream A. (Workstream A mounts `<QuickCreate m
      :root {
        --header-height: 3.5rem;              /* 56px on <=400px */
        --announcement-bar-height: 0px;
-       --hero-h1-size: clamp(1.75rem, 1.45rem + 1.35vw, 3.25rem); /* 28px@320, 29.6px@360, 30.1px@375, 32px@440, 52px@1280+ */
-       --hero-body-size: clamp(0.875rem, 0.84rem + 0.18vw, 1.0625rem); /* 14px@320 -> 15px@440 -> 17px@1280 */
+       --hero-h1-size: clamp(1.75rem, 0.97rem + 3.75vw, 3.25rem); /* 28px@320, 29px@360, 29.6px@375, 32px@440, 52px@973+ */
+       --hero-body-size: clamp(0.875rem, 0.71rem + 0.83vw, 1.0625rem); /* 14px@320, 14.5px@375, 15px@440, 17px@683+ */
        --hero-pad-x: clamp(0.875rem, 0.5rem + 1.5vw, 2rem);       /* 14px -> 32px */
        --hero-pad-y: clamp(0.75rem, 0.5rem + 1.25vw, 2.5rem);     /* 12px -> 40px */
        --cta-height: clamp(2.75rem, 2.65rem + 0.25vw, 3rem);      /* 44px -> 48px */
@@ -394,8 +339,8 @@ None required exclusively for Workstream A. (Workstream A mounts `<QuickCreate m
   - Brand `<a>` has `aria-label="DynamicQR home"` and `min-h-[44px] min-w-[44px]` so mark-only mode at `320px` remains an accessible 44px touch target.
 - **Compact Segmented Switch (`<=400px` vs `>=400px`):**
   - Replace broken `xs:` classes on lines 273–274:
-    - Below `400px` (`<xs`): compact pills `App` / `Tour` with `px-2.5 min-h-[40px]` and `text-[0.75rem]`.
-    - `>=400px` (`xs:`): `Workspace` / `Overview` with `px-3.5 sm:px-4 min-h-[40px]`.
+    - Below `400px` (`<xs`): compact pills `App` / `Tour` with `px-2.5 min-h-[44px]` and `text-[0.75rem]`.
+    - `>=400px` (`xs:`): `Workspace` / `Overview` with `px-3.5 sm:px-4 min-h-[44px]`.
   - Add `role="tablist"` / `role="tab"` / `aria-selected` semantics to the switch.
 - **Right Controls (`<=400px`):**
   - Search button: `min-w-[44px] min-h-[44px]` (`w-11 h-11 md:h-10 md:w-[210px] lg:w-[250px]`) — hides on `<360px` into the user/menu popover OR stays `44×44` when signed-out by collapsing the `"Log in"` text button below `sm:` and shortening primary CTA to `"Sign up"` (`px-3 min-h-[44px] text-[0.75rem]`).
@@ -1203,7 +1148,7 @@ model SiteModalEvent {
   }
   ```
 - **O2 Desktop Two-Pane Card (`md:` `>=768px`):**
-  - Mounted via `<Dialog bare mobileSheet={true} className="md:w-[min(880px,calc(100vw-48px))] md:max-w-none md:p-0">` so portal scrim (`bg-overlay/72 backdrop-blur-sm z-[100]`) covers the entire viewport including sidebar and sticky header.
+  - Mounted via `<Dialog bare mobileSheet={true} className="md:w-[min(880px,calc(100vw-48px))] md:max-w-none md:p-0">` so portal scrim (`bg-overlay/[0.72] backdrop-blur-sm z-[100]`) covers the entire viewport including sidebar and sticky header.
   - Single unified card — **never** a card nested inside another card.
   - `md:grid md:grid-cols-[60%_40%]` (60% content pane left, 40% `<HeroArt>` media pane right).
   - `44×44` glass-backed close button (`bg-overlay/55 backdrop-blur-md text-primary-foreground border border-border/40`) anchored `top-3 right-3` over the media pane (`z-20`, high contrast in both light and dark modes).
@@ -1602,6 +1547,55 @@ Phase 3 (Pricing & Product Showcase Polish):
 Phase 4 (Full Verification Gate):
   └── `npm test` (all unit + API/IDOR suites) + Playwright 8-viewport matrix + zero-geolocation assertion + visual snapshots
 ```
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `A, B, I, K, O, Q`)
+
+> Locked against `brief_extracted.txt` lines `103–472` & `658–968`. These exact specs supersede any looser wording or legacy snippet earlier in this file.
+
+- **A (Hero & Landing, `L103–114`):**
+  - `@media (max-height: 700px)`: `.hero-stage { gap: 0.75rem; } .hero-preview { margin-top: 0.5rem; transform: translateY(0); }`.
+  - Mobile `<header>`: `h-14` (`52–56px`), `pt-[env(safe-area-inset-top)]`, `whitespace-nowrap`, mark-only below `360px`; all interactive controls `>=44px` hit target.
+  - Screenshot on narrow portrait sits inside a rounded frame with `object-top` + bottom linear-gradient fade, **never cropped mid-chart**; H1 & CTAs fully above fold at `320×568` & `375×667`.
+  - `A.5.4 All Landing Sections Fluid Audit`: apply `clamp()` typography/padding to `RoutingEngineSection`, `PlatformToolsSection`, `StudioAndAnalyticsSection`, `IndustryPlaybooksSection`, `ComparisonSection`, and `ClosingCtaSection`.
+  - Playwright matrix includes `320×568`, `375×667`, `390×844`, `412×915`, `440×956`, `667×375` landscape, `768×1024`, `1280×800`, and **`200%` text zoom** with zero overlap over H1/CTAs.
+- **B (Pricing, `L115–140`):**
+  - Delete `components/PricingTable.tsx:679-687` (`"Instant Automated Activation"`) and the hardcoded `"Market comparison"` card inside `ComprehensiveFeatureMatrix.tsx`. Replace `"One subscription, six tools"` grid with `<Link href="/#tools">Explore all six tools on the home page →</Link>`.
+  - Single-line trust strip copy: `"Cancel anytime · Printed QR codes keep working · Cards, transfer, USSD, Apple Pay"`. Audit promise against Workstream Z in `docs/audit-2026-12.md`.
+  - FAQ accordion removes heavy browser default blue outline in favor of one token-based `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background`.
+  - Mobile plan selector defaults to signed-in user's **current plan**, else `Pro` (`"Most popular"`), or `?plan=` override; `?interval=monthly|yearly` synced in URL; `aria-current="true"` on active tab/dot. Desktop cards trimmed to 4–5 `topFeatures` + `"See all features"` expander.
+  - Comparison table: sticky `left-0` first column w/ edge-fade shadow on mobile, `"Highlight differences only"` toggle, consistent `Show all {N} capabilities / Show fewer` across categories, `<thead>` shows exact discounted `dueNowMinor` (or explicit `"List price"` label).
+  - Canonical `PromoCode` schema lives solely in `02` (`stackableWithYearly @default(false)`); mapper lives at `lib/promos/mapper.ts` (`dbPromoToSpec`).
+  - Parity test asserts `PLANS.free.links === ENTITLEMENTS.free.links_total === ENTITLEMENTS.anonymous.links_total === 5`.
+- **I (Platform Suite Gallery, `L319–329`):**
+  - Add `ctaLabel` (e.g., `"Explore storefronts →"`). Desktop expanded panel renders `tool.shortDesc` + `tool.ctaLabel`. Mobile collapsed strip renders cropped thumbnail + label left + `+` right. One open at a time, first open by default; pause auto-advance on hover/focus; **zero auto-advance under `prefers-reduced-motion: reduce`**.
+  - `expand()`/`collapse()` animate `grid-template-rows: 0fr <-> 1fr` via `lib/motion.ts` (matching `03`).
+- **K (Industry Playbooks, `L415–472`):**
+  - Chips render icon + label only (zero metrics/sub-labels), auto-scroll active chip into view on mobile.
+  - Stage card uses fixed `min-height` per breakpoint (`min-h-[500px] sm:min-h-[420px] lg:min-h-[380px]`) for zero CLS; left/top slot shows 2-line outcome headline, 1 short sentence, single CTA, and optional sourced `proof: { value, label, source, asOf }` (hidden when absent).
+  - `"Simulated preview"` micro-badge. `aria-valuetext={`${formattedTime}, ${resolution.label}`}` + `44×44` `−15m`/`+15m` keyboard stepper buttons.
+  - `validateNoOverlappingRules(rules)` in `PlaybookCatalogSchema.superRefine()` + unknown-`optionId` fallback test. Lazy-mount `<RoutingSimulator>` via `IntersectionObserver` (`rootMargin: '200px'`); explicit `width`/`height` on screen imagery.
+  - Playwright captures all 4 industries at `375×667`, `440×956`, and `1280×800`.
+- **O (Site Modals, `L658–780`):**
+  - Canonical `SiteModalConfig` lives in `02` (extended with `includeRoutes`, `excludeRoutes` defaulting to `["/checkout", "/signup", "/login", "/domains", "/admin", "/app", "/bio/", "/c/", "/m/", "/p/", "/wrapped/"]`, `bodyParagraphs[]`, `bullets[]` max 3, `trustLine`, `primaryCtaAction`, and `mediaJson: { assetId, alt, decorative, focalPoint }`, `alt` required when `!decorative`).
+  - Desktop card: `min-h-[520px] max-h-[min(680px,100dvh-48px)]`, left `p-10 max-w-[460px]`, CTA `mt-auto`, eyebrow `13px` mono uppercase `0.08em`, headline `32/38px` w700 3-line max `text-wrap: balance`, body `16/26px`, bullets `20px` circle + `15/22px`, CTA `48px px-6 min-w-[220px]` pill, trust `16px` lock + `13px` muted, media inset `12px`, close `36px` circle (plain when no media). Motion: card `200ms` (`opacity`, `translateY 12->0`, `scale 0.98->1`), scrim `150ms`, exit `150ms`, reduced-motion `100ms` opacity-only; focus enters **after** enter animation ends.
+  - Mobile bottom sheet: swipe threshold **`80px` or `0.5 px/ms`**, `overscroll-behavior: contain`, `px-5 pt-4`, `26/30px` H / `15/24px` body / `14/20px` bullets (`<=2` visible at `320×568`), `12px` no-banner close inset, `16px` keyboard clearance via `visualViewport`, `pb-[calc(1rem+env(safe-area-inset-bottom))]`.
+  - `HeroArt`: `try_free` phone tilted `-12°`, `2px` `--muted-foreground` stroke, **icon-only** floating chips (menu/calendar/tag — zero text), 3 pulsing 4-pt sparkles (`3s`, off under reduced motion); `promo` `56px` label, dashed divider, `16px` mono code, confetti dots; `alt="" aria-hidden="true"`.
+  - `try_free` exact copy: eyebrow `"Wait a second"`, H `"Want to try DynamicQR for free?"`, body `"Make a dynamic QR code or short link in seconds. No account needed to start."`, bullets from `PLANS.free` (`"{n} dynamic links, free forever"`, `"No credit card needed"`, `"Upgrade when you're ready"`), CTA `"Create your first code →"` (navigates to `/#quick-create` if absent), trust `"No credit card required"` (no `"Maybe later"`). Default triggers: desktop `exit_intent` (`>=20s`), mobile `scroll_depth` (`>=60%` + `>=15s` dwell).
+  - `promo` exact copy: `52px` attached email + `"Get code"` row (mobile stacked `12px` gap), trust `"We'll email the code. No spam."`, success `"Code sent to {email}"` + copyable mono chip (`"Code copied"` 2s) + `"Use code at checkout →"`, 3 inline error states (`13px`, `aria-live="polite"`, incl. `"Too many requests, try again in a few minutes"`), visibility-gated `1s` `aria-hidden` countdown + static accessible end date.
+  - `shouldShowSiteModal()`: typing suppression **`5s`** (not `10s`), cooldown key scoped by **`accountId ?? 'anon'`**, and `Save-Data: on` suppression.
+  - Admin logs `shown | dismissed | cta_clicked | converted`, provides multi-line validated route include/exclude lists, clickable token chips (`{{discount_label}}`, `{{ends_at}}`, `{{code}}`), and F image uploader.
+  - Playwright: both variants at `320×568`, `375×667`, `440×956`, `768×1024`, `1280×800`; assert focus trap, ESC close, zero DOM text containing `"Cooldown"`, emulated-keyboard sticky footer visible, zero geolocation prompts.
+- **Q (Anonymous Quick-Create, `L850–968`):**
+  - Layout: `max-w-[1100px] p-5 lg:p-10 lg:grid-cols-[58fr_42fr]`, tabs `h-12` w/ inverse-curve corners + icons + `Arrow`/`Home`/`End`; counter `"{used} of {limit} free links"` (`text-warning` at `used === limit - 1`, `"{limit} of {limit} used"` at cap).
+  - Exact copy: H2s `"Shorten a long link. No sign-up needed."` / `"Create a QR code you can edit anytime."`, subcopy `"Make up to 5 free links and keep them when you sign up."`, placeholder `"Paste your long link here"`, CTAs `"Shorten link →"` / `"Create QR code →"` (`h-14` desktop / `h-[52px]` mobile, `min-w-[168px]`), shared destination field, legal `"By creating a link you agree to the Terms and Privacy Policy."`, footer `"Already have an account? Log in"` & `"Explore product tour →"`, `"Link options"` muted label, locked back-half `"Create an account to choose your own"`, swatches `role="radiogroup"` (`32px`/`44px` hit), `300ms` debounced QR preview + skeleton `"Your QR code appears here"`, loading spinner + `"Creating…"` + `aria-busy` + `read-only` + shimmer, bot note `"Quick check to keep the free tool safe"`, bare-domain auto-`https://` notice + Retry button.
+  - Result & Q3 copy: `200ms` cross-fade w/ held `min-height`, `"Your link is live"` (`tabindex="-1"`, takes focus), `56px` middle-truncated short-link row + `48px` `"Copy"`→`"Copied"` 2s, `EditLinkDestinationDialog` (re-checks reputation), disabled export rows (`300 DPI PNG`, `SVG`, `PDF` — `"Unlocks when you sign up"`), Short link tab QR shares same record, strip `"Live now. Sign up to keep, edit and track it."` + `"Sign up free →"`. Limit state (`5 of 5`) **replaces the entire form** with `48px` icon tile, `"You've used your 5 free links"`, `"Sign up and keep my links →"`, `"Log in"`, and compact Q2 list.
+  - Q2 list: `"Your links ({n})"` + `"Sign up to keep them →"`, `min-h-[72px]`, scan chip hidden `<360px` / stacked `<640px`, `44px` overflow menu (`Edit destination, Add tracking, Download QR, Delete`), delete confirm `"Printed QR codes will stop working."`, expiry warning pill **`<= 7 days`**, mobile sticky bar `56px` (`"2 links saved to this browser"` / `"Save to account"`) hidden when keyboard open.
+  - Canonical fields: `AnonymousOwner` (`secretHash`, `lastSeenAt`, `status: 'active'|'claimed'|'blocked'|'expired'`), `QrLink` (`ownerType`, `tracking`, `qrStyle`, `reputation: { state, checkedAt, source }`, `unclaimedExpiresAt` = `30d` default). Non-secret list cached in `localStorage`; behind-flag `"Email me a manage link"`. Typed error codes: `limit_reached | reputation_blocked | rate_limited | challenge_failed | invalid_url`.
+  - Claim dialog on signup **or login**: `"Add your {n} links to your account?"` (`"Add to my account"` / `"Not now"`), concurrent two-account race test. Abuse: periodic re-scan serving neutral `"link disabled"` page w/ `"Report abuse"` link into Trust & Safety queue, per-ASN rate limit, friendly `"This link expired"` page (`/inactive?reason=expired`).
+  - Playwright: `320×568`, `375×667`, `440×956`, `768×1024`, `1280×800`; empty/loading/error/result/limit screenshots for both tabs; arrow-key tabs; add tracking; non-overlap sticky bar; zero console errors; flagged-link 1-scan-cycle integration test.
 
 
 <!-- END 01-landing-pricing-growth.md -->
@@ -2222,14 +2216,14 @@ Every row below has a 1:1 key in `ENTITLEMENTS` (`lib/entitlements.ts`) and driv
 | 18 | Scan webhooks (HMAC-signed) | `routing_webhooks` | `false` | `false` | `false` | `true` | `true` |
 | 19 | Link activation/expiry & burn-cap schedules | `link_activation_expiry` | `false` | `false` | `false` | `true` | `true` |
 | 20 | Analytics date range & retention | `analytics_range_days` | `0` (counts only) | `7` days | `30` days | `90` days | `365` days |
-| 21 | Analytics: location breakdown, heatmap & CSV | `analytics_location_heatmap` / `analytics_csv_export_rows` | `false` / `0` | `false` / `0` | `true` / `100` | `true` / `1,000` | `true` / `null` |
+| 21 | Analytics: location breakdown, heatmap & CSV | `analytics_location_heatmap` / `analytics_csv_export_rows` | `false` / `0` | `false` / `100` *(7d range, Brief T3)* | `true` / `100` | `true` / `1,000` | `true` / `null` |
 | 22 | Analytics: map view, compare periods & UTM attribution | `analytics_map_compare_utm` | `false` | `false` | `false` | `true` | `true` |
-| 23 | Analytics: PDF reports, scheduled digests & AI narrative | `analytics_pdf_scheduled_ai` | `false` | `false` | `false` | `false` | `true` |
+| 23 | Analytics: PDF reports, scheduled digests, AI narrative & custom layout | `analytics_pdf_scheduled_ai` / `analytics_custom_layout` | `false / false` | `false / false` | `false / false` | `false / false` | `true / true` |
 | 24 | Live hosted Pages (vCard, Business, Menu, Bio) | `pages_live` / `pages_free_trial_business_page` | `0` | `1` (+ 1× 30d business trial) | `3` | `10` | `null` (Unlimited) |
 | 25 | Page template library | `page_templates_count` | `0` | `14` | `32` | `44` | `50` |
 | 26 | Page Studio: commerce/cart, forms, motion, collections, CSS, versions | `studio_commerce_forms_motion` / `studio_collections` / `studio_custom_css` / `studio_version_history` | `false / false / false / 0` | `false / false / false / 3` | `true / false / false / 10` | `true / true / false / 30` | `true / true / true / 100` |
-| 27 | Publish-time Looks (vCard + Business/Storefront) & styling | `looks_vcard_count` / `looks_business_count` / `looks_fonts_corners` / `looks_layout_variants` / `looks_token_editor_detach` | `0 / 0` | `3 vCard / 2 Business` | `6 / 6` + fonts/corners | `7 / 9` + layout variants | `8 / 10` + token editor/detach |
-| 28 | Custom branded domains & white-label | `custom_domains` / `white_label` / `domain_fleet_enterprise` | `0 / false / false` | `0 / false / false` | `0 / false / false` | `1 / true / false` | `null / true / true` |
+| 27 | Publish-time Looks (vCard + Business/Storefront) & styling | `looks_vcard_count` / `looks_business_count` / `looks_fonts_corners` / `looks_layout_variants` / `looks_token_editor_detach` | `0 / 0` | `3 vCard / 2 Business` (+ accent, logo, cover) | `6 / 6` + fonts/corners | `7 / 9` + layout variants & badge removal | `8 / 10` + token editor, custom CSS, detach to Studio |
+| 28 | Custom branded domains & `"Made with DynamicQR"` removal | `custom_domains` / `white_label` / `domain_fleet_enterprise` | `0 / false / false` | `0 / false / false` | `0 / false / false` | `1 / true / false` | `null / true / true` |
 | 29 | Mailing list subscribers & rich email blocks | `mailing_subscribers` / `email_blocks_media` / `email_blocks_promo_spotlight` / `email_blocks_per_recipient_wrapped` | `0` | `10` (text) | `50` (+ media) | `100` (+ promo/spotlight) | `500` (+ per-recipient Wrapped) |
 | 30 | Monthly AI credits allowance (Appendix C #3) | `ai_credits_monthly_cents` | `$0` (`0`) | `$0.25` (`25`) | `$1.50` (`150`) | `$4.50` (`450`) | `$9.00` (`900`) |
 | 31 | Bulk import rows per job | `bulk_import_rows_per_job` | `0` | `25` | `100` | `1,000` | `5,000` |
@@ -2446,10 +2440,10 @@ Add composite index on both tables: `@@index([publicationState, freeEndsAt, exte
 
 1. **Publish Dialog & Two-Button Bar (`components/PublishPageDialog.tsx` + `components/PublishDraftBar.tsx`):**
    - Uses `<Dialog size="lg" mobileSheet>` (`components/ui/dialog.tsx`).
-   - **Step 1 — Choose Look (Workstream AD + Y):** Shows all 10 Storefront Looks; Free Looks (`Signature`, `Catalogue List`) are selectable immediately; Pro/Plus/Ultra Looks show a subtle lock pill (`Pro`, `Plus`, `Ultra`) and selecting one switches the CTA to `"Upgrade to [Plan] to publish"`.
+   - **Step 1 — Choose Look (Workstream AD + Y):** Shows all 10 Storefront Looks; Free Looks (`Signature`, `Catalogue List`) are selectable immediately; Pro/Plus/Ultra Looks show a subtle lock pill (`Pro`, `Plus`, `Ultra`). **Per AD4 (zero dead-end / 2-button rule):** selecting a locked Look **keeps the primary button's normal label** and publishes with the last allowed Look, displaying one calm notice line: `"Publishing with {Fallback}. {Look} is included in {Tier}."` plus a quiet `"See plans"` text link.
    - **Step 2 — Exact Two-Button Footer (Zero 3rd competing button):**
-     - Free + trial eligible + Free Look: Primary **`Publish free for 30 days`** (`bg-brand text-brand-foreground min-h-[44px]`) + Secondary **`Save draft`** (`bg-surface-2 border-border min-h-[44px]`), with quiet helper line directly below: `"Keep it live after 30 days with Pro."`
-     - Free + trial already used (or paid Look selected): Primary **`Upgrade to Pro to publish`** (with inline auto-applied eligible promo pill from Workstream C when available, e.g. `"$1 OFF with FESTIVE1"`) + Secondary **`Save draft`**.
+     - Free + trial eligible: Primary **`Publish free for 30 days`** (`bg-brand text-brand-foreground min-h-[44px]`) + Secondary **`Save draft`** (`bg-surface-2 border-border min-h-[44px]`), with quiet inline `'Pro'` plan chip + `"See Pro plans"` text link (`"Keep it live after 30 days with Pro."`).
+     - Free + trial already used: Primary **`Upgrade to Pro to publish`** (with inline auto-applied eligible promo pill from Workstream C when available, e.g. `"$1 OFF with FESTIVE1"`) + Secondary **`Save draft`**.
      - Paid (`pro`/`plus`/`ultra`) within `pages_live` quota: Primary **`Publish`** + Secondary **`Save draft`**.
    - **Mobile (`320px`, `375px`, `440px`):** Bottom sheet with stacked full-width buttons (`flex-col-reverse sm:flex-row`) so Primary sits above Secondary or Thumb-reachable at sticky footer; zero horizontal overflow.
 
@@ -2573,7 +2567,7 @@ This matrix is the authoritative specification enforced by `checkEntitlement(...
 | 2 | **Conditional routing rules (time, OS, geo)** | **100% LIVE** (`mode: 'use'` evaluates rules under `fromPlan`). Adding new higher-tier rules blocked (`mode: 'create'`). | Higher-tier & over-cap rules frozen (`frozenAt != null`); links fall back cleanly to default `destinationUrl` (never broken). | Frozen rules reactivate instantly on upgrade. |
 | 3 | **Custom branded domains** | **100% LIVE** for existing links; adding new domains above `toPlan` cap blocked. | Over-cap domains marked `frozenAt != null` (cannot assign new links; existing links continue redirecting cleanly via `destinationUrl` or canonical fallback if CNAME removed). Kept domains stay live. | Instant reactivation of frozen custom domains (re-checks DNS health). |
 | 4 | **Business Pages, Storefronts, Menus & Landing Pages** | **100% LIVE** (`mode: 'use'`). Editing existing pages allowed; publishing new pages over `toPlan.pages_live` blocked. | Kept pages (up to `toPlan.pages_live`) stay live. Over-cap pages transition to `paused_paywall` (`frozenAt != null`) -> visitors see calm `"This page is taking a break"` (HTTP `200`, `noindex`); owners can export JSON/vCard. | Instant restore to `live_paid` (`frozenAt = null`). |
-| 5 | **Publish-time Looks (Pro/Plus/Ultra Looks)** | Existing pages keep their active Look (`mode: 'use'`). Switching to another higher-tier Look blocked (`mode: 'create'`). | Kept pages using a higher-tier Look fall back gracefully to their Free equivalent (`Signature` for storefronts, `Classic` for vCards) while preserving the chosen `lookId` in `spec.previousLookId`. | Automatically restores `previousLookId` on upgrade. |
+| 5 | **Publish-time Looks (Pro/Plus/Ultra Looks)** | Existing pages keep their active Look (`mode: 'use'`). Switching to another higher-tier Look blocked (`mode: 'create'`). | **Page keeps rendering its current Look** (AD8 invariant — never forced back to Free Look!); owner can switch only to allowed Looks on `toPlan`; above-tier `lookOverrides` freeze read-only. | Automatically restores full editing of above-tier `lookOverrides` on upgrade. |
 | 6 | **QR Styling (logos, frames, AI QR Art, Brand Kits)** | Existing exported & stored `QrArtwork` stays downloadable; generating new AI Art or Brand Kits blocked. | Existing QR images remain downloadable (read-only); AI Art Studio & Brand Kit editing locked behind `toPlan`. | Instant unlock of saved Brand Kits & Art Studio. |
 | 7 | **QR Exports (Print Sheets, SVG, PDF, Bulk ZIP)** | Existing formats stay accessible under `mode: 'use'` for active assets? **No** — export creation is a new action (`mode: 'create'`), except existing generated artifacts remain downloadable. Standard 300 DPI PNG always available on Free+. | Strictly capped to `toPlan` export formats; Free retains 300 DPI PNG. | Instant unlock of Print Sheets, SVG, PDF, Bulk ZIP. |
 | 8 | **Analytics date range, heatmaps, maps & CSV export** | Historical dashboard views retain `fromPlan.analytics_range_days` (`mode: 'use'`) so owners can export before grace ends. | Dashboard clamps to `toPlan.analytics_range_days` (e.g. `7` days on Free); raw scans beyond window remain stored for 90 days (hidden, not deleted). | Full historical window immediately visible again. |
@@ -2592,7 +2586,7 @@ This matrix is the authoritative specification enforced by `checkEntitlement(...
 | File Path | Exported Symbols & Exact Responsibilities |
 |---|---|
 | `lib/lifecycle/grace.ts` | Extend existing pure module with: (1) `getGraceNoticeSeverity(window, now): 'info' \| 'warning' \| 'urgent' \| null` (`>7d` -> `'info'`, `<=7d` -> `'warning'`, `<=48h` -> `'urgent'`); (2) `DEFAULT_DUNNING_DAYS = [1, 3, 5, 7] as const` (Day 1 initial failure email + retry 1, Day 3 retry 2, Day 5 retry 3 + warning, Day 7 final failure -> downgrade to `'free'` + open `GraceWindow (reason: 'payment_failed')`). |
-| `lib/lifecycle/keepSelections.ts` | `computeDefaultKeepSelections(userId, toPlan)` — queries user's `QrLink`, `MicroSaasItem`, `LandingPage`, `CustomDomain`, `CustomerMailList`, and `WorkspaceMember` records, sorts each category by **most recently scanned or edited** (`COALESCE(lastScannedAt, updatedAt) DESC` for links; `updatedAt DESC` for pages/domains/lists; `role = 'owner'` first then `lastActiveAt DESC` for seats), and pre-selects up to `ENTITLEMENTS[toPlan][capKey]` IDs per category. `validateKeepSelections(userId, toPlan, selections)` — Zod-validated; ensures every ID belongs to `userId` (IDOR-safe) and array lengths do not exceed `toPlan` caps. |
+| `lib/lifecycle/keepSelections.ts` | `computeDefaultKeepSelections(userId, toPlan)` — queries user's `QrLink`, `MicroSaasItem`, `LandingPage`, `DomainRecord`, `CustomerMailList`, and `WorkspaceMember` records, sorts each category by **most recently scanned or edited** (`COALESCE(lastScannedAt, updatedAt) DESC` for links; `updatedAt DESC` for pages/domains/lists; **`role = 'owner'` first then earliest `joinedAt ASC` for seats** per Brief Z:1425), and pre-selects up to `ENTITLEMENTS[toPlan][capKey]` IDs per category. `validateKeepSelections(userId, toPlan, selections)` — Zod-validated; ensures every ID belongs to `userId` (IDOR-safe) and array lengths do not exceed `toPlan` caps. |
 | `lib/lifecycle/graceService.ts` | (1) `openGraceWindow({ userId, fromPlan, toPlan, reason, effectiveAt })`: inside `prisma.$transaction`, fetches prior `GraceWindow` records for `userId` in the last 90 days, invokes pure `createGraceWindow()` (enforcing the rolling 90-day 30-day anti-cycling cap!), pre-computes `defaultKeepSelections`, persists `GraceWindow`, updates `User.tier = toPlan`, and queues immediate `'effective'` transactional email. Note: if `remainingGraceDays === 0` (cycling abuse detected), immediately invokes `applyPostGraceFreeze()`. (2) `cancelGraceAndRestoreFrozenAssets(userId, newTier)`: called atomically on any upgrade webhook or admin upgrade; sets active/recently-ended `GraceWindow.status = 'cancelled_by_upgrade'` (`restoredAt = now`), unfreezes all `frozenAt != null` assets (`QrLink`, `RoutingRule`, `CustomDomain`, `MicroSaasItem`, `LandingPage`, `CustomerMailList`) within `newTier` limits, restores `previousLookId`, and updates `AiCredit.monthlyLimitUsd`. |
 | `lib/lifecycle/freezeRestore.ts` | `applyPostGraceFreeze(graceWindowId, now)` — idempotent transaction executed when `now >= graceEndsAt` and `freezeAppliedAt === null`: loads `keepSelections` (falling back to `computeDefaultKeepSelections()` if user never customized), marks every over-cap `QrLink` with `frozenAt = now, frozenReason = 'downgrade_over_cap'` (**NEVER** sets `published = false` or `isArchived = true` so redirects stay 100% immortal!), marks over-cap/higher-tier `RoutingRule`, `CustomDomain`, `MicroSaasItem` (`publicationState = 'paused_paywall'`), `LandingPage`, `CustomerMailList` as frozen, clamps `AiCredit.monthlyLimitUsd` to `toPlan`, and sets `GraceWindow.status = 'ended'`, `freezeAppliedAt = now`. |
 | `lib/lifecycle/dunning.ts` | `handlePaymentFailure({ userId, provider, reason, now })` — starts or advances dunning on `Subscription` (`status = 'past_due'`, `dunningStartedAt`, `dunningAttemptCount`), schedules next retry (`+2d` -> Day 3, `+2d` -> Day 5, `+2d` -> Day 7), sends dunning notice email for Day 1/3/5. `processDunningProgression(now)` — run by cron: on Day 7 (`now >= dunningStartedAt + 7d` and still `past_due`), cancels subscription with Paystack/Stripe, sets `Subscription.status = 'canceled'`, and calls `openGraceWindow({ fromPlan, toPlan: 'free', reason: 'payment_failed', effectiveAt: now })`. |
@@ -2678,6 +2672,50 @@ All 8 Appendix C defaults audited against live code (`docs/audit-2026-12.md` + s
 | **C.8** | **Public REST API Rate Limits, SDK Licence & Lifecycle Windows (`AF` / `Y` / `Z`)** | `app/api/v1/*` has no rate-limit middleware yet; `lib/lifecycle/publication.ts` & `grace.ts` codify 30d/5d/90d defaults. | **API Limits:** Ultra `600 req/min` (burst `100`), Plus sandbox `60 req/min` (burst `20`). **SDK Licence:** `MIT` for `@dynamicqr/sdk` and `@dynamicqr/qr`. **Lifecycle Constants:** Free business trial `30d` + one-time `5d` extension (Day 25–35, non-stacking with Z) + `90d` paused retention; Downgrade grace `30d` max per rolling `90d` + `1/3/5/7d` dunning + `90d` post-grace retention. | `lib/lifecycle/publication.ts`, `lib/lifecycle/grace.ts`, `lib/api/v1/rateLimit.ts` | **`needs-decision`** — Confirm `MIT` vs `Apache-2.0` for SDKs and `600/60 req/min` rate limits; confirm 30d/5d/90d & 1/3/5/7d lifecycle windows. |
 
 
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `C, D, X, Y, Z`)
+
+> Locked against `brief_extracted.txt` lines `141–219` & `1294–1444`. These exact specs supersede any looser wording earlier in this file.
+
+- **C (Promos, `L141–200`):**
+  - Remove hardcoded FX fallback `1400` in `computeListMinor()`; fail with `promo_fx_unavailable` if resolved `fxRateNgnPerUsd` is missing.
+  - For `durationKind === 'forever'`, explicitly create/cache a discounted Paystack plan `PLN_...` on first redemption and attach it; record verified Paystack Subscriptions/Plans API docs & URLs in `docs/audit-2026-12.md`.
+  - `POST /api/promo/claim-lead` (**Auth: `Public`**, fixing truncated cell `c`): always upsert a promo lead record (`source: 'promo_modal'`, `emailNormalized`, `promoId`, `consentTextSnapshot`) + reservation-free `PromoClaimEligibility` row; only subscribe to marketing newsletter if separate unchecked opt-in box is checked. Enqueue transactional email sending the promo code once.
+  - Handle `refund.processed` webhook transitioning `PromoRedemption.state -> 'refunded'` (audit-logged; keeps `perAccountLimit` abuse guard).
+  - Rate limit `POST /api/promo/validate`: `10 req/min` per IP + `20 req/hr` per account (`429 rate_limited` + `Retry-After`).
+  - For `repeating` promos, include remaining-cycle copy on renewal receipts (`"Cycle 2 of 3 at ...; full price ... resumes ..."`). Checkout `"Remove"` promo chip announces `"Promo removed"` via `aria-live="polite"`.
+  - Table-driven unit tests add: `ineligible plan`, `ineligible interval`, `paused`, `archived`, `22 Dec -> 22 Jan` renewal lock-in, and version pinning when promo edited post-redemption.
+- **D (Promo Modal & Admin, `L201–219`):**
+  - Defaults: `emailButtonText: "Get code"`, `ctaLabelTemplate: "Claim {{discount_label}}"`, explicit consent micro-copy under email input (`"By entering your email, you agree to receive this promo code once."`), secondary link removed when email capture off.
+  - Mobile sheet enforces `max-h-[90dvh]`, `overflow-y-auto`, `overscroll-behavior: contain`, `visualViewport` keyboard-aware scroll.
+  - Optional countdown to `endsAt` auto-hides modal at 0; cooldown key scoped `dqr_modal_dismissed:${accountId ?? 'anon'}:${signature}` (never displayed).
+  - Public `GET /api/promo/modal` DTO unit test asserts zero leak of `cooldownDays`, `redemptionsCount`, or `internalNotes`.
+  - Admin editor includes live Desktop/Mobile preview toggle + `"2 Months Free"` preset alongside `"$1 Festive"` and `"25% Launch"`.
+- **X (Entitlements Matrix, `L1294–1349`):**
+  - Row 2 Anonymous `scans_monthly` = `Basic counts (display-only; no monthly breakdown)`.
+  - Explicit matrix rows added for `routing_day_schedule`, `routing_timezones`, `analytics_custom_layout` (Ultra), `sandbox_access: 'none' | 'read_only_quota' | 'full'` (Plus read-only quota vs Ultra full), `agents_auto_apply` (Ultra), `agents_workspace_instructions` (Ultra), and `activity_log_csv_export` (Plus+).
+  - Canonical badge string everywhere: **`"Made with DynamicQR"`** (never `"Powered by DynamicQR"`).
+  - Canonical MCP counter table everywhere: **`McpDailyWriteCounter`** (`@@unique([workspaceId, dayKey])` in `Africa/Lagos`).
+  - Reconcile `analytics_csv_export_rows`: Free `100` rows within 7-day range (per Brief `T3`), Pro `100` / Plus `1,000` / Ultra `null` (flag in `docs/audit-2026-12.md` if overridden).
+  - `LockedFeature` UI copy: popover shows `"Included in {Tier}"`, price from `PLANS`, `"Upgrade"`, and **`"Not now"`**. Preview-first controls show **`"{Tier} preview"`** watermark. Anonymous visitors see **`"Create an account to unlock"`**. Usage meters format `"{used} of {limit} {resource}"` with upgrade hint only at `>= 80%`.
+  - Static contract test asserts every `ENTITLEMENTS` key appears in `>= 1` server `checkEntitlement()` callsite and `>= 1` UI reference; snapshot test of generated `/pricing` comparison table.
+- **Y (Free 30-Day Business Page Trial, `L1350–1391`):**
+  - `trialItemKind`: `'business_profile' | 'storefront' | 'menu' | 'booking' | 'landing_page'`.
+  - Exact copy: Day 20 quiet chip on card & Studio **`"10 days left"`**; Day 25 banner **`"5 days left. Pro keeps it live."`** (synced with AA); Day 25–35 button **`"Extend by 5 days"`**; Owner paused actions **`"Upgrade to Pro to bring it back"`**, **`"Download my page data"`** (JSON & vCard), and **`"Keep as draft"`** (`paused_paywall -> draft`, never resets `FreePublishLedger`).
+  - **4-nudge budget** across 35 days: (1) Day 20 chip, (2) Day 25 banner, (3) Day 25 email, (4) final-day banner (Day 30 or Day 35). Zero repeating modals (`day_0` is a one-time transactional publish receipt).
+  - Unpublishing does **not** pause trial; editing content does **not** restart `freeEndsAt` (both covered by unit tests).
+  - Playwright tests all 3 user types: Eligible Free, Ineligible Free, and Paid.
+- **Z (Downgrade & 30-Day Grace, `L1392–1444`):**
+  - Summary impact counts include **`"Mailing subscribers X of Y"`**; keep selections remain editable until `graceEndsAt`.
+  - Notice bar is **dismissible per session** (`sessionStorage`), returning on next login; **first-login toast** after `effectiveAt` links to `/settings/billing/plan-change`.
+  - Transactional emails format all dates in **`user.timezone`** (default `Africa/Lagos`).
+  - `/settings/billing` displays visual **3-milestone timeline**: `effectiveAt -> graceEndsAt -> retentionEndsAt`.
+  - Add 3 missing rows to 15-row post-grace matrix & tests: (a) *Templates & Studio blocks above tier* -> editing locked, page keeps rendering; (b) *Broadcast features above tier* -> composer limited to Free blocks; (c) *Wrapped public share* -> switched off, snapshots kept.
+  - Clarify rows: *QR styles after grace* -> new exports use Free styles while saved styles persist; *Custom domains* -> pages disconnect while domain ownership stays intact until domain expiry (`E`); *Mailing subscribers* -> during grace `"Sending allowed (new imports blocked)"`, after grace `"Sending blocked; data kept 90 days; unsubscribe links stay live"`.
+  - Cross-workstream test in `tests/lifecycle-dunning-freeze.test.ts`: active `GraceWindow` blocks Y's 5-day extension.
+
+
 <!-- END 02-promos-entitlements-lifecycle.md -->
 
 
@@ -2715,7 +2753,7 @@ flowchart LR
 ```
 
 **Execution Order:**
-1. **Workstream N (PRs N-1 to N-5):** Fix broken Tailwind v4 utilities in Tailwind 3.4.1 (`backdrop-blur-xs`, `shadow-xs`, `shadow-2xs`, `outline-hidden`, `bg-overlay/72`), ship all 19 shared UI primitives, enforce ESLint color/token guardrails, and migrate all 52 bespoke modal/drawer overlays onto `<Dialog>` / `<Sheet>`.
+1. **Workstream N (PRs N-1 to N-5):** Fix broken Tailwind v4 utilities in Tailwind 3.4.1 (`backdrop-blur-xs`, `shadow-elevation-1`, `shadow-2xs`, `outline-hidden`, `bg-overlay/[0.72]`), ship all 19 shared UI primitives, enforce ESLint color/token guardrails, and migrate all 52 bespoke modal/drawer overlays onto `<Dialog>` / `<Sheet>`.
 2. **Workstream AB (PRs AB-1 to AB-3):** Refactor `lib/motion.ts` to subpath dynamic imports (`animejs/animation`, `animejs/timeline`, `animejs/easings/spring`, `animejs/events`, `animejs/scope`, `animejs/draggable`, `animejs/utils`, `animejs/svg`), eliminate idle `will-change`, wire all 10 UI surfaces, and lock the `<= 18 KB` gzipped landing JS budget.
 3. **Workstream AA (PRs AA-1 to AA-3):** Collapse the 3 stacked header bands (`~260–310px`) into one sticky App Bar (`56px` desktop / `48px` mobile) + optional `44px` tab bar + `36px` priority notice slot; enforce 1 theme control per screen via Zustand; rebuild sidebar into 8 destinations + `+ Create` + `Settings`; remove `Preview Promo` / `Test Promo Modal` from user chrome and purge all `999999` / `$999.00`.
 4. **Workstream AC (PRs AC-1 to AC-3):** Delete `All Tools` (`section=all`) and redirect legacy routes to Home; remove stray sidebar chevron overlap and embedded Overview Copilot chat; ship server-computed `Needs Attention`, rollup-backed `This Week`, `Recent` 5 items, quiet `>= 80%` capped usage line, and collapsed cached `AI Brief` with 10s timeout.
@@ -2737,8 +2775,8 @@ A direct automated AST/regex audit across all **100** files in `components/` and
 | Raw `rgb()` / `rgba()` / `hsl()` (non-`var()`) | **63** in `components/` | `PrintTemplateModal.tsx` (12), `VCardInteractiveView.tsx` (8), `StudioAndAnalyticsSection.tsx` (7), `ExportCustomizerModal.tsx` (6), `ShowcaseCardGrid.tsx` (5), `RoutingEngineSection.tsx` (4) | Hardcoded shadows/scrims ignore theme inversion. |
 | Off-token Tailwind palette classes (`emerald-*`, `blue-*`, `rose-*`, `slate-*`) | **9,056** in `components/` | `DomainFleetOperabilities.tsx:948,971` (off-palette `bg-blue-500/15` on Preview Bio Hub), `WorkspaceShell.tsx:1034,1045,1096,1105` (rainbow blue/purple/rose nav icons) | Competes with brand emerald & semantic surface hierarchy. |
 | **Broken Tailwind v4 `backdrop-blur-xs`** (invalid in TW 3.4.1) | **39** across **18** files | `MicroSaasHub.tsx` (9), `CustomerMailingListManager.tsx` (8), `AdminPlatformMailingList.tsx` (4), `ShowcaseCardGrid.tsx` (4), `WorkspaceShell.tsx:939`, `WorkspaceHeaderActions.tsx:76`, `ConfirmModal.tsx:51`, `DnsManagerModal.tsx:139`, `ExportCustomizerModal.tsx:409`, `PrintTemplateModal.tsx:1001`, `PublishDraftBar.tsx:198` | Compiles to **zero CSS** — causes washed-out grey overlay over Guest Wi-Fi & other screens. |
-| **Broken Tailwind v4 `shadow-xs` / `shadow-2xs` / `outline-hidden`** | **391** (`249` + `51` + `91`) | `WorkspaceShell.tsx:516,540,635`, `HeaderNav.tsx:251,267,316`, `AccountSettingsModal.tsx:436` (`outline-hidden`), `PlanUsageMeter.tsx:43,62` | Silently ignored by Tailwind 3.4.1 compiler. |
-| **Broken `bg-overlay/72` opacity modifier** in `components/ui/dialog.tsx:132` | **1** (critical) | `components/ui/dialog.tsx:132` (`bg-overlay/72`) | Tailwind 3.4.1 opacity scale only includes `/70` and `/75` (not `/72`) unless bracketed (`bg-overlay/[0.72]`). Currently `<Dialog>` renders **transparent scrim with zero darkness**! |
+| **Broken Tailwind v4 `shadow-elevation-1` / `shadow-2xs` / `outline-hidden`** | **391** (`249` + `51` + `91`) | `WorkspaceShell.tsx:516,540,635`, `HeaderNav.tsx:251,267,316`, `AccountSettingsModal.tsx:436` (`outline-hidden`), `PlanUsageMeter.tsx:43,62` | Silently ignored by Tailwind 3.4.1 compiler. |
+| **Broken `bg-overlay/[0.72]` opacity modifier** in `components/ui/dialog.tsx:132` | **1** (critical) | `components/ui/dialog.tsx:132` (`bg-overlay/[0.72]`) | Tailwind 3.4.1 opacity scale only includes `/70` and `/75` (not `/72`) unless bracketed (`bg-overlay/[0.72]`). Currently `<Dialog>` renders **transparent scrim with zero darkness**! |
 | **Dead `tailwindcss-animate` classes** (`animate-in`, `fade-in`, `zoom-in-95`, `slide-in-from-left`) | **18+** files | `AuthModal.tsx:61,65`, `ConfirmModal.tsx:51,60`, `DeleteConfirmModal.tsx:40,44`, `WorkspaceShell.tsx:939,943` | `tailwind.config.ts:72` has `plugins: []` and `tailwindcss-animate` is not in `package.json`; all are no-ops. |
 | **Competing focus ring overrides** | **3** primitives + modals | `components/ui/button.tsx:37` (`focus-visible:outline-none focus-visible:ring-1`), `components/ui/tabs.tsx:87`, `components/ui/badge.tsx:23` | Overrides `app/globals.css:73-76` single `:focus-visible` ring. |
 | **Competitor brand names still live in UI** | **33** hits in 2 files | `components/landing/ComparisonSection.tsx:23-222` (`Bitly`, `Linktree / Popl`, `Mini Linktree`), `components/VCardInteractiveView.tsx:40,231,1018,1133,1225,1513,1515,1649` (`Linktree Style`, `settingsTab === 'linktree'`) | Violates zero-competitor policy; missed because `tests/no-competitors.test.ts` only checks 10 hardcoded files. |
@@ -2830,8 +2868,8 @@ Workstream N requires **no Prisma schema migrations** (zero-downtime; purely CSS
 | `bg-blue-600` / `bg-blue-500/15 text-blue-700` (`DomainFleetOperabilities.tsx:948,971`) | 23+ | `bg-secondary text-secondary-foreground` (buttons) or `bg-info/15 text-info` (informational badges) |
 | `bg-[#B8842E]/15 text-[#B8842E]` / `bg-amber-500/10 text-amber-600` | 48+ | `bg-warning/15 text-warning` |
 | `bg-rose-500/10 text-rose-600` / `bg-red-600` | 140+ | `bg-destructive/15 text-destructive` / `bg-destructive text-destructive-foreground` |
-| `bg-black/60 backdrop-blur-xs` / `bg-[#11140F]/40 backdrop-blur-xs` / `bg-overlay/72` | 52 | `bg-overlay/[0.72] backdrop-blur-sm` (inside `<Dialog>`/`<Sheet>` only) |
-| `shadow-2xs` / `shadow-xs` | 300 | `shadow-elevation-1` |
+| `bg-black/60 backdrop-blur-xs` / `bg-[#11140F]/40 backdrop-blur-xs` / `bg-overlay/[0.72]` | 52 | `bg-overlay/[0.72] backdrop-blur-sm` (inside `<Dialog>`/`<Sheet>` only) |
+| `shadow-2xs` / `shadow-elevation-1` | 300 | `shadow-elevation-1` |
 | `shadow-sm` / `shadow-[0_10px_30px_rgba(0,0,0,0.5)]` | 95+ | `shadow-elevation-2` |
 | `shadow-2xl` / `shadow-[0_24px_60px_-10px_rgba(0,0,0,0.45)]` | 64+ | `shadow-elevation-3` |
 | `outline-hidden` | 91 | Remove (rely on global `:focus-visible` in `app/globals.css:73-76`) |
@@ -2877,7 +2915,7 @@ Create `.eslintrc.json` and a zero-dependency local ESLint plugin rule (`eslint-
     1. Raw hex literals `#[0-9a-fA-F]{3,8}\b`
     2. Raw `rgba?(...)` or `hsla?(...)` not starting with `var(`
     3. Arbitrary Tailwind colors `(?:bg|text|border|ring|fill|stroke|from|via|to)-\[(?:#|rgb|hsl)`
-    4. Invalid Tailwind 3.4.1 v4 classes (`backdrop-blur-xs`, `shadow-2xs`, `shadow-xs`, `outline-hidden`, `bg-overlay/72`)
+    4. Invalid Tailwind 3.4.1 v4 classes (`backdrop-blur-xs`, `shadow-2xs`, `shadow-elevation-1`, `outline-hidden`, `bg-overlay/[0.72]`)
     5. Non-Dialog `fixed inset-0` modal wrappers outside `components/ui/dialog.tsx` and `components/ui/sheet.tsx`
     6. Competitor brand strings (`/bitly|tinyurl|linktree|linktr\.ee|popl|framer\s+(?:engine|mode|style)/i`) across ALL files in `components/` and `app/`.
   - **Strict Allowlist** (explicitly documented per-file reason):
@@ -2926,7 +2964,7 @@ All 19 primitives live under `components/ui/` with a barrel export `components/u
 
 | PR | Title & Scope | Exact Files Migrated | Acceptance Gate |
 |---|---|---|---|
-| **PR N-1** | Tokens, Tailwind fixes, ESLint guard & WCAG AA contrast | `app/globals.css`, `tailwind.config.ts`, `.eslintrc.json`, `scripts/lint-tokens.ts`, `tests/design-system.test.ts`, `app/layout.tsx` (`bg-background text-foreground`) | `npm test` passes extended WCAG AA contrast across light/dark/system; zero `bg-overlay/72`, zero idle `.animate-hero-cloud`. |
+| **PR N-1** | Tokens, Tailwind fixes, ESLint guard & WCAG AA contrast | `app/globals.css`, `tailwind.config.ts`, `.eslintrc.json`, `scripts/lint-tokens.ts`, `tests/design-system.test.ts`, `app/layout.tsx` (`bg-background text-foreground`) | `npm test` passes extended WCAG AA contrast across light/dark/system; zero `bg-overlay/[0.72]`, zero idle `.animate-hero-cloud`. |
 | **PR N-2** | Complete 19 UI primitives + `<Dialog>` / `<Sheet>` motion & scrim fix | All files in `components/ui/*`, `lib/stores/toast.ts`, `components/ui/index.ts`, mount `<Toaster />` in `app/layout.tsx` | Dialog scrim computed alpha `0.72`, `backdrop-filter: blur(4px)`, ancestor `opacity === "1"`, focus trap/return pass. |
 | **PR N-3** | Core shell, auth, search & confirm modals + Competitor cleanup | `AuthModal.tsx`, `ConfirmModal.tsx`, `DeleteConfirmModal.tsx`, `SearchCommandModal.tsx`, `PublishDraftBar.tsx`, `AccountSettingsModal.tsx`, `WorkspaceHeaderActions.tsx`, `ComparisonSection.tsx` (replace `Bitly` / `Linktree / Popl` columns with generic `"Legacy Link Shorteners"` & `"Single-Purpose Bio Tools"`), `VCardInteractiveView.tsx` (rename `'linktree'` state -> `'links'`, strip Linktree comments) | 0 competitor strings across entire repo (`tests/no-competitors.test.ts` scans all `components/` + `app/`); all 8 core modals use `<Dialog>`. |
 | **PR N-4** | Workspace tool pages & 25 workspace modals | `DnsManagerModal.tsx`, `ExportCustomizerModal.tsx`, `PrintTemplateModal.tsx`, `ScanAnalyticsModal.tsx`, `LinkList.tsx` (3 modals), `PageEditor.tsx`, `MicroSaasHub.tsx` (9 modals + remove `backdrop-blur-xs` & raw hex), `CustomerMailingListManager.tsx` (8 modals), `DomainFleetOperabilities.tsx` (fix blue Preview Bio Hub button & labeled `<Checkbox>`), `BrandedDomainsManager.tsx`, `NameLaunchService.tsx`, `LinkForm.tsx`, `CampaignAnalyst.tsx`, `PlanUsageMeter.tsx` | Guest Wi-Fi + Bulk Import scrim crisp with zero greyed-out bleed; 0 `backdrop-blur-xs` in workspace tools. |
@@ -2936,7 +2974,7 @@ All 19 primitives live under `components/ui/` with a barrel export `components/u
 
 1. **Unit & Static Tests (`tests/design-system.test.ts`, `tests/no-competitors.test.ts`):**
    - Extend `tests/design-system.test.ts` to assert WCAG AA (`>= 4.5:1` text, `>= 3.0:1` UI controls) across **all** token pairs in `:root` (light) and `.dark` (dark), including `--foreground`/`--surface-1`, `--foreground`/`--surface-2`, `--muted-foreground`/`--surface-1`, `--muted-foreground`/`--surface-2`, `--brand-foreground`/`--brand`, `--success-foreground`/`--success`, `--warning-foreground`/`--warning`, `--destructive-foreground`/`--destructive`, and `--brand`/`--surface-1`.
-   - Assert `scripts/lint-tokens.ts` exits `0` (zero raw hex/rgb/hsl/arbitrary colors outside allowlist, zero `fixed inset-0` outside `dialog.tsx`/`sheet.tsx`, zero `backdrop-blur-xs`/`shadow-xs`/`shadow-2xs`/`outline-hidden`).
+   - Assert `scripts/lint-tokens.ts` exits `0` (zero raw hex/rgb/hsl/arbitrary colors outside allowlist, zero `fixed inset-0` outside `dialog.tsx`/`sheet.tsx`, zero `backdrop-blur-xs`/`shadow-elevation-1`/`shadow-2xs`/`outline-hidden`).
    - Expand `tests/no-competitors.test.ts` to recursively walk **every** `.ts`/`.tsx` file in `components/` and `app/` (no hardcoded 10-file list!).
 2. **Playwright Visual Regression & Computed-Style Assertions (`tests/e2e/design-system.spec.ts`):**
    - Viewports: `320×568`, `375×667`, `440×956`, `1280×800` in both `light` and `dark` color schemes.
@@ -3550,6 +3588,50 @@ All components live under `components/home/` using `components/ui/*` tokens and 
 1. `feat(home): add Prisma indexes/columns and pure greeting, usage-warning, and needs-attention engines (AC)`
 2. `feat(home): add GET /api/home/summary and manual POST /api/home/ai-brief with 10s timeout (AC)`
 3. `feat(home): ship WorkspaceHome replacing All Tools and Overview Copilot, with E2E verification (AC)`
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `N, AB, AA, AC`)
+
+> Locked against `brief_extracted.txt` lines `617–657` & `1445–1560`. These exact specs supersede any looser wording earlier in this file.
+
+- **N (Design Unification, `L617–657`):**
+  - N1 writes all 4 required sections into `docs/audit-2026-12.md`: *Token source of truth*, per-`file:line | current value | existing token` mapping table, *Proposed additions* with justification, and Guest Wi-Fi grey-state root cause **with before screenshot** (`docs/audit-assets/n1-guest-wifi-before.png`).
+  - `scripts/lint-tokens.ts` explicitly bans raw hex/rgb/hsl, arbitrary color classes, AND **inline JSX `style={{ color, background, backgroundColor, borderColor, fill, stroke }}` color literals** outside allowlist (`app/globals.css`, `tailwind.config.ts`, QR defaults, email inline renderer).
+  - Fix failing contrast by correcting token usage before changing token values; flag any token-value change as `needs-decision`.
+  - `Dialog` body container enforces `overflow-y-auto` internal scroll.
+  - Strict N4 migration order (pure visual — zero feature/copy mixing): **1.** `Dialog`/`Sheet` + Guest Wi-Fi + Bulk Import; **2.** Workspace shell; **3.** All 13 dashboard tool pages; **4.** Landing & Pricing (after B+K); **5.** Public pages (Bio Hub, Wrapped viewer, promo modal, published Pages). Competitor cleanup ships in a separate chore PR.
+  - Playwright visual matrix runs **`colorSchemes: ['dark', 'light', 'system']`** across every migrated page + **every dialog open state**, plus `:focus-visible` ring audit across FAQ, Dialogs, Tabs, and Buttons (removing heavy default browser blue outline). Check for existing token/primitive showcase route (update if present, create only if absent).
+- **AB (Motion System, `L1499–1523`):**
+  - `expand(el)` / `collapse(el)` animate **`grid-template-rows: 0fr <-> 1fr`** (never `height` pixel hacks) matching Brief `I` (`L327`).
+  - Add `WeakMap<Element, MotionHandle>` per-element active-animation registry in `lib/motion.ts` to auto-cancel conflicting in-flight animations. Under `prefersReducedMotion()`, force `loop: false` + `autoplay: false` globally.
+  - Sidebar collapse/expand: labels slide **`8px`**, set `aria-hidden="true"` / `inert` when collapsed, chevron rotates `180deg`, content margin driven by `--sidebar-width` CSS variable (single reflow at end).
+  - Surface details: Toasts enter/exit via `lib/motion.ts`; list/Pages grid stagger runs **on first load only**; charts include bar growth & animate once per data change (not on hover); Routing simulator includes **playhead** animation; Page Studio includes **selection handle pop**. Simple hover/focus/color transitions stay CSS.
+  - Tests: assert no helper animates disallowed layout properties (`top`/`left`/`margin`/`padding`), final states + focus order identical with reduced motion ON vs OFF, and sidebar rAF frame-budget smoke test.
+- **AA (App Shell, `L1445–1498`):**
+  - `AppBar` left cluster includes **breadcrumb + `<h1>` title** (`Workspace / Domains & Email`) and desktop sidebar toggle. `formatQuotaChip(used, null)` displays **`"Unlimited"`** (never `999999`).
+  - Notice slot allows per-session dismiss returning on next login (matching Z, or documents `billing_past_due` as an explicit safety exception).
+  - Landing `ThemeCycleButton` wrapped in `<Tooltip content={`Theme: ${modeLabel}`}>`.
+  - Top `+ Create` button opens the 6-item entitlement-gated dropdown menu (`Short link, QR code, Page, vCard, Wi-Fi, Bulk import`) reusing `CreateHub` (`W1`).
+  - Exact `AA3` destination sub-tabs (supersedes earlier table):
+    - **Links:** `All links | Shortener | QR library & Studio | Import | Print sheets`
+    - **Pages:** `Business Pages | Digital vCards | Templates & Looks`
+    - **Analytics:** `Overview | Links & Pages | Insights | Reports`
+    - **Audience:** `Mailing Lists | Subscribers | Broadcasts | Leads | Wrapped`
+    - **Domains:** `Branded Domains | Register & Email | Bio hubs`
+    - **Integrations:** `Directory | Connected apps | MCP | Build your own`
+    - **Admin:** `Users | Promos | AI Usage | Analytics | Sessions | Wrapped Studio | Trust and Safety`
+    - **`Product Tour`** moved to Help menu (`/product-tour`).
+  - Zero locks on primary nav items; **sole exception**: `Settings -> API` shows a lock chip below the tier that includes it.
+  - Active sidebar item renders `3px` accent bar **and filled icon**; `Home` renders a `6px` `bg-warning` dot when `needsAttentionCount > 0`.
+  - Playwright/axe checks: visual snapshots in **`system`, `light`, `dark`**, landmark roles + skip link, keyboard-operable info popover, accessible names on collapsed rail items.
+- **AC (Home, `L1524–1560`):**
+  - Desktop places **`NEEDS ATTENTION`** (left) and **`THIS WEEK`** (right) **side-by-side** (`grid-cols-2`, collapsing cleanly when Needs Attention is empty). `THIS WEEK` displays `Scans` (+%), `Leads`, and **`Top: /{shortCode}`**.
+  - `RECENT` merges top 5 by `updatedAt DESC` across **`QrLink`, `Page`, `MicroSaasItem`, AND `CustomerMailCampaign` (broadcast)**.
+  - Collapsed `AiBriefCard` displays cached **one-sentence summary + timestamp + `[ Read more ]` + `[ Refresh ]`**; 10s first-brief timeout falls back cleanly to **`"Generate brief"`** button.
+  - Quiet usage line copy: **`"4 of 5 links used. See plans"`**.
+  - Tests: `1280×800` above-the-fold Create card assertion, `axe` pass on Home, and zero literal `"999"` anywhere on page.
 
 
 <!-- END 03-design-motion-shell-home.md -->
@@ -4239,15 +4321,12 @@ export type QrStyle = z.infer<typeof qrStyleSchema>;
 - **Left Pane — Controls (Accordion/Tabs):**
   1. **Style & Color:** Solid Ink / Gradient toggle (`Plus` lock chip on Gradient), hex color picker + curated swatches, background color / Transparent PNG toggle, AI Art direction presets (`Plus` lock chip).
   2. **Shapes & Eyes (`Pro` lock chip on non-square):** Reuses `QrShapeSelector` (22 body, 15 eye-frame, 18 eye-ball shapes).
-  3. **Logo & Center Emblem (`Pro` lock chip):** Upload PNG/JPEG (validated <=2MB, client canvas downscale to <=256px, NO SVG uploads), built-in emblems, Crop (`square | rounded | circle`), Size slider capped at `25%` (`H`) / `18%` (`Q`).
-  4. **Frame & Print Layout (`Pro` lock chip on frames, `Plus` on remove watermark):** `None`, `Minimal Quiet Zone`, `Pill Bottom`, `Card`, `Poster`, custom frame text, Show short URL toggle, Show DynamicQR watermark toggle.
-  5. **Brand Kits (`Ultra` lock chip):** Save current `QrStyle` as reusable `QrBrandKit` or apply saved kit in 1 click.
-  6. **Technical & Scannability:** Error correction (`M | Q | H` — auto-locks to `H` when logo is enabled), Quiet zone slider (`0–8`, default `4`, warns below `4`).
+- **Size Slider & Quiet Zone (Canonical E1/S4):** Logo size slider capped at `<= 20%` (automatically forces `errorCorrection: 'H'` whenever logo is active); quiet zone slider `min 4` modules for export (exporting `< 4` blocked with `422 qr_not_scannable`). Logo asset uploads flow through Workstream F media library (`logo.assetId`).
 - **Locked-Option Preview UX (Exact Tier Gating from X):**
   - Locked controls remain **interactive and previewable** with a small `<Lock className="w-3 h-3" /> {Tier}` chip so users can try every style before upgrading!
   - Whenever `evaluateQrStyleEntitlements(style, actor).allowed === false`:
     - The live preview renders with a diagonal **`{Tier} preview`** watermark ribbon (e.g., `Pro preview`, `Plus preview`, `Ultra preview`) AND encodes `/preview-required` so screenshots cannot bypass entitlement.
-    - Clicking any export button (`PNG`, `SVG`, `PDF`, `Print Sheet`) opens a **compact anchored popover** (`role="dialog"`, not a full-page takeover) listing the exact locked option(s), required tier + monthly price from `ENTITLEMENTS`, and two actions: `[Upgrade to {Tier}]` or `[Reset locked options]` (1-click strips locked fields so user can immediately export free!).
+    - Clicking any export button (`PNG`, `SVG`, `PDF`, `Print Sheet`) opens a **compact anchored popover** (`role="dialog"`, not a full-page takeover) listing the exact locked option(s), required tier + monthly price from `ENTITLEMENTS`, and actions: `[Upgrade to {Tier}]`, `[Reset locked options]`, and `[Not now]`.
 - **Right Pane — Live Preview + Real Scannability + Live Decode Check:**
   - Calls `evaluateQrScannability()` dynamically on every style change (zero hardcoded `98/100`!). Computes worst-case contrast across both gradient stops against actual `bgColor` (white fallback for transparent preview).
   - Debounced (`300ms`) **`verifyQrCanvasDecodes()`** check runs `BarcodeDetector` / `jsqr` on the rendered matrix and displays live badge:
@@ -4525,7 +4604,7 @@ export function listImportKinds(): ImportKindHandler[];
   3. **Digital vCards tool dialog / header** (`MicroSaasHub.tsx` vCard tab): mounts `<BulkImportWizard kind="vcard" context={{ lockedKind: true }} />`.
   4. **Business Profiles tool header** (`MicroSaasHub.tsx` Menu tab): mounts `<BulkImportWizard kind="business_profile" context={{ lockedKind: true }} />`.
   5. **Shortener tool header** (`MicroSaasHub.tsx` Shortener tab): mounts `<BulkImportWizard kind="short_link" context={{ lockedKind: true }} />`.
-- **Container:** Rendered inside unified `Dialog` (`size="xl"`, `mobileSheet`, fixed scrim `bg-overlay/72 backdrop-blur-sm` — completely eliminating the old washed-out `backdrop-blur-xs` overlay bug!).
+- **Container:** Rendered inside unified `Dialog` (`size="xl"`, `mobileSheet`, fixed scrim `bg-overlay/[0.72] backdrop-blur-sm` — completely eliminating the old washed-out `backdrop-blur-xs` overlay bug!).
 - **5-Step Progress Stepper (`role="list"`, `aria-current="step"`):**
   - Compact horizontal stepper on desktop (`1. Source`, `2. Map columns`, `3. Review`, `4. Options`, `5. Import & Results`); compact `"Step X of 5 — {Title}"` progress bar on `<640px` (`320px/375px/440px`).
 - **Step 1 — Source:**
@@ -4595,7 +4674,43 @@ export function listImportKinds(): ImportKindHandler[];
 - [ ] **Zero competitor brand names** (`Bitly`, `Linktree`, `Popl`, `TinyURL`, `Framer Engine`, etc.) or `999999` magic numbers remain in any product UI surface (verified by expanded `tests/no-competitors.test.ts`).
 - [ ] **All legacy public URLs** (`/id/`, `/s/`, `/r/`, `/q/`, `/m/`, `/c/`, `/bio/`) resolve permanently in a single hop with zero broken printed QR codes.
 - [ ] **Single `ENTITLEMENTS` (`checkEntitlement` / `useEntitlement`) + `can()` RBAC** enforced on every server route/action across R, P, S, and M.
-- [ ] **Existing semantic tokens only** (`bg-background`, `bg-surface-1/2/3`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-brand`, `bg-overlay/72`), unified `Dialog`/`Sheet`, and `lib/motion.ts` with `prefers-reduced-motion` support across `320px`, `375px`, `440px`, and `1280px` viewports (`>=44px` touch targets, zero horizontal overflow).
+- [ ] **Existing semantic tokens only** (`bg-background`, `bg-surface-1/2/3`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-brand`, `bg-overlay/[0.72]`), unified `Dialog`/`Sheet`, and `lib/motion.ts` with `prefers-reduced-motion` support across `320px`, `375px`, `440px`, and `1280px` viewports (`>=44px` touch targets, zero horizontal overflow).
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `R, P, S, M`)
+
+> Locked against `brief_extracted.txt` lines `552–616`, `781–849`, & `970–1052`. These exact specs supersede any looser wording earlier in this file.
+
+- **R (Short-Link URL Format, `L970–992`):**
+  - `STATIC_RESERVED_SLUGS` explicitly includes: `app, api, login, signup, pricing, admin, bio, c, m, p, r, s, q, wrapped, _next, static, assets, favicon.ico, robots.txt, sitemap.xml, .well-known, health, status, docs, terms, privacy`.
+  - Custom domain root `/` rewrites to **`/p/${page.slug}`** when a verified `DomainRecord` has a `Page` with `isDomainRoot = true`, falling back to `/bio/${hostname}` for legacy bio pages.
+  - `tests/no-legacy-url-concat.test.ts` bans `/id/`, `/s/`, **`/q/`**, and **`/r/`** string concatenation outside allowlisted legacy resolvers. Replace hardcoded `dqr.li` doc examples with `{short-domain}` / `formatShortUrl()`.
+  - Add explicit tests: static route precedence over root dynamic route; QR payload encodes canonical `formatShortUrl()`; `formatShortUrl()` works with and without `SHORT_DOMAIN`.
+- **P (Tracking Dialog, `L781–849`):**
+  - Trigger button anatomy: `h-10` visual (`44px` hit box), `24px` rounded square with `Plus` -> `Check` swap when params set, `6px` accent dot, `"Tracking · N"`, preceding `13px` muted `"Link options"` label on desktop.
+  - Dialog copy & 1/2/3 section order: Header `"Add tracking to your link"` / `"Add UTM parameters so you can see where clicks come from."`; **1 `Campaign parameters`** (`Source`, `Medium`, `Campaign name`, `Term (optional)` 2×2 grid + `Content (optional)` row w/ exact Brief helper text/placeholders); **2 `Destination URL`** (read-only when already set); **3 `Final link preview`** preceded by `state.warning` left-border conflict notice (`"This link already has tracking: utm_source."`, radio labels **`"Keep existing values"`** / **`"Replace with mine"`**), `"Show full link"` expander. `max-h-[min(760px,100dvh-48px)]`, `p-8`, `20px` gap, `48px` inputs.
+  - Default chips (`32px` visual / `44px` hit): Source `['google', 'newsletter', 'instagram', 'qr']`; Medium `['cpc', 'email', 'social', 'print']`.
+  - Zod regex `/^[a-zA-Z0-9_.+~-]*$/` (max `100` chars) on all 5 params, `aria-describedby`/`aria-invalid` + error icon. Footer: anon `"Your tracking is saved with your link. Sign up to see the results."`; signed in `"Tracking applies to all future clicks."`; create CTA `"Create with tracking"`; Enter submits only when valid.
+  - Mobile sheet: sticky `56px` header, horizontal-scroll faded chip strip, `inputmode="url"` destination, `enterkeyhint="next"|"done"`, drag-to-dismiss on handle/header, `autocomplete="off" autocapitalize="none" spellcheck="false"`, inline `"Discard tracking changes?"` confirm.
+  - `applyTracking` table tests add: unicode, `+` vs `%20`, trailing `?`, >100-char value, CR/LF/`javascript:`/`data:`/header injection, duplicate keys, empty values ignored.
+- **S (Links, Details, Edit & QR Studio, `L993–1052`):**
+  - Canonical `QrLink` column names: **`tracking`** and **`qrStyle`** (matching `01` & `07`). Simulator import uses **`components/routing/RoutingSimulator.tsx`** (matching `01`). Analytics deep link `/analytics?link={id}` supported as alias in `06`.
+  - List: header `"Fast redirects with UTM tagging and device routing."`, filters incl. `kind: short link | QR | page`, sort incl. `last scanned`, status `Active | Paused | Expiring | Flagged`, signal chips w/ tooltips (`UTM`, `OS routing`, `schedule`, `geo`), `56×20` sparkline, overflow menu (`Open, Edit, Analytics, Duplicate, Print sheet, Pause, Archive, Delete`), bulk `Export CSV` (reusing M), delete confirm `"Printed QR codes for this link will stop working"`, illustration-free empty panel + `"Create a link"`.
+  - `/links/[id]`: favicon/monogram tile + `…` menu, `"Created"` in user tz + `"Last edited by"`, Pages card empty `"Not on any pages yet"` + `"Create a page"` (opens U w/ link preselected), locked routing rule chip/popover, `'flagged'` activity action.
+  - `EditLinkSheet`: adds `notes String?` + inline dirty-state discard confirm (`"Discard unsaved changes?"`).
+  - Tests: assert `formatShortUrl()` usage, bulk actions respect entitlements, undo reverts exact last edit, locked-option popover Playwright checks at `375×667` & `1280×800`.
+- **M (Bulk Import, `L552–616`):**
+  - Pass `defaultFolderId`/`defaultTags` when launched from a filtered folder/campaign.
+  - Auto-detect headerless 2-col `url, label` paste; Step 2 shows **3** sample rows w/ auto-map confidence badge.
+  - Step 3: all 5 status chips (`ok, warning, error, duplicate, over-quota`), summary count bar, `"Errors only"` filter, per-row `"Skip row"`, `"Fix all trailing whitespace"`, exact draft-fallback message (`"N will import as drafts: your plan publishes M; upgrade to publish"`).
+  - Step 4: inline `"Create new folder/campaign"`, `slugStrategy: 'from_label' | 'random_base62' | 'prefix_counter'` + collision policy (`append_suffix | skip | error`).
+  - Step 5: `"Continue in background"`, error CSV (`Row, Original Row (secrets stripped), Error, Fix Hint`), Print ZIP with sanitized `{label}` filenames + **`manifest.csv`** (PNG on Free, SVG/PDF on Plus+), CSV formula-injection prefix `'` (`=`, `+`, `-`, `@`, `\t`, `\r`), and **`"Create mailing list from these"`** button.
+  - Validation: bare-domain `https://` auto-prefix warning, IDN/punycode homograph warning, URL canonical dedupe, Wi-Fi `Buffer.byteLength(ssid,'utf8') <= 32` + WPA/2/3 password `8..63`, vCard E.164 phone; `10 jobs/hr` rate limit + daily row cap + DB unique retry loop on slug collision.
+  - AI `"Suggest organisation"`: max `100` rows/batch; charge credits strictly on valid non-fallback response.
+  - Mobile/a11y: unsaved confirm on ESC/backdrop, `aria-live="polite"` progress, keyboard-accessible `"Browse"` button + error state, `visualViewport` keyboard-aware inputs.
+  - Tests: embedded newlines, ragged rows, empty lines, alias map, hostile URLs, collision retry, `naturalKey` dedupe, zero-write dry run, **1,000-row** chunked job, over-quota draft fallback, dual-entry (`Guest Wi-Fi` & `Links Import`) parity, CSV formula-injection neutralization, `<30s` 4-social-link print ZIP acceptance.
 
 
 <!-- END 04-links-qr-tracking-import.md -->
@@ -4612,7 +4727,7 @@ export function listImportKinds(): ImportKindHandler[];
 ## Domains & Business Email, Bio Hub & vCard, Block Email Composer & Media Pipeline, Broadcast Snapshots, and Publicity Consent
 
 **Target Stack:** Next.js 14.2.5 (App Router), React 18.2, Tailwind CSS 3.4, Prisma 5.0 on Neon Postgres, Zod 3.23, Zustand 5.1, `animejs` 5.1 (wrapped exclusively by `lib/motion.ts`), Nodemailer 10.1, AWS S3 SDK v3 (Neon Object Storage).  
-**Design System Contract:** All UI MUST use existing semantic CSS variables from `app/globals.css` & `tailwind.config.ts` (`bg-background`, `bg-surface1`/`bg-surface-1`, `bg-surface2`/`bg-surface-2`, `bg-surface3`/`bg-surface-3`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand-foreground`, `text-success`, `text-warning`, `text-destructive`, `bg-overlay/72`), unified `<Dialog mobileSheet>` from `components/ui/dialog.tsx`, and `lib/motion.ts` primitives. Zero competitor names or internal infrastructure vendor names in customer-facing UI.
+**Design System Contract:** All UI MUST use existing semantic CSS variables from `app/globals.css` & `tailwind.config.ts` (`bg-background`, `bg-surface1`/`bg-surface-1`, `bg-surface-2`/`bg-surface-2`, `bg-surface3`/`bg-surface-3`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand-foreground`, `text-success`, `text-warning`, `text-destructive`, `bg-overlay/[0.72]`), unified `<Dialog mobileSheet>` from `components/ui/dialog.tsx`, and `lib/motion.ts` primitives. Zero competitor names or internal infrastructure vendor names in customer-facing UI.
 
 ---
 
@@ -5246,13 +5361,13 @@ model Lead {
      - Computes `nextChangeLabel` (e.g. `"Closes at 11:00 PM"` or `"Opens Tue 9:00 AM"`).
 
 3. **`lib/bio/themes.ts` (6 Curated Themes + WCAG AA Contrast Solver)**
-   - Defines 6 themes as pure CSS custom property maps (`--bio-bg`, `--bio-surface`, `--bio-surface-2`, `--bio-border`, `--bio-fg`, `--bio-muted`, `--bio-accent`, `--bio-accent-fg`):
-     1. `forest` (Warm Ivory `#F7F8F5` + Deep Pine `#2F6B4F`)
-     2. `editorial` (Pure Paper `#FFFFFF` + Ink `#11140F`)
-     3. `obsidian` (Deep Charcoal `#0C0F0D` + Mint `#34D399`)
-     4. `sandstone` (Warm Linen `#FAF6F0` + Umber `#8A4B2A`)
-     5. `cobalt` (Crisp Slate `#F4F7FB` + Royal Cobalt `#1D4ED8`)
-     6. `terracotta` (Soft Clay `#FDF7F4` + Terracotta `#B43E24`)
+   - Defines 6 exact Brief `L1` themes as pure CSS custom property maps (`--bio-bg`, `--bio-surface`, `--bio-surface-2`, `--bio-border`, `--bio-fg`, `--bio-muted`, `--bio-accent`, `--bio-accent-fg`), plus `themeId === 'auto'` honoring `prefers-color-scheme`:
+     1. `midnight` (Deep Charcoal `#0C0F0D` + Mint `#34D399` — default)
+     2. `paper` (Pure Paper `#FFFFFF` + Ink `#11140F`)
+     3. `sand` (Warm Linen `#FAF6F0` + Umber `#8A4B2A`)
+     4. `mono` (Neutral Crisp Slate `#F4F5F6` + Charcoal `#111827`)
+     5. `aurora` (Deep Forest `#0B1A16` + Emerald Glow `#10B981`)
+     6. `glass` (Translucent Frosted Surface over Subtle Brand Gradient)
    - `contrastRatio(hexA: string, hexB: string): number` (WCAG 2.1 relative luminance formula).
    - `resolveAccentContrast(accentHex: string, surfaceHex: string): { accent: string; accentFg: string; ratioOnSurface: number }`:
      - Picks `#FFFFFF` or `#0B0F0C` for `accentFg` guaranteeing `>= 4.5:1` button text contrast; if custom `accentHex` fails `>= 4.5:1` against both white and black (mid-tone yellow/neon), iteratively darkens/lightens luminance in HSL until `>= 4.5:1` is met.
@@ -5863,7 +5978,7 @@ model BroadcastSnapshot {
 
 ### Shared `<BroadcastDetailsModal>` (`components/email/BroadcastDetailsModal.tsx`)
 Replaces BOTH hand-rolled details modals in `CustomerMailingListManager.tsx:1327-1403` and `AdminPlatformMailingList.tsx:1077-1156`:
-- **Container:** Uses `<Dialog open={open} onClose={onClose} mobileSheet size="xl" title={campaign.subject} description={sentMetadata}>` from `components/ui/dialog.tsx` (portal-mounted over viewport with `bg-overlay/72`, focus trap, ESC close, 44px close button, bottom sheet on `<768px`).
+- **Container:** Uses `<Dialog open={open} onClose={onClose} mobileSheet size="xl" title={campaign.subject} description={sentMetadata}>` from `components/ui/dialog.tsx` (portal-mounted over viewport with `bg-overlay/[0.72]`, focus trap, ESC close, 44px close button, bottom sheet on `<768px`).
 - **Two Accessible Tabs (`role="tablist"`):**
   1. **`Overview & Delivery` Tab:**
      - Summary metric cards (Status badge, Delivered / Failed / Total counts, Provider, Render Version, Immutable SHA-256 fingerprint truncated with copy-full-hash button + verified green check).
@@ -5882,13 +5997,13 @@ Replaces BOTH hand-rolled details modals in `CustomerMailingListManager.tsx:1327
          title={`Sandboxed email preview: ${snapshot.subject}`}
          srcDoc={previewHtml}
          className={cn(
-           'mx-auto bg-white border border-border rounded-xl shadow-xs transition-[width] duration-200',
+           'mx-auto bg-white border border-border rounded-xl shadow-elevation-1 transition-[width] duration-200',
            previewDevice === 'mobile' ? 'w-[375px] max-w-full h-[560px]' : 'w-full max-w-[640px] h-[600px]'
          )}
        />
        ```
        - **Zero scripts, zero same-origin access, zero forms, zero popups, zero `dangerouslySetInnerHTML`!**
-     - **Plain Text View:** Monospace `<pre className="whitespace-pre-wrap break-words rounded-xl bg-surface2 border border-border p-4 text-xs text-foreground font-mono max-h-[560px] overflow-y-auto">`.
+     - **Plain Text View:** Monospace `<pre className="whitespace-pre-wrap break-words rounded-xl bg-surface-2 border border-border p-4 text-xs text-foreground font-mono max-h-[560px] overflow-y-auto">`.
      - **Legacy Broadcast Empty State (`snapshot === null`):**
        - Displays an explicit semantic callout card: `"Immutable snapshot not stored"` with subcopy `"This broadcast was dispatched before immutable email snapshots were enabled. Delivery logs remain available in the Overview tab."` (If legacy `bodyHtml` exists, offers an optional `"View legacy raw HTML (sandboxed)"` disclosure rendering inside `<iframe sandbox="" srcDoc={legacyHtml} />` — never `dangerouslySetInnerHTML`!).
 - **Responsive Viewports:** At `320px`/`375px`/`440px`, renders as a `90dvh` bottom sheet; iframe constrains to `max-w-full` so zero horizontal scroll occurs; controls wrap cleanly with `44px` tap targets.
@@ -6056,7 +6171,7 @@ Add fast-query moderation & consent fields on existing `MicroSaasItem` and `Land
 ## H.5 UI Components, Responsive Mobile-First Spec & Accessibility
 
 1. **Reusable `<PublicityConsentCard>` (`components/consent/PublicityConsentCard.tsx`)**
-   - Clean, non-dark-pattern opt-in component using semantic tokens (`bg-surface2`, `border-border`, `text-foreground`, `text-muted-foreground`):
+   - Clean, non-dark-pattern opt-in component using semantic tokens (`bg-surface-2`, `border-border`, `text-foreground`, `text-muted-foreground`):
      - Two independent `role="switch"` controls (`min-h-[44px]` rows, **always default `false`** on create):
        1. **`List in DynamicQR Public Showcase`** — *"Allow visitors to discover this published page in our public showcase directory."*
        2. **`Allow Feature in DynamicQR Spotlight Broadcasts`** — *"Allow DynamicQR to feature this page's title, avatar, and link in community newsletter spotlights."*
@@ -6126,6 +6241,41 @@ To guarantee zero broken foreign keys and clean incremental deploys on Neon Post
 - `npm run lint` && `npx tsc --noEmit`
 - `npm test` (all `tests/*.test.ts` pass via `tsx --test`)
 - `npx playwright test` across `320px`, `375px`, `440px`, and `1280px` viewports with zero horizontal scroll (`scrollWidth <= innerWidth`), zero console errors, and zero competitor/vendor string leaks.
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `E, L, F, G, H`)
+
+> Locked against `brief_extracted.txt` lines `220–318` & `473–551`. These exact specs supersede any looser wording earlier in this file.
+
+- **E (Domains & Business Email, `L220–261`):**
+  - `DomainRecord` money fields: add `fxSource String?` and `fxRoundingRule String?`; expose `{ chargedMinor, currency, upstreamUsdCents, fxRateSnapshot, fxSource, fxRoundingRule }` in `GET /api/domains` DTO. Standardize column name **`paystackAuthCode`** (aliasing `autoRenewAuthorizationRef`).
+  - DNS Zod validation: FQDN names, record allowlist (`A, AAAA, CNAME, MX, TXT`), IPv4/IPv6 syntax, MX priority `0–65535`, TXT `<=255` chars/chunk, TTL `60–86400s`.
+  - Failure & diagnostics: typed `DnsDiagnosticCode = 'nxdomain' | 'wrong_target' | 'caa_blocked' | 'proxy_detected' | 'timeout'` + copyable expected record table; step retry requires `retryCount < 5` + idempotency key; terminal `register` failure triggers Paystack Refund API (`failed -> refund_pending -> refunded`); daily reconciliation cron scans **`active`** domains too (detecting drift & `transferred_out`); `Idempotency-Key` on checkout init + `AbortSignal.timeout(10_000)` in `registrarAdapter.ts`.
+  - Email & lapse: auto-provision SPF/DKIM/DMARC during `configuring_email`; forwarding rate cap + spam-score reject + abuse suspend flag; pause mail routing on domain expiry with dates in 30/7/1d notices. Model registrar grace (days 1–30) & redemption (days 31–60); **domain ownership is independent of plan changes (Z)**.
+  - Mobile tabs: `activeTabRef.scrollIntoView({ inline: 'center', block: 'nearest' })` + reachable pinned primary action on `<640px`.
+  - Tests: full 12-status × action transition matrix test in `tests/domain-state.test.ts` + CI check asserting zero vendor strings & empty/loading/error states across all 6 tabs.
+- **L (Bio Hub & vCard, `L473–551`):**
+  - Use unified **8-kind `Page` model** from `06` (`doc`/`publishedDoc`/`publicationState`/`domainRecordId`/`seoIndexable`/`publicity`/`branding`). Remove duplicate `model Page` from `05`.
+  - Exact Brief `L1` themes: `midnight | paper | sand | mono | aurora | glass` (default `'midnight'`) + `'auto'` honoring `prefers-color-scheme`.
+  - Public page: coming-soon banner **`"Full website coming soon"`**, `seoIndexable Boolean @default(false)` (`noindex, nofollow` unless opted in or `coming_soon`), canonical link to custom domain **only** when `status === 'active'`, never present fallback app URL as primary brand address, LCP `<2s` on 4G check.
+  - Contact form: `autoComplete="name"|"email"|"tel"`, `<label htmlFor>`, inline confirmation `"Message sent to {brand}."`, `Lead.consentTextSnapshot`, `Lead.notificationStatus` (`pending|sent|failed`, retried by cron), per-page `captchaEnabled` switch.
+  - vCard: safe `${safeSlug}.vcf` `Content-Disposition`, CRLF (`\r\n`), 75-octet folding, `;,\` escaping, `<=30KB` photo cap, manual iOS Safari & Android Chrome test note in `docs/audit-2026-12.md`. **Note:** verify `VERSION:3.0` (RFC 2426, Brief `E8` & mobile compatibility) vs `4.0` (RFC 6350) consistently in `lib/vcard.ts`.
+  - Admin split-view: shares identical `<BioHubRenderer>` component, secondary `"Open in new tab"` link, collapsible card #8 **`SEO`** (`indexable` default off + OG upload), `"Open in Studio v2"` link, Instagram `@`/URL normaliser, mobile sticky Save/Publish bar.
+  - Tests: unit `live` rejected when `domainStatus !== 'active'`, draft edits never leak before Publish, Playwright screenshots for **both `coming-soon` AND `live`** at `320/375/440/1280px`, zero infra strings, axe + bottom-sheet focus trap.
+- **F (Email Composer, `L262–297`):**
+  - `EmailDocument.theme: { background, accent, fontStack }` (replacing bare `accentColor`) + optional `header: { logoAssetId?, navLinks? }`, `image.fullBleed?: boolean`, `assetId`/`posterAssetId` referencing `WorkspaceAsset`, `"Promotional Launch"` starter preset.
+  - `wrapped` block Zod schema carries `wrappedId`, `mode`, `variant: 'teaser'|'stat-grid'|'single-metric'`, `metric?`, `periodLabel`, `ctaLabel?`, `resolvedSnapshot?`.
+  - `columns` block compiles to fluid hybrid MSO-safe 2-column table stacking single-column `<480px`.
+  - `sharp` strips EXIF/GPS metadata on upload (unit test asserts stripped GPS tags), WebP/JPEG poster frame generated for animated GIFs.
+  - Composer: autosave indicator (`"Saved 4s ago"`), `5/hr` test-send limit, 7-item pre-send checklist, RFC 8058 `List-Unsubscribe-Post` verified in test.
+- **G (Broadcast Preview, `L298–310`):**
+  - `renderRecipientPreviewCopy()` supports all 4 Brief merge tags (`{{first_name}}`, `{{workspace_name}}`, `{{promo_code}}`, `{{unsubscribe_url}}`) + aliases `{{list_name}}`/`{{site_url}}`.
+  - Toolbar adds **`"Copy HTML"`** and **`"Download .eml"`** alongside `sandbox=""` `srcdoc`. Mobile modal is **full-screen sheet (`h-[100dvh] rounded-none md:h-auto md:max-h-[90dvh] md:rounded-2xl`)**.
+- **H (Publicity Consent, `L311–318`):**
+  - `<PublicityConsentCard>` heading copy: **`"Feature on the DynamicQR public site / newsletters"`** above the 2 independent default-`OFF` switches.
+  - Store `consentCopyVersion String` on `PublicityConsentEvent`. Wire into `PageCreateFlow (/pages/new)`.
 
 
 <!-- END 05-domains-bio-email-consent.md -->
@@ -6511,8 +6661,8 @@ export type AnalyticsQueryRequest = z.infer<typeof AnalyticsQueryRequestSchema>;
 - `components/ScanAnalyticsModal.tsx` (Rebuilt):
   - Mounted inside `<Dialog mobileSheet size="xl" title={...}>` (`components/ui/dialog.tsx`).
   - Fetches `POST /api/analytics/query` with `{ scope: { kind, id }, rangeDays, includeRecentEvents: true }`.
-  - Renders the **exact same** `KpiStripCard`, `OverTimeChartCard`, `DeviceDonutCard`, `LocationCard` (compact), `ReferrerUtmCard`, and a recent-events `<Table>` + optional explicit user-initiated GPS calibration popover.
-  - Header action button: **`"Open in Analytics"`** (`Link` to `/analytics?scope=${kind}&id=${itemId}&range=${rangeDays}`), preserving item scope and date window seamlessly.
+  - Renders the **exact same** `KpiStripCard`, `OverTimeChartCard`, `DeviceDonutCard`, `LocationCard` (compact), `ReferrerUtmCard`, and a recent-events `<Table>` (**zero automatic GPS prompts** — aligns with Workstream O deleting `clientGeo.ts`).
+  - Header action button: **`"Open in Analytics"`** (`Link` to `/analytics?scope=${kind}&id=${itemId}&range=${rangeDays}` — also accepts legacy alias `?link={id}` mapped to `scope: { kind: 'qr_link', id }`).
 
 ### 1.5.3 Responsive & Accessibility Spec (320px / 375px / 440px / 1280px)
 - **320px–440px:** Controls bar collapses Filters & Export into icon+label buttons (`min-h-[44px]`), range selector uses compact `7d/30d/90d` pills or native `<select>`, summary line wraps cleanly onto 2 lines without horizontal overflow (`overflow-x-hidden`), all 10 cards stack 1-column (`col-span-1`), heatmap scrolls horizontally inside its own bordered container with sticky day-of-week column, Insights 3-chip strip scrolls horizontally with snap points.
@@ -6760,7 +6910,7 @@ Every slide shares `{ id: string; kind: WrappedSlideKind; eyebrow: string; headl
     - `device_split`: included if `totalScans >= 3` and at least 1 known device.
     - `streak`: included only if `longestStreakDays >= 2`.
     - `leads`: included only if `totalLeads >= 1`.
-    - `archetype`: evaluated in deterministic priority order (`lead_machine` -> `global_nomad` -> `night_owl` -> `weekend_magnet` -> `streak_builder` -> `local_legend` -> `steady_catalyst`), populating `evidence[]` with verbatim formatted numbers from `metricsSnapshot`.
+    - `archetype`: evaluated via single data-driven `ARCHETYPE_RULES` table (`lib/wrapped/archetypes.ts`) in deterministic priority order matching Brief `J1`: **`global_reach` -> `night_owl` -> `early_bird` -> `weekend_warrior` -> `local_hero` -> `steady_climber` -> `burst_launcher`**, populating `evidence[]` with verbatim formatted numbers from `metricsSnapshot`.
     - `spotlight`: included only for `scope === 'platform'` when `featuredAccounts.length > 0` after filtering every candidate through `canFeatureAccountPublicly(consentRecord)` (`lib/consent/publicity.ts`).
     - `promo` / `custom_text`: included when configured in Admin Wrapped Studio; slide order honours studio ordering while pinning `cover` first and `outro` last.
 
@@ -7598,9 +7748,9 @@ Wired directly into the Publish `<Dialog mobileSheet size="xl">` (shared by Work
 - **Split View (Desktop) / Stacked Preview + Horizontal Strip (Mobile 320px–767px):**
   - Left/Top: Filterable grid of applicable Looks (8 for vCard, 10 for Storefront/Menu) with tier badges (`Pro`, `Plus`, `Ultra`), active selection ring (`ring-2 ring-brand`), and compact **Customise** drawer gated cleanly by tier (`Free`: accent color; `Pro`: fonts + corners; `Plus`: layout variant selectors; `Ultra`: full token editor + `"Detach to Studio v2"`).
   - Right/Bottom: **Live Owner-Data Preview** rendering `<LookRenderer />` with the owner's **actual** products, logo, prices, bio, and links (never fake lorem ipsum!).
-  - **Fallback-Publish Tier Gating:** If the owner previews a Pro/Plus/Ultra Look while on a lower tier:
-    - Shows calm inline bar: `"Lookbook requires Pro. You can upgrade now, or publish today with Signature (Free) while keeping Lookbook saved in draft."`
-    - Two clear `44px` buttons: **`Upgrade to {Plan}`** and **`Publish with {Signature|Classic}`** (zero dead-end wall!).
+  - **Fallback-Publish Tier Gating (Exact AD4 / Y 2-Button Contract):** If the owner previews a Pro/Plus/Ultra Look while on a lower tier:
+    - Shows one calm inline line: **`"Publishing with {Signature|Classic}. {Look} is included in {Tier}."`** plus a quiet `"See plans"` text link (zero dead-end wall, zero 3rd button!).
+    - **Keeps the normal two buttons from Y:** primary button keeps its exact label (**`Publish`** / **`Publish free for 30 days`**) and publishes with the last allowed Look while keeping the locked Look saved in draft; secondary button stays **`Save draft`**.
 
 ### 5.6.3 Responsive & Accessibility Spec
 - **320px / 375px / 440px:** Every Look adapts `sidebar` nav (`look_marketplace`) cleanly to a collapsible Filter Sheet on `<768px`, keeps `order_bag_bar` / `fab` above `env(safe-area-inset-bottom)`, enforces `>= 44×44px` touch targets on all action buttons, and maintains `0px` horizontal overflow.
@@ -7631,6 +7781,48 @@ Wired directly into the Publish `<Dialog mobileSheet size="xl">` (shared by Work
 3. `fix(vcard): add open_status & storefront share capabilities and purge legacy 'linktree' identifiers/comments from VCardInteractiveView`
 4. `feat(looks): add Publish-time Look Picker with live owner-data preview, fallback-publish tier gating, lossless migration, and Ultra one-way detach`
 5. `test(looks): add AA contrast contract tests, tier override tests, and Playwright 18-Look x 19-Capability parity matrix`
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `T, J, U, V, AD, App A, App D`)
+
+> Locked against `brief_extracted.txt` lines `330–414`, `1053–1231`, `1561–1626`, & `1899–2010`. These exact specs supersede any looser wording earlier in this file.
+
+- **T (Analytics Hub, `L1053–1094`):**
+  - Remove duplicate `"Analytics Hub"` entry from Platform sidebar group alongside `Campaign Analyst`.
+  - Query schema: `compare: 'none' | 'previous_period' | 'last_year'`, `range` adds `'custom'` (`customFrom`/`customTo`), `scope.kind` adds `'tag' | 'campaign'`.
+  - UI: KPI strip includes `Top day`, `Top location`, `Top device`; card metric selector (`Engagements, Unique visitors, Scans, Leads`); Location table pagination + choropleth `0-to-max` legend; Referrers **grouped vertical bars (current vs previous)** gated to Pro+ (`analytics_location_heatmap`); `PUT /api/analytics/layout` gated to Ultra; sample states shown for **both zero-scan empty AND tier-locked cards**; mobile `"Filters"` sheet keeps date range visible; colour-blind-safe series with distinct dash/marker patterns.
+  - Tests: query validator unit test, modal & hub return identical numbers for same scope, `axe` pass + table alternative present for every chart.
+- **J (Wrapped, `L330–414`):**
+  - Canonical `ArchetypeKey` in `lib/wrapped/archetypes.ts` (`ARCHETYPE_RULES`): `global_reach -> night_owl -> early_bird -> weekend_warrior -> local_hero -> steady_climber -> burst_launcher`.
+  - Missing `WrappedSlide` fields: `total_scans.previousValue`, `streak.currentDays`, `leads.broadcastsSent` & `deliveryRatePct`, `custom_text.mediaAssetId?`, `outro.ctaLabel` & `ctaHref`.
+  - `WrappedDocument` adds `themeJson` (`{ palette: { bg: [string,string]; accent; text }, motion }`), `timezone`, `sourceWatermark`, `hideLabelsPublic Boolean @default(false)` (redacts QR titles/slugs on public view & share images when `true && !isOwner`).
+  - Cron triggers: `0 2 1 * *` (monthly) & `0 3 1 1 *` (annual).
+  - Viewer: `aria-valuenow`/`valuemin`/`valuemax` on active progress segment, `role="region" aria-label={slide.headline}`, real HTML text numbers, preload next slide media, rotating gradient backdrop, final `outro` buttons (**Share, Download image, Replay, CTA**). `next/og` renders both **`1200×630`** (OG) and **`1080×1920`** (vertical story) PNGs + `noindex, nofollow`.
+  - Sharing: `regenerateSlug: true` (`410` old slug), `hideLabels` toggle, `navigator.share` on mobile + copy/download fallbacks, never expose lead emails/names.
+  - Email dispatch: per-recipient sends strictly to registered `User`/workspace subscribers (`userId IS NOT NULL`), falls back to generic platform recap, pre-renders PNGs in queue respecting Gmail SMTP limits; tests assert sanitiser pass, `alt` text, plain-text fallback, and byte-for-byte `BroadcastSnapshot` match.
+  - Admin Studio: platform scope exposes aggregate-only stats; dashboard card title `"Your {period} Wrapped"`; owner notification email `"Your {period} Wrapped is ready"`.
+  - Tests: `one-QR workspace`, `ties`, `DST boundary`, `previousValue: null`, zero raw IPs/UAs/visitor IDs in snapshot JSON, idempotent single version on double-run, hidden labels/suppressed buckets absent from HTML, swipe-down close + screenshots of every slide type at `375×667` and `440×956`.
+- **U & Appendix A (Pages & Templates, `L1095–1163`, `1899–1956`):**
+  - Sidebar keeps `"Business Profiles"` and `"Digital vCards"` as filtered views of `Pages`. Reconcile legacy `BioPage` (`L`) into `Page`. Add `templateVersion Int?` on `Page` and `status: 'draft' | 'published' | 'retired'` on template records (retiring never breaks existing pages).
+  - Align Appendix A table `Kind` column (`#32–#50`): `service_booking -> booking`, `event_promo -> event`, `community_hub -> landing`. Preserve exact Brief detail on `#28` (`breakfast_lunch_dinner_menus (bound to routing rules)`), `#34` (`with starting prices`), `#43` (`with holiday routing`), `#46` (`prayer_request_form`), `#50` (`branch_list (per-branch hours, whatsapp, map_links)`).
+  - Step 1: `"Choose a starting point"` / `"You can change everything later."`; `"Describe it with AI"` shows credit cost first; left rail (desktop) / top chip scroller (mobile); Style tags **`Minimal, Bold, Elegant, Playful`**; Plan filter `All, Free, Pro and above`; grid `2 cols mobile, 3 tablet, 4–5 desktop`; 1-line description; sample label; 2-size WebP thumbnails + LQIP + fixed dimensions.
+  - Step 2: quiet nudge `"Use your own domain on Plus"`, QR note `"More options are available after creating"` (Free+ color / Pro+ logo), sticky `"Back"` + `"Create page"`.
+  - Pages list: sort dropdown, inline-confirm `Delete`, empty state 1 sentence + `"Start from a template"`.
+  - Tests: CI `a11y` check on every template, slot checklist derivation unit test, publish-time template-tier check.
+- **V (Page Studio v2, `L1164–1231`):**
+  - Breakpoint **`Tablet 768px`** (not `820px`) + drag-to-resize handle; top-bar `…` menu (`history, duplicate, page settings, export`); Layers eye/lock toggles; canvas hover toolbar includes `"Rewrite with AI"`.
+  - Inspector additions: size (`hug, fill, fixed`), linked/unlinked box-model sides, auto-layout direction/alignment, bg gradient/image focal point, token steps + bounded range, button actions (`open link, call, WhatsApp prefilled, download vCard, scroll to section, open form`) + required alt, per-breakpoint visibility, hover effects, accessible label, conditional `"only when open now"`, `anchor id`, token picker, reset-to-default, `"Apply to all similar"`. Phone `<768px`: section list (reorder + show/hide) + full-width preview toggle.
+  - `video` click-to-load allowlisted hosts; `product_card` add to bag; AI shows credit cost before Prompt-to-Page & never sends credentials or `isPrivate` collections; publish pre-flight shows estimated LCP, success sheet (Copy, QR download, **Share WhatsApp first**), visual compare in version history; published motion `transform`/`opacity` only; keyboard canvas nav + `aria-live` move announcements + virtualised layers + subtree re-render.
+  - Tests: document migrations, responsive override resolution, public page equals Studio render, `axe` on Studio shell + published page.
+- **AD & Appendix D (Looks, `L1561–1626`, `1985–2010`):**
+  - Invariant: structured data, share previews, vCard file, QR code, SEO, and analytics events are Look-independent.
+  - Add `cardRatio?: '1:1' | '4:5' | '3:4'` to `LookDefinition.variants`. Tier scopes: Free (`accent, logo, cover`), Plus (`cardRatio`, `"Made with DynamicQR"` removal), Ultra (`token editor, sanitised custom CSS, detach to Studio`).
+  - Note on `Appendix D #9–#10`: `menu` added to `Applies to` intentionally for lossless `/m/` migration parity.
+  - `PublishLookPickerStep`: add `Phone | Desktop` preview toggle; post-publish `"Change Look"` saves `PageVersion` with 1-click `"Rollback Look"`.
+  - CI renders every Look against 5 fixtures: empty catalogue, long names, many collections, no images, **`dir="rtl"`**.
+  - Tests: dark & light snapshots of every Look at `375×667` & `1280×800`, `axe` per Look, per-Look page weight budget, migration visual-diff (`Signature`/`Classic`).
 
 
 <!-- END 06-analytics-wrapped-pages-looks.md -->
@@ -8327,7 +8519,7 @@ model WebhookEndpoint {
   createdByUserId     String
   url                 String   // Strictly HTTPS, SSRF-validated
   description         String?
-  events              String[] // ['link.created','link.updated','link.archived','scan.recorded','page.published','page.trial_expiring','import.completed','proposal.created']
+  events              String[] // Canonical 9 + additive: ['link.created','link.updated','link.scan_batch','page.published','page.paused','lead.created','broadcast.sent','domain.status_changed','subscription.changed','link.archived']
   secretEncrypted     String   // AES-256-GCM encrypted `whsec_...`
   previousSecretEncrypted String? // Valid during 24h rotation overlap window
   secretOverlapEndsAt DateTime?
@@ -8509,7 +8701,7 @@ Configure root `package.json` with `"workspaces": ["packages/*"]` (zero external
   - `packages/sdk/src/errors.ts`: `DynamicQRError` class parsing RFC 9457 `application/problem+json` (`type`, `code`, `title`, `status`, `detail`, `errors`, `requestId`, `retryAfterSeconds`).
   - `packages/sdk/src/http.ts`: Fetch transport with automatic `Authorization: Bearer`, automatic `Idempotency-Key` UUID generation on mutating retries, exponential backoff with jitter on `429` (honoring `Retry-After`) & `5xx` (max 3 retries), and `AsyncIterable` keyset pagination (`for await (const link of dqr.links.listAll())`).
   - `packages/sdk/src/resources/*.ts`: Typed resource clients: `me`, `usage`, `links` (including `archive`, `aliases`, `qr`, `qrStyle`, `rules`, `simulateRules`), `analytics` (`summary`, `timeseries`, `breakdown`), `pages` (`publish`, `publication`, `extend`, `vcf`), `templates`, `looks`, `wifi`, `imports`, `webhooks`, `proposals`, `domains`.
-  - `packages/sdk/src/webhooks.ts`: `dqr.webhooks.verify({ payload, signatureHeader, secret, toleranceSeconds = 300 })` — parses multi-`v1` overlap signatures (`t=...,v1=...,v1=...`), verifies HMAC-SHA256 in constant time, enforces timestamp replay tolerance, and returns typed `WebhookEvent`.
+  - `packages/sdk/src/webhooks.ts`: **static** `DynamicQR.webhooks.verify(rawBody, signatureHeader, secret, { toleranceSec = 300 })` — parses multi-`v1` overlap signatures (`t=...,v1=...,v1=...`), verifies HMAC-SHA256 in constant time, enforces timestamp replay tolerance, and returns typed `WebhookEvent`.
 
 ## AF.3 / AF.6 — Full `/docs` MDX Documentation Site
 
@@ -8795,6 +8987,63 @@ flowchart LR
 - `npm test` passes `100%` (unit, RBAC ceiling, cross-workspace IDOR, SSRF, prompt-injection red-team, webhook overlap, OpenAPI drift, docs snippet type-check & secret scanner, MCP PKCE & daily write cap).
 - Playwright responsive & visual checks pass at `320×568`, `375×667`, `440×956`, and `1280×800` in both light and dark themes + `prefers-reduced-motion: reduce`.
 - `npm run verify:appendix-b` exits `0` with all 17 sections of `docs/audit-2026-12.md` verified by objective evidence.
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `AG, AE, AF, W, App B, App E`)
+
+> Locked against `brief_extracted.txt` lines `1232–1293`, `1627–1876`, `1957–1975`, & `2011–2451`. These exact specs supersede any looser wording earlier in this file.
+
+- **AG (Settings & RBAC, `L1828–1876`):**
+  - `UserPreferences` adds `language String @default("en")`. `Workspace` adds `defaultDomainId String?`.
+  - Billing page shows: next charge, active promo (`C`), invoices list, payment method summary, and Workstream Z 3-milestone timeline.
+  - Members page: search input, exact columns (`Member, Email, 2FA, Role, Last active, Added`), `resend invite` action (`POST /api/settings/members/invites/[id]/resend`), locked `"Invite member"` w/ quiet explanation when full, and collapsible read-only **Role Permission Matrix** card (matching `/docs`).
+  - Security page adds **`recent sign-ins`** table (timestamp, device, approx location/IP hash, method).
+  - Activity log formats agents as `agent:{agentId} (on behalf of {userEmailOrName})`.
+  - OAuth apps table adds **`users` count** + `POST /api/settings/oauth-apps/[id]/rotate-secret`; `http://localhost`/`127.0.0.1` redirect URIs allowed for **sandbox only** (rejected for live non-first-party apps); Register form adds `description`, `logo`, and public/confidential toggle.
+  - Token expiry presets: `30d | 90d | 365d | never (tier-gated)`. API Usage adds **`rateLimitHits` (`429`)** series. Agent Activity adds per-category cadence controls + Ultra-only opt-in `autoApplyClasses` (off by default, never destructive).
+  - Tests: invite expiry & reuse rejection, revoked tokens fail immediately, `axe` pass on Settings nav, API page, token sheet, Members, Activity log.
+- **AE (Agentic Infrastructure, `L1627–1740`):**
+  - `AgentRun` adds `promptVersion String` (Admin telemetry approval rates grouped by `(agentId, promptVersion)`). `Proposal` adds `evidenceJson Json` rendered as `Evidence:` links in `ProposalSheet`.
+  - `link_doctor` checks 60-day zero-scan links, duplicates, and missing tracking. Add 8 one-page spec files under **`docs/agents/{agentId}.md`**.
+  - `SuggestionStrip` collapsed by default (never animated for attention); ProposalSheet button label **`Dismiss`**; streaming step list includes **`Cancel`** button; inline text rewrites show **diff to accept/reject**.
+  - Daily cron adds `DailyScanRollup` anomaly detection, `domain_setup` health checks, and Y/Z notice draft proposals.
+  - Safety: strip ASCII control chars in `lib/agents/sanitize.ts`, **mask lead PII (email/phone) in agent context by default**, add **per-agent kill switch**, per-user/per-workspace rate limits, never render raw model text as HTML.
+  - Evals: add scheduled **nightly live subset** with regression alert hook. Ultra adds `Workspace.agentInstructions String?` (length-capped, cannot override safety rules).
+  - Tests: agent cannot invoke tool outside allowlist/scopes; applying a proposal executes the exact same service as the UI.
+- **AF & Appendix E (Developer Platform, `L1741–1827`, `2011–2451`):**
+  - Optional subdomain rewrite `api.{domain}/v1 -> /api/v1`.
+  - **Global Appendix E Wire Invariants (`E0`):** (1) **Prefixed opaque public IDs** (`lnk_`, `als_`, `pg_`, `imp_`, `wh_`, `evt_`, `prp_`, `ast_`, `req_`), (2) **`snake_case` JSON** keys across every REST v1 request/response, (3) UTC ISO-8601 timestamps, (4) integer minor units + ISO `currency` (`{ amount_minor, currency }`, `ai_credit: { used_minor, limit_minor, currency }`), (5) `null` = unlimited / not set, (6) `Idempotency-Key` accepted on every `POST`, (7) `request_id: "req_..."` (`X-Request-Id`) returned on **every** response. **`If-Match`/`ETag` use bare quoted integers (`"1"`, `"2"` — not `"v1"`).**
+  - **Tier Clarification:** `Free/Pro` use Appendix E routes via first-party session cookie / OAuth MCP (`W3`); programmatic `dqr_test_` requires Plus+, `dqr_live_` requires Ultra (flagged if product owner widens).
+  - **`E1` `POST /api/v1/links`:** req `{ destination, title?, back_half?, domain_id?, tags?, tracking?: { params, conflict_policy }, qr?: { fg, bg, dot_shape, eye_frame, eye_ball, ecc, margin_modules?, logo?: { asset_id, size_pct } } }`; `201` w/ `ETag: "1"` & `{ id, title, kind, status, code, short_url, destination, final_url, aliases, qr: { payload, scan_check: { decodes, contrast_ratio, modules }, render_url }, version, created_at, updated_at, request_id }`.
+  - **`E2` `GET /api/v1/links/[id]/qr`:** arbitrary bounded `size` (`128..4096`), `sheet` params (`cols, rows, label`), optional one-off style override query params without mutating saved style, `Cache-Control: private, max-age=300`, `X-DQR-Payload`, `X-DQR-Scan-Check: ok`, `as=json` returns `{ format, payload, data, scan_check }`.
+  - **`E3` `PATCH /api/v1/links/[id]`:** `If-Match: "1"` -> `ETag: "2"`, re-validates & re-scans destination reputation, returns `previous_destination`, `qr_payload_changed: false`, `printed_codes_affected: false`, `reputation: { state, checked_at }`.
+  - **`E4` `POST /api/v1/links/[id]/aliases`:** add `primary Boolean @default(false)` on `LinkAlias`; req `{ code, make_primary?: boolean }`; res `{ id: "als_*", link_id, code, short_url, primary, previous_primary, previous_still_active, aliases_used, aliases_limit }`.
+  - **`E5` Rules & Simulate:** `PUT /rules` req `{ timezone, rules, fallback }`, res `{ link_id, version, usage: { time_rules: { used, limit } }, warnings: [{ code, rule_id }] }`. `POST /rules:simulate` req **`{ at, os, country }`**, res **`{ matched: { rule_id, label } | null, destination, local_time, weekday, evaluated: [{ rule_id, matched, reason? }] }`**.
+  - **`E6` Analytics:** `/timeseries` params `scope, metric, interval (hour|day), from, to, compare? (previous_period), tz?`; res `{ metric, interval, timezone, range, series: [{ date, value, previous }], totals: { value, previous, delta_pct }, data_quality: { bots_excluded, unique_is_approximate } }`. `/breakdown` `dimension` includes **`hour`**; rows `{ key, value, share_pct, previous, delta_pct }`. Out-of-retention range returns **`403 entitlement_required` with `allowed_from`**. Zero raw IPs/UAs/visitor IDs.
+  - **`E7` Pages:** `POST /pages` accepts `slots`, `collections`, `lead_form`; returns `{ id: "pg_*", kind, public_url, look: { id, min_tier }, publication: { state }, checklist: [{ slot, done }], version }`. `POST /pages/[id]/publish` returns `publication: { state, first_published_at, free_ends_at, extension_available_from, extension_used }`, `look_requested`, `look_applied`, `look_note`. `GET /templates` & `GET /looks` annotate **`min_tier`** & **`locked`**.
+  - **`E8` vCard:** supports `?version=3.0|4.0`, `Content-Disposition: attachment; filename="{slug}.vcf"`, `X-VCard-Version`; note exact `VERSION:3.0` (RFC 2426, Brief `E8`) vs `4.0` (RFC 6350) parity with `lib/vcard.ts`.
+  - **`E9` Wi-Fi:** rename `title?` -> **`label?`**, include **`kind: "wifi"`** in response; `GET /api/v1/wifi/[id]` returns `password: { set: boolean }` (never plaintext or `null`).
+  - **`E10` Imports:** req `{ kind, mode: "create", dry_run, source: { format, data }, options?: { status, tracking } }`; res `{ id: "imp_*", state, summary: { ok, warning, error, duplicate, over_quota }, plan_cost: { new_published, new_drafts }, rows }`; `GET` includes `error_report_url`; `POST /undo` enforces `24h` window skipping edited/scanned items & reporting skipped list.
+  - **`E11` Webhooks:** headers `X-DQR-Signature: t={ts},v1={hex}` (multi-`v1` overlap), `X-DQR-Event`, `X-DQR-Delivery-Id`; envelope `{ id: "evt_*", type, api_version: "2026-12-01", created_at, workspace_id, data }`; `link.scan_batch.data = { link_id, window: { from, to }, count, by_device, by_country, resolved_rules }`.
+  - **`E12` Proposals:** REST v1 serializer maps `?state=open` -> `{ id: "prp_*", agent, title, state, risk, actions: [{ id, tool, summary, diff: { before, after }, reversible }], expires_at }`; `POST /apply` accepts `{ action_ids, inputs?, confirm_irreversible? }`, returns `{ id, state, applied, undo: { available, expires_at } }`. Alias/rename `links.update_destination` & `links.pause` in `ToolRegistry`.
+  - **`E13` `GET /api/v1/usage`:** explicit `AF.4` row returning `{ plan, period: { from, to, timezone }, limits: { links, scans, time_rules, ai_credit: { used_minor, limit_minor, currency }, custom_domains, aliases_per_link: { limit } }, grace: null | { active, from_plan, effective_at, ends_at, over_limit }, free_trial, request_id }`.
+  - **`E14` `ERROR_REGISTRY` (RFC 9457 `application/problem+json`):** every response includes `{ type, title, status, detail, instance, code, request_id, ...extra }`. Exact keys: `403 entitlement_required` (`entitlement, upgrade_to, allowed_from?`), `409 slug_unavailable` (`reason, suggestions[]`), `422 qr_not_scannable` (`reason`), `429 rate_limited` (`retry_after_sec` + `Retry-After`).
+  - **`E15` MCP `tools/call`:** JSON-RPC 2.0 `{ jsonrpc: "2.0", id, result: { isError, content: [{ type: "text", text }], structuredContent } }` + `mcp_write_cap_exceeded`.
+  - **`E16` `@dynamicqr/sdk`:** `new DynamicQR({ apiKey, baseUrl? })`, `dqr.links.create({ destination, backHalf?, tracking?, qr? })`, `dqr.links.setRules(id, ...)`, `dqr.links.list(params?)` (`AsyncIterable`), `dqr.qr.render(linkId, { format, size, dpi? })`, static `DynamicQR.webhooks.verify(rawBody, signatureHeader, secret, { toleranceSec = 300 })`; `DynamicQRError` mirrors exact `E14` fields. Planned Python SDK mirrors in `snake_case`.
+  - **SDK/Docs (`AF2/AF3/AF6`):** `npm provenance`, `packages/sdk/examples/`, CI sandbox contract tests; browser warning (secret keys never in browser); top-bar links (`Documentation | API reference | MCP server | Changelog`); `guides/add-tracking.mdx`; `"Edit this page"` + `"Was this helpful?"` on **every** page; `"Try it"` console accepts **`dqr_test_` in memory only**; snippet folders include `request.json` + `meta.yaml`, CI **executes `curl` + TS + Python** against sandbox and diffs `response.json` w/ volatile placeholders; `<ApiExample>` shows response headers & collapses >24 lines w/ `"Show all"`; code blocks support filename title, language label, Copy stripping `$`/line numbers + live region, highlighting, diff lines, placeholder chips (`{{DQR_API_KEY}}`, `{{LINK_ID}}`, `{{WEBHOOK_SECRET}}`, sandbox auto-fill only), `13px` min mono, edge fade, `"Open in Postman"` / `"Download OpenAPI"`.
+  - Tests: key hashing, IDOR across `/api/v1/*`, webhook tampered payload/signature rejection.
+- **W (Create Hub, Integrations & MCP, `L1232–1293`):**
+  - Remember `lastCreateTool` per user; `"Bulk import"` link under card launching M; AA3 `+ Create` menu reuses W1.
+  - All 9 category chips: `Recommended, AI, Automation, Analytics, CRM and sales, Messaging, Payments, Storage, Developer`; sort `Recommended | A–Z`.
+  - Hero headline **`"Use DynamicQR from your AI assistant"`**, `"Connect another tool"` link, original AB prompt→link+QR illustration (static under reduced motion). Step 4 includes copyable sample prompt before `"Test connection"`. Pre-connect shows scopes + data received; **zero raw visitor identifiers** sent to integrations.
+  - Phase 1 adds **`Slack`** (Messaging, Pro, lead & milestone alerts) and AI assistants list includes **`Claude, ChatGPT, Copilot, Perplexity, Cursor`**. (Flag Phase 3 competitor email brands against `tests/no-competitors.test.ts` as `needs-decision`.)
+  - MCP: verify protocol details against current spec/SDK at implementation time; bounded/paginated/secret-free output; **per-minute burst limits** + assistant-explainable rate-limit errors.
+  - Tests: tool input schemas, MCP & web create same record shape, zero secrets in tool output, Playwright for Connected apps list & hub card.
+- **Appendix B (`L1957–1975`):**
+  - `scripts/verify-appendix-b.ts` enforces per-finding status enum **`fixed | deferred | needs-decision`** (`implementation_stage` optional column).
+  - §4 retains before screenshot `docs/audit-assets/n1-guest-wifi-before.png`; §9 uses canonical `/inactive?reason=expired`; §12 measures chrome heights **per route** (`/`, `/links`, `/analytics`, `/pages`, `/integrations`, `/settings/profile`) before/after; §14 reconciles to `06`'s exact **19** `data-capability` keys.
 
 
 <!-- END 07-agents-devplatform-mcp-settings.md -->

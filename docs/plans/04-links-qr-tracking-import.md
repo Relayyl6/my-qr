@@ -675,15 +675,12 @@ export type QrStyle = z.infer<typeof qrStyleSchema>;
 - **Left Pane — Controls (Accordion/Tabs):**
   1. **Style & Color:** Solid Ink / Gradient toggle (`Plus` lock chip on Gradient), hex color picker + curated swatches, background color / Transparent PNG toggle, AI Art direction presets (`Plus` lock chip).
   2. **Shapes & Eyes (`Pro` lock chip on non-square):** Reuses `QrShapeSelector` (22 body, 15 eye-frame, 18 eye-ball shapes).
-  3. **Logo & Center Emblem (`Pro` lock chip):** Upload PNG/JPEG (validated <=2MB, client canvas downscale to <=256px, NO SVG uploads), built-in emblems, Crop (`square | rounded | circle`), Size slider capped at `25%` (`H`) / `18%` (`Q`).
-  4. **Frame & Print Layout (`Pro` lock chip on frames, `Plus` on remove watermark):** `None`, `Minimal Quiet Zone`, `Pill Bottom`, `Card`, `Poster`, custom frame text, Show short URL toggle, Show DynamicQR watermark toggle.
-  5. **Brand Kits (`Ultra` lock chip):** Save current `QrStyle` as reusable `QrBrandKit` or apply saved kit in 1 click.
-  6. **Technical & Scannability:** Error correction (`M | Q | H` — auto-locks to `H` when logo is enabled), Quiet zone slider (`0–8`, default `4`, warns below `4`).
+- **Size Slider & Quiet Zone (Canonical E1/S4):** Logo size slider capped at `<= 20%` (automatically forces `errorCorrection: 'H'` whenever logo is active); quiet zone slider `min 4` modules for export (exporting `< 4` blocked with `422 qr_not_scannable`). Logo asset uploads flow through Workstream F media library (`logo.assetId`).
 - **Locked-Option Preview UX (Exact Tier Gating from X):**
   - Locked controls remain **interactive and previewable** with a small `<Lock className="w-3 h-3" /> {Tier}` chip so users can try every style before upgrading!
   - Whenever `evaluateQrStyleEntitlements(style, actor).allowed === false`:
     - The live preview renders with a diagonal **`{Tier} preview`** watermark ribbon (e.g., `Pro preview`, `Plus preview`, `Ultra preview`) AND encodes `/preview-required` so screenshots cannot bypass entitlement.
-    - Clicking any export button (`PNG`, `SVG`, `PDF`, `Print Sheet`) opens a **compact anchored popover** (`role="dialog"`, not a full-page takeover) listing the exact locked option(s), required tier + monthly price from `ENTITLEMENTS`, and two actions: `[Upgrade to {Tier}]` or `[Reset locked options]` (1-click strips locked fields so user can immediately export free!).
+    - Clicking any export button (`PNG`, `SVG`, `PDF`, `Print Sheet`) opens a **compact anchored popover** (`role="dialog"`, not a full-page takeover) listing the exact locked option(s), required tier + monthly price from `ENTITLEMENTS`, and actions: `[Upgrade to {Tier}]`, `[Reset locked options]`, and `[Not now]`.
 - **Right Pane — Live Preview + Real Scannability + Live Decode Check:**
   - Calls `evaluateQrScannability()` dynamically on every style change (zero hardcoded `98/100`!). Computes worst-case contrast across both gradient stops against actual `bgColor` (white fallback for transparent preview).
   - Debounced (`300ms`) **`verifyQrCanvasDecodes()`** check runs `BarcodeDetector` / `jsqr` on the rendered matrix and displays live badge:
@@ -961,7 +958,7 @@ export function listImportKinds(): ImportKindHandler[];
   3. **Digital vCards tool dialog / header** (`MicroSaasHub.tsx` vCard tab): mounts `<BulkImportWizard kind="vcard" context={{ lockedKind: true }} />`.
   4. **Business Profiles tool header** (`MicroSaasHub.tsx` Menu tab): mounts `<BulkImportWizard kind="business_profile" context={{ lockedKind: true }} />`.
   5. **Shortener tool header** (`MicroSaasHub.tsx` Shortener tab): mounts `<BulkImportWizard kind="short_link" context={{ lockedKind: true }} />`.
-- **Container:** Rendered inside unified `Dialog` (`size="xl"`, `mobileSheet`, fixed scrim `bg-overlay/72 backdrop-blur-sm` — completely eliminating the old washed-out `backdrop-blur-xs` overlay bug!).
+- **Container:** Rendered inside unified `Dialog` (`size="xl"`, `mobileSheet`, fixed scrim `bg-overlay/[0.72] backdrop-blur-sm` — completely eliminating the old washed-out `backdrop-blur-xs` overlay bug!).
 - **5-Step Progress Stepper (`role="list"`, `aria-current="step"`):**
   - Compact horizontal stepper on desktop (`1. Source`, `2. Map columns`, `3. Review`, `4. Options`, `5. Import & Results`); compact `"Step X of 5 — {Title}"` progress bar on `<640px` (`320px/375px/440px`).
 - **Step 1 — Source:**
@@ -1031,4 +1028,40 @@ export function listImportKinds(): ImportKindHandler[];
 - [ ] **Zero competitor brand names** (`Bitly`, `Linktree`, `Popl`, `TinyURL`, `Framer Engine`, etc.) or `999999` magic numbers remain in any product UI surface (verified by expanded `tests/no-competitors.test.ts`).
 - [ ] **All legacy public URLs** (`/id/`, `/s/`, `/r/`, `/q/`, `/m/`, `/c/`, `/bio/`) resolve permanently in a single hop with zero broken printed QR codes.
 - [ ] **Single `ENTITLEMENTS` (`checkEntitlement` / `useEntitlement`) + `can()` RBAC** enforced on every server route/action across R, P, S, and M.
-- [ ] **Existing semantic tokens only** (`bg-background`, `bg-surface-1/2/3`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-brand`, `bg-overlay/72`), unified `Dialog`/`Sheet`, and `lib/motion.ts` with `prefers-reduced-motion` support across `320px`, `375px`, `440px`, and `1280px` viewports (`>=44px` touch targets, zero horizontal overflow).
+- [ ] **Existing semantic tokens only** (`bg-background`, `bg-surface-1/2/3`, `border-border`, `text-foreground`, `text-muted-foreground`, `bg-brand`, `bg-overlay/[0.72]`), unified `Dialog`/`Sheet`, and `lib/motion.ts` with `prefers-reduced-motion` support across `320px`, `375px`, `440px`, and `1280px` viewports (`>=44px` touch targets, zero horizontal overflow).
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `R, P, S, M`)
+
+> Locked against `brief_extracted.txt` lines `552–616`, `781–849`, & `970–1052`. These exact specs supersede any looser wording earlier in this file.
+
+- **R (Short-Link URL Format, `L970–992`):**
+  - `STATIC_RESERVED_SLUGS` explicitly includes: `app, api, login, signup, pricing, admin, bio, c, m, p, r, s, q, wrapped, _next, static, assets, favicon.ico, robots.txt, sitemap.xml, .well-known, health, status, docs, terms, privacy`.
+  - Custom domain root `/` rewrites to **`/p/${page.slug}`** when a verified `DomainRecord` has a `Page` with `isDomainRoot = true`, falling back to `/bio/${hostname}` for legacy bio pages.
+  - `tests/no-legacy-url-concat.test.ts` bans `/id/`, `/s/`, **`/q/`**, and **`/r/`** string concatenation outside allowlisted legacy resolvers. Replace hardcoded `dqr.li` doc examples with `{short-domain}` / `formatShortUrl()`.
+  - Add explicit tests: static route precedence over root dynamic route; QR payload encodes canonical `formatShortUrl()`; `formatShortUrl()` works with and without `SHORT_DOMAIN`.
+- **P (Tracking Dialog, `L781–849`):**
+  - Trigger button anatomy: `h-10` visual (`44px` hit box), `24px` rounded square with `Plus` -> `Check` swap when params set, `6px` accent dot, `"Tracking · N"`, preceding `13px` muted `"Link options"` label on desktop.
+  - Dialog copy & 1/2/3 section order: Header `"Add tracking to your link"` / `"Add UTM parameters so you can see where clicks come from."`; **1 `Campaign parameters`** (`Source`, `Medium`, `Campaign name`, `Term (optional)` 2×2 grid + `Content (optional)` row w/ exact Brief helper text/placeholders); **2 `Destination URL`** (read-only when already set); **3 `Final link preview`** preceded by `state.warning` left-border conflict notice (`"This link already has tracking: utm_source."`, radio labels **`"Keep existing values"`** / **`"Replace with mine"`**), `"Show full link"` expander. `max-h-[min(760px,100dvh-48px)]`, `p-8`, `20px` gap, `48px` inputs.
+  - Default chips (`32px` visual / `44px` hit): Source `['google', 'newsletter', 'instagram', 'qr']`; Medium `['cpc', 'email', 'social', 'print']`.
+  - Zod regex `/^[a-zA-Z0-9_.+~-]*$/` (max `100` chars) on all 5 params, `aria-describedby`/`aria-invalid` + error icon. Footer: anon `"Your tracking is saved with your link. Sign up to see the results."`; signed in `"Tracking applies to all future clicks."`; create CTA `"Create with tracking"`; Enter submits only when valid.
+  - Mobile sheet: sticky `56px` header, horizontal-scroll faded chip strip, `inputmode="url"` destination, `enterkeyhint="next"|"done"`, drag-to-dismiss on handle/header, `autocomplete="off" autocapitalize="none" spellcheck="false"`, inline `"Discard tracking changes?"` confirm.
+  - `applyTracking` table tests add: unicode, `+` vs `%20`, trailing `?`, >100-char value, CR/LF/`javascript:`/`data:`/header injection, duplicate keys, empty values ignored.
+- **S (Links, Details, Edit & QR Studio, `L993–1052`):**
+  - Canonical `QrLink` column names: **`tracking`** and **`qrStyle`** (matching `01` & `07`). Simulator import uses **`components/routing/RoutingSimulator.tsx`** (matching `01`). Analytics deep link `/analytics?link={id}` supported as alias in `06`.
+  - List: header `"Fast redirects with UTM tagging and device routing."`, filters incl. `kind: short link | QR | page`, sort incl. `last scanned`, status `Active | Paused | Expiring | Flagged`, signal chips w/ tooltips (`UTM`, `OS routing`, `schedule`, `geo`), `56×20` sparkline, overflow menu (`Open, Edit, Analytics, Duplicate, Print sheet, Pause, Archive, Delete`), bulk `Export CSV` (reusing M), delete confirm `"Printed QR codes for this link will stop working"`, illustration-free empty panel + `"Create a link"`.
+  - `/links/[id]`: favicon/monogram tile + `…` menu, `"Created"` in user tz + `"Last edited by"`, Pages card empty `"Not on any pages yet"` + `"Create a page"` (opens U w/ link preselected), locked routing rule chip/popover, `'flagged'` activity action.
+  - `EditLinkSheet`: adds `notes String?` + inline dirty-state discard confirm (`"Discard unsaved changes?"`).
+  - Tests: assert `formatShortUrl()` usage, bulk actions respect entitlements, undo reverts exact last edit, locked-option popover Playwright checks at `375×667` & `1280×800`.
+- **M (Bulk Import, `L552–616`):**
+  - Pass `defaultFolderId`/`defaultTags` when launched from a filtered folder/campaign.
+  - Auto-detect headerless 2-col `url, label` paste; Step 2 shows **3** sample rows w/ auto-map confidence badge.
+  - Step 3: all 5 status chips (`ok, warning, error, duplicate, over-quota`), summary count bar, `"Errors only"` filter, per-row `"Skip row"`, `"Fix all trailing whitespace"`, exact draft-fallback message (`"N will import as drafts: your plan publishes M; upgrade to publish"`).
+  - Step 4: inline `"Create new folder/campaign"`, `slugStrategy: 'from_label' | 'random_base62' | 'prefix_counter'` + collision policy (`append_suffix | skip | error`).
+  - Step 5: `"Continue in background"`, error CSV (`Row, Original Row (secrets stripped), Error, Fix Hint`), Print ZIP with sanitized `{label}` filenames + **`manifest.csv`** (PNG on Free, SVG/PDF on Plus+), CSV formula-injection prefix `'` (`=`, `+`, `-`, `@`, `\t`, `\r`), and **`"Create mailing list from these"`** button.
+  - Validation: bare-domain `https://` auto-prefix warning, IDN/punycode homograph warning, URL canonical dedupe, Wi-Fi `Buffer.byteLength(ssid,'utf8') <= 32` + WPA/2/3 password `8..63`, vCard E.164 phone; `10 jobs/hr` rate limit + daily row cap + DB unique retry loop on slug collision.
+  - AI `"Suggest organisation"`: max `100` rows/batch; charge credits strictly on valid non-fallback response.
+  - Mobile/a11y: unsaved confirm on ESC/backdrop, `aria-live="polite"` progress, keyboard-accessible `"Browse"` button + error state, `visualViewport` keyboard-aware inputs.
+  - Tests: embedded newlines, ragged rows, empty lines, alias map, hostile URLs, collision retry, `naturalKey` dedupe, zero-write dry run, **1,000-row** chunked job, over-quota draft fallback, dual-entry (`Guest Wi-Fi` & `Links Import`) parity, CSV formula-injection neutralization, `<30s` 4-social-link print ZIP acceptance.

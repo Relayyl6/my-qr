@@ -371,8 +371,8 @@ export type AnalyticsQueryRequest = z.infer<typeof AnalyticsQueryRequestSchema>;
 - `components/ScanAnalyticsModal.tsx` (Rebuilt):
   - Mounted inside `<Dialog mobileSheet size="xl" title={...}>` (`components/ui/dialog.tsx`).
   - Fetches `POST /api/analytics/query` with `{ scope: { kind, id }, rangeDays, includeRecentEvents: true }`.
-  - Renders the **exact same** `KpiStripCard`, `OverTimeChartCard`, `DeviceDonutCard`, `LocationCard` (compact), `ReferrerUtmCard`, and a recent-events `<Table>` + optional explicit user-initiated GPS calibration popover.
-  - Header action button: **`"Open in Analytics"`** (`Link` to `/analytics?scope=${kind}&id=${itemId}&range=${rangeDays}`), preserving item scope and date window seamlessly.
+  - Renders the **exact same** `KpiStripCard`, `OverTimeChartCard`, `DeviceDonutCard`, `LocationCard` (compact), `ReferrerUtmCard`, and a recent-events `<Table>` (**zero automatic GPS prompts** — aligns with Workstream O deleting `clientGeo.ts`).
+  - Header action button: **`"Open in Analytics"`** (`Link` to `/analytics?scope=${kind}&id=${itemId}&range=${rangeDays}` — also accepts legacy alias `?link={id}` mapped to `scope: { kind: 'qr_link', id }`).
 
 ### 1.5.3 Responsive & Accessibility Spec (320px / 375px / 440px / 1280px)
 - **320px–440px:** Controls bar collapses Filters & Export into icon+label buttons (`min-h-[44px]`), range selector uses compact `7d/30d/90d` pills or native `<select>`, summary line wraps cleanly onto 2 lines without horizontal overflow (`overflow-x-hidden`), all 10 cards stack 1-column (`col-span-1`), heatmap scrolls horizontally inside its own bordered container with sticky day-of-week column, Insights 3-chip strip scrolls horizontally with snap points.
@@ -620,7 +620,7 @@ Every slide shares `{ id: string; kind: WrappedSlideKind; eyebrow: string; headl
     - `device_split`: included if `totalScans >= 3` and at least 1 known device.
     - `streak`: included only if `longestStreakDays >= 2`.
     - `leads`: included only if `totalLeads >= 1`.
-    - `archetype`: evaluated in deterministic priority order (`lead_machine` -> `global_nomad` -> `night_owl` -> `weekend_magnet` -> `streak_builder` -> `local_legend` -> `steady_catalyst`), populating `evidence[]` with verbatim formatted numbers from `metricsSnapshot`.
+    - `archetype`: evaluated via single data-driven `ARCHETYPE_RULES` table (`lib/wrapped/archetypes.ts`) in deterministic priority order matching Brief `J1`: **`global_reach` -> `night_owl` -> `early_bird` -> `weekend_warrior` -> `local_hero` -> `steady_climber` -> `burst_launcher`**, populating `evidence[]` with verbatim formatted numbers from `metricsSnapshot`.
     - `spotlight`: included only for `scope === 'platform'` when `featuredAccounts.length > 0` after filtering every candidate through `canFeatureAccountPublicly(consentRecord)` (`lib/consent/publicity.ts`).
     - `promo` / `custom_text`: included when configured in Admin Wrapped Studio; slide order honours studio ordering while pinning `cover` first and `outro` last.
 
@@ -1458,9 +1458,9 @@ Wired directly into the Publish `<Dialog mobileSheet size="xl">` (shared by Work
 - **Split View (Desktop) / Stacked Preview + Horizontal Strip (Mobile 320px–767px):**
   - Left/Top: Filterable grid of applicable Looks (8 for vCard, 10 for Storefront/Menu) with tier badges (`Pro`, `Plus`, `Ultra`), active selection ring (`ring-2 ring-brand`), and compact **Customise** drawer gated cleanly by tier (`Free`: accent color; `Pro`: fonts + corners; `Plus`: layout variant selectors; `Ultra`: full token editor + `"Detach to Studio v2"`).
   - Right/Bottom: **Live Owner-Data Preview** rendering `<LookRenderer />` with the owner's **actual** products, logo, prices, bio, and links (never fake lorem ipsum!).
-  - **Fallback-Publish Tier Gating:** If the owner previews a Pro/Plus/Ultra Look while on a lower tier:
-    - Shows calm inline bar: `"Lookbook requires Pro. You can upgrade now, or publish today with Signature (Free) while keeping Lookbook saved in draft."`
-    - Two clear `44px` buttons: **`Upgrade to {Plan}`** and **`Publish with {Signature|Classic}`** (zero dead-end wall!).
+  - **Fallback-Publish Tier Gating (Exact AD4 / Y 2-Button Contract):** If the owner previews a Pro/Plus/Ultra Look while on a lower tier:
+    - Shows one calm inline line: **`"Publishing with {Signature|Classic}. {Look} is included in {Tier}."`** plus a quiet `"See plans"` text link (zero dead-end wall, zero 3rd button!).
+    - **Keeps the normal two buttons from Y:** primary button keeps its exact label (**`Publish`** / **`Publish free for 30 days`**) and publishes with the last allowed Look while keeping the locked Look saved in draft; secondary button stays **`Save draft`**.
 
 ### 5.6.3 Responsive & Accessibility Spec
 - **320px / 375px / 440px:** Every Look adapts `sidebar` nav (`look_marketplace`) cleanly to a collapsible Filter Sheet on `<768px`, keeps `order_bag_bar` / `fab` above `env(safe-area-inset-bottom)`, enforces `>= 44×44px` touch targets on all action buttons, and maintains `0px` horizontal overflow.
@@ -1491,3 +1491,45 @@ Wired directly into the Publish `<Dialog mobileSheet size="xl">` (shared by Work
 3. `fix(vcard): add open_status & storefront share capabilities and purge legacy 'linktree' identifiers/comments from VCardInteractiveView`
 4. `feat(looks): add Publish-time Look Picker with live owner-data preview, fallback-publish tier gating, lossless migration, and Ultra one-way detach`
 5. `test(looks): add AA contrast contract tests, tier override tests, and Playwright 18-Look x 19-Capability parity matrix`
+
+
+---
+
+## Deep Brief Line-by-Line Spec Lock (Pass 2 — `T, J, U, V, AD, App A, App D`)
+
+> Locked against `brief_extracted.txt` lines `330–414`, `1053–1231`, `1561–1626`, & `1899–2010`. These exact specs supersede any looser wording earlier in this file.
+
+- **T (Analytics Hub, `L1053–1094`):**
+  - Remove duplicate `"Analytics Hub"` entry from Platform sidebar group alongside `Campaign Analyst`.
+  - Query schema: `compare: 'none' | 'previous_period' | 'last_year'`, `range` adds `'custom'` (`customFrom`/`customTo`), `scope.kind` adds `'tag' | 'campaign'`.
+  - UI: KPI strip includes `Top day`, `Top location`, `Top device`; card metric selector (`Engagements, Unique visitors, Scans, Leads`); Location table pagination + choropleth `0-to-max` legend; Referrers **grouped vertical bars (current vs previous)** gated to Pro+ (`analytics_location_heatmap`); `PUT /api/analytics/layout` gated to Ultra; sample states shown for **both zero-scan empty AND tier-locked cards**; mobile `"Filters"` sheet keeps date range visible; colour-blind-safe series with distinct dash/marker patterns.
+  - Tests: query validator unit test, modal & hub return identical numbers for same scope, `axe` pass + table alternative present for every chart.
+- **J (Wrapped, `L330–414`):**
+  - Canonical `ArchetypeKey` in `lib/wrapped/archetypes.ts` (`ARCHETYPE_RULES`): `global_reach -> night_owl -> early_bird -> weekend_warrior -> local_hero -> steady_climber -> burst_launcher`.
+  - Missing `WrappedSlide` fields: `total_scans.previousValue`, `streak.currentDays`, `leads.broadcastsSent` & `deliveryRatePct`, `custom_text.mediaAssetId?`, `outro.ctaLabel` & `ctaHref`.
+  - `WrappedDocument` adds `themeJson` (`{ palette: { bg: [string,string]; accent; text }, motion }`), `timezone`, `sourceWatermark`, `hideLabelsPublic Boolean @default(false)` (redacts QR titles/slugs on public view & share images when `true && !isOwner`).
+  - Cron triggers: `0 2 1 * *` (monthly) & `0 3 1 1 *` (annual).
+  - Viewer: `aria-valuenow`/`valuemin`/`valuemax` on active progress segment, `role="region" aria-label={slide.headline}`, real HTML text numbers, preload next slide media, rotating gradient backdrop, final `outro` buttons (**Share, Download image, Replay, CTA**). `next/og` renders both **`1200×630`** (OG) and **`1080×1920`** (vertical story) PNGs + `noindex, nofollow`.
+  - Sharing: `regenerateSlug: true` (`410` old slug), `hideLabels` toggle, `navigator.share` on mobile + copy/download fallbacks, never expose lead emails/names.
+  - Email dispatch: per-recipient sends strictly to registered `User`/workspace subscribers (`userId IS NOT NULL`), falls back to generic platform recap, pre-renders PNGs in queue respecting Gmail SMTP limits; tests assert sanitiser pass, `alt` text, plain-text fallback, and byte-for-byte `BroadcastSnapshot` match.
+  - Admin Studio: platform scope exposes aggregate-only stats; dashboard card title `"Your {period} Wrapped"`; owner notification email `"Your {period} Wrapped is ready"`.
+  - Tests: `one-QR workspace`, `ties`, `DST boundary`, `previousValue: null`, zero raw IPs/UAs/visitor IDs in snapshot JSON, idempotent single version on double-run, hidden labels/suppressed buckets absent from HTML, swipe-down close + screenshots of every slide type at `375×667` and `440×956`.
+- **U & Appendix A (Pages & Templates, `L1095–1163`, `1899–1956`):**
+  - Sidebar keeps `"Business Profiles"` and `"Digital vCards"` as filtered views of `Pages`. Reconcile legacy `BioPage` (`L`) into `Page`. Add `templateVersion Int?` on `Page` and `status: 'draft' | 'published' | 'retired'` on template records (retiring never breaks existing pages).
+  - Align Appendix A table `Kind` column (`#32–#50`): `service_booking -> booking`, `event_promo -> event`, `community_hub -> landing`. Preserve exact Brief detail on `#28` (`breakfast_lunch_dinner_menus (bound to routing rules)`), `#34` (`with starting prices`), `#43` (`with holiday routing`), `#46` (`prayer_request_form`), `#50` (`branch_list (per-branch hours, whatsapp, map_links)`).
+  - Step 1: `"Choose a starting point"` / `"You can change everything later."`; `"Describe it with AI"` shows credit cost first; left rail (desktop) / top chip scroller (mobile); Style tags **`Minimal, Bold, Elegant, Playful`**; Plan filter `All, Free, Pro and above`; grid `2 cols mobile, 3 tablet, 4–5 desktop`; 1-line description; sample label; 2-size WebP thumbnails + LQIP + fixed dimensions.
+  - Step 2: quiet nudge `"Use your own domain on Plus"`, QR note `"More options are available after creating"` (Free+ color / Pro+ logo), sticky `"Back"` + `"Create page"`.
+  - Pages list: sort dropdown, inline-confirm `Delete`, empty state 1 sentence + `"Start from a template"`.
+  - Tests: CI `a11y` check on every template, slot checklist derivation unit test, publish-time template-tier check.
+- **V (Page Studio v2, `L1164–1231`):**
+  - Breakpoint **`Tablet 768px`** (not `820px`) + drag-to-resize handle; top-bar `…` menu (`history, duplicate, page settings, export`); Layers eye/lock toggles; canvas hover toolbar includes `"Rewrite with AI"`.
+  - Inspector additions: size (`hug, fill, fixed`), linked/unlinked box-model sides, auto-layout direction/alignment, bg gradient/image focal point, token steps + bounded range, button actions (`open link, call, WhatsApp prefilled, download vCard, scroll to section, open form`) + required alt, per-breakpoint visibility, hover effects, accessible label, conditional `"only when open now"`, `anchor id`, token picker, reset-to-default, `"Apply to all similar"`. Phone `<768px`: section list (reorder + show/hide) + full-width preview toggle.
+  - `video` click-to-load allowlisted hosts; `product_card` add to bag; AI shows credit cost before Prompt-to-Page & never sends credentials or `isPrivate` collections; publish pre-flight shows estimated LCP, success sheet (Copy, QR download, **Share WhatsApp first**), visual compare in version history; published motion `transform`/`opacity` only; keyboard canvas nav + `aria-live` move announcements + virtualised layers + subtree re-render.
+  - Tests: document migrations, responsive override resolution, public page equals Studio render, `axe` on Studio shell + published page.
+- **AD & Appendix D (Looks, `L1561–1626`, `1985–2010`):**
+  - Invariant: structured data, share previews, vCard file, QR code, SEO, and analytics events are Look-independent.
+  - Add `cardRatio?: '1:1' | '4:5' | '3:4'` to `LookDefinition.variants`. Tier scopes: Free (`accent, logo, cover`), Plus (`cardRatio`, `"Made with DynamicQR"` removal), Ultra (`token editor, sanitised custom CSS, detach to Studio`).
+  - Note on `Appendix D #9–#10`: `menu` added to `Applies to` intentionally for lossless `/m/` migration parity.
+  - `PublishLookPickerStep`: add `Phone | Desktop` preview toggle; post-publish `"Change Look"` saves `PageVersion` with 1-click `"Rollback Look"`.
+  - CI renders every Look against 5 fixtures: empty catalogue, long names, many collections, no images, **`dir="rtl"`**.
+  - Tests: dark & light snapshots of every Look at `375×667` & `1280×800`, `axe` per Look, per-Look page weight budget, migration visual-diff (`Signature`/`Classic`).
