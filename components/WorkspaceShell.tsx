@@ -47,6 +47,7 @@ import { signOut } from '@/app/auth-actions';
 import { getStoredPreferences } from '@/lib/theme';
 import { getActiveDraftReturnTarget } from '@/lib/drafts';
 import { restoreSidebarScroll, writeSidebarScrollTop } from '@/lib/sidebarScroll';
+import { buildAnonHeaders, clearStoredAnonDevice } from '@/lib/anon/deviceStore';
 
 export type WorkspaceSection =
   | 'all'
@@ -162,8 +163,53 @@ export default function WorkspaceShell({
   const [commandInitialQuery, setCommandInitialQuery] = useState('');
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [broadcastDismissed, setBroadcastDismissed] = useState(false);
+  const [deviceClaimLinks, setDeviceClaimLinks] = useState<
+    Array<{ id: string; shortCode: string; destinationUrl: string; label: string | null }>
+  >([]);
+  const [claimingDeviceLinks, setClaimingDeviceLinks] = useState(false);
+  const [claimBanner, setClaimBanner] = useState<string | null>(null);
   const sidebarNavRef = React.useRef<HTMLDivElement | null>(null);
   const sidebarScrollReadyRef = React.useRef(false);
+
+  // Persist anonymous links created on this device (via cookie OR localStorage token) into signed-in account
+  useEffect(() => {
+    if (!user?.id || typeof window === 'undefined') return;
+    let cancelled = false;
+    fetch('/api/anon/claim', { cache: 'no-store', headers: buildAnonHeaders() })
+      .then((res) => (res.ok ? res.json() : { count: 0, links: [] }))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.links) && data.links.length > 0) {
+          setDeviceClaimLinks(data.links);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  const handleResolveDeviceClaim = async (keep: boolean) => {
+    setClaimingDeviceLinks(true);
+    try {
+      const res = await fetch('/api/anon/claim', {
+        method: keep ? 'POST' : 'DELETE',
+        headers: buildAnonHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      clearStoredAnonDevice();
+      setDeviceClaimLinks([]);
+      if (keep && data.claimedCount > 0) {
+        setClaimBanner(
+          `Saved ${data.claimedCount} quick link${data.claimedCount === 1 ? '' : 's'} from this device to your account.`
+        );
+        window.location.reload();
+      }
+    } catch {
+      setDeviceClaimLinks([]);
+    } finally {
+      setClaimingDeviceLinks(false);
+    }
+  };
 
   useEffect(() => {
     const el = sidebarNavRef.current;
@@ -1369,6 +1415,49 @@ export default function WorkspaceShell({
           onClose={() => setShowAccountModal(false)}
         />
       )}
+
+      {claimBanner && (
+        <div role="status" className="fixed bottom-4 right-4 z-50 rounded-xl bg-brand text-brand-foreground px-4 py-2.5 text-xs font-semibold shadow-xl">
+          {claimBanner}
+        </div>
+      )}
+
+      <Dialog
+        open={deviceClaimLinks.length > 0}
+        onClose={() => setDeviceClaimLinks([])}
+        title={`Keep ${deviceClaimLinks.length} quick link${deviceClaimLinks.length === 1 ? '' : 's'} from this device?`}
+        description="You created these links before signing in. Move them into your account to keep them permanently, edit destinations, and track analytics."
+        size="sm"
+      >
+        <div className="space-y-3">
+          <div className="rounded-xl border border-border bg-surface-2 divide-y divide-border max-h-48 overflow-y-auto">
+            {deviceClaimLinks.map((l) => (
+              <div key={l.id} className="px-3 py-2 text-xs">
+                <p className="font-mono font-semibold text-foreground truncate">/{l.shortCode}</p>
+                <p className="text-muted-foreground truncate">{l.destinationUrl}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={claimingDeviceLinks}
+              onClick={() => handleResolveDeviceClaim(false)}
+              className="h-9 px-3.5 rounded-lg border border-border bg-surface-2 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-50"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              disabled={claimingDeviceLinks}
+              onClick={() => handleResolveDeviceClaim(true)}
+              className="h-9 px-4 rounded-lg bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+            >
+              {claimingDeviceLinks ? 'Saving…' : 'Keep in my account'}
+            </button>
+          </div>
+        </div>
+      </Dialog>
 
       <SearchCommandModal
         isOpen={commandOpen}

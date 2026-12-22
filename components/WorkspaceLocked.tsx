@@ -18,6 +18,7 @@ import StyledQrCode from './StyledQrCode';
 import { TrackingDialog } from './TrackingDialog';
 import { playAudioClick } from '@/lib/theme';
 import { applyTracking, type LinkRecordTracking } from '@/lib/url/validateAndTrack';
+import { buildAnonHeaders, saveStoredAnonToken } from '@/lib/anon/deviceStore';
 
 interface AnonLinkRow {
   id: string;
@@ -66,9 +67,13 @@ export default function WorkspaceLocked() {
 
   const loadLinks = useCallback(async () => {
     try {
-      const res = await fetch('/api/anon/links', { cache: 'no-store' });
+      const res = await fetch('/api/anon/links', {
+        cache: 'no-store',
+        headers: buildAnonHeaders(),
+      });
       if (!res.ok) return;
       const data = await res.json();
+      if (data.anonToken) saveStoredAnonToken(data.anonToken);
       setLinks(Array.isArray(data.links) ? data.links : []);
       if (typeof data.limit === 'number') setLimit(data.limit);
     } catch {
@@ -105,7 +110,7 @@ export default function WorkspaceLocked() {
     try {
       const res = await fetch('/api/anon/links', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAnonHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           destinationUrl: finalDestination,
           label: label.trim() || undefined,
@@ -118,6 +123,7 @@ export default function WorkspaceLocked() {
         setError(data.error || 'Could not create link. Please check the URL and try again.');
         return;
       }
+      if (data.anonToken) saveStoredAnonToken(data.anonToken);
       const item = data.link || data;
       const createdRow: AnonLinkRow = {
         id: item.id,
@@ -143,7 +149,10 @@ export default function WorkspaceLocked() {
   const handleConfirmDelete = async (id: string) => {
     setDeletingId(id);
     try {
-      const res = await fetch(`/api/anon/links/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/anon/links/${id}`, {
+        method: 'DELETE',
+        headers: buildAnonHeaders(),
+      });
       if (res.ok) {
         setLinks((prev) => prev.filter((l) => l.id !== id));
         if (latest?.id === id) setLatest(null);

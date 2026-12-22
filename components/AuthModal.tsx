@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import { signIn, signUp } from '@/app/auth-actions';
+import { buildAnonHeaders, clearStoredAnonDevice } from '@/lib/anon/deviceStore';
 
 interface Props {
   isOpen: boolean;
@@ -39,7 +40,7 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
   // Workstream Q5: Explicit Claim Dialog instead of silent claim
   useEffect(() => {
     if (loginState.success || signupState.success) {
-      fetch('/api/anon/claim', { cache: 'no-store' })
+      fetch('/api/anon/claim', { cache: 'no-store', headers: buildAnonHeaders() })
         .then((res) => (res.ok ? res.json() : { count: 0, links: [] }))
         .then((data) => {
           if (Array.isArray(data.links) && data.links.length > 0) {
@@ -57,13 +58,20 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
   const handleClaimAction = async (keep: boolean) => {
     setClaiming(true);
     try {
-      await fetch('/api/anon/claim', { method: keep ? 'POST' : 'DELETE' });
+      await fetch('/api/anon/claim', {
+        method: keep ? 'POST' : 'DELETE',
+        headers: buildAnonHeaders(),
+      });
+      clearStoredAnonDevice();
     } catch {
       // ignore
     } finally {
       setClaiming(false);
       setPendingClaimLinks([]);
       onClose();
+      if (keep && typeof window !== 'undefined') {
+        window.location.reload();
+      }
     }
   };
 

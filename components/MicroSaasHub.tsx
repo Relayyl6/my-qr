@@ -289,20 +289,25 @@ export default function MicroSaasHub({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: shortenerForm.destinationUrl }),
       });
-      const data = await res.json();
-      if (data.success && data.metadata) {
+      const data = await res.json().catch(() => ({}));
+      const meta = data.metadata || (data.ogTitle ? {
+        title: data.ogTitle,
+        description: data.ogDescription,
+        image: data.ogImage,
+      } : null);
+      if (res.ok && data.success && meta) {
         setShortenerForm((prev) => ({
           ...prev,
-          title: prev.title || data.metadata.title || '',
-          ogTitle: data.metadata.title || prev.ogTitle || '',
-          ogDescription: data.metadata.description || prev.ogDescription || '',
-          ogImage: data.metadata.image || prev.ogImage || '',
+          title: prev.title || meta.title || '',
+          ogTitle: meta.title || prev.ogTitle || '',
+          ogDescription: meta.description || prev.ogDescription || '',
+          ogImage: meta.image || prev.ogImage || '',
         }));
       } else {
-        setMetaScrapeError(data.error || 'Failed to detect metadata.');
+        setMetaScrapeError(data.error || 'Could not detect metadata for this URL.');
       }
-    } catch (err: any) {
-      setMetaScrapeError(err.message || 'Scraping failed.');
+    } catch {
+      setMetaScrapeError('Could not reach metadata detector. Please enter fields manually.');
     } finally {
       setIsScrapingMeta(false);
     }

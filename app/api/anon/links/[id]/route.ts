@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ANON_COOKIE_NAME, hashAnonSecret, verifyAnonSessionToken } from '@/lib/anon/quickCreate';
+import {
+  ANON_COOKIE_NAME,
+  ANON_TOKEN_HEADER,
+  hashAnonSecret,
+  resolveAnonTokenFromHeadersAndCookies,
+} from '@/lib/anon/quickCreate';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { formatShortUrl } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
@@ -32,7 +37,10 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const sessionId = verifyAnonSessionToken(req.cookies.get(ANON_COOKIE_NAME)?.value);
+  const { sessionId } = resolveAnonTokenFromHeadersAndCookies({
+    cookieToken: req.cookies.get(ANON_COOKIE_NAME)?.value,
+    headerToken: req.headers.get(ANON_TOKEN_HEADER),
+  });
   if (!sessionId) {
     return NextResponse.json({ error: 'Unauthorized', code: 'unauthenticated' }, { status: 401 });
   }
@@ -78,7 +86,10 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const sessionId = verifyAnonSessionToken(req.cookies.get(ANON_COOKIE_NAME)?.value);
+  const { sessionId } = resolveAnonTokenFromHeadersAndCookies({
+    cookieToken: req.cookies.get(ANON_COOKIE_NAME)?.value,
+    headerToken: req.headers.get(ANON_TOKEN_HEADER),
+  });
   if (!sessionId) {
     return NextResponse.json({ error: 'Unauthorized', code: 'unauthenticated' }, { status: 401 });
   }

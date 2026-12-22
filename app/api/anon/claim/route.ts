@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ANON_COOKIE_NAME, hashAnonSecret, verifyAnonSessionToken } from '@/lib/anon/quickCreate';
-import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import {
+  ANON_COOKIE_NAME,
+  ANON_TOKEN_HEADER,
+  hashAnonSecret,
+  resolveAnonTokenFromHeadersAndCookies,
+} from '@/lib/anon/quickCreate';
+import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/anon/claim (Workstream Q5)
- * Previews unclaimed anonymous links in the caller's cookie so the Claim Dialog
- * can ask for explicit confirmation ("Keep your N links?").
+ * Previews unclaimed anonymous links in the caller's cookie or device token so
+ * the Claim Dialog can ask for explicit confirmation ("Keep your N links?").
  */
 export async function GET(req: NextRequest) {
-  const sessionId = verifyAnonSessionToken(req.cookies.get(ANON_COOKIE_NAME)?.value);
+  const { sessionId } = resolveAnonTokenFromHeadersAndCookies({
+    cookieToken: req.cookies.get(ANON_COOKIE_NAME)?.value,
+    headerToken: req.headers.get(ANON_TOKEN_HEADER),
+  });
   if (!sessionId) {
     return NextResponse.json({ count: 0, links: [] });
   }
@@ -58,8 +66,9 @@ export async function DELETE() {
 
 /**
  * POST /api/anon/claim (Workstream Q5)
- * Atomically claims AnonymousOwner + legacy anonymous links into the signed-in user's account
- * up to their plan limit. Clears `unclaimedExpiresAt` and never changes shortCodes.
+ * Atomically claims AnonymousOwner + legacy anonymous links (via cookie OR signed
+ * device token header/body) into the signed-in user's account up to their plan limit.
+ * Clears `unclaimedExpiresAt` and preserves every shortCode & QR code.
  */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -70,14 +79,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const sessionId = verifyAnonSessionToken(req.cookies.get(ANON_COOKIE_NAME)?.value);
+  const body = (await req.json().catch(() => ({}))) as { anonToken?: string };
+  const { sessionId } = resolveAnonTokenFromHeadersAndCookies({
+    cookieToken: req.cookies.get(ANON_COOKIE_NAME)?.value,
+    headerToken: req.headers.get(ANON_TOKEN_HEADER),
+    bodyToken: body?.anonToken,
+  });
+
   if (!sessionId) {
     return NextResponse.json({ claimedCount: 0, remainingUnclaimed: 0 });
   }
 
   const anonTag = `anon:${sessionId}`;
   const secretHash = hashAnonSecret(sessionId);
-  const tier = ((user.tier || 'free').toLowerCase() as ActorTier);
+  const tier = normalizeActorTier(user.tier);
   const maxLinks = ENTITLEMENTS[tier]?.links_total ?? 5;
 
   const result = await prisma.$transaction(async (tx) => {

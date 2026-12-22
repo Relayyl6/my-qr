@@ -4,10 +4,12 @@ import {
   ANON_COOKIE_NAME,
   ANON_LINK_TTL_DAYS,
   ANON_SESSION_TTL_DAYS,
+  ANON_TOKEN_HEADER,
   canAnonCreateAnotherLink,
   createAnonSessionToken,
   hashAnonSecret,
-  verifyAnonSessionToken,
+  resolveAnonTokenFromHeadersAndCookies,
+  shouldUseSecureAnonCookie,
 } from '@/lib/anon/quickCreate';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { formatShortUrl, generateBase62Code } from '@/lib/short-url';
@@ -18,19 +20,22 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/anon/links (Workstream Q7)
- * Lists the caller's anonymous links via AnonymousOwner (with legacy deactivatedUserId fallback).
+ * Lists the caller's anonymous links via HttpOnly cookie OR device-stored signed header token.
  */
 export async function GET(req: NextRequest) {
-  const cookieVal = req.cookies.get(ANON_COOKIE_NAME)?.value;
-  const sessionId = verifyAnonSessionToken(cookieVal);
-  if (!sessionId) {
+  const resolved = resolveAnonTokenFromHeadersAndCookies({
+    cookieToken: req.cookies.get(ANON_COOKIE_NAME)?.value,
+    headerToken: req.headers.get(ANON_TOKEN_HEADER),
+  });
+
+  if (!resolved.sessionId) {
     const limit = canAnonCreateAnotherLink(0).limit;
     return NextResponse.json({ links: [], remaining: limit, limit });
   }
 
-  const secretHash = hashAnonSecret(sessionId);
+  const secretHash = hashAnonSecret(resolved.sessionId);
   const owner = await prisma.anonymousOwner.findUnique({ where: { secretHash } });
-  const anonTag = `anon:${sessionId}`;
+  const anonTag = `anon:${resolved.sessionId}`;
 
   const links = await prisma.qrLink.findMany({
     where: {
@@ -54,19 +59,34 @@ export async function GET(req: NextRequest) {
   });
 
   const quota = canAnonCreateAnotherLink(links.length);
-  return NextResponse.json({
+  const res = NextResponse.json({
     links: links.map((l) => ({
       ...l,
       shortUrl: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
     })),
+    anonToken: resolved.signedToken,
     remaining: quota.remaining,
     limit: quota.limit,
   });
+
+  // Restore cookie on this device if it was resolved from localStorage header
+  if (!resolved.fromCookie && resolved.signedToken && links.length > 0) {
+    res.cookies.set(ANON_COOKIE_NAME, resolved.signedToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: shouldUseSecureAnonCookie(req),
+      path: '/',
+      maxAge: ANON_SESSION_TTL_DAYS * 86_400,
+    });
+  }
+
+  return res;
 }
 
 /**
  * POST /api/anon/links (Workstream Q)
- * Creates up to 5 live root-level short links + QR codes backed by AnonymousOwner.
+ * Creates up to 5 live root-level short links + QR codes backed by AnonymousOwner,
+ * persisted via both HttpOnly cookie and signed device token for localhost/device continuity.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -75,6 +95,7 @@ export async function POST(req: NextRequest) {
       label?: string;
       tracking?: Record<string, unknown> | null;
       qrStyle?: Record<string, unknown> | null;
+      anonToken?: string;
     };
 
     const validation = validateDestinationUrl(body.destinationUrl || '');
@@ -85,14 +106,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existingCookie = req.cookies.get(ANON_COOKIE_NAME)?.value;
-    let sessionId = verifyAnonSessionToken(existingCookie);
-    let signedTokenToSet: string | null = null;
+    const resolved = resolveAnonTokenFromHeadersAndCookies({
+      cookieToken: req.cookies.get(ANON_COOKIE_NAME)?.value,
+      headerToken: req.headers.get(ANON_TOKEN_HEADER),
+      bodyToken: body.anonToken,
+    });
 
-    if (!sessionId) {
+    let sessionId = resolved.sessionId;
+    let activeSignedToken = resolved.signedToken;
+    let needsCookieSet = !resolved.fromCookie;
+
+    if (!sessionId || !activeSignedToken) {
       const created = createAnonSessionToken();
       sessionId = created.sessionId;
-      signedTokenToSet = created.signedToken;
+      activeSignedToken = created.signedToken;
+      needsCookieSet = true;
     }
 
     const secretHash = hashAnonSecret(sessionId);
@@ -192,17 +220,18 @@ export async function POST(req: NextRequest) {
       {
         ...serialized,
         link: serialized,
+        anonToken: activeSignedToken,
         remaining: Math.max(0, quota.remaining - 1),
         limit: quota.limit,
       },
       { status: 201 }
     );
 
-    if (signedTokenToSet) {
-      res.cookies.set(ANON_COOKIE_NAME, signedTokenToSet, {
+    if (needsCookieSet && activeSignedToken) {
+      res.cookies.set(ANON_COOKIE_NAME, activeSignedToken, {
         httpOnly: true,
         sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
+        secure: shouldUseSecureAnonCookie(req),
         path: '/',
         maxAge: ANON_SESSION_TTL_DAYS * 86_400,
       });
