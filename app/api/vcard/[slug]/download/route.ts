@@ -1,64 +1,52 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { generateVCard } from '@/lib/vcard';
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
     const { slug } = await params;
     const item = await prisma.microSaasItem.findUnique({
-      where: { type_slug: { type: "vcard", slug } },
+      where: { type_slug: { type: 'vcard', slug } },
     });
 
     if (!item) {
-      return new NextResponse("vCard not found", { status: 404 });
+      return new NextResponse('vCard not found', { status: 404 });
     }
 
-    const spec = item.spec as any;
-    const firstName = spec.firstName || "";
-    const lastName = spec.lastName || "";
-    const fullName = `${firstName} ${lastName}`.trim();
-    const org = spec.company || "";
-    const title = spec.title || "";
-    const phone = spec.phone || "";
-    const whatsapp = spec.whatsapp || "";
-    const email = spec.email || "";
-    const website = spec.website || "";
-    const bio = spec.bio || "";
-    const address = spec.address || "";
-    const instagram = spec.instagram || "";
+    const spec = (item.spec as Record<string, string | undefined>) || {};
+    const firstName = spec.firstName || '';
+    const lastName = spec.lastName || '';
+    const fullName = `${firstName} ${lastName}`.trim() || item.title || slug;
 
-    // Generate standard RFC 6350 vCard
-    const vcardContent = [
-      "BEGIN:VCARD",
-      "VERSION:3.0",
-      `N:${lastName};${firstName};;;`,
-      `FN:${fullName}`,
-      org ? `ORG:${org}` : null,
-      title ? `TITLE:${title}` : null,
-      phone ? `TEL;TYPE=CELL,VOICE:${phone}` : null,
-      whatsapp ? `TEL;TYPE=WHATSAPP:${whatsapp}` : null,
-      email ? `EMAIL;TYPE=WORK,INTERNET:${email}` : null,
-      website ? `URL:${website}` : null,
-      address ? `ADR;TYPE=WORK:;;${address};;;;` : null,
-      instagram ? `X-SOCIALPROFILE;TYPE=instagram:https://instagram.com/${instagram.replace(/^@/, '')}` : null,
-      bio ? `NOTE:${bio.replace(/\n/g, "\\n")}` : null,
-      "REV:" + new Date().toISOString(),
-      "END:VCARD",
-    ]
-      .filter(Boolean)
-      .join("\r\n");
+    const vcardContent = generateVCard({
+      name: fullName,
+      firstName,
+      lastName,
+      company: spec.company,
+      title: spec.title,
+      phone: spec.phone,
+      whatsapp: spec.whatsapp,
+      email: spec.email,
+      website: spec.website,
+      address: spec.address,
+      instagram: spec.instagram,
+      note: spec.bio,
+    });
+
+    const safeFilename = `${slug.replace(/[^a-zA-Z0-9._-]/g, '_')}.vcf`;
 
     return new NextResponse(vcardContent, {
       status: 200,
       headers: {
-        "Content-Type": "text/vcard; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${slug}.vcf"`,
-        "Cache-Control": "public, max-age=3600",
+        'Content-Type': 'text/vcard; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${safeFilename}"`,
+        'Cache-Control': 'public, max-age=3600',
       },
     });
-  } catch (err: any) {
-    return new NextResponse("Failed to download vCard", { status: 500 });
+  } catch {
+    return new NextResponse('Failed to download vCard', { status: 500 });
   }
 }

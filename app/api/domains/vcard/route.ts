@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     website: searchParams.get("website") || `https://${domain}`,
     company: searchParams.get("company") || domain,
     title: searchParams.get("title") || "Founder / Business Contact",
-    note: `Official digital vCard for ${domain} powered by DynamicQR NameLaunch.`,
+    note: `Official contact card for ${domain}.`,
   };
 
   // If orderId is provided, pull stored brand info

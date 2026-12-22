@@ -84,18 +84,13 @@ export default async function DomainBioPage({
     <div className="min-h-screen bg-[#0C0F0D] text-white flex flex-col items-center justify-center px-4 py-8 sm:py-14 selection:bg-emerald-500/20 font-sans">
       <div className="w-full max-w-5xl mx-auto space-y-8 animate-in fade-in duration-200">
         
-        {/* Top Floating Badge Bar */}
+        {/* Top Floating Header */}
         <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-white/10 text-xs">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold tracking-wide">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Official Brand Hub • Coming Soon</span>
+            <span>Official Brand Hub</span>
           </div>
-          <div className="flex items-center gap-3 text-white/50 text-[11.5px] font-mono">
-            <span className="flex items-center gap-1 text-emerald-400">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Edge SSL Verified</span>
-            </span>
-            <span>•</span>
+          <div className="flex items-center gap-2 text-white/60 text-xs font-mono">
             <span>{domain}</span>
           </div>
         </div>
@@ -222,30 +217,9 @@ export default async function DomainBioPage({
             </div>
           </section>
 
-          {/* RIGHT COLUMN: Interactive Lead Inquiry Suite & Status Portal (7 Cols) */}
+          {/* RIGHT COLUMN: Direct Inquiry Form (7 Cols) */}
           <section className="lg:col-span-7 space-y-6">
-            {/* Lead Inquiry & Direct Message Form */}
             <BioContactForm domainName={domain} />
-
-            {/* Platform Trust & Response Policy Card */}
-            <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/8 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-white/90">
-                <span className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-emerald-400" />
-                  <span>Communication Policy</span>
-                </span>
-                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                  Priority Inbox
-                </span>
-              </div>
-              <p className="text-xs text-white/60 leading-relaxed">
-                Messages sent through this portal are routed directly to the verified email address of <span className="font-semibold text-white">{businessTitle}</span> with deliverability protection and spam shield active.
-              </p>
-              <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[11px] text-white/40">
-                <span>DNS &amp; Root Zone: Cloudflare</span>
-                <span>Powered by DynamicQR NameLaunch</span>
-              </div>
-            </div>
           </section>
         </main>
       </div>
