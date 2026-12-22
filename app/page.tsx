@@ -64,10 +64,15 @@ export default async function Home() {
       promoBanner = (promoRecord.value as any).banner;
     }
 
-    // Security: Only the owner's admin account can claim the original legacy links!
+    // Security (Workstream Q): NEVER claim anonymous visitor links into admin account!
+    // Scope legacy unclaimed claim strictly to non-anonymous, non-deactivated orphan rows.
     if (user && user.email.toLowerCase() === adminEmail) {
       await prisma.qrLink.updateMany({
-        where: { userId: null },
+        where: {
+          userId: null,
+          deactivatedUserId: null,
+          anonymousOwnerId: null,
+        },
         data: { userId: user.id },
       });
     }
