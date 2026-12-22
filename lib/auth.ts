@@ -148,8 +148,11 @@ export async function getCurrentUser() {
         attempt === 0 &&
         (err?.code === 'P1017' ||
           err?.code === 'P1001' ||
+          err?.code === 'P2024' ||
           msg.includes('closed the connection') ||
-          msg.includes('ConnectionReset'));
+          msg.includes('ConnectionReset') ||
+          msg.includes("Can't reach database") ||
+          msg.includes('Timed out fetching a new connection'));
       if (isTransientConn) {
         await new Promise((r) => setTimeout(r, 250));
         continue;

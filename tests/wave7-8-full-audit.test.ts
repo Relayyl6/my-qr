@@ -231,10 +231,12 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
   });
 
   it('persists sidebar scroll position, keeps Settings & Docs rails sticky, and saves platform broadcast snapshots', () => {
+    const scrollHelper = readSrc('lib/sidebarScroll.ts');
     const wsShell = readSrc('components/WorkspaceShell.tsx');
     const subShell = readSrc('components/WorkspaceSubpageLayout.tsx');
-    assert.ok(wsShell.includes('dynamicqr_sidebar_scroll'));
-    assert.ok(subShell.includes('dynamicqr_sidebar_scroll'));
+    assert.ok(scrollHelper.includes('dynamicqr_sidebar_scroll'));
+    assert.ok(wsShell.includes('restoreSidebarScroll'));
+    assert.ok(subShell.includes('restoreSidebarScroll'));
     assert.ok(subShell.includes('PLATFORM'));
     assert.ok(subShell.includes('Bulk Import'));
 
@@ -242,7 +244,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(settingsSrc.includes('lg:sticky lg:top-6'));
 
     const docsSrc = readSrc('app/docs/page.tsx');
-    assert.ok(docsSrc.includes('lg:sticky lg:top-[84px]'));
+    assert.ok(docsSrc.includes('md:sticky md:top-[96px]'));
     assert.ok(docsSrc.includes('Available MCP Tools'));
     assert.ok(docsSrc.includes('Event Catalog'));
 

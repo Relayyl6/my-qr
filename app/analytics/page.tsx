@@ -37,35 +37,64 @@ export default function AnalyticsHubPage() {
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setUnauthorized(false);
+    setLoadError(null);
     const params = new URLSearchParams(window.location.search);
     const linkId = params.get('link') || undefined;
 
-    fetch('/api/analytics/query', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rangeDays, linkId }),
-    })
-      .then(async (res) => {
+    const loadAnalytics = async (attempt = 0) => {
+      try {
+        const res = await fetch('/api/analytics/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          cache: 'no-store',
+          body: JSON.stringify({ rangeDays, linkId }),
+        });
         if (res.status === 401) {
           if (!cancelled) setUnauthorized(true);
           return;
         }
+        if (!res.ok) {
+          if (attempt === 0 && (res.status >= 500 || res.status === 429)) {
+            await new Promise((r) => setTimeout(r, 450));
+            if (!cancelled) await loadAnalytics(1);
+            return;
+          }
+          const errJson = await res.json().catch(() => ({}));
+          if (!cancelled) setLoadError(errJson.error || 'Could not load analytics right now.');
+          return;
+        }
         const json = (await res.json()) as AnalyticsPayload;
-        if (!cancelled) setData(json);
-      })
-      .catch(() => {})
-      .finally(() => {
+        if (!cancelled) {
+          setUnauthorized(false);
+          setLoadError(null);
+          setData(json);
+        }
+      } catch {
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 450));
+          if (!cancelled) await loadAnalytics(1);
+          return;
+        }
+        if (!cancelled) setLoadError('Network error loading analytics.');
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    };
+
+    void loadAnalytics(0);
 
     return () => {
       cancelled = true;
     };
-  }, [rangeDays]);
+  }, [rangeDays, retryTick]);
 
   const isEmpty = !loading && (!data || data.totalScans === 0);
   const display = data || { ...EMPTY_DATA, rangeDays };
@@ -179,12 +208,31 @@ export default function AnalyticsHubPage() {
         </div>
 
         {unauthorized && (
-          <div className="p-4 rounded-2xl bg-surface-2 border border-border text-sm">
-            Sign in to view your workspace analytics.
+          <div className="p-4 rounded-2xl bg-surface-2 border border-border flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>Sign in to view your workspace analytics.</span>
+            <Link
+              href="/#workspace"
+              className="min-h-[38px] px-4 rounded-xl bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center"
+            >
+              Sign in
+            </Link>
           </div>
         )}
 
-        {isEmpty && !unauthorized && (
+        {loadError && !unauthorized && (
+          <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => setRetryTick((t) => t + 1)}
+              className="min-h-[38px] px-4 rounded-xl bg-surface-1 border border-border text-xs font-semibold cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {isEmpty && !unauthorized && !loadError && (
           <div className="p-4 rounded-2xl bg-surface-2 border border-border flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
             <div>
               {display.totalLifetimeEngagements && display.totalLifetimeEngagements > 0 ? (

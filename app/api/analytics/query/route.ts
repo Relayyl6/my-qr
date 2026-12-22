@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, getSessionUserId } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
 import { runAnalyticsQuery } from '@/lib/analytics/query';
@@ -14,9 +14,18 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: NextRequest) {
   try {
+    const sessionUserId = await getSessionUserId();
+    if (!sessionUserId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      // Cookie verified cleanly, so DB lookup hit a transient issue — return 503 rather than fake 401
+      return NextResponse.json(
+        { error: 'Temporarily unable to load your workspace session. Please retry.' },
+        { status: 503 }
+      );
     }
 
     const body = (await req.json().catch(() => ({}))) as {

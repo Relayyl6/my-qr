@@ -453,11 +453,11 @@ export default function DeveloperDocsPage() {
       </header>
 
       {/* Body with sticky left navigation */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
         <aside
           className={`${
             mobileNavOpen ? 'block' : 'hidden'
-          } lg:block lg:col-span-3 lg:sticky lg:top-[84px] lg:self-start lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto lg:pr-2 space-y-5`}
+          } md:block md:col-span-3 md:sticky md:top-[96px] md:self-start md:max-h-[calc(100vh-112px)] md:overflow-y-auto md:pr-2 space-y-5`}
         >
           {NAV_GROUPS.map((group) => (
             <div key={group.title} className="space-y-1.5">
@@ -483,7 +483,7 @@ export default function DeveloperDocsPage() {
         </aside>
 
         {/* Main Content Column */}
-        <main className="lg:col-span-9 space-y-8 min-w-0">
+        <main className="md:col-span-9 space-y-8 min-w-0">
           {section === 'introduction' && (
             <section className="space-y-6">
               <div className="space-y-2.5">

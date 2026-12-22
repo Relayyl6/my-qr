@@ -46,6 +46,7 @@ import { getOptimizedStorageUrl } from '@/lib/media';
 import { signOut } from '@/app/auth-actions';
 import { getStoredPreferences } from '@/lib/theme';
 import { getActiveDraftReturnTarget } from '@/lib/drafts';
+import { restoreSidebarScroll, writeSidebarScrollTop } from '@/lib/sidebarScroll';
 
 export type WorkspaceSection =
   | 'all'
@@ -161,15 +162,17 @@ export default function WorkspaceShell({
   const [commandInitialQuery, setCommandInitialQuery] = useState('');
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [broadcastDismissed, setBroadcastDismissed] = useState(false);
-  const sidebarNavRef = React.useRef<HTMLDivElement>(null);
+  const sidebarNavRef = React.useRef<HTMLDivElement | null>(null);
+  const sidebarScrollReadyRef = React.useRef(false);
 
   useEffect(() => {
-    try {
-      const savedScroll = Number(sessionStorage.getItem('dynamicqr_sidebar_scroll') || '0');
-      if (savedScroll > 0 && sidebarNavRef.current) {
-        sidebarNavRef.current.scrollTop = savedScroll;
-      }
-    } catch {}
+    const el = sidebarNavRef.current;
+    restoreSidebarScroll(el);
+    const raf = window.requestAnimationFrame(() => {
+      restoreSidebarScroll(sidebarNavRef.current);
+      sidebarScrollReadyRef.current = true;
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   const storageSectionKey = user?.id ? `dynamicqr_workspace_section_${user.id}` : 'dynamicqr_workspace_section';
@@ -673,11 +676,18 @@ export default function WorkspaceShell({
 
         {/* Scrollable Navigation List */}
         <div
-          ref={sidebarNavRef}
+          ref={(node) => {
+            sidebarNavRef.current = node;
+            if (node && !sidebarScrollReadyRef.current) {
+              restoreSidebarScroll(node);
+            }
+          }}
           onScroll={(e) => {
-            try {
-              sessionStorage.setItem('dynamicqr_sidebar_scroll', String(e.currentTarget.scrollTop));
-            } catch {}
+            if (!sidebarScrollReadyRef.current) return;
+            writeSidebarScrollTop(e.currentTarget.scrollTop);
+          }}
+          onClickCapture={() => {
+            if (sidebarNavRef.current) writeSidebarScrollTop(sidebarNavRef.current.scrollTop);
           }}
           className={`flex-1 overflow-y-auto space-y-4 scrollbar-thin scrollbar-thumb-white/10 ${
             sidebarCollapsed ? 'px-2 py-2' : 'px-3 py-2'

@@ -35,6 +35,7 @@ import {
 import SearchCommandModal from '@/components/SearchCommandModal';
 import { signOut } from '@/app/auth-actions';
 import { getOptimizedStorageUrl } from '@/lib/media';
+import { restoreSidebarScroll, writeSidebarScrollTop } from '@/lib/sidebarScroll';
 
 interface SubpageUser {
   id: string;
@@ -82,15 +83,17 @@ export function WorkspaceSubpageLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandInitialQuery, setCommandInitialQuery] = useState('');
-  const sidebarNavRef = React.useRef<HTMLDivElement>(null);
+  const sidebarNavRef = React.useRef<HTMLDivElement | null>(null);
+  const sidebarScrollReadyRef = React.useRef(false);
 
   useEffect(() => {
-    try {
-      const savedScroll = Number(sessionStorage.getItem('dynamicqr_sidebar_scroll') || '0');
-      if (savedScroll > 0 && sidebarNavRef.current) {
-        sidebarNavRef.current.scrollTop = savedScroll;
-      }
-    } catch {}
+    sidebarScrollReadyRef.current = false;
+    restoreSidebarScroll(sidebarNavRef.current);
+    const raf = window.requestAnimationFrame(() => {
+      restoreSidebarScroll(sidebarNavRef.current);
+      sidebarScrollReadyRef.current = true;
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [pathname]);
 
   useEffect(() => {
@@ -166,11 +169,9 @@ export function WorkspaceSubpageLayout({
   ];
 
   const saveSidebarScroll = () => {
-    try {
-      if (sidebarNavRef.current) {
-        sessionStorage.setItem('dynamicqr_sidebar_scroll', String(sidebarNavRef.current.scrollTop));
-      }
-    } catch {}
+    if (sidebarNavRef.current) {
+      writeSidebarScrollTop(sidebarNavRef.current.scrollTop);
+    }
   };
 
   const tierName = (user.tier || 'free').toUpperCase();
@@ -229,8 +230,25 @@ export function WorkspaceSubpageLayout({
         </div>
 
         <div
-          ref={isMobile ? undefined : sidebarNavRef}
-          onScroll={isMobile ? undefined : saveSidebarScroll}
+          ref={
+            isMobile
+              ? undefined
+              : (node) => {
+                  sidebarNavRef.current = node;
+                  if (node && !sidebarScrollReadyRef.current) {
+                    restoreSidebarScroll(node);
+                  }
+                }
+          }
+          onScroll={
+            isMobile
+              ? undefined
+              : (e) => {
+                  if (!sidebarScrollReadyRef.current) return;
+                  writeSidebarScrollTop(e.currentTarget.scrollTop);
+                }
+          }
+          onClickCapture={isMobile ? undefined : saveSidebarScroll}
           className={`flex-1 overflow-y-auto space-y-4 scrollbar-thin scrollbar-thumb-white/10 ${compact ? 'px-2 py-2' : 'px-3 py-2'}`}
         >
           {navGroups.map((group) => (
