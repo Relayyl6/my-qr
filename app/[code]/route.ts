@@ -25,7 +25,15 @@ export async function GET(
 
   const folded = raw.toLowerCase();
 
-  // 1. Check QrLink (exact match first, then case-insensitive fold)
+  // 1. Check LinkAlias first, then QrLink (exact + slugFold)
+  const aliasMatch = await prisma.linkAlias.findUnique({
+    where: { slugFold: folded },
+    select: { qrLink: { select: { shortCode: true } } },
+  });
+  if (aliasMatch?.qrLink) {
+    return legacyIdGet(req, { params: { shortCode: aliasMatch.qrLink.shortCode } });
+  }
+
   const qrExact = await prisma.qrLink.findUnique({
     where: { shortCode: raw },
     select: { shortCode: true },
@@ -36,7 +44,12 @@ export async function GET(
 
   if (folded !== raw) {
     const qrFolded = await prisma.qrLink.findFirst({
-      where: { shortCode: { equals: folded, mode: 'insensitive' } },
+      where: {
+        OR: [
+          { slugFold: folded },
+          { shortCode: { equals: folded, mode: 'insensitive' } },
+        ],
+      },
       select: { shortCode: true },
     });
     if (qrFolded) {

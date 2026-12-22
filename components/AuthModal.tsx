@@ -34,7 +34,11 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
 
   useEffect(() => {
     if (loginState.success || signupState.success) {
-      onClose();
+      fetch('/api/anon/claim', { method: 'POST' })
+        .catch(() => {})
+        .finally(() => {
+          onClose();
+        });
     }
   }, [loginState.success, signupState.success, onClose]);
 

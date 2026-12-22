@@ -1,14 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ANON_COOKIE_NAME, verifyAnonSessionToken } from '@/lib/anon/quickCreate';
+import { ANON_COOKIE_NAME, hashAnonSecret, verifyAnonSessionToken } from '@/lib/anon/quickCreate';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { formatShortUrl } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
 
+async function findOwnedAnonLink(id: string, sessionId: string) {
+  const owner = await prisma.anonymousOwner.findUnique({
+    where: { secretHash: hashAnonSecret(sessionId) },
+    select: { id: true, blockedAt: true },
+  });
+  return prisma.qrLink.findFirst({
+    where: {
+      id,
+      userId: null,
+      isArchived: false,
+      OR: [
+        ...(owner ? [{ anonymousOwnerId: owner.id }] : []),
+        { deactivatedUserId: `anon:${sessionId}` },
+      ],
+    },
+  });
+}
+
 /**
- * PATCH /api/anon/links/[id] — Edit destination of an anonymous link (cookie-authenticated, IDOR-safe).
+ * PATCH /api/anon/links/[id] — Edit destination of an anonymous link (IDOR-safe).
  */
 export async function PATCH(
   req: NextRequest,
@@ -20,9 +38,7 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const existing = await prisma.qrLink.findFirst({
-    where: { id, userId: null, deactivatedUserId: `anon:${sessionId}`, isArchived: false },
-  });
+  const existing = await findOwnedAnonLink(id, sessionId);
   if (!existing) {
     return NextResponse.json({ error: 'Link not found', code: 'not_found' }, { status: 404 });
   }
@@ -56,7 +72,7 @@ export async function PATCH(
 }
 
 /**
- * DELETE /api/anon/links/[id] — Archive an anonymous link (cookie-authenticated, IDOR-safe).
+ * DELETE /api/anon/links/[id] — Archive an anonymous link (IDOR-safe).
  */
 export async function DELETE(
   req: NextRequest,
@@ -68,9 +84,7 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const existing = await prisma.qrLink.findFirst({
-    where: { id, userId: null, deactivatedUserId: `anon:${sessionId}`, isArchived: false },
-  });
+  const existing = await findOwnedAnonLink(id, sessionId);
   if (!existing) {
     return NextResponse.json({ error: 'Link not found', code: 'not_found' }, { status: 404 });
   }

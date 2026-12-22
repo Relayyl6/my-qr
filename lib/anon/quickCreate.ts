@@ -5,6 +5,11 @@ import { ENTITLEMENTS } from '@/lib/entitlements';
 export const ANON_COOKIE_NAME = 'dqr_anon_sid';
 export const ANON_MAX_LIVE_LINKS = ENTITLEMENTS.anonymous.links_total ?? 5;
 export const ANON_SESSION_TTL_DAYS = 14;
+export const ANON_LINK_TTL_DAYS = 30;
+
+export function hashAnonSecret(sessionId: string): string {
+  return crypto.createHash('sha256').update(sessionId).digest('hex');
+}
 
 function getSigningSecret(): string {
   const secret =

@@ -38,11 +38,20 @@ export async function GET(
       },
       landingPage: true,
       customDomain: true,
+      anonymousOwner: { select: { blockedAt: true } },
     },
   });
 
   if (!link) {
     return NextResponse.redirect(new URL('/not-found', request.url));
+  }
+
+  // Enforce anonymous expiry & abuse block (Workstream Q)
+  if (
+    link.anonymousOwner?.blockedAt ||
+    (link.unclaimedExpiresAt && link.unclaimedExpiresAt.getTime() <= Date.now())
+  ) {
+    return NextResponse.redirect(new URL('/inactive', request.url));
   }
 
   // Drafts / unpublished QR codes stay inactive until published

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
   ANON_COOKIE_NAME,
+  ANON_LINK_TTL_DAYS,
   ANON_SESSION_TTL_DAYS,
   canAnonCreateAnotherLink,
   createAnonSessionToken,
+  hashAnonSecret,
   verifyAnonSessionToken,
 } from '@/lib/anon/quickCreate';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
@@ -16,20 +18,28 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/anon/links (Workstream Q7)
- * Lists the caller's anonymous links authenticated strictly via HttpOnly HMAC cookie.
+ * Lists the caller's anonymous links via AnonymousOwner (with legacy deactivatedUserId fallback).
  */
 export async function GET(req: NextRequest) {
   const cookieVal = req.cookies.get(ANON_COOKIE_NAME)?.value;
   const sessionId = verifyAnonSessionToken(cookieVal);
   if (!sessionId) {
-    return NextResponse.json({ links: [], remaining: canAnonCreateAnotherLink(0).limit, limit: canAnonCreateAnotherLink(0).limit });
+    const limit = canAnonCreateAnotherLink(0).limit;
+    return NextResponse.json({ links: [], remaining: limit, limit });
   }
+
+  const secretHash = hashAnonSecret(sessionId);
+  const owner = await prisma.anonymousOwner.findUnique({ where: { secretHash } });
+  const anonTag = `anon:${sessionId}`;
 
   const links = await prisma.qrLink.findMany({
     where: {
       userId: null,
-      deactivatedUserId: `anon:${sessionId}`,
       isArchived: false,
+      OR: [
+        ...(owner ? [{ anonymousOwnerId: owner.id }] : []),
+        { deactivatedUserId: anonTag },
+      ],
     },
     orderBy: { createdAt: 'desc' },
     select: {
@@ -38,6 +48,7 @@ export async function GET(req: NextRequest) {
       destinationUrl: true,
       label: true,
       scanCount: true,
+      unclaimedExpiresAt: true,
       createdAt: true,
     },
   });
@@ -55,8 +66,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/anon/links (Workstream Q)
- * Allows logged-out visitors to create up to 5 live root-level short links + QR codes
- * tracked via an HttpOnly HMAC-signed cookie, claimable on sign-up.
+ * Creates up to 5 live root-level short links + QR codes backed by AnonymousOwner.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -83,13 +93,31 @@ export async function POST(req: NextRequest) {
       signedTokenToSet = created.signedToken;
     }
 
-    // Track anonymous ownership using a tagged label prefix or deactivatedUserId namespace
+    const secretHash = hashAnonSecret(sessionId);
+    const expiresAt = new Date(Date.now() + ANON_LINK_TTL_DAYS * 86_400_000);
+
+    const owner = await prisma.anonymousOwner.upsert({
+      where: { secretHash },
+      create: {
+        secretHash,
+        expiresAt,
+      },
+      update: {},
+    });
+
+    if (owner.blockedAt) {
+      return NextResponse.json(
+        { error: 'Quick-create is temporarily restricted for this session.', code: 'anon_blocked' },
+        { status: 403 }
+      );
+    }
+
     const anonOwnerTag = `anon:${sessionId}`;
     const existingCount = await prisma.qrLink.count({
       where: {
         userId: null,
-        deactivatedUserId: anonOwnerTag,
         isArchived: false,
+        OR: [{ anonymousOwnerId: owner.id }, { deactivatedUserId: anonOwnerTag }],
       },
     });
 
@@ -110,23 +138,35 @@ export async function POST(req: NextRequest) {
     for (let attempt = 0; attempt < 8; attempt++) {
       const candidate = generateBase62Code(5);
       if (isReservedRootSlug(candidate)) continue;
-      const clash = await prisma.qrLink.findUnique({ where: { shortCode: candidate } });
+      const clash = await prisma.qrLink.findFirst({
+        where: {
+          OR: [{ shortCode: candidate }, { slugFold: candidate.toLowerCase() }],
+        },
+        select: { id: true },
+      });
       if (!clash) {
         shortCode = candidate;
         break;
       }
     }
     if (!shortCode) {
-      return NextResponse.json({ error: 'Could not allocate short code. Please try again.' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Could not allocate short code. Please try again.' },
+        { status: 500 }
+      );
     }
 
     const link = await prisma.qrLink.create({
       data: {
         shortCode,
+        slugFold: shortCode.toLowerCase(),
+        rootAllowed: true,
+        qrPayloadKind: 'root',
         destinationUrl: validation.url,
         label: body.label?.trim().slice(0, 80) || 'Quick Link',
         userId: null,
-        deactivatedUserId: anonOwnerTag,
+        anonymousOwnerId: owner.id,
+        unclaimedExpiresAt: expiresAt,
         published: true,
       },
     });
@@ -139,6 +179,7 @@ export async function POST(req: NextRequest) {
         shortCode: link.shortCode,
         shortUrl,
         destinationUrl: link.destinationUrl,
+        unclaimedExpiresAt: expiresAt.toISOString(),
         remaining: Math.max(0, quota.remaining - 1),
         limit: quota.limit,
       },
