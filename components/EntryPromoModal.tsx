@@ -191,7 +191,6 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
       title={config.headline.trim()}
       size="md"
       mobileSheet
-      showCloseButton
     >
       <div className="space-y-5">
         {config.badgeText?.trim() && (

@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const shortUrl = formatShortUrl({ code: link.shortCode, host: APP_URL });
+    const shortUrl = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
 
     const res = NextResponse.json(
       {

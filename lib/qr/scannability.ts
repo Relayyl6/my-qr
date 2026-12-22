@@ -78,3 +78,29 @@ export function evaluateQrScannability(input: QrScannabilityInput): QrScannabili
 
   return { score, contrastRatio, grade, issues };
 }
+
+export interface ScannabilityResult {
+  score: number; // 0 to 100
+  contrastRatio: number;
+  isAcceptable: boolean; // >= 70
+  recommendations: string[];
+}
+
+export function calculateScannability(
+  fgColorHex: string,
+  bgColorHex: string
+): ScannabilityResult {
+  const report = evaluateQrScannability({
+    fgHex: fgColorHex,
+    bgHex: bgColorHex,
+    quietZoneModules: 4,
+    logoCoveragePct: 0,
+    errorCorrection: 'H',
+  });
+  return {
+    score: report.score,
+    contrastRatio: report.contrastRatio,
+    isAcceptable: report.score >= 70,
+    recommendations: report.issues,
+  };
+}

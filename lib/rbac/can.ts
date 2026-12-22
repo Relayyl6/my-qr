@@ -27,7 +27,7 @@ export interface RbacResource {
 }
 
 const ROLE_PERMISSIONS: Record<WorkspaceRole, ReadonlySet<WorkspacePermission>> = {
-  owner: new Set([
+  owner: new Set<WorkspacePermission>([
     'links:read',
     'links:write',
     'links:delete',
@@ -40,7 +40,7 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, ReadonlySet<WorkspacePermission>> 
     'webhooks:manage',
     'audit_log:read',
   ]),
-  admin: new Set([
+  admin: new Set<WorkspacePermission>([
     'links:read',
     'links:write',
     'links:delete',
@@ -52,9 +52,9 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, ReadonlySet<WorkspacePermission>> 
     'webhooks:manage',
     'audit_log:read',
   ]),
-  editor: new Set(['links:read', 'links:write', 'analytics:read', 'pages:write']),
-  viewer: new Set(['links:read', 'analytics:read']),
-  billing_admin: new Set(['billing:manage', 'analytics:read', 'audit_log:read']),
+  editor: new Set<WorkspacePermission>(['links:read', 'links:write', 'analytics:read', 'pages:write']),
+  viewer: new Set<WorkspacePermission>(['links:read', 'analytics:read']),
+  billing_admin: new Set<WorkspacePermission>(['billing:manage', 'analytics:read', 'audit_log:read']),
 };
 
 export function can(

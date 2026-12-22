@@ -35,13 +35,13 @@ export interface DomainStateContext {
 }
 
 const LEGAL_STATUS_BY_ACTION: Record<DomainAction, ReadonlySet<DomainStatus>> = {
-  use_for_qr_links: new Set(['active']),
-  edit_security_toggles: new Set(['active']),
-  reveal_epp_code: new Set(['active']),
-  renew_domain: new Set(['active', 'expired']),
-  manage_dns: new Set(['configuring_dns', 'issuing_ssl', 'configuring_email', 'active']),
-  configure_email: new Set(['configuring_email', 'active']),
-  publish_bio_hub_live: new Set(['active']),
+  use_for_qr_links: new Set<DomainStatus>(['active']),
+  edit_security_toggles: new Set<DomainStatus>(['active']),
+  reveal_epp_code: new Set<DomainStatus>(['active']),
+  renew_domain: new Set<DomainStatus>(['active', 'expired']),
+  manage_dns: new Set<DomainStatus>(['configuring_dns', 'issuing_ssl', 'configuring_email', 'active']),
+  configure_email: new Set<DomainStatus>(['configuring_email', 'active']),
+  publish_bio_hub_live: new Set<DomainStatus>(['active']),
 };
 
 const ICANN_TRANSFER_LOCK_DAYS = 60;
