@@ -40,6 +40,7 @@ import {
   deleteDomainContact,
   renewCustomDomainOrder,
 } from '@/app/domains-actions';
+import { canPerformDomainAction, mapLegacyOrderStatus } from '@/lib/domains/stateMachine';
 
 interface DomainOrderData {
   id: string;
@@ -79,6 +80,16 @@ export default function DomainFleetOperabilities({
 }) {
   const isUltra = userTier.toLowerCase() === 'ultra' || isAdmin;
   const isPlusOrUltra = ['plus', 'ultra'].includes(userTier.toLowerCase()) || isAdmin;
+  const domainStatus = mapLegacyOrderStatus(order.status);
+  const canRenewDomain = canPerformDomainAction({ status: domainStatus }, 'renew_domain').allowed;
+  const eppCheck = canPerformDomainAction(
+    {
+      status: domainStatus,
+      registeredAt: order.createdAt ? String(order.createdAt) : null,
+      reauthenticated: true,
+    },
+    'reveal_epp_code'
+  );
   const [activeTab, setActiveTab] = useState<'security' | 'redirect' | 'emails' | 'nameservers' | 'bio' | 'inbox'>('security');
   const [saving, setSaving] = useState(false);
   const [copiedEpp, setCopiedEpp] = useState(false);
@@ -289,6 +300,10 @@ export default function DomainFleetOperabilities({
 
   // 2. Request EPP Authorization Code
   const handleGetEpp = async () => {
+    if (!eppCheck.allowed) {
+      setAlert({ type: 'error', text: eppCheck.reason || 'EPP code is currently unavailable.' });
+      return;
+    }
     setSaving(true);
     setAlert(null);
     try {
@@ -658,7 +673,7 @@ export default function DomainFleetOperabilities({
                 <p className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                   {expiryDate
                     ? expiryDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-                    : '1 Year from initial registration'}
+                    : 'Pending registration completion'}
                 </p>
               </div>
             </div>
@@ -682,9 +697,10 @@ export default function DomainFleetOperabilities({
 
               <button
                 type="button"
-                disabled={renewing}
+                disabled={renewing || !canRenewDomain}
                 onClick={handleRenewDomain}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm"
+                title={canRenewDomain ? 'Renew domain registration' : `Unavailable while status is ${domainStatus}`}
+                className="px-4 py-2 rounded-xl bg-brand hover:opacity-95 text-brand-foreground font-semibold text-xs transition-opacity flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${renewing ? 'animate-spin' : ''}`} />
                 <span>{renewing ? 'Redirecting to Paystack...' : 'Renew Domain via Paystack'}</span>
@@ -949,7 +965,7 @@ export default function DomainFleetOperabilities({
                 href={`/bio/${order.domainName}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] transition-all flex items-center gap-1 shadow-xs"
+                className="px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-foreground border border-border font-semibold text-[11px] transition-colors flex items-center gap-1"
                 title="Preview the Bio page directly on this app before global root DNS propagation"
               >
                 <span>Preview Bio Hub</span>
