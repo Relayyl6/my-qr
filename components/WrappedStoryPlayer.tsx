@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Pause, Play, Share2, RotateCcw } from 'lucide-react';
 import type { WrappedStory } from '@/lib/wrapped/compose';
 import { prefersReducedMotion } from '@/lib/motion';
 
 export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
+  const router = useRouter();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [holding, setHolding] = useState(false);
   const [copied, setCopied] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   const reduced = typeof window !== 'undefined' ? prefersReducedMotion() : false;
   const slide = story.slides[index] || story.slides[0];
@@ -18,15 +22,16 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
   const goPrev = () => setIndex((i) => Math.max(0, i - 1));
 
   useEffect(() => {
-    if (paused || reduced || index >= story.slides.length - 1) return;
+    if (paused || holding || reduced || index >= story.slides.length - 1) return;
     const timer = setTimeout(goNext, 5500);
     return () => clearTimeout(timer);
-  }, [index, paused, reduced, story.slides.length]);
+  }, [index, paused, holding, reduced, story.slides.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') goNext();
       if (e.key === 'ArrowLeft') goPrev();
+      if (e.key === 'Escape') router.push('/analytics');
       if (e.key === ' ') {
         e.preventDefault();
         setPaused((p) => !p);
@@ -34,7 +39,7 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [router]);
 
   const handleShare = async () => {
     const shareUrl = window.location.href;
@@ -97,17 +102,59 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
           </div>
         </div>
 
-        {/* Slide Body */}
-        <div className="space-y-4 my-auto py-8" aria-live="polite">
-          {slide.metric && (
-            <p className="text-5xl sm:text-6xl font-black tracking-tight text-brand">
-              {slide.metric}
-            </p>
-          )}
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-            {slide.headline}
-          </h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">{slide.subcopy}</p>
+        {/* Slide Body with Tap Zones, Press-and-Hold Pause, and Horizontal Swipe (Workstream J) */}
+        <div
+          className="relative space-y-4 my-auto py-8 select-none"
+          aria-live="polite"
+          onPointerDown={() => setHolding(true)}
+          onPointerUp={() => setHolding(false)}
+          onPointerLeave={() => setHolding(false)}
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const start = touchStartX.current;
+            const end = e.changedTouches[0]?.clientX ?? null;
+            touchStartX.current = null;
+            if (start !== null && end !== null) {
+              const delta = end - start;
+              if (delta < -40) goNext();
+              else if (delta > 40) goPrev();
+            }
+          }}
+        >
+          <div className="absolute inset-0 grid grid-cols-2 pointer-events-auto">
+            <button
+              type="button"
+              aria-label="Previous slide zone"
+              onClick={goPrev}
+              className="w-full h-full bg-transparent cursor-pointer"
+            />
+            <button
+              type="button"
+              aria-label="Next slide zone"
+              onClick={goNext}
+              className="w-full h-full bg-transparent cursor-pointer"
+            />
+          </div>
+          <div className="relative z-10 pointer-events-none space-y-4">
+            {slide.metric && (
+              <p className="text-5xl sm:text-6xl font-black tracking-tight text-brand">
+                {slide.metric}
+              </p>
+            )}
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+              {slide.headline}
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">{slide.subcopy}</p>
+            {slide.evidence && slide.evidence.length > 0 && (
+              <ul className="space-y-1 pt-2 text-xs font-mono text-brand">
+                {slide.evidence.map((item, i) => (
+                  <li key={i}>• {item}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
         {/* Controls */}

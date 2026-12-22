@@ -15,10 +15,13 @@ test('Workstream J: composeWrappedStory skips empty metrics and builds determini
   ]);
 
   assert.equal(full.totalScans, 600);
+  const kinds = full.slides.map((s) => s.kind);
   assert.deepEqual(
-    full.slides.map((s) => s.kind),
-    ['intro', 'total_scans', 'peak_day', 'top_country', 'outro']
+    kinds,
+    ['intro', 'total_scans', 'peak_day', 'top_link', 'top_country', 'repeat_rate', 'streak', 'archetype', 'outro']
   );
-  assert.ok(full.slides[2].headline.includes('2026-11-02'));
-  assert.ok(full.slides[3].headline.includes('NG'));
+  const peakSlide = full.slides.find((s) => s.kind === 'peak_day');
+  const countrySlide = full.slides.find((s) => s.kind === 'top_country');
+  assert.ok(peakSlide?.headline.includes('2026-11-02'));
+  assert.ok(countrySlide?.headline.includes('NG'));
 });

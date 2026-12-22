@@ -44,15 +44,34 @@ function mapCategoryToKind(category: PageTemplateCategory) {
 
 export default function NewPageFlow() {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [category, setCategory] = useState<PageTemplateCategory | 'all'>('all');
   const [selectedTemplate, setSelectedTemplate] = useState<PageTemplateOutline>(PAGE_TEMPLATE_OUTLINES[0]);
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
+  const [slugStatus, setSlugStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
   const [subtitle, setSubtitle] = useState('');
   const [lookId, setLookId] = useState(PAGE_TEMPLATE_OUTLINES[0].defaultLookId);
+  const [listedInDirectory, setListedInDirectory] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const checkSlugAvailability = async (val: string) => {
+    const clean = val.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    setSlug(clean);
+    if (clean.length < 3) {
+      setSlugStatus('idle');
+      return;
+    }
+    setSlugStatus('checking');
+    try {
+      const res = await fetch(`/api/pages/check-slug?slug=${encodeURIComponent(clean)}`);
+      const json = await res.json();
+      setSlugStatus(json.available ? 'available' : 'taken');
+    } catch {
+      setSlugStatus('idle');
+    }
+  };
 
   const filtered = useMemo(
     () =>
@@ -114,21 +133,21 @@ export default function NewPageFlow() {
             </Link>
             <div>
               <p className="text-[11px] font-mono uppercase tracking-wider text-brand">
-                Step {step} of 2 · Page Creator
+                Step {step} of 3 · Page Creator
               </p>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                {step === 1 ? 'Pick a template' : 'Configure details & Look'}
+                {step === 1 ? 'Pick a template' : step === 2 ? 'Name & URL slug' : 'Choose Look & Publish'}
               </h1>
             </div>
           </div>
 
-          {step === 2 && (
+          {step > 1 && (
             <button
               type="button"
-              onClick={() => setStep(1)}
+              onClick={() => setStep(step === 3 ? 2 : 1)}
               className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium cursor-pointer"
             >
-              Change template
+              {step === 3 ? 'Back to details' : 'Change template'}
             </button>
           )}
         </header>
@@ -195,10 +214,14 @@ export default function NewPageFlow() {
               </label>
 
               <label className="block space-y-1.5 text-sm">
-                <span className="font-medium">URL slug (/p/…)</span>
+                <span className="font-medium flex items-center justify-between gap-2">
+                  <span>URL slug (/p/…)</span>
+                  {slugStatus === 'available' && <span className="text-xs font-mono text-brand">Available</span>}
+                  {slugStatus === 'taken' && <span className="text-xs font-mono text-destructive">Unavailable</span>}
+                </span>
                 <input
                   value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
+                  onChange={(e) => checkSlugAvailability(e.target.value)}
                   className="w-full min-h-[44px] px-3 rounded-xl bg-surface-2 border border-border font-mono text-sm"
                 />
               </label>
@@ -243,24 +266,50 @@ export default function NewPageFlow() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2.5 pt-2">
+              {step === 2 ? (
                 <button
                   type="button"
-                  disabled={saving}
-                  onClick={() => handleCreate(true)}
-                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                  disabled={!title.trim() || slugStatus === 'taken'}
+                  onClick={() => setStep(3)}
+                  className="w-full min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
                 >
-                  {saving ? 'Creating…' : 'Publish'}
+                  Continue to Look &amp; Publish →
                 </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleCreate(false)}
-                  className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium disabled:opacity-50 cursor-pointer"
-                >
-                  Save draft
-                </button>
-              </div>
+              ) : (
+                <>
+                  <label className="flex items-start gap-2.5 rounded-xl bg-surface-2 border border-border p-3 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={listedInDirectory}
+                      onChange={(e) => setListedInDirectory(e.target.checked)}
+                      className="mt-0.5 accent-[hsl(var(--brand))]"
+                    />
+                    <span className="text-muted-foreground">
+                      <strong className="text-foreground block">Opt in to Public Showcase Directory (Workstream H)</strong>
+                      Default off. You can revoke publicity consent anytime in Settings.
+                    </span>
+                  </label>
+
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleCreate(true)}
+                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                    >
+                      {saving ? 'Creating…' : 'Publish'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleCreate(false)}
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium disabled:opacity-50 cursor-pointer"
+                    >
+                      Save draft
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="lg:col-span-7">

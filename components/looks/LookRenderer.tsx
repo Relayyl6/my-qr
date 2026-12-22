@@ -13,6 +13,8 @@ export interface LookRendererProps {
   blocks?: Array<{ id: string; type: string; props?: Record<string, unknown> }>;
   isLockedPreview?: boolean;
   requiredPlanLabel?: string;
+  fallbackLookName?: string;
+  onPublishFallbackClick?: () => void;
   onUpgradeClick?: () => void;
   onSaveDraftClick?: () => void;
 }
@@ -34,6 +36,8 @@ export function LookRenderer({
   blocks = [],
   isLockedPreview = false,
   requiredPlanLabel,
+  fallbackLookName = 'Signature',
+  onPublishFallbackClick,
   onUpgradeClick,
   onSaveDraftClick,
 }: LookRendererProps) {
@@ -137,7 +141,7 @@ export function LookRenderer({
         )}
       </div>
 
-      {/* AD4: Locked-Look 2-button fallback bar */}
+      {/* AD4: Locked-Look 2-button zero-dead-end fallback bar */}
       {isLockedPreview && (
         <div
           className={`p-4 sm:p-5 border-t flex flex-wrap items-center justify-between gap-3 ${
@@ -149,17 +153,27 @@ export function LookRenderer({
           <div className="flex items-center gap-2 text-xs">
             <Lock className="w-4 h-4 text-brand shrink-0" />
             <span>
-              <strong>{look.name}</strong> requires {requiredPlanLabel || look.minTier.toUpperCase()} to publish live.
+              Publishing with <strong>{fallbackLookName}</strong>. {look.name} is included in{' '}
+              {requiredPlanLabel || look.minTier.toUpperCase()}.{' '}
+              {onUpgradeClick && (
+                <button
+                  type="button"
+                  onClick={onUpgradeClick}
+                  className="underline font-semibold text-brand cursor-pointer"
+                >
+                  See plans
+                </button>
+              )}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {onUpgradeClick && (
+            {(onPublishFallbackClick || onUpgradeClick) && (
               <button
                 type="button"
-                onClick={onUpgradeClick}
+                onClick={onPublishFallbackClick || onUpgradeClick}
                 className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-xs font-semibold cursor-pointer"
               >
-                Upgrade to {requiredPlanLabel || look.minTier.toUpperCase()}
+                Publish with {fallbackLookName}
               </button>
             )}
             {onSaveDraftClick && (

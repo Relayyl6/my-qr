@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Minus, Plus, Smartphone, Laptop, ArrowRight } from 'lucide-react';
+import { Minus, Plus, Smartphone, Laptop, ArrowRight, Clock, Play } from 'lucide-react';
 import { resolveRule, type DevicePlatform, type RoutingRule } from '@/lib/routing/resolveRule';
+import { prefersReducedMotion } from '@/lib/motion';
 
 export interface RoutingSimulatorProps {
   shortCode: string;
@@ -51,13 +52,50 @@ export function RoutingSimulator({
     setMinutes((prev) => (prev + delta + 1440) % 1440);
   };
 
+  const jumpToNow = () => {
+    const now = new Date();
+    setMinutes(now.getHours() * 60 + Math.floor(now.getMinutes() / 15) * 15);
+  };
+
+  const [sweeping, setSweeping] = useState(false);
+  const runDemoSweep = () => {
+    if (sweeping || prefersReducedMotion()) {
+      setMinutes(1140); // jump to 19:00
+      return;
+    }
+    setSweeping(true);
+    const checkpoints = [510, 780, 1140, 1380];
+    checkpoints.forEach((m, idx) => {
+      window.setTimeout(() => {
+        setMinutes(m);
+        if (idx === checkpoints.length - 1) setSweeping(false);
+      }, idx * 550);
+    });
+  };
+
   return (
     <div className="rounded-2xl bg-surface-1 border border-border p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-xs text-muted-foreground">/{shortCode}</span>
-        <span className="rounded-full bg-surface-2 border border-border px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-          Simulated preview
-        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={jumpToNow}
+            className="min-h-[32px] px-2.5 rounded-full bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-mono font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Clock className="w-3 h-3 text-brand" />
+            <span>Now</span>
+          </button>
+          <button
+            type="button"
+            onClick={runDemoSweep}
+            disabled={sweeping}
+            className="min-h-[32px] px-2.5 rounded-full bg-brand/15 hover:bg-brand/25 border border-brand/25 text-[11px] font-mono font-semibold text-brand inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            <Play className="w-3 h-3" />
+            <span>{sweeping ? 'Sweeping…' : 'Sweep 24h'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Time slider + keyboard 15m stepper */}
