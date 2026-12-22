@@ -335,7 +335,7 @@ export function WorkspaceSubpageLayout({
               {!compact && <span>Settings</span>}
             </Link>
             <Link
-              href="/#workspace?section=links"
+              href="/#workspace?section=links&bulk=1"
               onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Bulk Import"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5`}
@@ -404,7 +404,11 @@ export function WorkspaceSubpageLayout({
             </div>
           ) : (
             <Link href="/settings" title={user.email} className="w-9 h-9 mx-auto rounded-full overflow-hidden border-2 border-[#34D399] bg-[#121614] text-white flex items-center justify-center text-xs font-bold">
-              {initial}
+              {user.avatarUrl ? (
+                <img src={getOptimizedStorageUrl(user.avatarUrl)} alt="Profile" className="w-full h-full object-cover" />
+              ) : (
+                initial
+              )}
             </Link>
           )}
         </div>

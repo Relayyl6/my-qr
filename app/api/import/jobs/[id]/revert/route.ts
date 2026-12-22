@@ -34,6 +34,12 @@ export async function POST(
   if (job.status === 'reverted') {
     return NextResponse.json({ ok: true, alreadyReverted: true, revertedCount: 0 });
   }
+  if (job.revertAvailableUntil && job.revertAvailableUntil.getTime() < Date.now()) {
+    return NextResponse.json(
+      { error: 'The 24-hour revert window for this import job has expired.' },
+      { status: 410 }
+    );
+  }
 
   const createdIds = job.rows
     .map((r) => r.targetId)

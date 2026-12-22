@@ -24,6 +24,9 @@ import {
   Bell,
   FileSpreadsheet,
   RotateCcw,
+  Building2,
+  Copy,
+  X,
 } from 'lucide-react';
 import { AGENT_REGISTRY } from '@/lib/agents/proposals';
 import { Dialog } from '@/components/ui/dialog';
@@ -74,7 +77,7 @@ const NAV_GROUPS: Array<{
   {
     label: 'Workspace',
     items: [
-      { id: 'workspace', label: 'Workspace Details', icon: Check },
+      { id: 'workspace', label: 'Workspace Details', icon: Building2 },
       { id: 'billing', label: 'Billing & Usage', icon: CreditCard },
       { id: 'members', label: 'Members & Roles', icon: Users },
       { id: 'imports', label: 'Import History', icon: FileSpreadsheet },
@@ -147,6 +150,7 @@ interface ActivityEntry {
 interface SessionEntry {
   id: string;
   deviceLabel: string;
+  isCurrent?: boolean;
   lastActiveAt: string;
   expiresAt: string;
 }
@@ -175,7 +179,11 @@ export default function SettingsPage() {
   // Activity & sessions state
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [retentionDays, setRetentionDays] = useState(30);
+  const [csvExportAllowed, setCsvExportAllowed] = useState(false);
+  const [activityActorFilter, setActivityActorFilter] = useState<'all' | 'user' | 'agent' | 'api_key'>('all');
+  const [tabNoticeError, setTabNoticeError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionEntry[]>([]);
+  const [freshInviteUrl, setFreshInviteUrl] = useState<string | null>(null);
 
   // Live API keys, Webhooks, Proposals & Plan-Change preview state (Wave 6)
   const [apiKeys, setApiKeys] = useState<Array<{ id: string; name: string; environment: string; prefix: string; scopes: string[]; revokedAt: string | null; lastUsedAt: string | null }>>([]);
@@ -190,9 +198,47 @@ export default function SettingsPage() {
   const [proposals, setProposals] = useState<ProposalSheetData[]>([]);
   const [activeProposal, setActiveProposal] = useState<ProposalSheetData | null>(null);
 
-  const [planPreview, setPlanPreview] = useState<{ fromTier: string; toTier: string; graceDays: number; overLimits: { links: number; customDomains: number; pages: number } } | null>(null);
+  const [planPreview, setPlanPreview] = useState<{
+    fromTier: string;
+    toTier: string;
+    graceDays: number;
+    overLimits: { links: number; customDomains: number; pages: number };
+    usage?: { links: number; customDomains: number; pages: number };
+    limits?: { links: number | null; customDomains: number | null; pages: number | null; seats: number; aiBudgetUsd: number };
+  } | null>(null);
   const [importJobs, setImportJobs] = useState<Array<{ id: string; kind: string; mode: string; status: string; totalRows: number; createdCount: number; failedCount: number; createdAt: string }>>([]);
   const [deleteWorkspaceConfirm, setDeleteWorkspaceConfirm] = useState('');
+  const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
+  const [openingPortal, setOpeningPortal] = useState(false);
+  const [webhookDeliveries, setWebhookDeliveries] = useState<Record<string, Array<{ id: string; event_type?: string; eventType?: string; status: string; last_status_code?: number | null; httpStatus?: number | null; created_at?: string; createdAt?: string }>>>({});
+
+  const VALID_SECTIONS: SettingsSection[] = [
+    'profile', 'notifications', 'sessions', 'workspace', 'billing', 'members',
+    'imports', 'security', 'activity', 'api', 'webhooks', 'agents',
+  ];
+
+  const selectSection = (next: SettingsSection) => {
+    setSection(next);
+    setError(null);
+    setTabNoticeError(null);
+    setFreshKeyPlaintext(null);
+    setFreshWebhookSecret(null);
+    setFreshInviteUrl(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', next);
+      window.history.replaceState(null, '', url.toString());
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = (params.get('tab') || params.get('section') || '').toLowerCase() as SettingsSection;
+    if (tabParam && VALID_SECTIONS.includes(tabParam)) {
+      setSection(tabParam);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -211,6 +257,8 @@ export default function SettingsPage() {
         if (pRes.ok) {
           const pData = await pRes.json();
           if (active) setProfile(pData);
+        } else if (active) {
+          setError('Could not load your account profile. Please retry.');
         }
         if (wRes.ok) {
           const wData = await wRes.json();
@@ -244,12 +292,21 @@ export default function SettingsPage() {
         })
         .catch(() => {});
     } else if (section === 'activity') {
-      fetch('/api/settings/activity')
-        .then((r) => (r.ok ? r.json() : null))
+      fetch(`/api/settings/activity?actorType=${encodeURIComponent(activityActorFilter)}`)
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'You do not have permission to view the Activity Log.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (!d) return;
           setActivity(d.entries || []);
           setRetentionDays(d.retentionDays ?? 30);
+          setCsvExportAllowed(Boolean(d.csvExportAllowed));
         })
         .catch(() => {});
     } else if (section === 'sessions' || section === 'security') {
@@ -314,24 +371,27 @@ export default function SettingsPage() {
         })
         .catch(() => {});
     }
-  }, [section, memberSearch]);
+  }, [section, memberSearch, activityActorFilter]);
 
+  const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setNotice(msg);
-    setTimeout(() => setNotice(null), 3500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setNotice(null), 3500);
   };
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveProfile = async (e?: React.FormEvent, toastMsg = 'Profile saved.') => {
+    if (e && 'preventDefault' in e) e.preventDefault();
     if (!profile) return;
     setSaving(true);
     setError(null);
     try {
+      const trimmedName = (profile.name || '').trim();
       const res = await fetch('/api/settings/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: profile.name || '',
+          ...(trimmedName ? { name: trimmedName } : {}),
           timezone: profile.preferences.timezone,
           language: profile.preferences.language,
           reducedMotion: profile.preferences.reducedMotion,
@@ -341,10 +401,12 @@ export default function SettingsPage() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        setError(d.detail || 'Could not save profile.');
+        setError(d.detail || 'Could not save preferences.');
       } else {
-        showToast('Profile saved.');
+        showToast(toastMsg);
       }
+    } catch {
+      setError('Network error while saving preferences.');
     } finally {
       setSaving(false);
     }
@@ -362,6 +424,9 @@ export default function SettingsPage() {
         body: JSON.stringify({
           name: workspace.name,
           timezone: workspace.timezone,
+          ...(ENTITLEMENTS[normalizeActorTier(profile?.tier)].agents_workspace_instructions
+            ? { agentInstructions: workspace.agentInstructions ?? null }
+            : {}),
         }),
       });
       if (!res.ok) {
@@ -394,7 +459,10 @@ export default function SettingsPage() {
       setSeatsUsed((n) => n + 1);
       setInviteEmail('');
       setInviteOpen(false);
-      showToast('Invite created.');
+      if (d.inviteUrl) setFreshInviteUrl(d.inviteUrl);
+      showToast('Invite created. Copy the invite link below to share.');
+    } catch {
+      setError('Network error while sending invite.');
     } finally {
       setSaving(false);
     }
@@ -422,53 +490,74 @@ export default function SettingsPage() {
   const seatsFull = seatsUsed >= seatLimit;
 
   return (
-    <div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 lg:px-8">
-      <div className="max-w-[1160px] mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
+    <div className="bg-background text-foreground px-4 py-4 sm:px-6">
+      <div className="max-w-5xl mx-auto space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-border">
+          <div className="flex items-center gap-2.5">
             <Link
               href="/#workspace"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3"
+              className="w-8 h-8 rounded-lg bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3 shrink-0"
               aria-label="Back to workspace"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5" />
             </Link>
             <div>
-              <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground leading-none mb-0.5">
                 Workspace / Settings
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Settings</h1>
+              <h1 className="text-lg font-bold tracking-tight leading-tight">Settings</h1>
             </div>
           </div>
           <Link
             href="/docs"
-            className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-medium inline-flex items-center gap-1.5"
+            className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1.5"
           >
             <span>API docs</span>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3 h-3" />
           </Link>
         </header>
 
         {notice && (
-          <div role="status" className="rounded-xl bg-brand/15 border border-brand/30 px-4 py-3 text-sm text-foreground">
+          <div role="status" className="rounded-lg bg-brand/15 border border-brand/30 px-3 py-2 text-xs text-foreground">
             {notice}
           </div>
         )}
         {error && (
-          <div role="alert" className="rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-3 text-sm text-foreground">
+          <div role="alert" className="rounded-lg bg-destructive/10 border border-destructive/30 px-3 py-2 text-xs text-foreground">
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,880px)] gap-8 items-start">
+        {/* Mobile horizontal tab strip so content is immediately visible above the fold */}
+        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1">
+          {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectSection(item.id)}
+                className={`h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border cursor-pointer ${
+                  active
+                    ? 'bg-brand/15 text-brand border-brand/25 font-semibold'
+                    : 'bg-surface-1 text-muted-foreground border-border'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)] gap-5 items-start">
           {/* Secondary Left Nav — sticky while scrolling right pane */}
           <nav
-            className="space-y-5 lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:pr-1"
+            className="hidden lg:block space-y-3.5 lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1"
             aria-label="Settings navigation"
           >
             {NAV_GROUPS.map((group) => (
-              <div key={group.label} className="space-y-1">
-                <p className="px-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+              <div key={group.label} className="space-y-0.5">
+                <p className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground/80 font-semibold">
                   {group.label}
                 </p>
                 {group.items.map((item) => {
@@ -479,19 +568,19 @@ export default function SettingsPage() {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setSection(item.id)}
-                      className={`w-full min-h-[44px] px-3 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      onClick={() => selectSection(item.id)}
+                      className={`w-full min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         active
                           ? 'bg-brand/15 text-brand border border-brand/25'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-surface-2'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-surface-2 border border-transparent'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span>{item.label}</span>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
                       </span>
                       {showApiLock && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-3 px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-surface-3 px-1.5 py-0.5 text-[9.5px] font-mono text-muted-foreground shrink-0">
                           <Lock className="w-2.5 h-2.5" /> Plus
                         </span>
                       )}
@@ -503,39 +592,39 @@ export default function SettingsPage() {
           </nav>
 
           {/* Content Column */}
-          <main className="space-y-6">
+          <main className="space-y-4 min-w-0">
             {loading ? (
-              <div className="rounded-2xl bg-surface-1 border border-border p-10 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" /> Loading settings…
+              <div className="rounded-xl bg-surface-1 border border-border p-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading settings…
               </div>
             ) : (
               <>
                 {section === 'profile' && profile && (
-                  <form onSubmit={handleSaveProfile} className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                  <form onSubmit={handleSaveProfile} className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
                     <div>
-                      <h2 className="text-lg font-bold">Profile &amp; Preferences</h2>
-                      <p className="text-sm text-muted-foreground">
-                        Personal account defaults. Appearance (System / Light / Dark) lives in the Account Menu to keep one theme control across the app.
+                      <h2 className="text-sm font-bold">Profile &amp; Preferences</h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Personal account defaults. Appearance (System / Light / Dark) lives in the Account Menu.
                       </p>
                     </div>
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <label className="space-y-1.5 text-sm">
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <label className="space-y-1 text-xs">
                         <span className="font-medium">Display name</span>
                         <input
                           value={profile.name || ''}
                           onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                          className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                          className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                         />
                       </label>
-                      <label className="space-y-1.5 text-sm">
+                      <label className="space-y-1 text-xs">
                         <span className="font-medium">Email</span>
                         <input
                           value={profile.email}
                           disabled
-                          className="w-full min-h-[44px] rounded-xl bg-surface-3 border border-border px-3 text-sm text-muted-foreground"
+                          className="w-full h-9 rounded-lg bg-surface-3 border border-border px-2.5 text-xs text-muted-foreground"
                         />
                       </label>
-                      <label className="space-y-1.5 text-sm">
+                      <label className="space-y-1 text-xs">
                         <span className="font-medium">Timezone</span>
                         <select
                           value={profile.preferences.timezone}
@@ -545,7 +634,7 @@ export default function SettingsPage() {
                               preferences: { ...profile.preferences, timezone: e.target.value },
                             })
                           }
-                          className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                          className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                         >
                           <option value="Africa/Lagos">Africa/Lagos (WAT, UTC+1)</option>
                           <option value="UTC">UTC</option>
@@ -553,7 +642,7 @@ export default function SettingsPage() {
                           <option value="America/New_York">America/New_York</option>
                         </select>
                       </label>
-                      <label className="space-y-1.5 text-sm">
+                      <label className="space-y-1 text-xs">
                         <span className="font-medium">Language</span>
                         <select
                           value={profile.preferences.language}
@@ -563,21 +652,18 @@ export default function SettingsPage() {
                               preferences: { ...profile.preferences, language: e.target.value },
                             })
                           }
-                          className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                          className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                         >
                           <option value="en">English</option>
                           <option value="fr">Français</option>
                         </select>
                       </label>
                     </div>
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border">
-                      <span className="text-xs text-muted-foreground">
-                        Looking for Light / Dark theme? Use the Appearance control in the top Account Menu.
-                      </span>
+                    <div className="pt-2.5 flex justify-end border-t border-border">
                       <button
                         type="submit"
                         disabled={saving}
-                        className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-60"
+                        className="h-8 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-60 cursor-pointer"
                       >
                         {saving ? 'Saving…' : 'Save profile'}
                       </button>
@@ -586,49 +672,67 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'workspace' && workspace && (
-                  <div className="space-y-6">
-                    <form onSubmit={handleSaveWorkspace} className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                  <div className="space-y-4">
+                    <form onSubmit={handleSaveWorkspace} className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
                       <div>
-                        <h2 className="text-lg font-bold">Workspace Details</h2>
-                        <p className="text-sm text-muted-foreground">
-                          Slug: <code className="font-mono text-xs">{workspace.slug}</code> · Your role:{' '}
-                          <span className="uppercase font-mono text-xs">{role}</span>
+                        <h2 className="text-sm font-bold">Workspace Details</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Slug: <code className="font-mono text-[11px]">{workspace.slug}</code> · Role:{' '}
+                          <span className="uppercase font-mono text-[11px]">{role}</span>
                         </p>
                       </div>
-                      <div className="grid sm:grid-cols-2 gap-4">
-                        <label className="space-y-1.5 text-sm">
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <label className="space-y-1 text-xs">
                           <span className="font-medium">Workspace name</span>
                           <input
                             value={workspace.name}
                             onChange={(e) => setWorkspace({ ...workspace, name: e.target.value })}
-                            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                            className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                           />
                         </label>
-                        <label className="space-y-1.5 text-sm">
+                        <label className="space-y-1 text-xs">
                           <span className="font-medium">Default timezone</span>
                           <input
                             value={workspace.timezone}
                             onChange={(e) => setWorkspace({ ...workspace, timezone: e.target.value })}
-                            className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                            className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                           />
                         </label>
                       </div>
+                      <label className="block space-y-1 text-xs">
+                        <span className="font-medium flex items-center justify-between gap-2">
+                          <span>Workspace AI agent instructions</span>
+                          {!ENTITLEMENTS[tierKey].agents_workspace_instructions && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-surface-3 px-1.5 py-0.5 text-[9.5px] font-mono text-muted-foreground">
+                              <Lock className="w-2.5 h-2.5" /> Ultra
+                            </span>
+                          )}
+                        </span>
+                        <textarea
+                          rows={2}
+                          disabled={!ENTITLEMENTS[tierKey].agents_workspace_instructions}
+                          value={workspace.agentInstructions || ''}
+                          onChange={(e) => setWorkspace({ ...workspace, agentInstructions: e.target.value })}
+                          placeholder="e.g. Always keep Nigerian Naira pricing, avoid altering printed campaign slugs…"
+                          className="w-full rounded-lg bg-surface-2 border border-border px-2.5 py-2 text-xs disabled:opacity-50"
+                        />
+                      </label>
                       <button
                         type="submit"
                         disabled={saving}
-                        className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-60"
+                        className="h-8 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-60 cursor-pointer"
                       >
                         {saving ? 'Saving…' : 'Save workspace'}
                       </button>
                     </form>
                     <PublicityConsentCard source="settings" />
 
-                    {/* Danger Zone: Workspace Delete (typed slug confirm — AG1) */}
-                    <section className="rounded-2xl bg-surface-1 border border-destructive/30 p-6 space-y-3">
+                    {/* Danger Zone: Workspace Delete (real owner-only DELETE endpoint) */}
+                    <section className="rounded-xl bg-surface-1 border border-destructive/30 p-4 space-y-2.5">
                       <div>
-                        <h3 className="text-base font-bold text-destructive">Delete Workspace</h3>
+                        <h3 className="text-sm font-bold text-destructive">Delete Workspace</h3>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Requires workspace owner role. Type <code className="font-mono text-foreground">{workspace.slug}</code> to confirm archival of this workspace.
+                          Requires workspace owner role. Type <code className="font-mono text-foreground">{workspace.slug}</code> to log a deletion request.
                         </p>
                       </div>
                       <div className="flex flex-col sm:flex-row gap-2">
@@ -636,19 +740,35 @@ export default function SettingsPage() {
                           type="text"
                           value={deleteWorkspaceConfirm}
                           onChange={(e) => setDeleteWorkspaceConfirm(e.target.value)}
-                          placeholder={`Type "${workspace.slug}" to confirm`}
-                          className="flex-1 min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm font-mono"
+                          placeholder={`Type "${workspace.slug}"`}
+                          className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs font-mono"
                         />
                         <button
                           type="button"
-                          disabled={role !== 'owner' || deleteWorkspaceConfirm.trim() !== workspace.slug}
-                          onClick={() => {
-                            showToast('Workspace archival request recorded. Contact billing support to finalize deletion.');
-                            setDeleteWorkspaceConfirm('');
+                          disabled={saving || role !== 'owner' || deleteWorkspaceConfirm.trim() !== workspace.slug}
+                          onClick={async () => {
+                            setSaving(true);
+                            setError(null);
+                            try {
+                              const res = await fetch('/api/settings/workspace', {
+                                method: 'DELETE',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ confirmSlug: deleteWorkspaceConfirm.trim() }),
+                              });
+                              const d = await res.json().catch(() => ({}));
+                              if (!res.ok) {
+                                setError(d.detail || d.error || 'Could not submit deletion request.');
+                                return;
+                              }
+                              showToast(`Deletion request logged for "${workspace.slug}". Check Activity Log for confirmation.`);
+                              setDeleteWorkspaceConfirm('');
+                            } finally {
+                              setSaving(false);
+                            }
                           }}
-                          className="min-h-[44px] px-4 rounded-xl bg-destructive text-white text-sm font-semibold disabled:opacity-40 cursor-pointer"
+                          className="h-9 px-3.5 rounded-lg bg-destructive text-white text-xs font-semibold disabled:opacity-40 cursor-pointer shrink-0"
                         >
-                          Request workspace deletion
+                          Request deletion
                         </button>
                       </div>
                     </section>
@@ -656,18 +776,18 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'notifications' && profile && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
                     <div>
-                      <h2 className="text-lg font-bold">Notifications</h2>
-                      <p className="text-sm text-muted-foreground">
+                      <h2 className="text-sm font-bold">Notifications</h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Control optional digests. Transactional billing, security, trial expiry, and downgrade grace notices are always enabled.
                       </p>
                     </div>
-                    <div className="space-y-3">
-                      <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 border border-border p-4 cursor-pointer">
+                    <div className="space-y-2">
+                      <label className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 border border-border px-3.5 py-2.5 cursor-pointer">
                         <div>
-                          <p className="text-sm font-semibold">Weekly workspace summary</p>
-                          <p className="text-xs text-muted-foreground">Top links, scan velocity, and page traffic digest.</p>
+                          <p className="text-xs font-semibold">Weekly workspace summary</p>
+                          <p className="text-[11px] text-muted-foreground">Top links, scan velocity, and page traffic digest.</p>
                         </div>
                         <input
                           type="checkbox"
@@ -678,13 +798,13 @@ export default function SettingsPage() {
                               preferences: { ...profile.preferences, notifyDigest: e.target.checked },
                             })
                           }
-                          className="w-5 h-5 accent-brand"
+                          className="w-4 h-4 accent-brand rounded shrink-0"
                         />
                       </label>
-                      <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 border border-border p-4 cursor-pointer">
+                      <label className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 border border-border px-3.5 py-2.5 cursor-pointer">
                         <div>
-                          <p className="text-sm font-semibold">Daily agent digest email</p>
-                          <p className="text-xs text-muted-foreground">Morning summary of pending agent proposals waiting for your review.</p>
+                          <p className="text-xs font-semibold">Daily agent digest email</p>
+                          <p className="text-[11px] text-muted-foreground">Morning summary of pending agent proposals waiting for your review.</p>
                         </div>
                         <input
                           type="checkbox"
@@ -695,15 +815,15 @@ export default function SettingsPage() {
                               preferences: { ...profile.preferences, agentDigestEmail: e.target.checked },
                             })
                           }
-                          className="w-5 h-5 accent-brand"
+                          className="w-4 h-4 accent-brand rounded shrink-0"
                         />
                       </label>
-                      <div className="rounded-xl bg-surface-2/60 border border-border p-4 flex items-center justify-between gap-3">
+                      <div className="rounded-lg bg-surface-2/60 border border-border px-3.5 py-2.5 flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-sm font-semibold">Billing, security, trial &amp; downgrade grace alerts</p>
-                          <p className="text-xs text-muted-foreground">Receipts, sign-in alerts, 30-day free trial reminders, and 30-day grace countdowns.</p>
+                          <p className="text-xs font-semibold">Billing, security, trial &amp; downgrade grace alerts</p>
+                          <p className="text-[11px] text-muted-foreground">Receipts, sign-in alerts, 30-day free trial reminders, and 30-day grace countdowns.</p>
                         </div>
-                        <span className="px-2.5 py-1 rounded-full bg-brand/15 text-brand font-mono text-[11px] font-bold uppercase shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-brand/15 text-brand font-mono text-[10px] font-bold uppercase shrink-0">
                           Always on
                         </span>
                       </div>
@@ -711,55 +831,62 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       disabled={saving}
-                      onClick={handleSaveProfile}
-                      className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                      onClick={() => handleSaveProfile(undefined, 'Notification preferences saved.')}
+                      className="h-8 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer"
                     >
-                      {saving ? 'Saving…' : 'Save notification preferences'}
+                      {saving ? 'Saving…' : 'Save preferences'}
                     </button>
                   </section>
                 )}
 
                 {section === 'imports' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                     <div>
-                      <h2 className="text-lg font-bold">Import History</h2>
-                      <p className="text-sm text-muted-foreground">
+                      <h2 className="text-sm font-bold">Import History</h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Every CSV bulk import job is recorded here with 24-hour 1-click revert.
                       </p>
                     </div>
                     <div className="divide-y divide-border">
                       {importJobs.length === 0 ? (
-                        <p className="text-sm text-muted-foreground py-4">No bulk imports run yet.</p>
+                        <p className="text-xs text-muted-foreground py-3">No bulk imports run yet.</p>
                       ) : (
                         importJobs.map((job) => (
-                          <div key={job.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                          <div key={job.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
                             <div>
-                              <p className="font-semibold">
-                                {job.kind} <span className="font-mono text-xs text-muted-foreground">({job.mode})</span>
+                              <p className="font-semibold capitalize">
+                                {job.kind.replace(/_/g, ' ')} <span className="font-mono text-[11px] text-muted-foreground">({job.mode})</span>
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-[11px] text-muted-foreground">
                                 {job.createdCount} created · {job.failedCount} failed of {job.totalRows} ·{' '}
                                 <span className="uppercase font-mono">{job.status}</span> ·{' '}
                                 {new Date(job.createdAt).toLocaleString()}
                               </p>
                             </div>
-                            {job.status !== 'reverted' && (
+                            {job.status === 'completed' && (
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const res = await fetch(`/api/import/jobs/${encodeURIComponent(job.id)}/revert`, {
-                                    method: 'POST',
-                                  });
-                                  if (res.ok) {
-                                    setImportJobs((prev) =>
-                                      prev.map((j) => (j.id === job.id ? { ...j, status: 'reverted' } : j))
-                                    );
-                                    showToast('Import reverted cleanly.');
+                                  try {
+                                    const res = await fetch(`/api/import/jobs/${encodeURIComponent(job.id)}/revert`, {
+                                      method: 'POST',
+                                    });
+                                    const d = await res.json().catch(() => ({}));
+                                    if (res.ok) {
+                                      setImportJobs((prev) =>
+                                        prev.map((j) => (j.id === job.id ? { ...j, status: 'reverted' } : j))
+                                      );
+                                      showToast('Import reverted cleanly.');
+                                    } else {
+                                      setError(d.error || 'Could not revert this import.');
+                                    }
+                                  } catch {
+                                    setError('Network error while reverting import.');
                                   }
                                 }}
-                                className="min-h-[40px] px-3.5 rounded-xl bg-destructive/10 text-destructive border border-destructive/25 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                                className="h-7 px-2.5 rounded-lg bg-destructive/10 text-destructive border border-destructive/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                               >
-                                <RotateCcw className="w-3.5 h-3.5" />
+                                <RotateCcw className="w-3 h-3" />
                                 <span>Revert</span>
                               </button>
                             )}
@@ -771,55 +898,146 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'members' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <div>
-                        <h2 className="text-lg font-bold">Members &amp; Roles</h2>
-                        <p className="text-sm text-muted-foreground">
+                        <h2 className="text-sm font-bold">Members &amp; Roles</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {seatsUsed} of {seatLimit} seats used on your {tierKey.toUpperCase()} plan.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        disabled={seatsFull}
-                        onClick={() => setInviteOpen(true)}
-                        className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50"
-                      >
-                        {seatsFull ? 'Seats full — Upgrade' : 'Invite member'}
-                      </button>
+                      {seatsFull ? (
+                        <Link
+                          href="/pricing"
+                          className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center"
+                        >
+                          Seats full — Upgrade
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setInviteOpen(true)}
+                          className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold cursor-pointer"
+                        >
+                          Invite member
+                        </button>
+                      )}
                     </div>
 
-                    <div className="relative max-w-sm">
-                      <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                    {freshInviteUrl && (
+                      <div className="rounded-lg bg-brand/10 border border-brand/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-brand">Share this invite link:</p>
+                          <code className="block font-mono text-[11px] truncate text-foreground">{freshInviteUrl}</code>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(freshInviteUrl);
+                              showToast('Invite link copied.');
+                            }}
+                            className="h-7 px-2.5 rounded-md bg-brand text-brand-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" /> Copy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFreshInviteUrl(null)}
+                            aria-label="Dismiss invite link"
+                            className="p-1 rounded hover:bg-surface-2 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="relative max-w-xs">
+                      <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
                         placeholder="Search members…"
-                        className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border pl-9 pr-3 text-sm"
+                        className="w-full h-9 rounded-lg bg-surface-2 border border-border pl-8 pr-2.5 text-xs"
                       />
                     </div>
 
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm text-left">
-                        <thead className="text-xs font-mono uppercase text-muted-foreground border-b border-border">
+                      <table className="w-full text-xs text-left">
+                        <thead className="text-[10.5px] font-mono uppercase text-muted-foreground border-b border-border">
                           <tr>
                             <th className="py-2 pr-3">Member</th>
                             <th className="py-2 pr-3">Email</th>
                             <th className="py-2 pr-3">2FA</th>
                             <th className="py-2 pr-3">Role</th>
                             <th className="py-2 pr-3">Last active</th>
-                            <th className="py-2">Added</th>
+                            <th className="py-2 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
                           {members.map((m) => (
                             <tr key={m.id}>
-                              <td className="py-3 pr-3 font-medium">{m.name}</td>
-                              <td className="py-3 pr-3 text-muted-foreground">{m.email}</td>
-                              <td className="py-3 pr-3">{m.twoFactorEnabled ? 'On' : 'Off'}</td>
-                              <td className="py-3 pr-3 font-mono text-xs uppercase">{m.role}</td>
-                              <td className="py-3 pr-3 text-xs text-muted-foreground">{new Date(m.lastActiveAt).toLocaleDateString()}</td>
-                              <td className="py-3 text-xs text-muted-foreground">{new Date(m.joinedAt).toLocaleDateString()}</td>
+                              <td className="py-2.5 pr-3 font-medium">{m.name}</td>
+                              <td className="py-2.5 pr-3 text-muted-foreground">{m.email}</td>
+                              <td className="py-2.5 pr-3">{m.twoFactorEnabled ? 'On' : 'Off'}</td>
+                              <td className="py-2.5 pr-3">
+                                {m.role === 'owner' ? (
+                                  <span className="font-mono text-[11px] uppercase text-brand font-semibold">OWNER</span>
+                                ) : (
+                                  <select
+                                    value={m.role}
+                                    aria-label={`Role for ${m.email}`}
+                                    onChange={async (e) => {
+                                      const nextRole = e.target.value;
+                                      const res = await fetch('/api/settings/members', {
+                                        method: 'PATCH',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ memberId: m.id, role: nextRole }),
+                                      });
+                                      if (res.ok) {
+                                        setMembers((prev) => prev.map((x) => (x.id === m.id ? { ...x, role: nextRole } : x)));
+                                        showToast(`Updated ${m.email} to ${nextRole}.`);
+                                      } else {
+                                        const d = await res.json().catch(() => ({}));
+                                        setError(d.detail || 'Could not update role.');
+                                      }
+                                    }}
+                                    className="h-7 rounded-md bg-surface-2 border border-border px-2 text-[11px] font-mono uppercase"
+                                  >
+                                    <option value="admin">Admin</option>
+                                    <option value="editor">Editor</option>
+                                    <option value="viewer">Viewer</option>
+                                    <option value="billing_admin">Billing</option>
+                                  </select>
+                                )}
+                              </td>
+                              <td className="py-2.5 pr-3 text-[11px] text-muted-foreground">{new Date(m.lastActiveAt).toLocaleDateString()}</td>
+                              <td className="py-2.5 text-right">
+                                {m.role !== 'owner' && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const res = await fetch('/api/settings/members', {
+                                        method: 'DELETE',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ memberId: m.id }),
+                                      });
+                                      if (res.ok) {
+                                        setMembers((prev) => prev.filter((x) => x.id !== m.id));
+                                        setSeatsUsed((n) => Math.max(1, n - 1));
+                                        showToast(`Removed ${m.email}.`);
+                                      } else {
+                                        const d = await res.json().catch(() => ({}));
+                                        setError(d.detail || 'Could not remove member.');
+                                      }
+                                    }}
+                                    className="h-7 px-2 rounded-md text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -828,17 +1046,37 @@ export default function SettingsPage() {
 
                     {invites.length > 0 && (
                       <div className="space-y-2 pt-3 border-t border-border">
-                        <h3 className="text-sm font-semibold">Pending Invites</h3>
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pending Invites</h3>
                         {invites.map((inv) => (
-                          <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 border border-border px-4 py-3 text-sm">
-                            <span>{inv.email} <span className="font-mono text-xs uppercase text-muted-foreground">({inv.role})</span></span>
-                            <button
-                              type="button"
-                              onClick={() => handleResendInvite(inv.id)}
-                              className="min-h-[36px] px-3 rounded-lg bg-surface-3 text-xs font-medium inline-flex items-center gap-1"
-                            >
-                              <RefreshCw className="w-3 h-3" /> Resend invite
-                            </button>
+                          <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 border border-border px-3 py-2 text-xs">
+                            <span>{inv.email} <span className="font-mono text-[10.5px] uppercase text-muted-foreground">({inv.role})</span></span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleResendInvite(inv.id)}
+                                className="h-7 px-2.5 rounded-md bg-surface-3 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <RefreshCw className="w-3 h-3" /> Resend
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch('/api/settings/members', {
+                                    method: 'DELETE',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ inviteId: inv.id }),
+                                  });
+                                  if (res.ok) {
+                                    setInvites((prev) => prev.filter((x) => x.id !== inv.id));
+                                    setSeatsUsed((n) => Math.max(1, n - 1));
+                                    showToast(`Revoked invite for ${inv.email}.`);
+                                  }
+                                }}
+                                className="h-7 px-2.5 rounded-md text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
+                              >
+                                Revoke
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -887,25 +1125,62 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'sessions' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-                    <h2 className="text-lg font-bold">Active Sessions</h2>
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-bold">Active Sessions</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Devices signed into this account via browser session cookie.
+                        </p>
+                      </div>
+                      {sessions.some((s) => !s.isCurrent) && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch('/api/settings/sessions', {
+                              method: 'DELETE',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ revokeAllOthers: true }),
+                            });
+                            if (res.ok) {
+                              setSessions((prev) => prev.filter((s) => s.isCurrent));
+                              showToast('All other sessions revoked.');
+                            }
+                          }}
+                          className="h-8 px-3 rounded-lg bg-destructive/10 text-destructive border border-destructive/25 text-xs font-semibold cursor-pointer"
+                        >
+                          Revoke other sessions
+                        </button>
+                      )}
+                    </div>
                     {sessions.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No tracked secondary sessions yet. Current cookie session is active.</p>
+                      <div className="rounded-lg bg-surface-2 border border-border px-3.5 py-3 text-xs text-muted-foreground">
+                        Current browser session is active. New sign-ins are recorded automatically with device and timestamp.
+                      </div>
                     ) : (
                       <div className="space-y-2">
                         {sessions.map((s) => (
-                          <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 border border-border px-4 py-3 text-sm">
+                          <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 border border-border px-3.5 py-2.5 text-xs">
                             <div>
-                              <p className="font-medium">{s.deviceLabel}</p>
-                              <p className="text-xs text-muted-foreground">Last active {new Date(s.lastActiveAt).toLocaleString()}</p>
+                              <p className="font-semibold text-foreground inline-flex items-center gap-2">
+                                <span>{s.deviceLabel}</span>
+                                {s.isCurrent && (
+                                  <span className="px-1.5 py-0.5 rounded bg-brand/15 text-brand text-[9.5px] font-mono uppercase">
+                                    Current
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">Last active {new Date(s.lastActiveAt).toLocaleString()}</p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRevokeSession(s.id)}
-                              className="min-h-[44px] px-3 rounded-lg text-destructive hover:bg-destructive/10 inline-flex items-center gap-1 text-xs font-medium"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" /> Revoke
-                            </button>
+                            {!s.isCurrent && (
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeSession(s.id)}
+                                className="h-7 px-2.5 rounded-lg text-destructive hover:bg-destructive/10 inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" /> Revoke
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -914,64 +1189,105 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'security' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-                    <h2 className="text-lg font-bold">Security &amp; 2FA</h2>
-                    <p className="text-sm text-muted-foreground">
-                      TOTP two-factor authentication schema (`TotpCredential`) is active. WebAuthn/Passkeys and Enterprise SSO remain planned behind `ENABLE_ENTERPRISE_SSO=false`.
-                    </p>
-                    <div className="pt-2 border-t border-border">
-                      <h3 className="text-sm font-semibold mb-2">Recent Sign-ins</h3>
-                      <p className="text-xs text-muted-foreground">
-                        {sessions.length === 0 ? 'No recorded session entries yet.' : `${sessions.length} active tracked session(s).`}
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
+                    <div>
+                      <h2 className="text-sm font-bold">Security</h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Account protection, password hashing, and active browser sign-ins.
                       </p>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-1">
+                        <p className="text-xs font-semibold">Password Protection</p>
+                        <p className="text-[11px] text-muted-foreground">Salted bcrypt authentication with HMAC-signed HTTP-only session cookies.</p>
+                      </div>
+                      <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-1">
+                        <p className="text-xs font-semibold">Tracked Sessions</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {sessions.length === 0 ? 'Current cookie session active.' : `${sessions.length} active tracked session(s).`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted-foreground">
+                        Two-factor authenticator apps and enterprise SSO are rolling out gradually.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSection('sessions')}
+                        className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium cursor-pointer"
+                      >
+                        Manage sessions
+                      </button>
                     </div>
                   </section>
                 )}
 
                 {section === 'activity' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="text-lg font-bold">Activity Log</h2>
-                        <p className="text-sm text-muted-foreground">
+                        <h2 className="text-sm font-bold">Activity Log</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           Retained for {retentionDays} days on your {tierKey.toUpperCase()} plan. Secrets are always redacted.
                         </p>
                       </div>
-                      {activity.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const csv = [
-                              'Timestamp,Actor,Action,Resource',
-                              ...activity.map((a) => `"${a.createdAt}","${a.displayActor}","${a.action}","${a.resourceType}"`),
-                            ].join('\r\n');
-                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-                            const url = URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = url;
-                            a.download = 'dynamicqr-activity-log.csv';
-                            a.click();
-                            URL.revokeObjectURL(url);
-                          }}
-                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-2 border border-border text-xs font-semibold cursor-pointer"
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={activityActorFilter}
+                          aria-label="Filter by actor"
+                          onChange={(e) => setActivityActorFilter(e.target.value as 'all' | 'user' | 'agent' | 'api_key')}
+                          className="h-8 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                         >
-                          Export CSV
-                        </button>
-                      )}
+                          <option value="all">All actors</option>
+                          <option value="user">Users</option>
+                          <option value="agent">AI Agents</option>
+                          <option value="api_key">API Keys</option>
+                        </select>
+                        {csvExportAllowed && activity.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const esc = (v: string) => {
+                                const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+                                return `"${safe.replace(/"/g, '""')}"`;
+                              };
+                              const csv = [
+                                'Timestamp,Actor,Action,Resource',
+                                ...activity.map((a) => [a.createdAt, a.displayActor, a.action, a.resourceType].map(esc).join(',')),
+                              ].join('\r\n');
+                              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = 'dynamicqr-activity-log.csv';
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            }}
+                            className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold cursor-pointer"
+                          >
+                            Export CSV
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {activity.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No workspace audit events recorded yet.</p>
+                    {tabNoticeError ? (
+                      <div className="rounded-lg bg-destructive/10 border border-destructive/30 px-3 py-2 text-xs text-destructive">
+                        {tabNoticeError}
+                      </div>
+                    ) : activity.length === 0 ? (
+                      <p className="text-xs text-muted-foreground py-2">No workspace audit events recorded yet.</p>
                     ) : (
                       <div className="divide-y divide-border">
                         {activity.map((a) => (
-                          <div key={a.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <div key={a.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
-                              <p className="font-medium">{a.action}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {a.displayActor} · {a.resourceType}
+                              <p className="font-semibold capitalize">{a.action.replace(/[._]/g, ' ')}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {a.displayActor} · {a.resourceType.replace(/_/g, ' ')}
                               </p>
                             </div>
-                            <span className="text-xs font-mono text-muted-foreground">
+                            <span className="text-[11px] font-mono text-muted-foreground">
                               {new Date(a.createdAt).toLocaleString()}
                             </span>
                           </div>
@@ -982,41 +1298,100 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'billing' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-                    <h2 className="text-lg font-bold">Billing &amp; Usage</h2>
-                    <p className="text-sm text-muted-foreground">
-                      Current tier: <strong className="uppercase text-foreground">{tierKey}</strong>. Printed QR codes keep redirecting even if you switch tiers.
-                    </p>
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-bold">Billing &amp; Usage</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Current tier: <strong className="uppercase text-brand">{tierKey}</strong> &middot; Printed QR codes keep redirecting even if you switch tiers.
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-brand/15 text-brand font-mono text-[10px] font-bold uppercase">
+                        {tierKey} plan
+                      </span>
+                    </div>
+
+                    {planPreview?.usage && planPreview?.limits && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div className="rounded-lg bg-surface-2 border border-border p-3">
+                          <p className="text-[10px] font-mono uppercase text-muted-foreground">Active Links</p>
+                          <p className="text-sm font-bold mt-0.5">
+                            {planPreview.usage.links} / {planPreview.limits.links ?? 'Unlimited'}
+                          </p>
+                        </div>
+                        <div className="rounded-lg bg-surface-2 border border-border p-3">
+                          <p className="text-[10px] font-mono uppercase text-muted-foreground">Custom Domains</p>
+                          <p className="text-sm font-bold mt-0.5">
+                            {planPreview.usage.customDomains} / {planPreview.limits.customDomains ?? 'Unlimited'}
+                          </p>
+                        </div>
+                        <div className="rounded-lg bg-surface-2 border border-border p-3">
+                          <p className="text-[10px] font-mono uppercase text-muted-foreground">Pages</p>
+                          <p className="text-sm font-bold mt-0.5">
+                            {planPreview.usage.pages} / {planPreview.limits.pages ?? 'Unlimited'}
+                          </p>
+                        </div>
+                        <div className="rounded-lg bg-surface-2 border border-border p-3">
+                          <p className="text-[10px] font-mono uppercase text-muted-foreground">Monthly AI Cap</p>
+                          <p className="text-sm font-bold mt-0.5">${planPreview.limits.aiBudgetUsd.toFixed(2)}</p>
+                        </div>
+                      </div>
+                    )}
+
                     {planPreview && tierKey !== 'free' && (
-                      <div className="rounded-xl bg-surface-2 border border-border p-4 text-xs space-y-1.5">
+                      <div className="rounded-lg bg-surface-2 border border-border p-3 text-xs space-y-1">
                         <p className="font-semibold text-foreground">Downgrade protection preview</p>
-                        <p className="text-muted-foreground">
+                        <p className="text-muted-foreground text-[11px]">
                           Switching to Free includes a <strong>{planPreview.graceDays}-day grace window</strong>. Over-limit items: {planPreview.overLimits.links} links, {planPreview.overLimits.customDomains} custom domains, {planPreview.overLimits.pages} pages.
                         </p>
                       </div>
                     )}
-                    <Link
-                      href="/pricing"
-                      className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center"
-                    >
-                      View plans &amp; upgrade
-                    </Link>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Link
+                        href="/pricing"
+                        className="h-8 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center"
+                      >
+                        View plans &amp; upgrade
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={openingPortal}
+                        onClick={async () => {
+                          setOpeningPortal(true);
+                          try {
+                            const res = await fetch('/api/billing/portal', { method: 'POST' });
+                            const d = await res.json().catch(() => ({}));
+                            if (res.ok && d.url) {
+                              window.location.href = d.url;
+                            } else {
+                              setError(d.error || 'Could not open billing portal.');
+                            }
+                          } finally {
+                            setOpeningPortal(false);
+                          }
+                        }}
+                        className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        {openingPortal ? 'Opening…' : 'Manage billing'}
+                      </button>
+                    </div>
                   </section>
                 )}
 
                 {section === 'api' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="text-lg font-bold">API Keys</h2>
-                        <p className="text-sm text-muted-foreground">
+                        <h2 className="text-sm font-bold">API Keys</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {apiLocked
                             ? 'Sandbox API keys (dqr_test_) unlock on Plus. Live keys (dqr_live_) unlock on Ultra.'
                             : 'Issue environment-isolated sandbox or live keys for REST v1 and remote MCP.'}
                         </p>
                       </div>
-                      <Link href="/docs" className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium inline-flex items-center gap-1.5">
-                        Open REST &amp; SDK docs <ExternalLink className="w-3.5 h-3.5" />
+                      <Link href="/docs" className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1.5">
+                        REST &amp; SDK docs <ExternalLink className="w-3 h-3" />
                       </Link>
                     </div>
 
@@ -1032,16 +1407,18 @@ export default function SettingsPage() {
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ name: newKeyName.trim(), environment: newKeyEnv }),
                           });
-                          const d = await res.json();
+                          const d = await res.json().catch(() => ({}));
                           if (!res.ok) {
                             setError(d.error || 'Could not create API key.');
                           } else {
                             setFreshKeyPlaintext(d.key?.plaintext || null);
                             setNewKeyName('');
-                            const list = await fetch('/api/settings/api-keys').then((r) => r.json());
+                            const list = await fetch('/api/settings/api-keys').then((r) => (r.ok ? r.json() : null)).catch(() => null);
                             if (list?.keys) setApiKeys(list.keys);
                             showToast('API key created. Copy it now — it is shown once.');
                           }
+                        } catch {
+                          setError('Network error while creating API key.');
                         } finally {
                           setSaving(false);
                         }
@@ -1053,12 +1430,12 @@ export default function SettingsPage() {
                         value={newKeyName}
                         onChange={(e) => setNewKeyName(e.target.value)}
                         placeholder="Key name (e.g. CI Deploy Bot)"
-                        className="flex-1 min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm"
+                        className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                       />
                       <select
                         value={newKeyEnv}
                         onChange={(e) => setNewKeyEnv(e.target.value as 'sandbox' | 'live')}
-                        className="min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+                        className="h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                       >
                         <option value="sandbox">Sandbox (dqr_test_)</option>
                         <option value="live">Live (dqr_live_)</option>
@@ -1066,44 +1443,75 @@ export default function SettingsPage() {
                       <button
                         type="submit"
                         disabled={saving || !newKeyName.trim()}
-                        className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                        className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
                       >
                         Create key
                       </button>
                     </form>
 
                     {freshKeyPlaintext && (
-                      <div className="rounded-xl bg-brand/10 border border-brand/30 p-3.5 space-y-1.5">
-                        <p className="text-xs font-semibold text-brand">Copy your new key now (shown once):</p>
+                      <div className="rounded-lg bg-brand/10 border border-brand/30 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-brand">Copy your new key now (shown once):</p>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(freshKeyPlaintext);
+                                showToast('API key copied to clipboard.');
+                              }}
+                              className="h-7 px-2.5 rounded-md bg-brand text-brand-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" /> Copy
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFreshKeyPlaintext(null)}
+                              aria-label="Dismiss key"
+                              className="p-1 rounded hover:bg-surface-2 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
                         <code className="block font-mono text-xs break-all select-all text-foreground">{freshKeyPlaintext}</code>
                       </div>
                     )}
 
                     <div className="divide-y divide-border">
                       {apiKeys.length === 0 ? (
-                        <p className="text-sm text-muted-foreground py-2">No API keys created yet.</p>
+                        <p className="text-xs text-muted-foreground py-2">No API keys created yet.</p>
                       ) : (
                         apiKeys.map((k) => (
-                          <div key={k.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <div key={k.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <p className="font-semibold">
                                 {k.name}{' '}
-                                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-2 border border-border ml-1">
+                                <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-surface-2 border border-border ml-1">
                                   {k.environment}
                                 </span>
-                                {k.revokedAt && <span className="text-xs text-destructive ml-2">Revoked</span>}
+                                {k.revokedAt && <span className="text-[11px] text-destructive ml-2">Revoked</span>}
                               </p>
-                              <p className="text-xs font-mono text-muted-foreground">{k.prefix}…</p>
+                              <p className="text-[11px] font-mono text-muted-foreground">{k.prefix}…</p>
                             </div>
                             {!k.revokedAt && (
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  await fetch(`/api/settings/api-keys?id=${encodeURIComponent(k.id)}`, { method: 'DELETE' });
-                                  setApiKeys((prev) => prev.map((x) => (x.id === k.id ? { ...x, revokedAt: new Date().toISOString() } : x)));
-                                  showToast('API key revoked.');
+                                  try {
+                                    const res = await fetch(`/api/settings/api-keys?id=${encodeURIComponent(k.id)}`, { method: 'DELETE' });
+                                    if (!res.ok) {
+                                      const d = await res.json().catch(() => ({}));
+                                      setError(d.error || 'Could not revoke API key.');
+                                      return;
+                                    }
+                                    setApiKeys((prev) => prev.map((x) => (x.id === k.id ? { ...x, revokedAt: new Date().toISOString() } : x)));
+                                    showToast('API key revoked.');
+                                  } catch {
+                                    setError('Network error while revoking API key.');
+                                  }
                                 }}
-                                className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
+                                className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
                               >
                                 Revoke
                               </button>
@@ -1113,22 +1521,22 @@ export default function SettingsPage() {
                       )}
                     </div>
 
-                    {/* OAuth 2.0 + PKCE Applications Card (Workstream AF / AG1) */}
-                    <div className="pt-4 border-t border-border space-y-2">
-                      <h3 className="text-sm font-semibold">OAuth 2.0 + PKCE Applications</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Third-party integrations authenticate with bearer <code className="font-mono text-foreground">dqr_oat_</code> tokens scoped to workspace RBAC roles via OpenAPI 3.1.0 (<Link href="/api/v1/openapi.json" className="text-brand underline">/api/v1/openapi.json</Link>).
+                    {/* OAuth 2.0 + PKCE Applications Card */}
+                    <div className="pt-3 border-t border-border space-y-1.5">
+                      <h3 className="text-xs font-semibold">OAuth 2.0 + PKCE Applications</h3>
+                      <p className="text-[11px] text-muted-foreground">
+                        Third-party integrations authenticate with bearer <code className="font-mono text-foreground">dqr_oat_</code> tokens scoped to workspace roles via OpenAPI 3.1.0 (<Link href="/api/v1/openapi.json" className="text-brand underline">/api/v1/openapi.json</Link>).
                       </p>
                     </div>
                   </section>
                 )}
 
                 {section === 'webhooks' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                     <div>
-                      <h2 className="text-lg font-bold">Webhooks</h2>
-                      <p className="text-sm text-muted-foreground">
-                        Signed HMAC-SHA256 webhooks (`DQR-Signature`, 24h overlap rotation) unlocked on Plus and Ultra.
+                      <h2 className="text-sm font-bold">Webhooks</h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Signed HMAC-SHA256 webhooks (<code className="font-mono text-foreground">DQR-Signature</code>, 24h overlap rotation) unlocked on Plus and Ultra.
                       </p>
                     </div>
 
@@ -1144,16 +1552,18 @@ export default function SettingsPage() {
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ url: newWebhookUrl.trim() }),
                           });
-                          const d = await res.json();
+                          const d = await res.json().catch(() => ({}));
                           if (!res.ok) {
                             setError(d.detail || d.error || 'Could not create webhook endpoint.');
                           } else {
                             setFreshWebhookSecret(d.data?.signing_secret || null);
                             setNewWebhookUrl('');
-                            const list = await fetch('/api/v1/webhooks').then((r) => r.json());
+                            const list = await fetch('/api/v1/webhooks').then((r) => (r.ok ? r.json() : null)).catch(() => null);
                             if (Array.isArray(list?.data)) setWebhooks(list.data);
                             showToast('Webhook endpoint created.');
                           }
+                        } catch {
+                          setError('Network error while creating webhook.');
                         } finally {
                           setSaving(false);
                         }
@@ -1166,20 +1576,42 @@ export default function SettingsPage() {
                         value={newWebhookUrl}
                         onChange={(e) => setNewWebhookUrl(e.target.value)}
                         placeholder="https://your-app.com/webhooks/dynamicqr"
-                        className="flex-1 min-h-[44px] rounded-xl bg-surface-2 border border-border px-3.5 text-sm font-mono"
+                        className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs font-mono"
                       />
                       <button
                         type="submit"
                         disabled={saving || !newWebhookUrl.trim()}
-                        className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                        className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
                       >
                         Add endpoint
                       </button>
                     </form>
 
                     {freshWebhookSecret && (
-                      <div className="rounded-xl bg-brand/10 border border-brand/30 p-3.5 space-y-1">
-                        <p className="text-xs font-semibold text-brand">Signing secret (shown once, verify via DQR-Signature):</p>
+                      <div className="rounded-lg bg-brand/10 border border-brand/30 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-brand">Signing secret (shown once, verify via DQR-Signature):</p>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(freshWebhookSecret);
+                                showToast('Signing secret copied.');
+                              }}
+                              className="h-7 px-2.5 rounded-md bg-brand text-brand-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" /> Copy
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFreshWebhookSecret(null)}
+                              aria-label="Dismiss secret"
+                              className="p-1 rounded hover:bg-surface-2 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
                         <code className="block font-mono text-xs break-all select-all">{freshWebhookSecret}</code>
                       </div>
                     )}
@@ -1194,17 +1626,80 @@ export default function SettingsPage() {
                               <p className="font-mono text-xs font-semibold truncate">{w.url}</p>
                               <p className="text-xs text-muted-foreground">{w.events.join(', ')}</p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await fetch(`/api/v1/webhooks?id=${encodeURIComponent(w.id)}`, { method: 'DELETE' });
-                                setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
-                                showToast('Webhook deleted.');
-                              }}
-                              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={testingWebhookId === w.id}
+                                onClick={async () => {
+                                  setTestingWebhookId(w.id);
+                                  try {
+                                    const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/test`, { method: 'POST' });
+                                    const d = await res.json().catch(() => ({}));
+                                    const payload = d.data || d;
+                                    if (res.ok) {
+                                      showToast(
+                                        payload.delivered
+                                          ? `Test ping delivered (HTTP ${payload.http_status}).`
+                                          : `Test ping failed (${payload.error || `HTTP ${payload.http_status}`}).`
+                                      );
+                                      const logRes = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
+                                      const logJson = await logRes.json().catch(() => ({}));
+                                      if (logRes.ok && Array.isArray(logJson.data)) {
+                                        setWebhookDeliveries((prev) => ({ ...prev, [w.id]: logJson.data }));
+                                      }
+                                    } else {
+                                      setError(d.detail || 'Could not send test ping.');
+                                    }
+                                  } finally {
+                                    setTestingWebhookId(null);
+                                  }
+                                }}
+                                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {testingWebhookId === w.id ? 'Pinging…' : 'Test ping'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
+                                  const d = await res.json().catch(() => ({}));
+                                  if (res.ok && Array.isArray(d.data)) {
+                                    setWebhookDeliveries((prev) => ({ ...prev, [w.id]: d.data }));
+                                    showToast(`Loaded ${d.data.length} recent delivery log(s).`);
+                                  }
+                                }}
+                                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer"
+                              >
+                                Logs
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await fetch(`/api/v1/webhooks?id=${encodeURIComponent(w.id)}`, { method: 'DELETE' });
+                                  setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
+                                  showToast('Webhook deleted.');
+                                }}
+                                className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                            {webhookDeliveries[w.id] && (
+                              <div className="w-full mt-2 rounded-lg bg-surface-2 border border-border p-2.5 text-[11px] space-y-1">
+                                {webhookDeliveries[w.id].length === 0 ? (
+                                  <p className="text-muted-foreground">No deliveries logged yet.</p>
+                                ) : (
+                                  webhookDeliveries[w.id].slice(0, 5).map((del) => (
+                                    <div key={del.id} className="flex items-center justify-between gap-2 font-mono">
+                                      <span>{del.event_type || del.eventType || 'webhook.event'}</span>
+                                      <span className={del.status === 'delivered' ? 'text-brand' : 'text-destructive'}>
+                                        {del.status} · {del.last_status_code ?? del.httpStatus ?? '—'}
+                                      </span>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            )}
                           </div>
                         ))
                       )}
@@ -1213,47 +1708,50 @@ export default function SettingsPage() {
                 )}
 
                 {section === 'agents' && (
-                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                  <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
                     <div>
-                      <h2 className="text-lg font-bold">Registered In-App Agents &amp; Proposals</h2>
-                      <p className="text-sm text-muted-foreground">
+                      <h2 className="text-sm font-bold">Registered In-App Agents &amp; Proposals</h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         All 8 agents create reviewable proposals with explicit approval and undo — never silent writes.
                       </p>
                     </div>
-                    <div className="grid sm:grid-cols-2 gap-3">
+                    <div className="grid sm:grid-cols-2 gap-2.5">
                       {AGENT_REGISTRY.map((ag) => (
-                        <div key={ag.id} className="rounded-xl bg-surface-2 border border-border p-3.5">
-                          <p className="text-sm font-semibold">{ag.name}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">
+                        <div key={ag.id} className="rounded-lg bg-surface-2 border border-border p-3">
+                          <p className="text-xs font-semibold">{ag.name}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
                             {ag.readOnly ? 'Read-only analyst' : 'Creates reviewable proposals before writes'}
                           </p>
                         </div>
                       ))}
                     </div>
 
-                    <div className="pt-3 border-t border-border space-y-2.5">
-                      <h3 className="text-sm font-semibold">Recent Agent Proposals ({proposals.length})</h3>
+                    <div className="pt-3 border-t border-border space-y-2">
+                      <h3 className="text-xs font-semibold">Recent Agent Proposals ({proposals.length})</h3>
                       {proposals.length === 0 ? (
                         <p className="text-xs text-muted-foreground">No agent proposals yet.</p>
                       ) : (
                         <div className="divide-y divide-border">
-                          {proposals.map((p) => (
-                            <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                              <div>
-                                <p className="font-semibold">{p.title}</p>
-                                <p className="text-xs text-muted-foreground">
-                                  {p.agentId} · <span className="uppercase font-mono">{p.status}</span>
-                                </p>
+                          {proposals.map((p) => {
+                            const agentMeta = AGENT_REGISTRY.find((a) => a.id === p.agentId);
+                            return (
+                              <div key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                  <p className="font-semibold">{p.title}</p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {agentMeta?.name || p.agentId.replace(/_/g, ' ')} · <span className="uppercase font-mono">{p.status.replace(/_/g, ' ')}</span>
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveProposal(p)}
+                                  className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold cursor-pointer"
+                                >
+                                  Review diff
+                                </button>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => setActiveProposal(p)}
-                                className="min-h-[40px] px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold cursor-pointer"
-                              >
-                                Review diff
-                              </button>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -1266,23 +1764,23 @@ export default function SettingsPage() {
       </div>
 
       <Dialog open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite workspace member" size="sm">
-        <form onSubmit={handleInviteMember} className="space-y-4">
-          <label className="block space-y-1.5 text-sm">
+        <form onSubmit={handleInviteMember} className="space-y-3">
+          <label className="block space-y-1 text-xs">
             <span className="font-medium">Email address</span>
             <input
               type="email"
               required
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+              className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
             />
           </label>
-          <label className="block space-y-1.5 text-sm">
+          <label className="block space-y-1 text-xs">
             <span className="font-medium">Role</span>
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as 'admin' | 'editor' | 'viewer' | 'billing_admin')}
-              className="w-full min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm"
+              className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
             >
               <option value="editor">Editor</option>
               <option value="viewer">Viewer</option>
@@ -1291,10 +1789,10 @@ export default function SettingsPage() {
             </select>
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setInviteOpen(false)} className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm">
+            <button type="button" onClick={() => setInviteOpen(false)} className="h-8 px-3 rounded-lg bg-surface-2 border border-border text-xs cursor-pointer">
               Cancel
             </button>
-            <button type="submit" disabled={saving} className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold">
+            <button type="submit" disabled={saving} className="h-8 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold cursor-pointer disabled:opacity-50">
               {saving ? 'Sending…' : 'Send invite'}
             </button>
           </div>
@@ -1311,8 +1809,8 @@ export default function SettingsPage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ decision: 'apply', selectedActionIds }),
           });
-          if (!res.ok) throw new Error('Could not apply proposal.');
-          const d = await res.json();
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(d.error || 'Could not apply proposal.');
           setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: d.proposal.status } : x)));
           setActiveProposal((prev) => (prev ? { ...prev, status: d.proposal.status } : null));
           showToast('Proposal applied.');
@@ -1323,7 +1821,8 @@ export default function SettingsPage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ decision: 'reject' }),
           });
-          if (!res.ok) throw new Error('Could not reject proposal.');
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(d.error || 'Could not reject proposal.');
           setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: 'rejected' } : x)));
           setActiveProposal(null);
           showToast('Proposal rejected.');
@@ -1334,7 +1833,8 @@ export default function SettingsPage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ decision: 'undo' }),
           });
-          if (!res.ok) throw new Error('Could not undo proposal.');
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(d.error || 'Could not undo proposal.');
           setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: 'undone' } : x)));
           setActiveProposal((prev) => (prev ? { ...prev, status: 'undone' } : null));
           showToast('Proposal undone.');

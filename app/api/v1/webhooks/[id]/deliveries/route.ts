@@ -13,7 +13,7 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'links:read');
+  const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,

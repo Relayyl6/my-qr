@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import { ENTITLEMENTS, normalizeActorTier, type ActorTier } from '@/lib/entitlements';
 import { GRACE_DAYS, RETENTION_DAYS, GRACE_COOLDOWN_WINDOW_DAYS } from '@/lib/lifecycle/grace';
 
 export const dynamic = 'force-dynamic';
@@ -27,9 +27,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid target tier' }, { status: 400 });
   }
 
-  const currentTier = ((user.tier || 'free').toLowerCase() as ActorTier);
+  const currentTier = normalizeActorTier(user.tier);
   const now = new Date();
   const targetEnt = ENTITLEMENTS[targetTier];
+  const currentEnt = ENTITLEMENTS[currentTier];
+  const TIER_RANK: Record<ActorTier, number> = { anonymous: 0, free: 1, pro: 2, plus: 3, ultra: 4 };
 
   const [linksCount, domainsCount, pagesCount] = await Promise.all([
     prisma.qrLink.count({ where: { userId: user.id, isArchived: false } }),
@@ -57,8 +59,27 @@ export async function POST(req: NextRequest) {
       graceDays: recentGrace ? 0 : GRACE_DAYS,
       antiCyclingActive: Boolean(recentGrace),
       overLimits,
+      usage: {
+        links: linksCount,
+        customDomains: domainsCount,
+        pages: pagesCount,
+      },
+      limits: {
+        links: currentEnt.links_total,
+        customDomains: currentEnt.custom_domains,
+        pages: currentEnt.pages_live,
+        seats: currentEnt.workspace_seats,
+        aiBudgetUsd: Number((currentEnt.ai_credits_monthly_cents / 100).toFixed(2)),
+      },
       printedQrProtected: true,
     });
+  }
+
+  if (TIER_RANK[targetTier] > TIER_RANK[currentTier]) {
+    return NextResponse.json(
+      { error: 'Upgrades require checkout via /pricing.', upgradeUrl: `/pricing?plan=${targetTier}` },
+      { status: 403 }
+    );
   }
 
   const graceEndsAt = new Date(now.getTime() + (recentGrace ? 0 : GRACE_DAYS) * 86_400_000);

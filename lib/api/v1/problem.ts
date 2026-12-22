@@ -1,8 +1,10 @@
 // lib/api/v1/problem.ts — RFC 9457 Problem Details helper (Workstream AF)
 import { NextResponse } from 'next/server';
+import { APP_URL } from '@/lib/config';
 
 export interface ProblemDetails {
   type: string;
+  code: string;
   title: string;
   status: number;
   detail: string;
@@ -19,7 +21,8 @@ export function buildProblemDetails(input: {
   errors?: Array<{ field: string; message: string }>;
 }): ProblemDetails {
   return {
-    type: `https://dynamicqr.app/docs/errors/${input.code}`,
+    type: `${APP_URL}/docs#errors`,
+    code: input.code,
     title: input.title,
     status: input.status,
     detail: input.detail,

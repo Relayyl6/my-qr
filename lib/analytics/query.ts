@@ -1,4 +1,4 @@
-// lib/analytics/query.ts — Unified analytics query aggregator for /analytics & item modals (Workstream T)
+// lib/analytics/query.ts — Unified analytics query aggregator for /analytics & item modals
 
 export interface AnalyticsScanEvent {
   scannedAt: string; // ISO
@@ -40,11 +40,13 @@ export function runAnalyticsQuery(input: AnalyticsQueryInput): AnalyticsQueryRes
     const dayKey = new Date(ts).toISOString().slice(0, 10);
     byDay.set(dayKey, (byDay.get(dayKey) || 0) + 1);
 
-    const dev = (ev.device || 'unknown').toLowerCase();
+    const dev = (ev.device || 'unknown').trim().toLowerCase() || 'unknown';
     byDevice[dev] = (byDevice[dev] || 0) + 1;
 
-    const country = (ev.country || 'Unknown').toUpperCase();
-    byCountryMap.set(country, (byCountryMap.get(country) || 0) + 1);
+    const rawCountry = (ev.country || '').trim().toUpperCase();
+    if (rawCountry && rawCountry !== 'UNKNOWN') {
+      byCountryMap.set(rawCountry, (byCountryMap.get(rawCountry) || 0) + 1);
+    }
   }
 
   const dailySeries = Array.from(byDay.entries())

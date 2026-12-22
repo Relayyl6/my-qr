@@ -18,7 +18,13 @@ const InviteSchema = z.object({
 });
 
 const RemoveSchema = z.object({
+  memberId: z.string().min(1).optional(),
+  inviteId: z.string().min(1).optional(),
+});
+
+const UpdateRoleSchema = z.object({
   memberId: z.string().min(1),
+  role: z.enum(['admin', 'editor', 'viewer', 'billing_admin']),
 });
 
 export async function GET(req: NextRequest) {
@@ -52,6 +58,7 @@ export async function GET(req: NextRequest) {
         workspaceId: ctx.workspaceId,
         acceptedAt: null,
         revokedAt: null,
+        expiresAt: { gt: new Date() },
       },
       orderBy: { createdAt: 'desc' },
       select: {
@@ -166,7 +173,65 @@ export async function POST(req: NextRequest) {
     userAgent: req.headers.get('user-agent'),
   });
 
-  return NextResponse.json({ invite }, { status: 201 });
+  const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || '';
+  const inviteUrl = `${origin}/#workspace?invite=${encodeURIComponent(rawToken)}`;
+
+  return NextResponse.json({ invite, inviteUrl }, { status: 201 });
+}
+
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return problemResponse({ code: 'unauthenticated' });
+
+  const perm = await requireWorkspacePermission(user.id, 'members:manage');
+  if (!perm.ok) {
+    return problemResponse({ code: 'forbidden', detail: perm.error });
+  }
+
+  const json = await req.json().catch(() => null);
+  const parsed = UpdateRoleSchema.safeParse(json);
+  if (!parsed.success) {
+    return problemResponse({ code: 'invalid_request', detail: 'memberId and valid role are required.' });
+  }
+
+  const target = await prisma.workspaceMember.findFirst({
+    where: { id: parsed.data.memberId, workspaceId: perm.ctx.workspaceId },
+    include: { user: { select: { email: true } } },
+  });
+  if (!target) {
+    return problemResponse({ code: 'not_found', detail: 'Member not found in this workspace.' });
+  }
+
+  const ownerCount = await prisma.workspaceMember.count({
+    where: { workspaceId: perm.ctx.workspaceId, role: 'owner' },
+  });
+  const guard = canRemoveOrDemoteMember({
+    actorRole: perm.ctx.role,
+    targetRole: target.role as WorkspaceRole,
+    ownerCountInWorkspace: ownerCount,
+  });
+  if (!guard.allowed) {
+    return problemResponse({ code: 'forbidden', detail: guard.reason });
+  }
+
+  const updated = await prisma.workspaceMember.update({
+    where: { id: target.id },
+    data: { role: parsed.data.role },
+  });
+
+  await recordAuditEvent({
+    workspaceId: perm.ctx.workspaceId,
+    actorType: 'user',
+    actorId: user.id,
+    actorLabel: user.email,
+    action: 'member.role_updated',
+    resourceType: 'workspace_member',
+    resourceId: target.id,
+    before: { email: target.user.email, role: target.role },
+    after: { email: target.user.email, role: updated.role },
+  });
+
+  return NextResponse.json({ ok: true, member: { id: updated.id, role: updated.role } });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -180,12 +245,41 @@ export async function DELETE(req: NextRequest) {
 
   const json = await req.json().catch(() => null);
   const parsed = RemoveSchema.safeParse(json);
-  if (!parsed.success) {
-    return problemResponse({ code: 'invalid_request', detail: 'memberId is required.' });
+  if (!parsed.success || (!parsed.data.memberId && !parsed.data.inviteId)) {
+    return problemResponse({ code: 'invalid_request', detail: 'memberId or inviteId is required.' });
+  }
+
+  if (parsed.data.inviteId) {
+    const invite = await prisma.workspaceInvite.findFirst({
+      where: {
+        id: parsed.data.inviteId,
+        workspaceId: perm.ctx.workspaceId,
+        acceptedAt: null,
+        revokedAt: null,
+      },
+    });
+    if (!invite) {
+      return problemResponse({ code: 'not_found', detail: 'Pending invite not found.' });
+    }
+    await prisma.workspaceInvite.update({
+      where: { id: invite.id },
+      data: { revokedAt: new Date() },
+    });
+    await recordAuditEvent({
+      workspaceId: perm.ctx.workspaceId,
+      actorType: 'user',
+      actorId: user.id,
+      actorLabel: user.email,
+      action: 'member.invite_revoked',
+      resourceType: 'workspace_invite',
+      resourceId: invite.id,
+      before: { email: invite.email, role: invite.role },
+    });
+    return NextResponse.json({ ok: true, revokedInviteId: invite.id });
   }
 
   const target = await prisma.workspaceMember.findFirst({
-    where: { id: parsed.data.memberId, workspaceId: perm.ctx.workspaceId },
+    where: { id: parsed.data.memberId!, workspaceId: perm.ctx.workspaceId },
     include: { user: { select: { email: true } } },
   });
   if (!target) {

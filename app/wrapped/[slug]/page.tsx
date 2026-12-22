@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import {
   composeWrappedStory,
   type DailyScanRollup,
@@ -13,10 +14,22 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'DynamicQR Wrapped',
-  robots: { index: false, follow: false }, // Workstream J4: noindex by default
+  robots: { index: false, follow: false },
 };
 
 const PRIVACY_FLOOR_MIN_SCANS = 5;
+
+function pickTopDevice(devices: Map<string, number>): 'ios' | 'android' | 'desktop' | undefined {
+  const best = Array.from(devices.entries())
+    .filter(([k]) => k === 'ios' || k === 'android' || k === 'desktop')
+    .sort((a, b) => b[1] - a[1])[0];
+  return best ? (best[0] as 'ios' | 'android' | 'desktop') : undefined;
+}
+
+function pickPeakHour(hours: Map<number, number>): number | undefined {
+  const best = Array.from(hours.entries()).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : undefined;
+}
 
 export default async function WrappedStoryPage({
   params,
@@ -24,17 +37,33 @@ export default async function WrappedStoryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug: rawSlug } = await params;
-  const slug = decodeURIComponent(rawSlug || '2026');
+  let slug = '2026';
+  try {
+    slug = decodeURIComponent(rawSlug || '2026');
+  } catch {
+    slug = rawSlug || '2026';
+  }
   const periodLabel = slug.replace(/-/g, ' ').toUpperCase();
   const user = await getCurrentUser().catch(() => null);
 
-  // Workstream J1/J4: Read immutable pre-computed WrappedDocument snapshot first.
+  // 1. Read immutable pre-computed WrappedDocument snapshot first.
   const doc = await prisma.wrappedDocument
     .findUnique({ where: { slug } })
     .catch(() => null);
 
   if (doc) {
-    const isOwner = Boolean(user && doc.workspaceId && user.activeWorkspaceId === doc.workspaceId);
+    let isOwner = false;
+    if (user && doc.workspaceId) {
+      if (user.activeWorkspaceId === doc.workspaceId) {
+        isOwner = true;
+      } else {
+        const member = await prisma.workspaceMember
+          .findFirst({ where: { workspaceId: doc.workspaceId, userId: user.id }, select: { id: true } })
+          .catch(() => null);
+        isOwner = Boolean(member);
+      }
+    }
+
     const isReadable =
       isOwner ||
       (doc.status === 'published' && doc.publicShareEnabled && !doc.revokedAt);
@@ -45,14 +74,20 @@ export default async function WrappedStoryPage({
 
     if (Array.isArray(doc.slidesJson)) {
       const redactLocations = Boolean(!doc.showLocationsPublic && !isOwner);
+      const redactLabels = Boolean(doc.hideLabelsPublic && !isOwner);
       const rawSlides = doc.slidesJson as unknown as WrappedStory['slides'];
       const slides = rawSlides
         .filter((slide) => !(redactLocations && slide.kind === 'top_country'))
-        .map((slide) =>
-          doc.hideLabelsPublic && !isOwner && slide.subcopy
-            ? { ...slide, subcopy: slide.subcopy.replace(/'[^']+'/g, 'your top link') }
-            : slide
-        );
+        .map((slide) => {
+          if (!redactLabels) return slide;
+          const nextHeadline = slide.kind === 'top_link' ? 'Your top-performing link' : slide.headline;
+          const nextSubcopy = slide.subcopy
+            ? slide.subcopy
+                .replace(/"[^"]+"/g, '"your top link"')
+                .replace(/'[^']+'/g, "'your top link'")
+            : slide.subcopy;
+          return { ...slide, headline: nextHeadline, subcopy: nextSubcopy };
+        });
 
       const story: WrappedStory = {
         periodLabel: doc.periodLabel || periodLabel,
@@ -60,36 +95,62 @@ export default async function WrappedStoryPage({
         slides,
       };
 
-      return <WrappedStoryPlayer story={story} />;
+      return <WrappedStoryPlayer story={story} showAnalyticsLink={Boolean(user)} />;
     }
   }
 
-  // Fallback: read from pre-aggregated DailyScanRollup rows (never raw 50,000-row Scan scans).
+  // 2. Strict tenant isolation: never query rollups across workspaces when signed out.
+  if (!user) {
+    const emptyStory = composeWrappedStory(periodLabel, []);
+    return <WrappedStoryPlayer story={emptyStory} showAnalyticsLink={false} />;
+  }
+
+  const workspaceId =
+    user.activeWorkspaceId ||
+    (await ensureActiveWorkspace(user.id).catch(() => null))?.workspaceId ||
+    null;
+
   const yearMatch = slug.match(/\b(20\d{2})\b/);
   const targetYear = yearMatch ? Number(yearMatch[1]) : new Date().getUTCFullYear();
   const startKey = `${targetYear}-01-01`;
   const endKey = `${targetYear}-12-31`;
 
-  const dbRollups = await prisma.dailyScanRollup
-    .findMany({
-      where: {
-        lagosDate: { gte: startKey, lte: endKey },
-        ...(user?.activeWorkspaceId ? { workspaceId: user.activeWorkspaceId } : {}),
-      },
-      orderBy: { lagosDate: 'asc' },
-      take: 2000,
-    })
-    .catch(() => []);
+  const dbRollups = workspaceId
+    ? await prisma.dailyScanRollup
+        .findMany({
+          where: {
+            workspaceId,
+            lagosDate: { gte: startKey, lte: endKey },
+          },
+          orderBy: { lagosDate: 'asc' },
+          take: 2000,
+        })
+        .catch(() => [])
+    : [];
 
   const dayBuckets = new Map<
     string,
-    { scans: number; uniques: number; countries: Map<string, number>; labels: Map<string, number> }
+    {
+      scans: number;
+      uniques: number;
+      countries: Map<string, number>;
+      devices: Map<string, number>;
+      hours: Map<number, number>;
+      labels: Map<string, number>;
+    }
   >();
 
   for (const r of dbRollups) {
     let bucket = dayBuckets.get(r.lagosDate);
     if (!bucket) {
-      bucket = { scans: 0, uniques: 0, countries: new Map(), labels: new Map() };
+      bucket = {
+        scans: 0,
+        uniques: 0,
+        countries: new Map(),
+        devices: new Map(),
+        hours: new Map(),
+        labels: new Map(),
+      };
       dayBuckets.set(r.lagosDate, bucket);
     }
     bucket.scans += r.totalScans;
@@ -97,10 +158,90 @@ export default async function WrappedStoryPage({
 
     const countryMap = (r.byCountry || {}) as Record<string, number>;
     for (const [code, cnt] of Object.entries(countryMap)) {
-      bucket.countries.set(code.toUpperCase(), (bucket.countries.get(code.toUpperCase()) || 0) + Number(cnt || 0));
+      const clean = code.trim().toUpperCase();
+      if (!clean || clean === 'UNKNOWN') continue;
+      bucket.countries.set(clean, (bucket.countries.get(clean) || 0) + Number(cnt || 0));
     }
-    if (user && r.sourceTitle) {
+
+    const deviceMap = (r.byDevice || {}) as Record<string, number>;
+    for (const [dev, cnt] of Object.entries(deviceMap)) {
+      const clean = dev.trim().toLowerCase();
+      bucket.devices.set(clean, (bucket.devices.get(clean) || 0) + Number(cnt || 0));
+    }
+
+    const hourMap = (r.byHour || {}) as Record<string, number>;
+    for (const [hKey, cnt] of Object.entries(hourMap)) {
+      const h = Number(hKey);
+      if (Number.isInteger(h) && h >= 0 && h <= 23) {
+        bucket.hours.set(h, (bucket.hours.get(h) || 0) + Number(cnt || 0));
+      }
+    }
+
+    if (r.sourceTitle) {
       bucket.labels.set(r.sourceTitle, (bucket.labels.get(r.sourceTitle) || 0) + r.totalScans);
+    }
+  }
+
+  // Fallback to workspace owner's raw Scan rows if rollups are empty for this year
+  if (dayBuckets.size === 0) {
+    const userLinks = await prisma.qrLink
+      .findMany({
+        where: { userId: user.id },
+        select: { id: true, label: true, shortCode: true },
+      })
+      .catch(() => []);
+
+    if (userLinks.length > 0) {
+      const labelById = new Map(userLinks.map((l) => [l.id, l.label || l.shortCode]));
+      const scans = await prisma.scan
+        .findMany({
+          where: {
+            qrLinkId: { in: userLinks.map((l) => l.id) },
+            scannedAt: {
+              gte: new Date(`${startKey}T00:00:00.000Z`),
+              lte: new Date(`${endKey}T23:59:59.999Z`),
+            },
+            OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
+          },
+          select: { qrLinkId: true, scannedAt: true, country: true, device: true },
+          orderBy: { scannedAt: 'desc' },
+          take: 25_000,
+        })
+        .catch(() => []);
+
+      for (const s of scans) {
+        const dayKey = s.scannedAt.toISOString().slice(0, 10);
+        let bucket = dayBuckets.get(dayKey);
+        if (!bucket) {
+          bucket = {
+            scans: 0,
+            uniques: 0,
+            countries: new Map(),
+            devices: new Map(),
+            hours: new Map(),
+            labels: new Map(),
+          };
+          dayBuckets.set(dayKey, bucket);
+        }
+        bucket.scans += 1;
+        bucket.uniques += 1;
+
+        const code = (s.country || '').trim().toUpperCase();
+        if (code && code !== 'UNKNOWN') {
+          bucket.countries.set(code, (bucket.countries.get(code) || 0) + 1);
+        }
+        const dev = (s.device || '').trim().toLowerCase();
+        if (dev) {
+          bucket.devices.set(dev, (bucket.devices.get(dev) || 0) + 1);
+        }
+        const hour = (s.scannedAt.getUTCHours() + 1) % 24; // Africa/Lagos (WAT, UTC+1)
+        bucket.hours.set(hour, (bucket.hours.get(hour) || 0) + 1);
+
+        const title = labelById.get(s.qrLinkId);
+        if (title) {
+          bucket.labels.set(title, (bucket.labels.get(title) || 0) + 1);
+        }
+      }
     }
   }
 
@@ -124,10 +265,12 @@ export default async function WrappedStoryPage({
         scans: b.scans,
         uniqueVisitors: b.uniques,
         topCountry: topCountryEntry?.[0],
+        topDevice: pickTopDevice(b.devices),
+        peakHour: pickPeakHour(b.hours),
         topLinkLabel: topLabelEntry?.[0],
       };
     });
 
   const story = composeWrappedStory(periodLabel, rollups);
-  return <WrappedStoryPlayer story={story} />;
+  return <WrappedStoryPlayer story={story} showAnalyticsLink={true} />;
 }

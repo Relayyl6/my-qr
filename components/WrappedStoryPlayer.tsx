@@ -1,45 +1,84 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Pause, Play, Share2, RotateCcw } from 'lucide-react';
-import type { WrappedStory } from '@/lib/wrapped/compose';
+import type { WrappedSlide, WrappedStory } from '@/lib/wrapped/compose';
 import { prefersReducedMotion } from '@/lib/motion';
 
-export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
+const FALLBACK_SLIDE: WrappedSlide = {
+  id: 'empty',
+  kind: 'intro',
+  eyebrow: 'DynamicQR Wrapped',
+  headline: 'Your story starts here',
+  subcopy: 'Publish a dynamic QR code or short link to unlock your interactive recap.',
+};
+
+export default function WrappedStoryPlayer({
+  story,
+  showAnalyticsLink = true,
+  onClose,
+}: {
+  story: WrappedStory;
+  showAnalyticsLink?: boolean;
+  onClose?: () => void;
+}) {
   const router = useRouter();
+  const slides = story.slides && story.slides.length > 0 ? story.slides : [FALLBACK_SLIDE];
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
   const [copied, setCopied] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const pointerDownAt = useRef<number>(0);
+  const suppressNextClick = useRef<boolean>(false);
 
   const reduced = typeof window !== 'undefined' ? prefersReducedMotion() : false;
-  const slide = story.slides[index] || story.slides[0];
+  const safeIndex = Math.min(index, slides.length - 1);
+  const slide = slides[safeIndex] || FALLBACK_SLIDE;
 
-  const goNext = () => setIndex((i) => Math.min(story.slides.length - 1, i + 1));
-  const goPrev = () => setIndex((i) => Math.max(0, i - 1));
+  const goNext = useCallback(() => {
+    setIndex((i) => Math.min(slides.length - 1, i + 1));
+  }, [slides.length]);
+
+  const goPrev = useCallback(() => {
+    setIndex((i) => Math.max(0, i - 1));
+  }, []);
 
   useEffect(() => {
-    if (paused || holding || reduced || index >= story.slides.length - 1) return;
+    if (paused || holding || reduced || safeIndex >= slides.length - 1) return;
     const timer = setTimeout(goNext, 5500);
     return () => clearTimeout(timer);
-  }, [index, paused, holding, reduced, story.slides.length]);
+  }, [safeIndex, paused, holding, reduced, slides.length, goNext]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') goNext();
       if (e.key === 'ArrowLeft') goPrev();
-      if (e.key === 'Escape') router.push('/analytics');
+      if (e.key === 'Escape') {
+        if (onClose) onClose();
+        else router.push(showAnalyticsLink ? '/analytics' : '/');
+      }
       if (e.key === ' ') {
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag === 'button' || tag === 'a' || tag === 'input' || tag === 'textarea') return;
         e.preventDefault();
         setPaused((p) => !p);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [router]);
+  }, [router, onClose, showAnalyticsLink, goNext, goPrev]);
+
+  const handleTapZone = (direction: 'prev' | 'next') => {
+    if (suppressNextClick.current) {
+      suppressNextClick.current = false;
+      return;
+    }
+    if (direction === 'prev') goPrev();
+    else goNext();
+  };
 
   const handleShare = async () => {
     const shareUrl = window.location.href;
@@ -47,32 +86,36 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
       try {
         await navigator.share({ title: `DynamicQR Wrapped — ${story.periodLabel}`, url: shareUrl });
         return;
-      } catch {
-        // fallback to clipboard
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
       }
     }
-    await navigator.clipboard?.writeText(shareUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
   };
 
   return (
     <main className="min-h-[100dvh] bg-background text-foreground flex items-center justify-center p-3 sm:p-6">
       <div
-        className="w-full max-w-[420px] min-h-[min(740px,92dvh)] rounded-3xl bg-surface-1 border border-border p-5 flex flex-col justify-between shadow-2xl"
+        className="w-full max-w-[400px] min-h-[min(700px,92dvh)] rounded-2xl bg-surface-1 border border-border p-5 flex flex-col justify-between shadow-2xl"
         role="region"
-        aria-label={`DynamicQR Wrapped slide ${index + 1} of ${story.slides.length}`}
+        aria-label={`DynamicQR Wrapped slide ${safeIndex + 1} of ${slides.length}`}
       >
         {/* Top segmented progress */}
         <div className="space-y-3">
           <div
             className="flex gap-1.5"
             role="progressbar"
-            aria-valuenow={index + 1}
+            aria-valuenow={safeIndex + 1}
             aria-valuemin={1}
-            aria-valuemax={story.slides.length}
+            aria-valuemax={slides.length}
           >
-            {story.slides.map((s, idx) => (
+            {slides.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
@@ -82,7 +125,7 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
               >
                 <span
                   className={`block h-full rounded-full transition-all ${
-                    idx <= index ? 'bg-brand w-full' : 'w-0'
+                    idx <= safeIndex ? 'bg-brand w-full' : 'w-0'
                   }`}
                 />
               </button>
@@ -90,24 +133,32 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
           </div>
 
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-mono uppercase tracking-wider">{slide.eyebrow}</span>
+            <span className="font-mono uppercase tracking-wider truncate">{slide.eyebrow}</span>
             <button
               type="button"
               onClick={() => setPaused((p) => !p)}
               aria-label={paused ? 'Resume story' : 'Pause story'}
-              className="min-w-[44px] min-h-[44px] rounded-full hover:bg-surface-2 inline-flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 rounded-full hover:bg-surface-2 inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Slide Body with Tap Zones, Press-and-Hold Pause, and Horizontal Swipe (Workstream J) */}
+        {/* Slide Body with Tap Zones, Press-and-Hold Pause, and Horizontal Swipe */}
         <div
           className="relative space-y-4 my-auto py-8 select-none"
           aria-live="polite"
-          onPointerDown={() => setHolding(true)}
-          onPointerUp={() => setHolding(false)}
+          onPointerDown={() => {
+            pointerDownAt.current = Date.now();
+            setHolding(true);
+          }}
+          onPointerUp={() => {
+            setHolding(false);
+            if (Date.now() - pointerDownAt.current > 260) {
+              suppressNextClick.current = true;
+            }
+          }}
           onPointerLeave={() => setHolding(false)}
           onTouchStart={(e) => {
             touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -118,8 +169,11 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
             touchStartX.current = null;
             if (start !== null && end !== null) {
               const delta = end - start;
-              if (delta < -40) goNext();
-              else if (delta > 40) goPrev();
+              if (Math.abs(delta) > 40) {
+                suppressNextClick.current = true;
+                if (delta < -40) goNext();
+                else goPrev();
+              }
             }
           }}
         >
@@ -127,26 +181,26 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
             <button
               type="button"
               aria-label="Previous slide zone"
-              onClick={goPrev}
+              onClick={() => handleTapZone('prev')}
               className="w-full h-full bg-transparent cursor-pointer"
             />
             <button
               type="button"
               aria-label="Next slide zone"
-              onClick={goNext}
+              onClick={() => handleTapZone('next')}
               className="w-full h-full bg-transparent cursor-pointer"
             />
           </div>
-          <div className="relative z-10 pointer-events-none space-y-4">
+          <div className="relative z-10 pointer-events-none space-y-3.5">
             {slide.metric && (
-              <p className="text-5xl sm:text-6xl font-black tracking-tight text-brand">
+              <p className="text-4xl sm:text-5xl font-black tracking-tight text-brand break-words">
                 {slide.metric}
               </p>
             )}
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
               {slide.headline}
             </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">{slide.subcopy}</p>
+            <p className="text-sm text-muted-foreground leading-relaxed break-words">{slide.subcopy}</p>
             {slide.evidence && slide.evidence.length > 0 && (
               <ul className="space-y-1 pt-2 text-xs font-mono text-brand">
                 {slide.evidence.map((item, i) => (
@@ -159,22 +213,22 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
 
         {/* Controls */}
         <div className="space-y-3">
-          {index === story.slides.length - 1 && (
+          {safeIndex === slides.length - 1 && (
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleShare}
-                className="flex-1 min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 h-9 px-4 rounded-lg bg-brand text-brand-foreground font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Share2 className="w-4 h-4" />
+                <Share2 className="w-3.5 h-3.5" />
                 <span>{copied ? 'Link copied' : 'Share Wrapped'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIndex(0)}
-                className="min-h-[44px] px-4 rounded-xl bg-surface-2 border border-border text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg bg-surface-2 border border-border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Replay</span>
               </button>
             </div>
@@ -184,23 +238,29 @@ export default function WrappedStoryPlayer({ story }: { story: WrappedStory }) {
             <button
               type="button"
               onClick={goPrev}
-              disabled={index === 0}
-              className="min-h-[44px] px-3 rounded-xl bg-surface-2 border border-border text-sm font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              disabled={safeIndex === 0}
+              className="h-9 px-3 rounded-lg bg-surface-2 border border-border text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3.5 h-3.5" />
               <span>Prev</span>
             </button>
-            <Link href="/analytics" className="text-xs font-medium text-muted-foreground hover:text-foreground">
-              Open Analytics
-            </Link>
+            {showAnalyticsLink ? (
+              <Link href="/analytics" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+                Open Analytics
+              </Link>
+            ) : (
+              <Link href="/" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+                DynamicQR
+              </Link>
+            )}
             <button
               type="button"
               onClick={goNext}
-              disabled={index === story.slides.length - 1}
-              className="min-h-[44px] px-3 rounded-xl bg-surface-2 border border-border text-sm font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              disabled={safeIndex === slides.length - 1}
+              className="h-9 px-3 rounded-lg bg-surface-2 border border-border text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
             >
               <span>Next</span>
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

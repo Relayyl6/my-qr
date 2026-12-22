@@ -21,16 +21,24 @@ export default async function PagesHubPage() {
 
   return (
     <PagesHubClient
-      initialPages={pages.map((p) => ({
-        id: p.id,
-        slug: p.slug,
-        title: p.title,
-        kind: p.kind,
-        lookId: p.lookId,
-        publicationState: p.publicationState,
-        freeEndsAt: p.freeEndsAt ? p.freeEndsAt.toISOString() : null,
-        updatedAt: p.updatedAt.toISOString(),
-      }))}
+      initialPages={pages.map((p) => {
+        const doc = ((p.doc || {}) as Record<string, unknown>);
+        return {
+          id: p.id,
+          slug: p.slug,
+          title: p.title,
+          subtitle: typeof doc.subtitle === 'string' ? doc.subtitle : '',
+          ctaLabel: typeof doc.ctaLabel === 'string' ? doc.ctaLabel : '',
+          ctaUrl: typeof doc.ctaUrl === 'string' ? doc.ctaUrl : '',
+          kind: p.kind,
+          lookId: p.lookId,
+          publicationState: p.publicationState,
+          freeEndsAt: p.freeEndsAt ? p.freeEndsAt.toISOString() : null,
+          extensionEndsAt: p.extensionEndsAt ? p.extensionEndsAt.toISOString() : null,
+          extensionUsed: Boolean(p.extensionUsed),
+          updatedAt: p.updatedAt.toISOString(),
+        };
+      })}
     />
   );
 }

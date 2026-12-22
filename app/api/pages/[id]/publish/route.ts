@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { FREE_TRIAL_DAYS } from '@/lib/lifecycle/publication';
 
 export const dynamic = 'force-dynamic';
@@ -26,8 +27,12 @@ export async function POST(
   const isPaid = ['pro', 'plus', 'ultra'].includes(tier);
   const now = new Date();
 
+  const ws = await ensureActiveWorkspace(user.id);
   const page = await prisma.page.findFirst({
-    where: { id, createdById: user.id },
+    where: {
+      id,
+      OR: [{ createdById: user.id }, { workspaceId: ws.workspaceId }],
+    },
   });
 
   if (!page) {
@@ -39,6 +44,8 @@ export async function POST(
       where: { id: page.id },
       data: {
         publicationState: 'live_paid',
+        publishedDoc: page.doc as any,
+        pausedAt: null,
         publishedAt: page.publishedAt ?? now,
         firstPublishedAt: page.firstPublishedAt ?? now,
         docVersion: { increment: 1 },
@@ -64,10 +71,13 @@ export async function POST(
   }
 
   const freeEndsAt = existingLedger?.freeEndsAt ?? new Date(now.getTime() + FREE_TRIAL_DAYS * 86_400_000);
-  if (existingLedger && freeEndsAt.getTime() <= now.getTime() && !existingLedger.extensionEndsAt) {
+  const effectiveEnd = existingLedger?.extensionEndsAt ?? freeEndsAt;
+  if (existingLedger && effectiveEnd.getTime() <= now.getTime()) {
     return NextResponse.json(
       {
-        error: 'Your 30-day free trial has ended. Extend by 5 days or upgrade to Pro.',
+        error: existingLedger.extensionUsed
+          ? 'Your 30-day free trial and 5-day extension have ended. Upgrade to Pro to bring this page back live.'
+          : 'Your 30-day free trial has ended. Extend by 5 days or upgrade to Pro.',
         code: 'trial_expired',
         canExtend: !existingLedger.extensionUsed,
         upgradeUrl: '/pricing?plan=pro',
@@ -91,7 +101,9 @@ export async function POST(
     return tx.page.update({
       where: { id: page.id },
       data: {
-        publicationState: 'live_free',
+        publicationState: existingLedger?.extensionUsed ? 'live_extension' : 'live_free',
+        publishedDoc: page.doc as any,
+        pausedAt: null,
         publishedAt: page.publishedAt ?? now,
         firstPublishedAt: page.firstPublishedAt ?? now,
         freeEndsAt,

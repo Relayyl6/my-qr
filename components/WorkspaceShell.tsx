@@ -213,6 +213,9 @@ export default function WorkspaceShell({
       if (searchSec && VALID_SECTIONS.includes(searchSec)) {
         targetSection = searchSec;
       }
+      if (searchParams.get('bulk') === '1' || window.location.hash.includes('bulk=1')) {
+        setShowBulkModal(true);
+      }
     } catch (e) {}
 
     const hash = window.location.hash;
@@ -278,6 +281,9 @@ export default function WorkspaceShell({
       const match = h.match(/section=([a-z0-9_-]+)/i);
       if (match && VALID_SECTIONS.includes(match[1] as WorkspaceSection)) {
         handleSelectSection(match[1] === 'all' ? 'overview' : (match[1] as WorkspaceSection));
+      }
+      if (h.includes('bulk=1')) {
+        setShowBulkModal(true);
       }
     };
     const handleOpenCommand = (e: Event) => {

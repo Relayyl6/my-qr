@@ -35,8 +35,9 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const ws = await ensureActiveWorkspace(user.id);
   const jobs = await prisma.importJob.findMany({
-    where: { userId: user.id },
+    where: { OR: [{ workspaceId: ws.workspaceId }, { userId: user.id }] },
     orderBy: { createdAt: 'desc' },
     take: 25,
   });

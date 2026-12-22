@@ -195,15 +195,15 @@ export async function resolveV1Auth(
         ok: false,
         status: 402,
         code: 'plan_required',
-        detail: 'Live REST API keys require Pro or higher. Use a sandbox (dqr_test_) key or upgrade.',
+        detail: 'Live REST API keys require Ultra. Use a sandbox (dqr_test_) key on Plus or upgrade.',
       };
     }
-    if (environment === 'sandbox' && !planEnt.sandbox_access) {
+    if (environment === 'sandbox' && (planEnt.sandbox_access === 'none' || !planEnt.sandbox_keys_oauth)) {
       return {
         ok: false,
         status: 402,
         code: 'plan_required',
-        detail: 'Sandbox API access is not enabled for this workspace.',
+        detail: 'Sandbox API access requires Plus or Ultra.',
       };
     }
 
@@ -293,6 +293,15 @@ export async function resolveV1Auth(
   }
 
   const ws = await ensureActiveWorkspace(user.id);
+  const memberRole = (ws.role as ResolvedV1Actor['role']) || 'viewer';
+  if (!roleAllowsScope(memberRole, requiredScope)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'forbidden',
+      detail: `Your workspace role "${memberRole}" cannot perform "${requiredScope}".`,
+    };
+  }
   return {
     ok: true,
     actor: {
@@ -301,7 +310,7 @@ export async function resolveV1Auth(
       tier: ((user.tier || 'free').toLowerCase() as ActorTier),
       authType: 'session',
       environment: 'live',
-      role: 'owner',
+      role: memberRole,
       scopes: ['*'],
     },
   };

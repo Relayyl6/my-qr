@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, X, RotateCcw, AlertTriangle, ExternalLink, Sparkles } from 'lucide-react';
 import { Sheet } from '@/components/ui/sheet';
 
@@ -57,6 +57,12 @@ export function ProposalSheet({
   const [deselectedIds, setDeselectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setConfirmIrreversible(false);
+    setDeselectedIds([]);
+    setError(null);
+  }, [proposal?.id, open]);
+
   if (!proposal) return null;
 
   const isPending = proposal.status === 'pending';
@@ -64,12 +70,15 @@ export function ProposalSheet({
   const selectedActionIds = proposal.actions
     .map((a) => a.actionId)
     .filter((id) => !deselectedIds.includes(id));
+  const selectedHasIrreversible = proposal.actions.some(
+    (a) => selectedActionIds.includes(a.actionId) && Boolean(a.irreversible)
+  );
   const toggleAction = (actionId: string) => {
     setDeselectedIds((prev) =>
       prev.includes(actionId) ? prev.filter((id) => id !== actionId) : [...prev, actionId]
     );
   };
-  const needsIrreversibleAck = Boolean(proposal.hasIrreversible) && !confirmIrreversible;
+  const needsIrreversibleAck = selectedHasIrreversible && !confirmIrreversible;
 
   const runAction = async (kind: 'apply' | 'reject' | 'undo', fn: () => Promise<void>) => {
     setBusy(kind);
@@ -173,7 +182,7 @@ export function ProposalSheet({
           </div>
         )}
 
-        {isPending && proposal.hasIrreversible && (
+        {isPending && selectedHasIrreversible && (
           <label className="flex items-start gap-2.5 rounded-xl bg-warning/10 border border-warning/30 p-3 text-xs text-foreground cursor-pointer">
             <input
               type="checkbox"
@@ -198,7 +207,7 @@ export function ProposalSheet({
                 type="button"
                 disabled={busy !== null || needsIrreversibleAck || selectedActionIds.length === 0}
                 onClick={() => runAction('apply', () => onApply(proposal.id, selectedActionIds))}
-                className="min-h-[44px] flex-1 px-4 rounded-xl bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+                className="h-9 flex-1 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>
@@ -213,7 +222,7 @@ export function ProposalSheet({
                 type="button"
                 disabled={busy !== null}
                 onClick={() => runAction('reject', () => onReject(proposal.id))}
-                className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
                 <X className="w-4 h-4" />
                 <span>{busy === 'reject' ? 'Rejecting…' : 'Reject'}</span>
@@ -226,7 +235,7 @@ export function ProposalSheet({
               type="button"
               disabled={busy !== null}
               onClick={() => runAction('undo', () => onUndo(proposal.id))}
-              className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>{busy === 'undo' ? 'Undoing…' : 'Undo'}</span>

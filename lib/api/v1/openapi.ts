@@ -85,7 +85,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         get: { summary: 'Query daily scan rollup timeseries', operationId: 'getAnalyticsTimeseries', responses: { '200': { description: 'Timeseries data' } } },
       },
       '/analytics/breakdown': {
-        get: { summary: 'Query scan breakdown by device, country, referrer, or hour', operationId: 'getAnalyticsBreakdown', responses: { '200': { description: 'Breakdown buckets' } } },
+        get: { summary: 'Query scan breakdown by device, country, referrer, hour, or rule', operationId: 'getAnalyticsBreakdown', responses: { '200': { description: 'Breakdown buckets' } } },
       },
       '/analytics/summary': {
         get: { summary: 'Query period and lifetime scan totals', operationId: 'getAnalyticsSummary', responses: { '200': { description: 'Summary totals' } } },
@@ -149,7 +149,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: { summary: 'Approve and apply an agent proposal', operationId: 'applyProposal', responses: { '200': { description: 'Applied proposal' } } },
       },
       '/usage': {
-        get: { summary: 'Inspect plan limits, usage, and active GraceWindow', operationId: 'getUsage', responses: { '200': { description: 'Usage summary' } } },
+        get: { summary: 'Inspect plan limits, usage, and active downgrade grace status', operationId: 'getUsage', responses: { '200': { description: 'Usage summary' } } },
       },
     },
   };

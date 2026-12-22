@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace, recordAuditEvent } from '@/lib/rbac/workspace';
+import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,11 @@ export async function POST(
   }
 
   const { id } = await params;
-  const ws = await ensureActiveWorkspace(user.id);
+  const perm = await requireWorkspacePermission(user.id, 'links:write');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: 403 });
+  }
+  const ws = perm.ctx;
   const proposal = await prisma.proposal.findFirst({
     where: { id, workspaceId: ws.workspaceId },
   });

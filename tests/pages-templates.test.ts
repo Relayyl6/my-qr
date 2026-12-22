@@ -4,7 +4,7 @@ import {
   PAGE_TEMPLATE_OUTLINES,
   createPageDocumentFromTemplate,
 } from '../lib/pages/templates';
-import { TEMPLATE_PREVIEWS } from '../lib/pages/templatePreviews';
+import { TEMPLATE_PREVIEWS, applyLookToPreviewSpec } from '../lib/pages/templatePreviews';
 import { LOOKS_CATALOG } from '../lib/looks/catalog';
 
 test('Workstreams U & V: Appendix A has exact 50 templates, exact category & tier counts, and valid Looks', () => {
@@ -58,4 +58,12 @@ test('All 50 page templates have unique visual preview specimens with broad layo
     layouts.add(spec.layout);
   }
   assert.ok(layouts.size >= 12, `Expected >= 12 distinct layout archetypes, got ${layouts.size}`);
+
+  // Verify switching Looks visibly transforms template preview specs
+  const base = TEMPLATE_PREVIEWS.tpl_clean_links;
+  const gold = applyLookToPreviewSpec(base, 'look_executive_gold', 'look_classic');
+  const paper = applyLookToPreviewSpec(base, 'look_paper', 'look_classic');
+  assert.notEqual(gold.bg, base.bg);
+  assert.notEqual(gold.bg, paper.bg);
+  assert.equal(paper.font, 'serif');
 });

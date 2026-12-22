@@ -52,6 +52,7 @@ import {
 } from 'lucide-react';
 import type { PageTemplateOutline } from '@/lib/pages/templates';
 import {
+  applyLookToPreviewSpec,
   getTemplatePreview,
   type TemplateArtMotif,
   type TemplatePreviewSpec,
@@ -141,22 +142,28 @@ function MiniSocialRow({ color }: { color: string }) {
  */
 export function TemplateThumbnail({
   template,
+  lookId,
   titleOverride,
   subtitleOverride,
+  ctaOverride,
   showCrown = true,
   className = '',
   interactive = false,
   onSelect,
 }: {
   template: PageTemplateOutline;
+  lookId?: string;
   titleOverride?: string;
   subtitleOverride?: string;
+  ctaOverride?: string;
   showCrown?: boolean;
   className?: string;
   interactive?: boolean;
   onSelect?: () => void;
 }) {
-  const spec = getTemplatePreview(template.id);
+  const baseSpec = getTemplatePreview(template.id);
+  const themedSpec = applyLookToPreviewSpec(baseSpec, lookId, template.defaultLookId);
+  const spec = ctaOverride?.trim() ? { ...themedSpec, cta: ctaOverride.trim() } : themedSpec;
   const brand = titleOverride?.trim() || spec.brand;
   const tagline = subtitleOverride?.trim() || spec.tagline;
   const fClass = fontClass(spec.font);
@@ -471,7 +478,7 @@ export function TemplateThumbnail({
                 <div
                   key={i}
                   className={`w-full py-1.5 px-2.5 text-[8.5px] font-medium flex items-center justify-between border shadow-xs ${rClass}`}
-                  style={{ background: spec.surface, color: '#1A1C19', borderColor: 'rgba(0,0,0,0.06)' }}
+                  style={{ background: spec.surface, color: spec.ink === '#FFFFFF' && spec.surface.startsWith('#F') ? '#1A1C19' : spec.ink, borderColor: `${spec.ink}15` }}
                 >
                   <span className="truncate">{it.label}</span>
                   <ChevronRight className="w-2.5 h-2.5 opacity-45 shrink-0" />
@@ -775,7 +782,7 @@ export function TemplateThumbnail({
       {/* Hover Use Template Overlay */}
       {interactive && (
         <div className="absolute inset-0 z-10 bg-black/0 group-hover:bg-black/30 transition-colors flex items-end justify-center p-3 pointer-events-none">
-          <span className="opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 w-full py-2.5 px-3 rounded-xl bg-[#2563EB] text-white text-xs font-bold text-center shadow-lg">
+          <span className="opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 w-full py-2 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-bold text-center shadow-lg">
             Use template
           </span>
         </div>

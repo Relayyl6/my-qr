@@ -45,6 +45,7 @@ export async function POST(
       where: { id, createdById: user.id },
       data: {
         publicationState: 'live_extension',
+        pausedAt: null,
         extensionUsed: true,
         extensionEndsAt,
       },

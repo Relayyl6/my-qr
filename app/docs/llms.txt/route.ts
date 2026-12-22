@@ -52,11 +52,11 @@ ${base}
 
 ## Remote MCP Server
 - Endpoint: \`POST ${base}/api/mcp\` (JSON-RPC 2.0: \`initialize\`, \`tools/list\`, \`tools/call\`)
-- Tools: \`create_short_link\`, \`create_qr_code\`, \`list_links\`, \`get_link\`, \`update_destination\`, \`get_analytics_summary\`, \`list_templates\`, \`create_page_from_template\`
+- Tools: \`validate_url\`, \`evaluate_qr_scannability\`, \`list_looks\`, \`list_links\`, \`get_link\`, \`create_link\`, \`update_link\`, \`get_usage\`
 
 ## TypeScript SDK & QR Renderer
 - Packages: \`@dynamicqr/sdk\` and \`@dynamicqr/qr\`
-- Webhook verification: \`DynamicQR.webhooks.verify(rawBody, signatureHeader, secret)\`
+- Webhook verification: \`DynamicQR.webhooks.verifyAndParse(rawBody, signatureHeader, secret, toleranceSeconds)\`
 `;
 
   return new NextResponse(body, {

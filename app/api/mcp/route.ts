@@ -62,7 +62,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'create_link',
-    description: 'Create a new dynamic short link (subject to workspace McpDailyWriteCounter cap).',
+    description: 'Create a new dynamic short link (counts against your daily workspace write limit).',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -72,7 +72,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'update_link',
-    description: 'Update an existing link destination or title (subject to McpDailyWriteCounter cap).',
+    description: 'Update an existing link destination or title (counts against your daily workspace write limit).',
     readOnly: false,
     inputSchema: {
       type: 'object',

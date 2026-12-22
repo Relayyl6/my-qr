@@ -87,6 +87,45 @@ export async function createSession(userId: string): Promise<void> {
   } catch {
     // Non-fatal if column isn't generated yet during rolling update
   }
+  try {
+    const hdrs = headers();
+    const ua = (hdrs.get('user-agent') || '').slice(0, 240);
+    const ip = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip') || '';
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24) : null;
+    const browser = /Edg\//.test(ua)
+      ? 'Edge'
+      : /Chrome\//.test(ua)
+        ? 'Chrome'
+        : /Firefox\//.test(ua)
+          ? 'Firefox'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : 'Browser';
+    const os = /Windows/.test(ua)
+      ? 'Windows'
+      : /Mac OS X/.test(ua)
+        ? 'macOS'
+        : /Android/.test(ua)
+          ? 'Android'
+          : /iPhone|iPad/.test(ua)
+            ? 'iOS'
+            : /Linux/.test(ua)
+              ? 'Linux'
+              : 'Web';
+    await prisma.userSession.create({
+      data: {
+        userId,
+        tokenHash,
+        deviceLabel: `${browser} on ${os}`,
+        ipHash,
+        userAgent: ua || null,
+        expiresAt: new Date(Date.now() + 60 * 60 * 24 * 30 * 1000),
+      },
+    });
+  } catch {
+    // Non-fatal session telemetry write
+  }
 }
 
 export async function destroySession(): Promise<void> {

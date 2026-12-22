@@ -53,8 +53,8 @@ export async function GET(req: NextRequest) {
     entries: logs.map((l) => ({
       ...l,
       displayActor:
-        l.actorType === 'agent' && l.onBehalfOfUserId
-          ? `${l.actorLabel} (on behalf of ${l.onBehalfOfUserId})`
+        l.actorType === 'agent'
+          ? `${l.actorLabel} (AI agent)`
           : l.actorLabel,
       createdAt: l.createdAt.toISOString(),
     })),

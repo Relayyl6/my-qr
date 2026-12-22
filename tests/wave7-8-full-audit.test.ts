@@ -155,7 +155,8 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
 
     const llmsSrc = readSrc('app/docs/llms.txt/route.ts');
     assert.ok(llmsSrc.includes('If-Match: "1"'));
-    assert.ok(llmsSrc.includes('create_short_link'));
+    assert.ok(llmsSrc.includes('create_link'));
+    assert.ok(!llmsSrc.includes('create_short_link'));
 
     const settingsSrc = readSrc('app/settings/page.tsx');
     assert.ok(!settingsSrc.includes('(Workstream Z)'));
@@ -241,10 +242,10 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(subShell.includes('Bulk Import'));
 
     const settingsSrc = readSrc('app/settings/page.tsx');
-    assert.ok(settingsSrc.includes('lg:sticky lg:top-6'));
+    assert.ok(settingsSrc.includes('lg:sticky lg:top-4'));
 
     const docsSrc = readSrc('app/docs/page.tsx');
-    assert.ok(docsSrc.includes('md:sticky md:top-[96px]'));
+    assert.ok(docsSrc.includes('md:sticky md:top-[64px]'));
     assert.ok(docsSrc.includes('Available MCP Tools'));
     assert.ok(docsSrc.includes('Event Catalog'));
 
@@ -254,5 +255,90 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     const snapRoute = readSrc('app/api/broadcasts/admin/[id]/snapshot/route.ts');
     assert.ok(snapRoute.includes('integrityVerified'));
     assert.ok(snapRoute.includes('snapshot: snapshotPayload'));
+  });
+
+  it('backs every Settings tab with real APIs, eliminates raw schema jargon, wires Page CRUD, and renders templates on /p/[slug]', () => {
+    const authLib = readSrc('lib/auth.ts');
+    assert.ok(authLib.includes('prisma.userSession.create'));
+
+    const wsRoute = readSrc('app/api/settings/workspace/route.ts');
+    assert.ok(wsRoute.includes('export async function DELETE'));
+
+    assert.equal(fs.existsSync(path.join(ROOT, 'app/api/pages/[id]/route.ts')), true);
+    const pageIdRoute = readSrc('app/api/pages/[id]/route.ts');
+    assert.ok(pageIdRoute.includes('export async function DELETE'));
+    assert.ok(pageIdRoute.includes('export async function PATCH'));
+
+    const settingsSrc = readSrc('app/settings/page.tsx');
+    assert.ok(!settingsSrc.includes('TotpCredential'));
+    assert.ok(!settingsSrc.includes('ENABLE_ENTERPRISE_SSO'));
+    assert.ok(settingsSrc.includes('/api/v1/webhooks/'));
+    assert.ok(settingsSrc.includes('Test ping'));
+    assert.ok(settingsSrc.includes('revokeAllOthers'));
+
+    const newPage = readSrc('app/pages/new/page.tsx');
+    assert.ok(newPage.includes('/api/consent/publicity'));
+    assert.ok(!newPage.includes('<LookRenderer'));
+
+    const publicPage = readSrc('app/p/[slug]/page.tsx');
+    assert.ok(publicPage.includes('PublishedPageView'));
+
+    const sessionsRoute = readSrc('app/api/settings/sessions/route.ts');
+    assert.ok(sessionsRoute.includes('prisma.userSession.upsert'));
+    assert.ok(sessionsRoute.includes('isCurrent'));
+
+    const webhookTestRoute = readSrc('app/api/v1/webhooks/[id]/test/route.ts');
+    assert.ok(webhookTestRoute.includes('prisma.webhookDelivery'));
+
+    const pagesHub = readSrc('components/pages/PagesHubClient.tsx');
+    assert.ok(pagesHub.includes('editingPage'));
+  });
+
+  it('passes the 4-domain deep audit across Settings, Pages, Analytics/Wrapped, and Integrations/Docs', () => {
+    // 1. Settings & API Security
+    const v1Auth = readSrc('lib/api/v1/auth.ts');
+    assert.ok(v1Auth.includes("sandbox_access === 'none'"));
+    const apiKeysRoute = readSrc('app/api/settings/api-keys/route.ts');
+    assert.ok(apiKeysRoute.includes('requireWorkspacePermission'));
+    const membersRoute = readSrc('app/api/settings/members/route.ts');
+    assert.ok(membersRoute.includes('export async function PATCH'));
+    const planChange = readSrc('app/api/billing/plan-change/route.ts');
+    assert.ok(planChange.includes('normalizeActorTier'));
+
+    // 2. Pages & Templates
+    const pagesHub = readSrc('components/pages/PagesHubClient.tsx');
+    assert.ok(!pagesHub.includes('#2563EB'));
+    assert.ok(pagesHub.includes('extend-trial'));
+    assert.ok(pagesHub.includes('editError'));
+    assert.ok(pagesHub.includes('archived'));
+    const pubView = readSrc('components/pages/PublishedPageView.tsx');
+    assert.ok(pubView.includes('toDataURL'));
+
+    // 3. Analytics & Wrapped
+    const wrappedPage = readSrc('app/wrapped/[slug]/page.tsx');
+    assert.ok(wrappedPage.includes('if (!user)'));
+    assert.ok(wrappedPage.includes('ensureActiveWorkspace'));
+    assert.equal(fs.existsSync(path.join(ROOT, 'app/api/wrapped/generate/route.ts')), true);
+    const v1Analytics = readSrc('app/api/v1/analytics/query/route.ts');
+    assert.ok(v1Analytics.includes("resolveV1Auth(req, 'analytics:read')"));
+    const analyticsPage = readSrc('app/analytics/page.tsx');
+    assert.ok(!analyticsPage.includes('Pre-aggregated rollups'));
+    assert.ok(analyticsPage.includes('linkIdFilter'));
+
+    // 4. Integrations, Docs & Sidebar
+    const integrationsSrc = readSrc('components/integrations/IntegrationsDirectoryClient.tsx');
+    assert.ok(integrationsSrc.includes('/settings?tab=webhooks'));
+    assert.ok(integrationsSrc.includes('/settings?tab=api'));
+    assert.ok(integrationsSrc.includes('evaluate_qr_scannability'));
+    assert.ok(!integrationsSrc.includes('create_short_link'));
+    const mcpRoute = readSrc('app/api/mcp/route.ts');
+    assert.ok(!mcpRoute.includes('McpDailyWriteCounter cap'));
+    const openApi = readSrc('lib/api/v1/openapi.ts');
+    assert.ok(!openApi.includes('GraceWindow'));
+    const docsSrc = readSrc('app/docs/page.tsx');
+    assert.ok(docsSrc.includes('hashchange'));
+    assert.ok(!docsSrc.includes('workspace RBAC'));
+    const subShell = readSrc('components/WorkspaceSubpageLayout.tsx');
+    assert.ok(subShell.includes('section=links&bulk=1'));
   });
 });

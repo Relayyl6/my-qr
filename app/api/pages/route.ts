@@ -5,15 +5,25 @@ import { prisma } from '@/lib/prisma';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
+import { isReservedRootSlug } from '@/lib/short-url-reserved';
 
 export const dynamic = 'force-dynamic';
+
+function normalizeCtaUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
+  return '';
+}
 
 const CreatePageSchema = z.object({
   title: z.string().trim().min(1).max(120),
   slug: z
     .string()
     .trim()
-    .min(2)
+    .min(3)
     .max(64)
     .regex(/^[a-zA-Z0-9-]+$/, 'Slug may only contain letters, numbers, and hyphens'),
   kind: z.enum([
@@ -29,6 +39,8 @@ const CreatePageSchema = z.object({
   templateId: z.string().optional(),
   lookId: z.string().optional(),
   subtitle: z.string().max(240).optional(),
+  ctaLabel: z.string().max(80).optional(),
+  ctaUrl: z.string().max(500).optional(),
   publishNow: z.boolean().default(false),
 });
 
@@ -64,12 +76,20 @@ export async function POST(req: NextRequest) {
   }
 
   const ws = await ensureActiveWorkspace(user.id);
-  const slugFold = parsed.data.slug.toLowerCase();
+  const cleanSlug = parsed.data.slug.replace(/^-+|-+$/g, '');
+  const slugFold = cleanSlug.toLowerCase();
+
+  if (cleanSlug.length < 3 || isReservedRootSlug(slugFold)) {
+    return NextResponse.json(
+      { error: `Slug "${parsed.data.slug}" is reserved or too short. Try another slug.`, code: 'slug_unavailable' },
+      { status: 409 }
+    );
+  }
 
   const existing = await prisma.page.findUnique({ where: { slugFold } });
   if (existing) {
     return NextResponse.json(
-      { error: `Slug "${parsed.data.slug}" is already taken.`, code: 'slug_unavailable' },
+      { error: `Slug "${cleanSlug}" is already taken.`, code: 'slug_unavailable' },
       { status: 409 }
     );
   }
@@ -88,10 +108,13 @@ export async function POST(req: NextRequest) {
     },
   }));
 
+  const safeCtaUrl = normalizeCtaUrl(parsed.data.ctaUrl);
   const doc = {
     version: 2,
     title: parsed.data.title,
     subtitle: parsed.data.subtitle || '',
+    ctaLabel: parsed.data.ctaLabel || '',
+    ctaUrl: safeCtaUrl,
     templateId: template?.id || null,
     lookId: look.id,
     blocks: initialBlocks,
@@ -102,6 +125,7 @@ export async function POST(req: NextRequest) {
   let publicationState: 'draft' | 'live_free' | 'live_paid' = 'draft';
   let firstPublishedAt: Date | null = null;
   let freeEndsAt: Date | null = null;
+  let trialUsedSavedAsDraft = false;
 
   if (parsed.data.publishNow) {
     if (tier !== 'free') {
@@ -113,6 +137,8 @@ export async function POST(req: NextRequest) {
         publicationState = 'live_free';
         firstPublishedAt = now;
         freeEndsAt = new Date(now.getTime() + 30 * 86_400_000);
+      } else {
+        trialUsedSavedAsDraft = true;
       }
     }
   }
@@ -124,7 +150,7 @@ export async function POST(req: NextRequest) {
         createdById: user.id,
         kind: parsed.data.kind,
         title: parsed.data.title,
-        slug: parsed.data.slug,
+        slug: cleanSlug,
         slugFold,
         templateId: template?.id || null,
         templateVersion: template ? 1 : null,
@@ -153,5 +179,13 @@ export async function POST(req: NextRequest) {
     return created;
   });
 
-  return NextResponse.json({ page, url: `/p/${page.slug}` }, { status: 201 });
+  return NextResponse.json(
+    {
+      page,
+      url: publicationState === 'draft' ? '/pages' : `/p/${page.slug}`,
+      savedAsDraft: publicationState === 'draft',
+      trialUsedSavedAsDraft,
+    },
+    { status: 201 }
+  );
 }

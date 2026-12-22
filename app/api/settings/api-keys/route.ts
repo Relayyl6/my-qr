@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace, recordAuditEvent } from '@/lib/rbac/workspace';
+import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { generateApiKey } from '@/lib/api/v1/auth';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 
@@ -23,7 +23,7 @@ const CreateKeySchema = z.object({
       ])
     )
     .min(1)
-    .default(['links:read', 'links:write', 'analytics:read']),
+    .default(['links:read', 'links:write', 'pages:read', 'pages:write', 'analytics:read', 'webhooks:manage']),
 });
 
 export async function GET() {
@@ -31,9 +31,12 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const ws = await ensureActiveWorkspace(user.id);
+  const perm = await requireWorkspacePermission(user.id, 'api_keys:manage');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: 403 });
+  }
   const keys = await prisma.apiKey.findMany({
-    where: { workspaceId: ws.workspaceId },
+    where: { workspaceId: perm.ctx.workspaceId },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -65,6 +68,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const perm = await requireWorkspacePermission(user.id, 'api_keys:manage');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: 403 });
+  }
+
   const tier = normalizeActorTier(user.tier);
   const ent = ENTITLEMENTS[tier];
   if (parsed.data.environment === 'live' && !ent.rest_api_live_keys) {
@@ -73,14 +81,14 @@ export async function POST(req: NextRequest) {
       { status: 403 }
     );
   }
-  if (parsed.data.environment === 'sandbox' && !ent.sandbox_access && !ent.rest_api_live_keys) {
+  if (parsed.data.environment === 'sandbox' && (ent.sandbox_access === 'none' || !ent.sandbox_keys_oauth) && !ent.rest_api_live_keys) {
     return NextResponse.json(
       { error: 'Sandbox API keys require Plus or Ultra.', code: 'entitlement_required', requiredPlan: 'plus' },
       { status: 403 }
     );
   }
 
-  const ws = await ensureActiveWorkspace(user.id);
+  const ws = perm.ctx;
   const { plaintext, prefix, keyHash } = generateApiKey(parsed.data.environment);
 
   const created = await prisma.apiKey.create({
@@ -133,11 +141,26 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Key id is required' }, { status: 400 });
   }
 
-  const ws = await ensureActiveWorkspace(user.id);
-  await prisma.apiKey.updateMany({
-    where: { id, workspaceId: ws.workspaceId, revokedAt: null },
+  const perm = await requireWorkspacePermission(user.id, 'api_keys:manage');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: 403 });
+  }
+  const res = await prisma.apiKey.updateMany({
+    where: { id, workspaceId: perm.ctx.workspaceId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  if (res.count === 0) {
+    return NextResponse.json({ error: 'API key not found or already revoked.' }, { status: 404 });
+  }
+  await recordAuditEvent({
+    workspaceId: perm.ctx.workspaceId,
+    actorType: 'user',
+    actorId: user.id,
+    actorLabel: user.email,
+    action: 'api_key.revoked',
+    resourceType: 'api_key',
+    resourceId: id,
+  }).catch(() => {});
 
   return NextResponse.json({ revoked: true, id });
 }

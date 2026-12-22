@@ -14,7 +14,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'webhooks:write');
+  const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -52,6 +52,7 @@ export async function POST(
   let delivered = false;
   let errorMsg: string | null = null;
 
+  const startedAt = Date.now();
   if (auth.actor.environment === 'sandbox') {
     delivered = true;
     httpStatus = 200;
@@ -76,6 +77,26 @@ export async function POST(
       errorMsg = e instanceof Error ? e.message : 'Delivery timeout';
     }
   }
+  const latencyMs = Math.max(1, Date.now() - startedAt);
+
+  // Persist delivery log row so GET /api/v1/webhooks/[id]/deliveries reflects this test ping
+  await prisma.webhookDelivery
+    .create({
+      data: {
+        endpointId: endpoint.id,
+        workspaceId: endpoint.workspaceId,
+        eventId,
+        eventType: 'webhook.test',
+        payloadJson: JSON.parse(payload),
+        status: delivered ? 'delivered' : 'failed',
+        attemptCount: 1,
+        lastStatusCode: httpStatus || null,
+        lastLatencyMs: latencyMs,
+        lastError: errorMsg,
+        deliveredAt: delivered ? new Date() : null,
+      },
+    })
+    .catch(() => {});
 
   return NextResponse.json({
     data: {

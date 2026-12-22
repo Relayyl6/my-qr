@@ -1310,3 +1310,275 @@ export const TEMPLATE_PREVIEWS: Record<string, TemplatePreviewSpec> = {
 export function getTemplatePreview(templateId: string): TemplatePreviewSpec {
   return TEMPLATE_PREVIEWS[templateId] || TEMPLATE_PREVIEWS.tpl_clean_links;
 }
+
+/**
+ * Applies any of the 18 publish-time Looks onto a template's visual specimen
+ * so selecting a Look visibly transforms surface, typography, palette, and shape
+ * both in the /pages/new live preview and on the live /p/[slug] page.
+ */
+export function applyLookToPreviewSpec(
+  base: TemplatePreviewSpec,
+  lookId?: string,
+  defaultLookId?: string
+): TemplatePreviewSpec {
+  if (!lookId || (defaultLookId && lookId === defaultLookId)) {
+    return base;
+  }
+
+  switch (lookId) {
+    case 'look_classic':
+      return {
+        ...base,
+        bg: '#101412',
+        surface: '#181E1A',
+        ink: '#F3F6F4',
+        muted: '#9AA89F',
+        accent: '#34D399',
+        accentInk: '#062016',
+        secondary: '#1F2A24',
+        headerBg: 'linear-gradient(135deg, #16241D 0%, #0E1310 100%)',
+        font: 'sans',
+        radius: 'xl',
+      };
+    case 'look_compact':
+      return {
+        ...base,
+        bg: '#F4F5F3',
+        surface: '#FFFFFF',
+        ink: '#151816',
+        muted: '#616863',
+        accent: '#18181B',
+        accentInk: '#FFFFFF',
+        secondary: '#E5E7E4',
+        headerBg: '#EAECE8',
+        font: 'sans',
+        radius: 'md',
+      };
+    case 'look_midnight':
+      return {
+        ...base,
+        bg: '#090D16',
+        surface: '#121827',
+        ink: '#F8FAFC',
+        muted: '#94A3B8',
+        accent: '#38BDF8',
+        accentInk: '#061926',
+        secondary: '#1E293B',
+        headerBg: 'radial-gradient(circle at 50% 0%, #1E3A8A 0%, #090D16 75%)',
+        font: 'sans',
+        radius: 'xl',
+      };
+    case 'look_paper':
+      return {
+        ...base,
+        bg: '#FAF6EF',
+        surface: '#FFFFFF',
+        ink: '#221E18',
+        muted: '#6D6458',
+        accent: '#2B241C',
+        accentInk: '#FAF6EF',
+        secondary: '#EDE4D6',
+        headerBg: '#F2ECE1',
+        font: 'serif',
+        radius: 'none',
+      };
+    case 'look_split':
+      return {
+        ...base,
+        bg: '#F7F8FA',
+        surface: '#FFFFFF',
+        ink: '#131922',
+        muted: '#5D6777',
+        accent: '#2563EB',
+        accentInk: '#FFFFFF',
+        secondary: '#DBEAFE',
+        headerBg: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #60A5FA 100%)',
+        font: 'sans',
+        radius: 'xl',
+      };
+    case 'look_badge':
+      return {
+        ...base,
+        bg: '#0D1117',
+        surface: '#161B22',
+        ink: '#F0F6FC',
+        muted: '#8B949E',
+        accent: '#34D399',
+        accentInk: '#052014',
+        secondary: '#21262D',
+        headerBg: 'linear-gradient(135deg, #065F46 0%, #0D1117 100%)',
+        font: 'mono',
+        radius: 'md',
+      };
+    case 'look_glass':
+      return {
+        ...base,
+        bg: '#121426',
+        surface: 'rgba(255,255,255,0.09)',
+        ink: '#F8FAFC',
+        muted: '#CBD5E1',
+        accent: '#A78BFA',
+        accentInk: '#1A0F2E',
+        secondary: 'rgba(255,255,255,0.14)',
+        headerBg: 'linear-gradient(135deg, #4C1D95 0%, #2563EB 55%, #0EA5E9 100%)',
+        font: 'sans',
+        radius: 'full',
+      };
+    case 'look_executive_gold':
+      return {
+        ...base,
+        bg: '#0B0B0D',
+        surface: '#161512',
+        ink: '#F9F5EB',
+        muted: '#B6AA92',
+        accent: '#D4AF37',
+        accentInk: '#171204',
+        secondary: '#262116',
+        headerBg: 'linear-gradient(145deg, #332810 0%, #14120C 75%)',
+        font: 'serif',
+        radius: 'md',
+      };
+    case 'look_signature':
+      return {
+        ...base,
+        bg: '#11140F',
+        surface: '#191E17',
+        ink: '#F4F5F1',
+        muted: '#A3ADA0',
+        accent: '#34D399',
+        accentInk: '#072217',
+        secondary: '#242C22',
+        headerBg: 'linear-gradient(145deg, #1E2E24 0%, #11140F 80%)',
+        font: 'serif',
+        radius: 'xl',
+      };
+    case 'look_catalogue_list':
+      return {
+        ...base,
+        bg: '#F8F9FA',
+        surface: '#FFFFFF',
+        ink: '#111827',
+        muted: '#6B7280',
+        accent: '#0F766E',
+        accentInk: '#FFFFFF',
+        secondary: '#CCFBF1',
+        headerBg: '#EEF2F6',
+        font: 'sans',
+        radius: 'md',
+      };
+    case 'look_boutique_light':
+      return {
+        ...base,
+        bg: '#FFFDFB',
+        surface: '#FFFFFF',
+        ink: '#261D18',
+        muted: '#7B6B61',
+        accent: '#9A6B3F',
+        accentInk: '#FFFFFF',
+        secondary: '#F5EAE0',
+        headerBg: 'linear-gradient(135deg, #F8EFE6 0%, #EFE0D1 100%)',
+        font: 'serif',
+        radius: 'full',
+      };
+    case 'look_lookbook':
+      return {
+        ...base,
+        bg: '#141213',
+        surface: '#211D1F',
+        ink: '#FAF5F2',
+        muted: '#B8ABA6',
+        accent: '#E8C4A2',
+        accentInk: '#1A130D',
+        secondary: '#30292B',
+        headerBg: 'linear-gradient(160deg, #3E2D27 0%, #141213 85%)',
+        font: 'serif',
+        radius: 'none',
+      };
+    case 'look_menu_first':
+      return {
+        ...base,
+        bg: '#FFFDF7',
+        surface: '#FFFFFF',
+        ink: '#1F1B16',
+        muted: '#716558',
+        accent: '#C2410C',
+        accentInk: '#FFFFFF',
+        secondary: '#FFEDD5',
+        headerBg: '#F9F3E6',
+        font: 'display',
+        radius: 'xl',
+      };
+    case 'look_showcase_grid':
+      return {
+        ...base,
+        bg: '#F3F4F6',
+        surface: '#FFFFFF',
+        ink: '#111827',
+        muted: '#4B5563',
+        accent: '#111827',
+        accentInk: '#FFFFFF',
+        secondary: '#E5E7EB',
+        headerBg: '#E5E7EB',
+        font: 'display',
+        radius: 'xl',
+      };
+    case 'look_editorial':
+      return {
+        ...base,
+        bg: '#F7F2EA',
+        surface: '#FFFFFF',
+        ink: '#1E1A15',
+        muted: '#6E6356',
+        accent: '#14532D',
+        accentInk: '#FFFFFF',
+        secondary: '#DCFCE7',
+        headerBg: '#EDE5D8',
+        font: 'serif',
+        radius: 'none',
+      };
+    case 'look_marketplace':
+      return {
+        ...base,
+        bg: '#F4F7FA',
+        surface: '#FFFFFF',
+        ink: '#0F172A',
+        muted: '#64748B',
+        accent: '#0284C7',
+        accentInk: '#FFFFFF',
+        secondary: '#E0F2FE',
+        headerBg: 'linear-gradient(135deg, #E0F2FE 0%, #F1F5F9 100%)',
+        font: 'sans',
+        radius: 'md',
+      };
+    case 'look_glass_lux':
+      return {
+        ...base,
+        bg: '#0E0B1A',
+        surface: 'rgba(255,255,255,0.08)',
+        ink: '#FAF5FF',
+        muted: '#C4B5FD',
+        accent: '#F472B6',
+        accentInk: '#1F0815',
+        secondary: 'rgba(244,114,182,0.16)',
+        headerBg: 'linear-gradient(135deg, #3B0764 0%, #831843 55%, #0F172A 100%)',
+        font: 'display',
+        radius: 'full',
+      };
+    case 'look_bold_poster':
+      return {
+        ...base,
+        bg: '#111111',
+        surface: '#1D1D1D',
+        ink: '#FFFFFF',
+        muted: '#D4D4D8',
+        accent: '#FACC15',
+        accentInk: '#111111',
+        secondary: '#27272A',
+        headerBg: 'linear-gradient(135deg, #DC2626 0%, #991B1B 50%, #111111 100%)',
+        font: 'display',
+        radius: 'none',
+      };
+    default:
+      return base;
+  }
+}

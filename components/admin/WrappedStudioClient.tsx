@@ -86,6 +86,9 @@ export function WrappedStudioClient() {
           year,
           month: periodKind === 'month' ? month : undefined,
           enableShare: true,
+          includeCustomSlide,
+          customHeadline,
+          customBody,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -301,7 +304,7 @@ export function WrappedStudioClient() {
           >
             <X className="w-5 h-5" />
           </button>
-          <WrappedStoryPlayer story={previewStory} />
+          <WrappedStoryPlayer story={previewStory} onClose={() => setStoryOpen(false)} />
         </div>
       )}
     </div>

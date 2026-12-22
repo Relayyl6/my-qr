@@ -113,3 +113,60 @@ export async function PATCH(req: NextRequest) {
 
   return NextResponse.json({ workspace: updated });
 }
+
+const DeleteWorkspaceSchema = z.object({
+  confirmSlug: z.string().trim().min(1),
+});
+
+export async function DELETE(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return problemResponse({ code: 'unauthenticated' });
+
+  const perm = await requireWorkspacePermission(user.id, 'billing:manage');
+  if (!perm.ok || perm.ctx.role !== 'owner') {
+    return problemResponse({
+      code: 'forbidden',
+      detail: 'Only the workspace owner can request workspace deletion.',
+    });
+  }
+
+  const json = await req.json().catch(() => null);
+  const parsed = DeleteWorkspaceSchema.safeParse(json);
+  if (!parsed.success) {
+    return problemResponse({
+      code: 'invalid_request',
+      detail: 'Type your exact workspace slug to confirm.',
+    });
+  }
+
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: perm.ctx.workspaceId },
+    select: { id: true, slug: true, name: true },
+  });
+  if (!workspace || parsed.data.confirmSlug !== workspace.slug) {
+    return problemResponse({
+      code: 'invalid_request',
+      detail: 'Confirmation slug does not match this workspace.',
+    });
+  }
+
+  await recordAuditEvent({
+    workspaceId: workspace.id,
+    actorType: 'user',
+    actorId: user.id,
+    actorLabel: user.email,
+    action: 'workspace.deletion_requested',
+    resourceType: 'workspace',
+    resourceId: workspace.id,
+    before: { name: workspace.name, slug: workspace.slug },
+    after: { status: 'deletion_requested', requestedAt: new Date().toISOString() },
+    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+    userAgent: req.headers.get('user-agent'),
+  });
+
+  return NextResponse.json({
+    ok: true,
+    status: 'deletion_requested',
+    workspaceSlug: workspace.slug,
+  });
+}
