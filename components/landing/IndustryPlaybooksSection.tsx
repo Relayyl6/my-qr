@@ -115,7 +115,7 @@ const INDUSTRIES: IndustryPlaybook[] = [
       { trigger: 'Post-Event', destination: 'Slides & Feedback Form', note: 'Follow-up conversion' },
     ],
     toolsUsed: [
-      { name: 'Digital vCards', role: '1-tap .vcf badges & social linktrees' },
+      { name: 'Digital vCards', role: '1-tap .vcf badges & bio link hubs' },
       { name: 'Guest Wi-Fi QR', role: 'Instant venue network access on lanyards' },
       { name: 'Customer Mailing Lists', role: 'Sponsor lead capture & post-event campaigns' },
       { name: 'Campaign Analyst', role: 'Query keynote & booth traffic with AI' },

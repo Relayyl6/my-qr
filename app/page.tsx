@@ -151,24 +151,24 @@ export default async function Home() {
     ? "⚠️ EMERGENCY MAINTENANCE BYPASS ACTIVE — Public access is temporarily paused. Physical QR codes continue redirecting at full speed."
     : announcementBanner;
 
-  // Plan capacity & usage calculations
+  // Plan capacity & usage calculations (null = unlimited)
   const tier = (user?.tier || 'free').toLowerCase();
-  const linkLimits: Record<string, number> = {
+  const linkLimits: Record<string, number | null> = {
     free: 5,
     pro: 50,
     plus: 500,
-    ultra: 999999,
+    ultra: null,
   };
-  const scanLimits: Record<string, number> = {
+  const scanLimits: Record<string, number | null> = {
     free: 1000,
     pro: 25000,
     plus: 250000,
-    ultra: 999999,
+    ultra: null,
   };
 
   const activeLinksCount = links.filter((l) => !l.isArchived).length;
-  const maxLinks = isAdmin ? 999999 : (linkLimits[tier] ?? 5);
-  const maxScans = isAdmin ? 999999 : (scanLimits[tier] ?? 1000);
+  const maxLinks = isAdmin ? null : (tier in linkLimits ? linkLimits[tier] : 5);
+  const maxScans = isAdmin ? null : (tier in scanLimits ? scanLimits[tier] : 1000);
   const aiUsedUsd = aiCredit?.usedThisMonth ? Number(aiCredit.usedThisMonth) : 0;
   // Always derive aiLimitUsd from the user's current tier (DB value goes stale on plan downgrade)
   const aiLimitUsd = isAdmin

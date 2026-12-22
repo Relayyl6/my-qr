@@ -534,7 +534,7 @@ export function BuilderShell({
               <span className="hidden sm:inline">DynamicQR Visual Builder</span>
             </span>
             <span className="hidden xl:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold uppercase shrink-0">
-              Framer Engine v3
+              Page Studio v3
             </span>
           </div>
         </div>

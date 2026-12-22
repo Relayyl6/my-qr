@@ -59,7 +59,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
   },
   {
     id: 'vcard',
-    name: 'Executive vCards & Mini Linktree',
+    name: 'Executive vCards & Bio Links',
     shortDesc: 'One-tap .vcf save, WhatsApp, Instagram & operability settings',
     addressBar: 'dynamicqr.co/c/oseghale-leonard',
     badgeLabel: 'Live vCard',

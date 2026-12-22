@@ -909,7 +909,7 @@ export default function VCardInteractiveView({
                     type="button"
                     onClick={handleOpenSettings}
                     className={topPillClass}
-                    title="Customize Quick Actions & Mini Linktree"
+                    title="Customize Quick Actions & Bio Links"
                   >
                     <Settings
                       className={`w-3.5 h-3.5 ${
@@ -1042,7 +1042,7 @@ export default function VCardInteractiveView({
             </div>
           )}
 
-          {/* Mini Linktree: Custom Featured Links */}
+          {/* Bio Hub: Custom Featured Links */}
           {activeCustomLinks && activeCustomLinks.length > 0 && (
             <div className={`space-y-2 pt-2 border-t ${isLight ? 'border-[#11140F]/10' : 'border-white/10'}`}>
               <div className="flex items-center justify-between px-1">
@@ -1476,7 +1476,7 @@ export default function VCardInteractiveView({
         </div>
       )}
 
-      {/* Modal 3: Card Settings & Mini Linktree (Owner only) */}
+      {/* Modal 3: Card Settings & Featured Links (Owner only) */}
       {showSettingsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="w-full max-w-lg bg-[#111310] text-white border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 relative max-h-[90vh] overflow-y-auto">
@@ -1645,7 +1645,7 @@ export default function VCardInteractiveView({
                 </div>
               )}
 
-              {/* TAB 2: MINI LINKTREE */}
+              {/* TAB 2: FEATURED LINKS */}
               {settingsTab === 'linktree' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">

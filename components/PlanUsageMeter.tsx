@@ -7,9 +7,9 @@ interface Props {
   userTier: string;
   isAdmin: boolean;
   activeLinksCount: number;
-  maxLinks: number;
+  maxLinks: number | null;
   monthlyScansCount: number;
-  maxScans: number;
+  maxScans: number | null;
   aiUsedUsd: number;
   aiLimitUsd: number;
   daysUntilReset: number;
@@ -26,8 +26,8 @@ export default function PlanUsageMeter({
   aiLimitUsd,
   daysUntilReset,
 }: Props) {
-  const isUnlimitedLinks = isAdmin || maxLinks >= 999999;
-  const isUnlimitedScans = isAdmin || maxScans >= 999999;
+  const isUnlimitedLinks = isAdmin || maxLinks === null;
+  const isUnlimitedScans = isAdmin || maxScans === null;
 
   const linksPercent = isUnlimitedLinks ? 0 : Math.min(100, Math.round((activeLinksCount / maxLinks) * 100));
   const scansPercent = isUnlimitedScans ? 0 : Math.min(100, Math.round((monthlyScansCount / maxScans) * 100));

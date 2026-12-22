@@ -47,7 +47,7 @@ export default function LandingPageEditor({
             <div className="flex items-center gap-2">
               <span className="font-bold text-[13.5px]">Visual Studio Engine (v3)</span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold uppercase">
-                Framer Mode
+                Studio Canvas
               </span>
             </div>
             <p className="text-[11.5px] opacity-75">

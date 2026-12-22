@@ -1598,7 +1598,7 @@ export default function MicroSaasHub({
                 </span>
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">
-                Bitly-style high-speed redirects. Supports UTM campaign auto-tagging and device OS routing (iOS vs Android).
+                High-speed short links with UTM campaign auto-tagging and device OS routing (iOS vs Android).
               </p>
             </div>
             <button
@@ -2480,12 +2480,12 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
-              {/* Mini Linktree Links */}
+              {/* Bio Hub Links */}
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider block">
-                      Mini Linktree Links ({vcardForm.customLinks.length})
+                      Bio Links ({vcardForm.customLinks.length})
                     </span>
                     <span className="text-[10px] text-[#11140F]/50 dark:text-white/50 block">
                       Custom link buttons on your card profile.
@@ -2721,14 +2721,14 @@ export default function MicroSaasHub({
                 />
               </div>
 
-              {/* OpenGraph & Social Preview (Bitly / Dub style) */}
+              {/* OpenGraph & Social Preview */}
               <div className="p-3.5 bg-[#F7F8F5] dark:bg-white/[0.03] rounded-2xl border border-[#11140F]/10 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Social Media Unfurl &amp; OG Metadata</span>
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">Bitly/Dub Meta</span>
+                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">Social Meta</span>
                 </div>
 
                 {/* Live Social Card Preview */}
@@ -3502,12 +3502,12 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
-              {/* Mini Linktree Custom Links Builder */}
+              {/* Bio Links Builder */}
               <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider block">
-                      Mini Linktree Links ({editVcardForm.customLinks.length})
+                      Bio Links ({editVcardForm.customLinks.length})
                     </span>
                     <span className="text-[10px] text-[#11140F]/50 dark:text-white/50 block">
                       Interactive link buttons displayed on your vCard profile.
@@ -3686,7 +3686,7 @@ export default function MicroSaasHub({
               <div className="p-3 bg-[#F7F8F5] dark:bg-white/[0.03] rounded-xl space-y-2 border border-[#11140F]/8 dark:border-white/10">
                 <span className="text-[11px] font-semibold text-[#11140F] dark:text-white flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>OpenGraph Social Preview (Bitly / Dub style)</span>
+                  <span>OpenGraph Social Preview</span>
                 </span>
                 <input
                   type="text"
