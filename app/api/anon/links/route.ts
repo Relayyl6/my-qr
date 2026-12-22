@@ -15,6 +15,45 @@ import { APP_URL } from '@/lib/config';
 export const dynamic = 'force-dynamic';
 
 /**
+ * GET /api/anon/links (Workstream Q7)
+ * Lists the caller's anonymous links authenticated strictly via HttpOnly HMAC cookie.
+ */
+export async function GET(req: NextRequest) {
+  const cookieVal = req.cookies.get(ANON_COOKIE_NAME)?.value;
+  const sessionId = verifyAnonSessionToken(cookieVal);
+  if (!sessionId) {
+    return NextResponse.json({ links: [], remaining: canAnonCreateAnotherLink(0).limit, limit: canAnonCreateAnotherLink(0).limit });
+  }
+
+  const links = await prisma.qrLink.findMany({
+    where: {
+      userId: null,
+      deactivatedUserId: `anon:${sessionId}`,
+      isArchived: false,
+    },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      shortCode: true,
+      destinationUrl: true,
+      label: true,
+      scanCount: true,
+      createdAt: true,
+    },
+  });
+
+  const quota = canAnonCreateAnotherLink(links.length);
+  return NextResponse.json({
+    links: links.map((l) => ({
+      ...l,
+      shortUrl: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
+    })),
+    remaining: quota.remaining,
+    limit: quota.limit,
+  });
+}
+
+/**
  * POST /api/anon/links (Workstream Q)
  * Allows logged-out visitors to create up to 5 live root-level short links + QR codes
  * tracked via an HttpOnly HMAC-signed cookie, claimable on sign-up.

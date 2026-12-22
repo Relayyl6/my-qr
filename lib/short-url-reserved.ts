@@ -5,6 +5,7 @@
  */
 export const APP_ROUTE_SEGMENTS = [
   'admin',
+  'analytics',
   'api',
   'billing',
   'bio',
@@ -12,9 +13,11 @@ export const APP_ROUTE_SEGMENTS = [
   'c',
   'dashboard',
   'dev',
+  'docs',
   'id',
   'inactive',
   'join',
+  'links',
   'm',
   'newsletter',
   'page',
@@ -25,8 +28,10 @@ export const APP_ROUTE_SEGMENTS = [
   'r',
   'refund',
   's',
+  'settings',
   'terms',
   'w',
+  'wrapped',
 ] as const;
 
 export const STATIC_RESERVED_SLUGS = [
