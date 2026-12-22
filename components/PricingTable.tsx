@@ -360,7 +360,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
               <div className="py-2 flex items-center justify-between gap-2">
                 <span className="text-[#11140F]/60 dark:text-white/60">Mailing &amp; AI</span>
-                <strong className="font-mono text-[#11140F] dark:text-white">10 subs &middot; $0.50</strong>
+                <strong className="font-mono text-foreground">10 subs &middot; $0.25</strong>
               </div>
             </div>
 
@@ -443,7 +443,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
               <div className="py-2 flex items-center justify-between gap-2">
                 <span className="text-[#11140F]/65 dark:text-white/65">Mailing &amp; AI</span>
-                <strong className="font-mono text-[#2F6B4F] dark:text-[#34D399]">50 subs &middot; $5/mo</strong>
+                <strong className="font-mono text-brand">50 subs &middot; $1.50/mo</strong>
               </div>
             </div>
 
@@ -534,7 +534,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
               <div className="py-2 flex items-center justify-between gap-2">
                 <span className="text-[#11140F]/60 dark:text-white/60">Mailing &amp; AI</span>
-                <strong className="font-mono text-blue-800 dark:text-blue-300">100 subs &middot; $15/mo</strong>
+                <strong className="font-mono text-foreground">100 subs &middot; $4.50/mo</strong>
               </div>
             </div>
 
@@ -625,7 +625,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </div>
               <div className="py-2 flex items-center justify-between gap-2">
                 <span className="text-[#11140F]/60 dark:text-white/60">Mailing &amp; AI</span>
-                <strong className="font-mono text-purple-800 dark:text-purple-300">500 subs &middot; $50/mo</strong>
+                <strong className="font-mono text-foreground">500 subs &middot; $9.00/mo</strong>
               </div>
             </div>
 
@@ -675,16 +675,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
       </div>
 
-      {/* Payment Trust & Currency Guarantee */}
-      <div className="max-w-2xl mx-auto text-center p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/5 space-y-1.5">
-        <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[#11140F] dark:text-white">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>Instant Automated Activation</span>
-        </div>
-        <p className="text-[12px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-          Accepting Debit &amp; Credit Cards (Mastercard, Visa, Verve), Bank Transfers, USSD, and Apple Pay with zero hidden fees.
-        </p>
-      </div>
+      {/* Compact trust strip lives once under CTAs on /pricing (Workstream B) */}
     </div>
   );
 }

@@ -1467,7 +1467,7 @@ export default function MicroSaasHub({
                           <span className="truncate">/c/{card.slug}</span>
                           <span className="shrink-0">
                             {entitlements.branded_footer ? 'Watermarked' : 'White-Label Clean'}
-                            {entitlements.custom_domains > 0 ? ' · Custom Domain' : ''}
+                            {entitlements.custom_domains === null || entitlements.custom_domains > 0 ? ' · Custom Domain' : ''}
                           </span>
                         </div>
                       </div>
@@ -1912,9 +1912,9 @@ export default function MicroSaasHub({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Customizable Business Profiles</h3>
-                {entitlements.microsaas.menu > 0 ? (
-                  <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                    {menus.filter((m) => m.active).length} / {entitlements.microsaas.menu} published
+                {entitlements.microsaas.menu === null || entitlements.microsaas.menu > 0 ? (
+                  <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-surface-2 text-muted-foreground">
+                    {menus.filter((m) => m.active).length} / {entitlements.microsaas.menu === null ? 'Unlimited' : entitlements.microsaas.menu} published
                   </span>
                 ) : (
                   <PremiumTag tier="pro" label="Business Profile" />

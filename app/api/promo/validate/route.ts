@@ -1,14 +1,122 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+/**
+ * Validates promo codes through the single pure quote() engine (Workstream C).
+ * Includes IP brute-force rate limiting (10 req/min) and Lagos EOD window semantics.
+ */
+import crypto from 'crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
+import { quote, lagosEndOfDayToUtcIso, type BillingInterval, type Currency, type PromoCodeSpec } from '@/lib/promos/quote';
+import type { PlanTier } from '@/lib/plans';
+
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_PER_IP = 10;
+const ipHits = new Map<string, { count: number; resetAt: number }>();
+
+function checkIpRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const entry = ipHits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    ipHits.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= RATE_MAX_PER_IP) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function dbPromoToSpec(promo: {
+  id: string;
+  code: string;
+  type: string;
+  value: unknown;
+  appliesTo: string;
+  billingPeriod: string;
+  maxRedemptions: number | null;
+  redemptionsCount: number;
+  perUserLimit: number;
+  expiresAt: Date | null;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): PromoCodeSpec {
+  const numericVal = Number(promo.value || 0);
+  const expiresUtc = promo.expiresAt
+    ? promo.expiresAt.toISOString()
+    : lagosEndOfDayToUtcIso('2099-12-31');
+
+  const eligiblePlans: PlanTier[] =
+    promo.appliesTo === 'all'
+      ? ['pro', 'plus', 'ultra']
+      : [promo.appliesTo.toLowerCase() as PlanTier];
+
+  const eligibleIntervals: BillingInterval[] =
+    promo.billingPeriod === 'monthly'
+      ? ['monthly']
+      : promo.billingPeriod === 'annual' || promo.billingPeriod === 'yearly'
+      ? ['yearly']
+      : ['monthly', 'yearly'];
+
+  return {
+    id: promo.id,
+    code: promo.code.toUpperCase(),
+    value:
+      promo.type === 'percent'
+        ? { kind: 'percent', percent: numericVal }
+        : { kind: 'fixed', offMinor: { USD: Math.round(numericVal * 100) } },
+    duration: { kind: 'once' },
+    window: {
+      startsAt: promo.createdAt.toISOString(),
+      endsAt: expiresUtc,
+    },
+    eligiblePlans,
+    eligibleIntervals,
+    maxRedemptions: promo.maxRedemptions,
+    redemptionsUsed: promo.redemptionsCount,
+    perAccountLimit: promo.perUserLimit || 1,
+    accountRedemptionsUsed: 0,
+    newSubscribersOnly: false,
+    stackableWithYearly: false,
+    status: promo.active ? 'active' : 'paused',
+    version: Math.max(1, Math.floor(promo.updatedAt.getTime() / 1000)),
+  };
+}
 
 export async function POST(req: NextRequest) {
   try {
+    const ip =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip') ||
+      'unknown';
+    const rl = checkIpRateLimit(ip);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many promo checks. Please wait a moment and try again.', code: 'rate_limited', retry_after_sec: rl.retryAfterSec },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
     const body = await req.json();
-    const code = (body.code || "").toString().trim().toUpperCase();
-    const plan = (body.plan || "pro").toString().toLowerCase();
+    const code = String(body.code || '').trim().toUpperCase();
+    const rawPlan = String(body.plan || 'pro').toLowerCase();
+    const planId: PlanTier =
+      rawPlan === 'plus' || rawPlan === 'ultra' ? rawPlan : 'pro';
+    const rawInterval = String(body.interval || 'monthly').toLowerCase();
+    const interval: BillingInterval =
+      rawInterval === 'year' || rawInterval === 'yearly' || rawInterval === 'annual'
+        ? 'yearly'
+        : 'monthly';
+    const currency: Currency =
+      String(body.currency || 'USD').toUpperCase() === 'NGN' ? 'NGN' : 'USD';
+    const fxRateNgnPerUsd =
+      typeof body.fxRateNgnPerUsd === 'number' && Number.isFinite(body.fxRateNgnPerUsd) && body.fxRateNgnPerUsd > 0
+        ? body.fxRateNgnPerUsd
+        : undefined;
 
     if (!code) {
-      return NextResponse.json({ error: "Please enter a promo code" }, { status: 400 });
+      return NextResponse.json({ error: 'Please enter a promo code' }, { status: 400 });
     }
 
     const promo = await prisma.promoCode.findUnique({
@@ -17,30 +125,44 @@ export async function POST(req: NextRequest) {
     });
 
     if (!promo || !promo.active) {
-      return NextResponse.json({ error: "Invalid or inactive promo code" }, { status: 404 });
+      return NextResponse.json({ error: 'Invalid or inactive promo code', code: 'promo_inactive' }, { status: 404 });
     }
 
-    if (promo.expiresAt && promo.expiresAt < new Date()) {
-      return NextResponse.json({ error: "This promo code has expired" }, { status: 410 });
+    const user = await getCurrentUser().catch(() => null);
+    const isExistingSubscriber = Boolean(user && user.tier && user.tier !== 'free');
+    const spec = dbPromoToSpec(promo);
+    const quoteId = `qt_${crypto.randomBytes(6).toString('hex')}`;
+
+    const result = quote({
+      quoteId,
+      planId,
+      interval,
+      currency,
+      fxRateNgnPerUsd,
+      promo: spec,
+      now: new Date(),
+      isExistingSubscriber,
+    });
+
+    if (!result.ok) {
+      const status =
+        result.code === 'promo_expired' || result.code === 'promo_limit_reached' ? 410 : 400;
+      return NextResponse.json({ error: result.message, code: result.code }, { status });
     }
 
-    if (promo.maxRedemptions && promo.redemptionsCount >= promo.maxRedemptions) {
-      return NextResponse.json({ error: "This promo code has reached its maximum redemptions" }, { status: 410 });
-    }
-
-    if (promo.appliesTo !== "all" && promo.appliesTo !== plan) {
-      return NextResponse.json({ error: `This promo code only applies to the ${promo.appliesTo.toUpperCase()} plan` }, { status: 400 });
-    }
-
+    const q = result.quote;
     return NextResponse.json({
       valid: true,
       code: promo.code,
       type: promo.type,
       value: Number(promo.value),
       appliesTo: promo.appliesTo,
-      description: `${promo.type === "percent" ? `${promo.value}% OFF` : `$${promo.value} OFF`} with code ${promo.code}`,
+      label: q.label,
+      description: `${q.label} with code ${promo.code}`,
+      quote: q,
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Validation failed" }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Validation failed';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

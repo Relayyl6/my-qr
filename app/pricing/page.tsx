@@ -148,102 +148,21 @@ export default async function PricingPage({
         {/* Pricing Cards Component */}
         <PricingTable currentTier={currentTier} isLoggedIn={!!user} />
 
-        {/* Trust & Guarantee Banner */}
-        <div className="max-w-3xl mx-auto rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-3.5 text-center sm:text-left shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div className="space-y-0.5">
-            <h4 className="font-semibold text-[14px] text-[#11140F] dark:text-white">Cancel or switch plans anytime</h4>
-            <p className="text-[13px] text-[#11140F]/65 dark:text-white/70">
-              No long-term contracts. Your active printed QR codes keep working seamlessly on their permanent short links even if you switch tiers.
-            </p>
+        {/* Single-Line Trust Strip (Workstream B) */}
+        <div className="max-w-3xl mx-auto text-center space-y-2">
+          <p className="inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-muted-foreground">
+            <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
+            <span>Cancel anytime · Printed QR codes keep working · Cards, transfer, USSD, Apple Pay</span>
+          </p>
+          <div>
+            <Link
+              href="/#tools"
+              className="text-xs font-semibold text-brand hover:underline underline-offset-4"
+            >
+              Explore all six tools on the home page →
+            </Link>
           </div>
         </div>
-
-        {/* Full Platform Suite Overview */}
-        <section className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-            <div>
-              <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#2F6B4F] dark:text-[#34D399]">
-                One Subscription, Six Tools
-              </span>
-              <h2
-                className="text-xl sm:text-2xl font-bold tracking-tight text-[#11140F] dark:text-white mt-0.5"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                The full DynamicQR suite at a glance
-              </h2>
-            </div>
-            <p className="text-[12.5px] text-[#11140F]/60 dark:text-white/60 max-w-md">
-              Build and preview any tool as a draft first — upgrade only when publishing beyond your current plan.
-            </p>
-          </div>
-
-          <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-3 sm:gap-4 -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 sm:grid-cols-2 lg:grid-cols-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[
-              {
-                icon: GitBranch,
-                title: 'Dynamic QR & Smart Router',
-                tier: 'Free+',
-                desc: 'Permanent /id/ short links with sub-10ms 307 redirects, time windows, iOS/Android split, and country rules.',
-              },
-              {
-                icon: Store,
-                title: 'Business Profiles & Menus',
-                tier: 'Pro+',
-                desc: 'Publish digital catalogs, spotlight items, cart & wishlist checkout, WhatsApp handoff, and order tracking links.',
-              },
-              {
-                icon: Contact,
-                title: 'Executive vCards & Leads',
-                tier: 'Free+',
-                desc: 'Share contact cards with 1-tap .vcf download, two-way lead capture forms, email alerts, and lead export.',
-              },
-              {
-                icon: Mail,
-                title: 'Customer Mailing Lists',
-                tier: 'Free+',
-                desc: 'Turn QR scans into double opt-in subscribers, send branded broadcasts, and include RFC 8058 1-click unsubscribe.',
-              },
-              {
-                icon: Wand2,
-                title: 'AI Analyst, Art & Print Studio',
-                tier: 'Pro+',
-                desc: 'Generate contrast-safe QR art, export 300 DPI print sheets & SVGs, and run AI-powered account optimizations.',
-              },
-              {
-                icon: Globe,
-                title: 'NameLaunch Branded Domains',
-                tier: 'Plus+',
-                desc: 'Register or connect custom vanity domains with automated SSL, catch-all email aliases, and DMARC protection.',
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="shrink-0 w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none snap-center rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] p-4 space-y-2 shadow-2xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-[#2F6B4F]/10 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#F7F8F5] dark:bg-white/[0.08] text-[#11140F]/65 dark:text-white/75 border border-[#11140F]/8 dark:border-white/10">
-                      {item.tier}
-                    </span>
-                  </div>
-                  <div className="text-[14px] font-bold text-[#11140F] dark:text-white">
-                    {item.title}
-                  </div>
-                  <p className="text-[12px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-                    {item.desc}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
 
         {/* Interactive Capability Matrix (Tab-scoped, dark-mode native) */}
         <section id="matrix" className="space-y-4">

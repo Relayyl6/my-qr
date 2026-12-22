@@ -13,7 +13,7 @@ export interface PlanDetails {
   monthlyPrice: number;
   yearlyPrice: number;
   monthlyAiBudget: number;
-  maxLinks: number;
+  maxLinks: number | null;
   priceIdMonthly?: string;
   priceIdYearly?: string;
 }
@@ -45,7 +45,7 @@ export const PLANS: Record<string, PlanDetails> = {
     monthlyPrice: TIER_PRICING.ultra.monthlyUsd,
     yearlyPrice: TIER_PRICING.ultra.yearlyUsd,
     monthlyAiBudget: PLAN_ENTITLEMENTS.ultra.ai_budget_usd,
-    maxLinks: 999999,
+    maxLinks: null,
     priceIdMonthly: process.env.STRIPE_PRICE_ULTRA_MONTHLY,
     priceIdYearly: process.env.STRIPE_PRICE_ULTRA_YEARLY,
   },

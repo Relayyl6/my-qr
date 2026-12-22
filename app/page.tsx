@@ -171,8 +171,8 @@ export default async function Home() {
   const maxScans = isAdmin ? null : (tier in scanLimits ? scanLimits[tier] : 1000);
   const aiUsedUsd = aiCredit?.usedThisMonth ? Number(aiCredit.usedThisMonth) : 0;
   // Always derive aiLimitUsd from the user's current tier (DB value goes stale on plan downgrade)
-  const aiLimitUsd = isAdmin
-    ? 999.0
+  const aiLimitUsd: number | null = isAdmin
+    ? null
     : (TIER_CONFIGS[tier as string]?.monthlyLimitUsd ?? TIER_CONFIGS.free.monthlyLimitUsd);
 
   const overviewContent = (

@@ -40,25 +40,25 @@ export const TIER_PRICING: Record<'pro' | 'plus' | 'ultra', TierPricing> = {
 export interface PlanEntitlements {
   name: string;
   level: number;
-  link_slots: number;
-  scans_monthly: number;
+  link_slots: number | null;
+  scans_monthly: number | null;
   ai_budget_usd: number;
   mailing_lists: number;
   subscribers_max: number;
   campaigns_per_month: number;
-  custom_domains: number;
+  custom_domains: number | null;
   branded_footer: boolean;
   microsaas: {
-    shortener: number;
-    vcard: number;
-    wifi: number;
-    menu: number;
-    form: number;
-    review: number;
-    ticket: number;
-    coupon: number;
-    signup_widget: number;
-    landing_page: number;
+    shortener: number | null;
+    vcard: number | null;
+    wifi: number | null;
+    menu: number | null;
+    form: number | null;
+    review: number | null;
+    ticket: number | null;
+    coupon: number | null;
+    signup_widget: number | null;
+    landing_page: number | null;
   };
   routing: {
     time_scheduled: boolean;
@@ -178,25 +178,25 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
   ultra: {
     name: 'Ultra',
     level: 3,
-    link_slots: 999999,
-    scans_monthly: 999999,
+    link_slots: null,
+    scans_monthly: null,
     ai_budget_usd: 9.00,
     mailing_lists: 10,
     subscribers_max: 500,
     campaigns_per_month: 30,
-    custom_domains: 999999,
+    custom_domains: null,
     branded_footer: false,
     microsaas: {
-      shortener: 999999,
-      vcard: 999999,
-      wifi: 999999,
-      menu: 999999,
-      form: 999999,
-      review: 999999,
-      ticket: 999999,
-      coupon: 999999,
-      signup_widget: 999999,
-      landing_page: 999999,
+      shortener: null,
+      vcard: null,
+      wifi: null,
+      menu: null,
+      form: null,
+      review: null,
+      ticket: null,
+      coupon: null,
+      signup_widget: null,
+      landing_page: null,
     },
     routing: {
       time_scheduled: true,
@@ -396,11 +396,12 @@ export interface PublishRequirementEvaluation {
 }
 
 export function getLowestTierForQuota(
-  quotaSelector: (e: PlanEntitlements) => number,
+  quotaSelector: (e: PlanEntitlements) => number | null,
   neededTotal: number
 ): PlanTier {
   for (const tier of TIER_ORDER) {
-    if (quotaSelector(PLANS[tier]) >= neededTotal) {
+    const cap = quotaSelector(PLANS[tier]);
+    if (cap === null || cap >= neededTotal) {
       return tier;
     }
   }
@@ -454,7 +455,7 @@ export function evaluatePublishRequirements(params: {
   quotas?: {
     key: 'link_slots' | 'vcard_slots' | 'shortener_slots' | 'wifi_slots' | 'business_profile_menu' | 'mailing_lists';
     neededTotal: number;
-    selector: (e: PlanEntitlements) => number;
+    selector: (e: PlanEntitlements) => number | null;
     label?: string;
   }[];
 }): PublishRequirementEvaluation {
@@ -488,7 +489,7 @@ export function evaluatePublishRequirements(params: {
 
   for (const q of params.quotas || []) {
     const allowedCap = q.selector(PLANS[currentTier]);
-    if (q.neededTotal > allowedCap) {
+    if (allowedCap !== null && q.neededTotal > allowedCap) {
       const neededTier = getLowestTierForQuota(q.selector, q.neededTotal);
       const spec = FEATURE_REQUIREMENTS[q.key];
       if (!seen.has(q.key)) {

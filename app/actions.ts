@@ -99,7 +99,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
       });
 
       if (!evalResult.allowed) {
-        if (!isAdmin && user.email && publishedActiveCount >= entitlements.link_slots) {
+        if (!isAdmin && user.email && entitlements.link_slots !== null && publishedActiveCount >= entitlements.link_slots) {
           sendEmail({
             to: user.email,
             subject: `Limit Reached: ${entitlements.link_slots}/${entitlements.link_slots} QR links used on DynamicQR`,
@@ -138,7 +138,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
       },
     });
 
-    if (shouldPublish && !isAdmin && user.email && entitlements.link_slots < 100000) {
+    if (shouldPublish && !isAdmin && user.email && entitlements.link_slots !== null) {
       const newActiveCount = await prisma.qrLink.count({
         where: { userId: user.id, isArchived: false, published: true },
       });

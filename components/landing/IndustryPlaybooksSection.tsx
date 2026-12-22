@@ -1,164 +1,101 @@
 'use client';
 
-import { useState, useTransition, memo } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
-import {
-  Utensils,
-  Package,
-  Calendar,
-  Building2,
-  ArrowUpRight,
-  Radio,
-  Wrench,
-} from 'lucide-react';
+import { useState, useTransition } from 'react';
+import Link from 'next/link';
+import { Utensils, Package, Calendar, Building2, ArrowRight } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
+import { RoutingSimulator } from '@/components/routing/RoutingSimulator';
+import type { RoutingRule } from '@/lib/routing/resolveRule';
 
-const MemoizedQRCode = memo(function MemoizedQRCode({
-  value,
-  size,
-}: {
-  value: string;
-  size: number;
-}) {
-  return <QRCodeSVG value={value} size={size} level="H" fgColor="#11140F" includeMargin={false} />;
-});
+type IndustryTab = 'hospitality' | 'packaging' | 'events' | 'ooh';
 
-type IndustryTab = 'hospitality' | 'packaging' | 'events' | 'retail';
-
-interface IndustryPlaybook {
+interface PlaybookSpec {
   id: IndustryTab;
-  title: string;
-  shortTag: string;
-  physicalMedium: string;
+  label: string;
   icon: typeof Utensils;
   headline: string;
-  description: string;
-  mockTarget: string;
+  summary: string;
   shortCode: string;
-  steps: { trigger: string; destination: string; note: string }[];
-  toolsUsed: { name: string; role: string }[];
-  kpiLabel: string;
-  kpiValue: string;
-  assuranceLabel: string;
-  assuranceValue: string;
+  fallback: string;
+  rules: RoutingRule[];
+  ctaLabel: string;
+  ctaHref: string;
 }
 
-const INDUSTRIES: IndustryPlaybook[] = [
+const PLAYBOOKS: PlaybookSpec[] = [
   {
     id: 'hospitality',
-    title: 'Hospitality & Menus',
-    shortTag: 'Table & Bar Stands',
-    physicalMedium: 'Engraved Table Tent',
+    label: 'Hospitality',
     icon: Utensils,
-    headline: 'Swap lunch to dinner menus without touching your table stands.',
-    description:
-      'Print metal, acrylic, or wood tabletop QR codes once. DynamicQR automatically rotates morning breakfast specials, afternoon happy hour menus, and evening tasting menus on a single permanent code.',
-    mockTarget: 'https://bistro-modern.com/dinner-menu',
-    shortCode: '/id/bistro-tables',
-    steps: [
-      { trigger: '11:00 – 15:00', destination: 'Lunch Specials Menu', note: 'Weekday daytime shift' },
-      { trigger: '15:00 – 19:00', destination: 'Cocktail & Happy Hour', note: 'Automated bar swap' },
-      { trigger: '19:00 – Close', destination: 'Chef Tasting Menu', note: 'Evening reservations' },
+    headline: 'Swap lunch to dinner menus on one permanent table stand.',
+    summary: 'Time-window rules update every table tent automatically with zero reprints.',
+    shortCode: 'bistro-tables',
+    fallback: 'https://bistro.example/all-day-menu',
+    rules: [
+      { id: 'lunch', label: 'Lunch Specials', match: { hours: [11, 15] }, destination: 'https://bistro.example/lunch-menu' },
+      { id: 'happy', label: 'Happy Hour Bar', match: { hours: [15, 19] }, destination: 'https://bistro.example/cocktails' },
+      { id: 'dinner', label: 'Evening Tasting', match: { hours: [19, 2] }, destination: 'https://bistro.example/dinner-menu' },
     ],
-    toolsUsed: [
-      { name: 'Business Profiles', role: 'Live storefront menu & WhatsApp cart' },
-      { name: 'Guest Wi-Fi QR', role: 'One-scan WPA2 table connectivity' },
-      { name: 'Mailing Lists', role: 'VIP opt-in & automated broadcasts' },
-      { name: 'Print Studio', role: '300 DPI table tents & white-label PDF' },
-    ],
-    kpiLabel: 'Reprint Savings',
-    kpiValue: '$1,800/yr',
-    assuranceLabel: 'Reliability',
-    assuranceValue: 'Zero menu downtime',
+    ctaLabel: 'Build menu routing',
+    ctaHref: '/#workspace',
   },
   {
     id: 'packaging',
-    title: 'Packaging & CPG',
-    shortTag: 'Sealed Cartons & Labels',
-    physicalMedium: 'Product Box Seal',
+    label: 'Packaging',
     icon: Package,
-    headline: 'Every sealed box stays connected to live documentation.',
-    description:
-      'Once product packaging leaves the warehouse, you cannot reprint the label. QA and product teams update warranty portals, batch lab certificates, and quickstart manuals on units already on retail shelves.',
-    mockTarget: 'https://brand-labs.com/batch-7412',
-    shortCode: '/id/batch-7412',
-    steps: [
-      { trigger: 'US / Canada', destination: 'North America Warranty', note: 'Geo-aware compliance' },
-      { trigger: 'EU / UK', destination: 'GDPR Spec & Safety PDF', note: 'Regional disclosure' },
-      { trigger: 'Mobile Scan', destination: 'Interactive Setup Guide', note: 'Instant onboarding' },
+    headline: 'Keep sealed product boxes linked to live regional docs.',
+    summary: 'Route scans by country and update safety guides after cartons leave the factory.',
+    shortCode: 'batch-7412',
+    fallback: 'https://brand.example/quickstart',
+    rules: [
+      { id: 'eu', label: 'EU / UK Safety PDF', match: { countries: ['GB', 'EU'] }, destination: 'https://brand.example/eu-compliance' },
+      { id: 'us', label: 'US Warranty Portal', match: { countries: ['US'] }, destination: 'https://brand.example/us-warranty' },
     ],
-    toolsUsed: [
-      { name: 'Bulk Import (CSV)', role: 'Generate 1,000+ SKU & lot codes at once' },
-      { name: 'Dynamic QR Links', role: 'Country & device-aware compliance redirects' },
-      { name: 'AI Prompt-to-Page', role: 'Generate mobile manuals without code' },
-      { name: 'Session Replays', role: 'Inspect onboarding drop-offs in real time' },
-    ],
-    kpiLabel: 'Asset Lifespan',
-    kpiValue: 'Indefinite',
-    assuranceLabel: 'Compliance',
-    assuranceValue: 'Instant recall updates',
+    ctaLabel: 'Route product labels',
+    ctaHref: '/#workspace',
   },
   {
     id: 'events',
-    title: 'Conferences & Events',
-    shortTag: 'Badges & Lanyards',
-    physicalMedium: 'Attendee Lanyard Pass',
+    label: 'Events',
     icon: Calendar,
-    headline: 'An attendee lanyard that adapts hour by hour.',
-    description:
-      'Before doors open, route badge scans to ticket check-in. During keynotes, route to live stage schedules. After closing remarks, direct attendees straight to speaker slides and feedback forms.',
-    mockTarget: 'https://summit2026.live/schedule',
-    shortCode: '/id/summit-pass',
-    steps: [
-      { trigger: '08:00 Check-In', destination: 'Fast-Track QR Entry', note: 'Pre-keynote arrival' },
-      { trigger: '09:00 Keynote', destination: 'Live Stage Schedule', note: 'Real-time session room' },
-      { trigger: 'Post-Event', destination: 'Slides & Feedback Form', note: 'Follow-up conversion' },
+    headline: 'One attendee lanyard that adapts from doors open to slides.',
+    summary: 'Switch badges between check-in, live schedule, and post-event feedback.',
+    shortCode: 'summit-pass',
+    fallback: 'https://summit.example/hub',
+    rules: [
+      { id: 'checkin', label: 'Door Check-In', match: { hours: [7, 10] }, destination: 'https://summit.example/check-in' },
+      { id: 'stages', label: 'Stage Schedule', match: { hours: [10, 18] }, destination: 'https://summit.example/schedule' },
+      { id: 'slides', label: 'Slides & Feedback', match: { hours: [18, 24] }, destination: 'https://summit.example/feedback' },
     ],
-    toolsUsed: [
-      { name: 'Digital vCards', role: '1-tap .vcf badges & bio link hubs' },
-      { name: 'Guest Wi-Fi QR', role: 'Instant venue network access on lanyards' },
-      { name: 'Customer Mailing Lists', role: 'Sponsor lead capture & post-event campaigns' },
-      { name: 'Campaign Analyst', role: 'Query keynote & booth traffic with AI' },
-    ],
-    kpiLabel: 'Re-engagement',
-    kpiValue: '94.2%',
-    assuranceLabel: 'Throughput',
-    assuranceValue: '12,000+ live scans',
+    ctaLabel: 'Configure event pass',
+    ctaHref: '/#workspace',
   },
   {
-    id: 'retail',
-    title: 'Billboards & OOH',
-    shortTag: 'Street & Transit Media',
-    physicalMedium: 'Street Poster Unit',
+    id: 'ooh',
+    label: 'Billboards & OOH',
     icon: Building2,
-    headline: 'Route iOS to App Store and Android to Google Play from one poster.',
-    description:
-      'Outdoor posters cannot ask which phone a passerby is carrying. DynamicQR detects the scanner operating system at the edge in under 10ms and delivers the right native app store link.',
-    mockTarget: 'https://apps.apple.com/app/fintech-pro',
-    shortCode: '/id/ooh-metro',
-    steps: [
-      { trigger: 'Apple iOS', destination: 'App Store Listing', note: 'Direct Safari handoff' },
-      { trigger: 'Android OS', destination: 'Google Play Store', note: 'Native install intent' },
-      { trigger: 'Desktop Web', destination: 'Interactive Product Demo', note: 'Widescreen fallback' },
+    headline: 'Send iOS to App Store and Android to Play Store automatically.',
+    summary: 'Detect scanner OS on arrival with one clean short code printed on every poster.',
+    shortCode: 'ooh-metro',
+    fallback: 'https://app.example/web-demo',
+    rules: [
+      { id: 'ios', label: 'iOS App Store', match: { device: 'ios' }, destination: 'https://apps.apple.com/example' },
+      { id: 'android', label: 'Google Play', match: { device: 'android' }, destination: 'https://play.google.com/example' },
     ],
-    toolsUsed: [
-      { name: 'Smart Link Shortener', role: 'Branded /s/ links with OS detection & UTMs' },
-      { name: 'NameLaunch Domains', role: 'Custom go.brand.com DNS & free TLS' },
-      { name: 'AI QR Art Studio', role: 'High-contrast billboard gradients & emblems' },
-      { name: 'AI Smart Router', role: 'Compile time, city & OS routing from prompts' },
-    ],
-    kpiLabel: 'Install Lift',
-    kpiValue: '+38%',
-    assuranceLabel: 'Edge Speed',
-    assuranceValue: 'Sub-10ms 307 routing',
+    ctaLabel: 'Create smart poster',
+    ctaHref: '/#workspace',
   },
 ];
 
+/**
+ * Compact, honest Industry Playbooks section with real resolveRule() simulator (Workstream K).
+ * Zero fabricated savings/lift percentages; <= 1.2 viewport height on 375x667.
+ */
 export default function IndustryPlaybooksSection() {
   const [activeId, setActiveId] = useState<IndustryTab>('hospitality');
   const [, startTransition] = useTransition();
 
-  const current = INDUSTRIES.find((item) => item.id === activeId) || INDUSTRIES[0];
+  const current = PLAYBOOKS.find((p) => p.id === activeId) || PLAYBOOKS[0];
 
   const handleSelect = (id: IndustryTab) => {
     playAudioClick();
@@ -168,199 +105,61 @@ export default function IndustryPlaybooksSection() {
   return (
     <section
       id="industries"
-      className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
+      className="py-12 lg:py-20 px-4 sm:px-6 md:px-10 max-w-[1280px] mx-auto border-t border-border font-sans space-y-6"
     >
-      {/* Clean Header */}
-      <div className="max-w-3xl space-y-2.5 mb-8">
-        <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
-          <Building2 className="w-3.5 h-3.5" />
-          <span>Industry Playbooks</span>
-        </div>
-        <h2
-          className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-tight"
-          style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
-        >
-          Built for physical operations at scale.
-        </h2>
-        <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-          Choose an industry workflow to see how Dynamic QR Links, Business Profiles, vCards, Guest Wi-Fi, Shorteners, Mailing Lists, and Bulk CSV operate together.
-        </p>
-      </div>
-
-      {/* 4-Column Interactive Selector Row (Zero Overflow or Clipped Labels) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        {INDUSTRIES.map((ind) => {
-          const Icon = ind.icon;
-          const active = ind.id === activeId;
+      {/* Icon + label only chips (snap-scrollable on mobile) */}
+      <div
+        role="tablist"
+        aria-label="Industry playbooks"
+        className="flex items-center gap-2 overflow-x-auto pb-1 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {PLAYBOOKS.map((item) => {
+          const Icon = item.icon;
+          const active = item.id === activeId;
           return (
             <button
-              key={ind.id}
+              key={item.id}
               type="button"
-              onClick={() => handleSelect(ind.id)}
-              className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleSelect(item.id)}
+              className={`min-h-[44px] shrink-0 snap-center px-4 rounded-full text-sm font-medium inline-flex items-center gap-2 border transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-white dark:bg-[#161B13] border-[#2F6B4F] dark:border-[#34D399] shadow-sm'
-                  : 'bg-white/60 dark:bg-[#11140F] border-[#11140F]/10 dark:border-white/10 hover:bg-white dark:hover:bg-[#151A13]'
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-surface-1 text-muted-foreground border-border hover:text-foreground'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                    active
-                      ? 'bg-[#34D399] text-[#080907]'
-                      : 'bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
-                <span
-                  className={`text-[12px] font-mono font-bold ${
-                    active ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'text-[#11140F]/50 dark:text-white/50'
-                  }`}
-                >
-                  {ind.kpiValue}
-                </span>
-              </div>
-
-              <div>
-                <div className="text-[14px] font-bold text-[#11140F] dark:text-white leading-snug">
-                  {ind.title}
-                </div>
-                <div className="text-[11.5px] text-[#11140F]/55 dark:text-white/50 mt-0.5">
-                  {ind.shortTag}
-                </div>
-              </div>
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Clean Asymmetric Case-Study Panel */}
-      <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-xs overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Left 7 Cols: Narrative + Connected Vertical Routing Timeline */}
-          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-7">
-            <div className="space-y-4">
-              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#11140F] dark:text-white leading-snug">
-                {current.headline}
-              </h3>
-              <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-                {current.description}
-              </p>
-            </div>
+      {/* Zero-CLS fixed min-height stage */}
+      <div className="rounded-3xl bg-surface-2 border border-border p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center min-h-[460px] sm:min-h-[400px] lg:min-h-[340px]">
+        <div className="lg:col-span-5 space-y-4">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-tight">
+            {current.headline}
+          </h2>
+          <p className="text-sm sm:text-[15px] text-muted-foreground leading-relaxed">
+            {current.summary}
+          </p>
+          <Link
+            href={current.ctaHref}
+            className="min-h-[44px] px-5 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90 transition-opacity"
+          >
+            <span>{current.ctaLabel}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
 
-            {/* Connected Vertical Routing Flow Rail */}
-            <div className="space-y-3">
-              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#11140F]/45 dark:text-white/45">
-                Automated Routing Sequence
-              </div>
-              <div className="relative pl-5 space-y-3 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-[2px] before:bg-[#11140F]/10 dark:before:bg-white/10">
-                {current.steps.map((step, idx) => (
-                  <div
-                    key={idx}
-                    className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10"
-                  >
-                    <span className="absolute -left-[19px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#34D399] ring-4 ring-white dark:ring-[#11140F]" />
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0D100C] border border-[#11140F]/10 dark:border-white/10 text-[11px] font-mono font-semibold text-[#2F6B4F] dark:text-[#34D399] shrink-0">
-                        {step.trigger}
-                      </span>
-                      <span className="text-[13.5px] font-bold text-[#11140F] dark:text-white truncate">
-                        {step.destination}
-                      </span>
-                    </div>
-                    <span className="text-[11.5px] text-[#11140F]/50 dark:text-white/50 font-mono shrink-0">
-                      {step.note}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Connected Platform Tools Used */}
-            <div className="space-y-2.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
-                <Wrench className="w-3.5 h-3.5" />
-                <span>Platform Tools Used in This Workflow</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {current.toolsUsed.map((tool) => (
-                  <div
-                    key={tool.name}
-                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10"
-                  >
-                    <div className="text-[12.5px] font-bold text-[#11140F] dark:text-white">
-                      {tool.name}
-                    </div>
-                    <div className="text-[11px] text-[#11140F]/60 dark:text-white/60 leading-snug">
-                      {tool.role}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Bottom Clean Metric Strip */}
-            <div className="pt-5 border-t border-[#11140F]/10 dark:border-white/10 flex flex-wrap items-center gap-8">
-              <div>
-                <div className="text-[11.5px] text-[#11140F]/50 dark:text-white/50">{current.kpiLabel}</div>
-                <div className="text-2xl font-bold font-mono text-[#11140F] dark:text-white">
-                  {current.kpiValue}
-                </div>
-              </div>
-              <div className="h-9 w-px bg-[#11140F]/10 dark:bg-white/10 hidden sm:block" />
-              <div>
-                <div className="text-[11.5px] text-[#11140F]/50 dark:text-white/50">{current.assuranceLabel}</div>
-                <div className="text-lg font-semibold text-[#2F6B4F] dark:text-[#34D399]">
-                  {current.assuranceValue}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right 5 Cols: Clean Physical Asset Display Pedestal */}
-          <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 bg-[#F4F6F2] dark:bg-[#0D100C] border-t lg:border-t-0 lg:border-l border-[#11140F]/10 dark:border-white/10 flex flex-col justify-between gap-6">
-            <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="text-[#11140F]/55 dark:text-white/55 uppercase">{current.physicalMedium}</span>
-              <span className="inline-flex items-center gap-1.5 text-[#2F6B4F] dark:text-[#34D399] font-semibold">
-                <Radio className="w-3 h-3 animate-pulse" />
-                LIVE ASSET
-              </span>
-            </div>
-
-            {/* Framed Print Card Stand */}
-            <div className="mx-auto w-full max-w-[290px] rounded-2xl bg-white text-[#11140F] border border-[#11140F]/10 shadow-[0_20px_45px_-15px_rgba(17,20,15,0.18)] p-6 text-center space-y-4">
-              <div className="text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#2F6B4F]">
-                {current.title}
-              </div>
-
-              <div className="inline-block p-3 rounded-xl border border-[#11140F]/10 bg-white">
-                <MemoizedQRCode value={current.mockTarget} size={148} />
-              </div>
-
-              <div className="space-y-1">
-                <div className="inline-flex items-center px-3 py-1 rounded-full bg-[#11140F] text-white text-[11px] font-mono font-semibold">
-                  {current.shortCode}
-                </div>
-                <p className="text-[11px] text-[#11140F]/55">
-                  Powered by DynamicQR
-                </p>
-              </div>
-            </div>
-
-            {/* Live Destination Readout Footer */}
-            <div className="rounded-xl bg-white dark:bg-[#161B13] border border-[#11140F]/10 dark:border-white/10 px-4 py-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[9.5px] font-mono uppercase text-[#11140F]/45 dark:text-white/45">
-                  Currently Routing To
-                </div>
-                <div className="text-[12px] font-mono font-semibold text-[#2F6B4F] dark:text-[#34D399] truncate">
-                  {current.mockTarget}
-                </div>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-[#11140F]/45 dark:text-white/45 shrink-0" />
-            </div>
-          </div>
+        <div className="lg:col-span-7">
+          <RoutingSimulator
+            shortCode={current.shortCode}
+            rules={current.rules}
+            fallbackDestination={current.fallback}
+          />
         </div>
       </div>
     </section>

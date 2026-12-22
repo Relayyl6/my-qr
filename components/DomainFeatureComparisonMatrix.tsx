@@ -22,7 +22,7 @@ interface Row {
 const COMPARISON_ROWS: Row[] = [
   {
     feature: 'Automated Edge DNS Management',
-    description: 'Cloudflare globally distributed anycast nameservers with sub-second propagation.',
+    description: 'Globally distributed anycast nameservers with sub-second propagation.',
     legacyRegistrar: 'Clunky legacy UI / slow DNS',
     legacyStatus: 'check_warn',
     dynamicQr: '1-Click Vercel / Render Presets',
@@ -86,7 +86,7 @@ export default function DomainFeatureComparisonMatrix() {
           Why manage custom domains on DynamicQR instead of legacy registrars?
         </h2>
         <p className="text-[15.5px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-          Legacy registrars charge extra for SSL certificates, upsell WHOIS privacy, and hide DNS behind dated control panels. NameLaunch includes it out of the box.
+          Legacy registrars charge extra for SSL certificates, upsell WHOIS privacy, and hide DNS behind dated control panels. DynamicQR includes it out of the box.
         </p>
       </div>
 
@@ -97,11 +97,11 @@ export default function DomainFeatureComparisonMatrix() {
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[11px] uppercase tracking-wider w-[36%]">
                 Feature
               </TableHead>
-              <TableHead className="text-amber-700 dark:text-amber-400 font-mono text-[11px] uppercase tracking-wider w-[30%]">
-                Namecheap / GoDaddy / Legacy
+              <TableHead className="text-warning font-mono text-[11px] uppercase tracking-wider w-[30%]">
+                Legacy Registrars
               </TableHead>
-              <TableHead className="text-[#2F6B4F] dark:text-[#34D399] font-mono text-[11px] uppercase tracking-wider w-[34%]">
-                DynamicQR NameLaunch
+              <TableHead className="text-brand font-mono text-[11px] uppercase tracking-wider w-[34%]">
+                DynamicQR Domains
               </TableHead>
             </TableRow>
           </TableHeader>
