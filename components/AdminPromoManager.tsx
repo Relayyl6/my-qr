@@ -62,6 +62,7 @@ export default function AdminPromoManager({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [modalPreviewViewport, setModalPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
 
   // New promo code form modal
   const [showCreateCodeModal, setShowCreateCodeModal] = useState(false);
@@ -578,29 +579,53 @@ export default function AdminPromoManager({
         <div className="space-y-6">
           {/* Live Preview Box */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#11140F]/70">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold text-[#11140F]/70">
               <span className="flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5 text-emerald-600" />
                 Live Storefront Modal Preview:
               </span>
-              <span
-                className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
-                  config.modal.enabled && config.modal.headline?.trim()
-                    ? 'bg-emerald-100 text-emerald-800 font-bold'
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-lg border border-[#11140F]/15 bg-[#F7F8F5] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setModalPreviewViewport('desktop')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                      modalPreviewViewport === 'desktop' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/70'
+                    }`}
+                  >
+                    Desktop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalPreviewViewport('mobile')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                      modalPreviewViewport === 'mobile' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/70'
+                    }`}
+                  >
+                    Mobile (375px)
+                  </button>
+                </div>
+                <span
+                  className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
+                    config.modal.enabled && config.modal.headline?.trim()
+                      ? 'bg-emerald-100 text-emerald-800 font-bold'
+                      : config.modal.enabled
+                      ? 'bg-amber-100 text-amber-800 font-bold'
+                      : 'bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  {config.modal.enabled && config.modal.headline?.trim()
+                    ? 'ACTIVE & TRIGGERING'
                     : config.modal.enabled
-                    ? 'bg-amber-100 text-amber-800 font-bold'
-                    : 'bg-gray-100 text-gray-600'
-                }`}
-              >
-                {config.modal.enabled && config.modal.headline?.trim()
-                  ? 'ACTIVE & TRIGGERING'
-                  : config.modal.enabled
-                  ? 'ENABLED (ENTER HEADLINE BELOW TO TRIGGER)'
-                  : 'DISABLED (INACTIVE)'}
-              </span>
+                    ? 'ENABLED (ENTER HEADLINE BELOW TO TRIGGER)'
+                    : 'DISABLED (INACTIVE)'}
+                </span>
+              </div>
             </div>
 
-            <div className="rounded-2xl p-6 bg-[#0F120E] text-white border border-white/15 max-w-lg mx-auto shadow-xl space-y-4 relative overflow-hidden">
+            <div className={`rounded-2xl p-6 bg-[#0F120E] text-white border border-white/15 mx-auto shadow-xl space-y-4 relative overflow-hidden transition-all ${
+              modalPreviewViewport === 'mobile' ? 'max-w-[340px]' : 'max-w-lg'
+            }`}>
               <div className="flex items-center justify-between">
                 {config.modal.badgeText?.trim() ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2F6B4F]/30 border border-[#34D399]/30 text-[#34D399] font-mono text-[10.5px] font-bold uppercase tracking-wider">
@@ -809,18 +834,34 @@ export default function AdminPromoManager({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#11140F]">Promo Code</label>
-                <input
-                  type="text"
-                  value={config.modal.promoCode}
-                  onChange={(e) =>
+                <label className="text-xs font-semibold text-[#11140F]">
+                  Linked Promo Code (Authoritative DB Source)
+                </label>
+                <select
+                  value={config.modal.promoCode || ''}
+                  onChange={(e) => {
+                    const selected = promoCodes.find((p) => p.code === e.target.value);
                     setConfig({
                       ...config,
-                      modal: { ...config.modal, promoCode: e.target.value.toUpperCase() },
-                    })
-                  }
+                      modal: {
+                        ...config.modal,
+                        promoCode: selected ? selected.code : e.target.value,
+                        discountPercent: selected && selected.type === 'percent' ? selected.value : 0,
+                      },
+                    });
+                  }}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 bg-white font-mono font-bold focus:outline-hidden focus:border-[#2F6B4F]"
-                />
+                >
+                  <option value="">— No linked promo (Modal auto-hides if promo required) —</option>
+                  {promoCodes.map((p) => (
+                    <option key={p.id} value={p.code}>
+                      {p.code} ({p.type === 'percent' ? `${p.value}% off` : `$${p.value} off`} · {p.active ? 'Active' : 'Paused'})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10.5px] text-[#11140F]/55">
+                  Linked directly to <code className="font-mono">SiteModalConfig.promoId</code> — modal automatically stops showing if this promo expires or hits its cap.
+                </p>
               </div>
 
               <div className="space-y-1">
@@ -1074,6 +1115,23 @@ export default function AdminPromoManager({
                     type="button"
                     onClick={() =>
                       setNewCodeForm({
+                        code: 'FESTIVE1',
+                        type: 'fixed',
+                        value: 3.99,
+                        appliesTo: 'pro',
+                        billingPeriod: 'monthly',
+                        maxRedemptions: '250',
+                        expiresAt: '2026-12-31',
+                      })
+                    }
+                    className="px-2 py-0.5 text-[10.5px] font-mono font-bold rounded-md bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 transition-all cursor-pointer"
+                  >
+                    $1 Festive Pro
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewCodeForm({
                         code: 'FLASH25',
                         type: 'percent',
                         value: 25,
@@ -1177,7 +1235,7 @@ export default function AdminPromoManager({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Expires On (Optional)</label>
+                  <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Expires On (Africa/Lagos WAT)</label>
                   <input
                     type="date"
                     value={newCodeForm.expiresAt}

@@ -334,6 +334,43 @@ export async function adminSavePromoConfig(config: Partial<AdminPromoConfig>) {
     },
   });
 
+  // Workstream D / O8: Keep SiteModalConfig linked to authoritative PromoCode row
+  const linkedCodeStr = (updated.modal.promoCode || '').trim().toUpperCase();
+  const linkedPromo = linkedCodeStr
+    ? await prisma.promoCode.findUnique({ where: { code: linkedCodeStr } }).catch(() => null)
+    : null;
+
+  await prisma.siteModalConfig
+    .upsert({
+      where: { slug: 'entry_promo' },
+      create: {
+        slug: 'entry_promo',
+        enabled: Boolean(updated.modal.enabled),
+        promoId: linkedPromo?.id ?? null,
+        badgeTemplate: updated.modal.badgeText || '',
+        headlineTemplate: updated.modal.headline || '',
+        bodyTemplate: updated.modal.bodyText || '',
+        ctaLabelTemplate: updated.modal.ctaText || 'Claim Discount',
+        cooldownDays: Number(updated.modal.frequencyDays) || 7,
+        requireEmail: Boolean(updated.modal.requireEmail),
+        emailPlaceholder: updated.modal.emailPlaceholder || 'Enter your email...',
+        emailButtonText: updated.modal.emailButtonText || 'Get Code',
+      },
+      update: {
+        enabled: Boolean(updated.modal.enabled),
+        promoId: linkedPromo?.id ?? null,
+        badgeTemplate: updated.modal.badgeText || '',
+        headlineTemplate: updated.modal.headline || '',
+        bodyTemplate: updated.modal.bodyText || '',
+        ctaLabelTemplate: updated.modal.ctaText || 'Claim Discount',
+        cooldownDays: Number(updated.modal.frequencyDays) || 7,
+        requireEmail: Boolean(updated.modal.requireEmail),
+        emailPlaceholder: updated.modal.emailPlaceholder || 'Enter your email...',
+        emailButtonText: updated.modal.emailButtonText || 'Get Code',
+      },
+    })
+    .catch(() => {});
+
   await logAdminAction(admin.email, 'Updated Platform Promo & Banner Configuration');
   revalidatePath('/admin');
   revalidatePath('/');
@@ -383,10 +420,12 @@ export async function adminCreatePromoCode(payload: {
       code: cleanCode,
       type: payload.type || 'percent',
       value: payload.value,
+      offUsdCents: payload.type === 'fixed' ? Math.round(Number(payload.value) * 100) : null,
       appliesTo: payload.appliesTo || 'all',
       billingPeriod: payload.billingPeriod || 'both',
       maxRedemptions: payload.maxRedemptions ? Number(payload.maxRedemptions) : null,
-      expiresAt: payload.expiresAt ? new Date(payload.expiresAt) : null,
+      expiresAt: payload.expiresAt ? new Date(`${payload.expiresAt}T23:59:59+01:00`) : null,
+      endsAt: payload.expiresAt ? new Date(`${payload.expiresAt}T23:59:59+01:00`) : null,
       active: true,
     },
   });

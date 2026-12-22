@@ -96,3 +96,73 @@ export async function POST(
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
 }
+
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:write');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const link = await prisma.qrLink.findFirst({
+    where: { id, userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+  });
+  if (!link) {
+    return problemResponse({ code: 'not_found', title: 'Link not found', status: 404, detail: `Link "${id}" not found.` });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    rules?: Array<{ label?: string; priority?: number; conditions?: Record<string, unknown>; destination: string }>;
+  } | null;
+
+  if (!body || !Array.isArray(body.rules)) {
+    return problemResponse({
+      code: 'validation_error',
+      title: 'Invalid rules payload',
+      status: 422,
+      detail: 'Request body must include a `rules` array.',
+    });
+  }
+
+  const rulesInput = body.rules.slice(0, 25);
+  await prisma.$transaction(async (tx) => {
+    await tx.routingRule.deleteMany({ where: { qrLinkId: link.id } });
+    for (let i = 0; i < rulesInput.length; i++) {
+      const r = rulesInput[i];
+      if (!r.destination || !/^https?:\/\//i.test(r.destination)) continue;
+      await tx.routingRule.create({
+        data: {
+          qrLinkId: link.id,
+          priority: typeof r.priority === 'number' ? r.priority : i + 1,
+          label: (r.label || `Rule ${i + 1}`).slice(0, 80),
+          conditions: (r.conditions || {}) as any,
+          destination: r.destination.trim(),
+        },
+      });
+    }
+  });
+
+  const saved = await prisma.routingRule.findMany({
+    where: { qrLinkId: link.id },
+    orderBy: { priority: 'asc' },
+  });
+
+  return NextResponse.json({
+    data: saved.map((r) => ({
+      id: r.id,
+      priority: r.priority,
+      label: r.label,
+      conditions: r.conditions,
+      destination: r.destination,
+    })),
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  });
+}

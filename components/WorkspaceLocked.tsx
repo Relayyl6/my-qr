@@ -27,6 +27,7 @@ interface AnonLinkRow {
   label: string | null;
   scanCount: number;
   createdAt: string;
+  unclaimedExpiresAt?: string | null;
 }
 
 const QR_PALETTES = [
@@ -171,7 +172,7 @@ export default function WorkspaceLocked() {
 
   return (
     <>
-      <section id="quick-create" className="w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-10 py-6 space-y-6">
+      <section id="quick-create" className={`w-full max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-10 py-6 space-y-6 ${links.length > 0 ? 'pb-24 sm:pb-6' : ''}`}>
         <div className="rounded-3xl border border-border bg-surface-1 overflow-hidden">
           {/* Tabs + Counter Pill */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pt-4 border-b border-border bg-surface-2/60">
@@ -518,6 +519,20 @@ export default function WorkspaceLocked() {
                         <span className="hidden xs:inline-flex rounded-full bg-surface-2 border border-border px-2.5 py-0.5 text-[11px] font-mono text-muted-foreground">
                           {l.scanCount} scans
                         </span>
+                        {(() => {
+                          const exp = l.unclaimedExpiresAt
+                            ? new Date(l.unclaimedExpiresAt).getTime()
+                            : new Date(l.createdAt).getTime() + 30 * 86_400_000;
+                          const daysLeft = Math.max(0, Math.ceil((exp - Date.now()) / 86_400_000));
+                          if (daysLeft <= 7) {
+                            return (
+                              <span className="inline-flex rounded-full bg-warning/15 text-warning border border-warning/30 px-2 py-0.5 text-[10.5px] font-mono font-semibold">
+                                Expires in {daysLeft}d
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                         <button
                           type="button"
                           onClick={() => handleCopy(l.id, l.shortUrl)}
@@ -543,6 +558,25 @@ export default function WorkspaceLocked() {
           </div>
         )}
       </section>
+
+      {/* Mobile-only sticky bottom save bar (Workstream Q2) */}
+      {!loadingList && links.length > 0 && (
+        <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-surface-1/95 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-foreground truncate">
+              {links.length} {links.length === 1 ? 'link' : 'links'} saved to this browser
+            </p>
+            <p className="text-[11px] text-muted-foreground">Active 30 days unclaimed</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => openAuth('signup')}
+            className="min-h-[44px] px-4 rounded-full bg-brand text-brand-foreground text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            Save to account
+          </button>
+        </div>
+      )}
 
       <TrackingDialog
         open={trackingOpen}

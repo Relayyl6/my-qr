@@ -27,6 +27,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { applyTheme, getStoredTheme } from '@/lib/theme';
+import { ProposalSheet, type ProposalSheetData } from '@/components/agents/ProposalSheet';
 
 export interface SearchCommandModalProps {
   isOpen: boolean;
@@ -64,8 +65,63 @@ export default function SearchCommandModal({
 }: SearchCommandModalProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [creatingProposal, setCreatingProposal] = useState(false);
+  const [doError, setDoError] = useState<string | null>(null);
+  const [activeProposal, setActiveProposal] = useState<ProposalSheetData | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  const isDoMode = /^do:/i.test(query.trim());
+  const doInstruction = isDoMode ? query.trim().replace(/^do:\s*/i, '').trim() : '';
+
+  const handleRunDoInstruction = async () => {
+    if (!doInstruction || creatingProposal) return;
+    setCreatingProposal(true);
+    setDoError(null);
+    try {
+      const res = await fetch('/api/agents/proposals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId: 'campaign-planner',
+          title: doInstruction.slice(0, 80),
+          summary: `Command Bar action plan for: "${doInstruction}"`,
+          actions: [
+            {
+              id: 'act_plan_1',
+              toolName: 'links.update_or_create',
+              description: doInstruction,
+              before: { state: 'current workspace configuration' },
+              after: { instruction: doInstruction, mode: 'proposal_review' },
+              reversible: true,
+            },
+          ],
+          evidence: [{ label: 'Source', value: 'Command Bar Do: mode' }],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDoError(data.error || data.detail || 'Sign in to create reviewable agent action plans.');
+        return;
+      }
+      const p = data.proposal;
+      setActiveProposal({
+        id: p.id,
+        agentId: p.agentId,
+        title: p.title,
+        summary: p.summary,
+        status: p.status,
+        actions: Array.isArray(p.actionsJson) ? p.actionsJson : [],
+        evidence: Array.isArray(p.evidenceJson) ? p.evidenceJson : [],
+        hasIrreversible: Boolean(p.hasIrreversible),
+        expiresAt: p.expiresAt,
+      });
+    } catch {
+      setDoError('Network error while preparing your proposal.');
+    } finally {
+      setCreatingProposal(false);
+    }
+  };
 
   // Auto-focus input when opened
   useEffect(() => {
@@ -347,7 +403,9 @@ export default function SearchCommandModal({
         setSelectedIndex((prev) => (filteredCommands.length > 0 ? (prev - 1 + filteredCommands.length) % filteredCommands.length : 0));
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (filteredCommands[selectedIndex]) {
+        if (isDoMode && doInstruction) {
+          handleRunDoInstruction();
+        } else if (filteredCommands[selectedIndex]) {
           filteredCommands[selectedIndex].action();
         }
       }
@@ -435,7 +493,40 @@ export default function SearchCommandModal({
 
         {/* Results Scroll Area */}
         <div ref={resultsRef} className="flex-1 overflow-y-auto p-2 sm:p-2.5 space-y-3">
-          {filteredCommands.length === 0 ? (
+          {isDoMode ? (
+            <div className="p-4 rounded-2xl border border-brand/25 bg-brand/5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-brand">
+                  <Zap className="w-3.5 h-3.5" />
+                  Command Bar · Do: Plan Mode
+                </span>
+                <span className="text-[11px] font-mono text-muted-foreground">Proposal required before writes</span>
+              </div>
+              <p className="text-sm font-semibold text-foreground">
+                {doInstruction || 'Type an instruction after "Do:" (e.g. Do: route evening scans to dinner menu)'}
+              </p>
+              {doInstruction && (
+                <ul className="text-xs text-muted-foreground space-y-1 pl-4 list-disc">
+                  <li>Analyze workspace scope and build a reversible action checklist</li>
+                  <li>Open Proposal Sheet with before/after diff for explicit approval</li>
+                </ul>
+              )}
+              {doError && (
+                <p className="text-xs text-destructive font-medium">{doError}</p>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!doInstruction || creatingProposal}
+                  onClick={handleRunDoInstruction}
+                  className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{creatingProposal ? 'Preparing proposal…' : 'Review Proposal'}</span>
+                </button>
+              </div>
+            </div>
+          ) : filteredCommands.length === 0 ? (
             <div className="py-12 px-4 text-center">
               <div className="w-10 h-10 rounded-2xl bg-[#11140F]/5 dark:bg-white/5 flex items-center justify-center mx-auto mb-3 text-[#11140F]/40 dark:text-white/40">
                 <Search className="w-5 h-5" />
@@ -551,6 +642,38 @@ export default function SearchCommandModal({
           </div>
         </div>
       </div>
+
+      <ProposalSheet
+        open={Boolean(activeProposal)}
+        onClose={() => setActiveProposal(null)}
+        proposal={activeProposal}
+        onApply={async (proposalId, selectedActionIds) => {
+          const res = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'apply', selectedActionIds }),
+          });
+          if (!res.ok) throw new Error('Could not apply proposal.');
+          const d = await res.json();
+          setActiveProposal((prev) => (prev ? { ...prev, status: d.proposal.status } : null));
+        }}
+        onReject={async (proposalId) => {
+          await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'reject' }),
+          });
+          setActiveProposal(null);
+        }}
+        onUndo={async (proposalId) => {
+          await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision: 'undo' }),
+          });
+          setActiveProposal((prev) => (prev ? { ...prev, status: 'undone' } : null));
+        }}
+      />
     </div>
   );
 }

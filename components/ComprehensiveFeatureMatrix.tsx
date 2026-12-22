@@ -1261,6 +1261,8 @@ export const MASTER_FEATURES: FeatureItem[] = [
 
 export default function ComprehensiveFeatureMatrix() {
   const [selectedCategory, setSelectedCategory] = useState<string>('routing');
+  const [mobilePlan, setMobilePlan] = useState<'free' | 'pro' | 'plus' | 'ultra'>('pro');
+  const [openMobileCats, setOpenMobileCats] = useState<Record<string, boolean>>({ routing: true });
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllInCat, setShowAllInCat] = useState(false);
 
@@ -1393,8 +1395,67 @@ export default function ComprehensiveFeatureMatrix() {
         </div>
       </div>
 
-      {/* Main Feature Matrix Table for Active Category */}
-      <div className="rounded-3xl border border-[#11140F]/15 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden">
+      {/* Mobile-First Single-Plan Category Accordions (Workstream B — no cramped 5-column table on 360-430px) */}
+      <div className="md:hidden space-y-3">
+        <div role="tablist" aria-label="Compare plan on mobile" className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface-2 border border-border">
+          {(['free', 'pro', 'plus', 'ultra'] as const).map((tier) => (
+            <button
+              key={tier}
+              type="button"
+              role="tab"
+              aria-selected={mobilePlan === tier}
+              onClick={() => setMobilePlan(tier)}
+              className={`min-h-[44px] rounded-xl text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                mobilePlan === tier
+                  ? 'bg-brand text-brand-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tier}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-2">
+          {CATEGORIES.map((cat) => {
+            const CatIcon = cat.icon;
+            const catItems = MASTER_FEATURES.filter((f) => f.category === cat.id);
+            const isOpen = Boolean(openMobileCats[cat.id]);
+            return (
+              <div key={cat.id} className="rounded-2xl border border-border bg-surface-1 overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenMobileCats((prev) => ({ ...prev, [cat.id]: !prev[cat.id] }))}
+                  className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <CatIcon className="w-4 h-4 text-brand shrink-0" />
+                    <span>{cat.label}</span>
+                  </span>
+                  <span className="text-xs font-mono text-muted-foreground">{isOpen ? '−' : '+'}</span>
+                </button>
+                {isOpen && (
+                  <div className="divide-y divide-border border-t border-border">
+                    {catItems.map((f, i) => (
+                      <div key={i} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-foreground">{f.name}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">{f.description}</p>
+                        </div>
+                        <div className="shrink-0">{renderValue(f[mobilePlan], mobilePlan)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Feature Matrix Table for Tablet/Desktop */}
+      <div className="hidden md:block rounded-3xl border border-[#11140F]/15 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>

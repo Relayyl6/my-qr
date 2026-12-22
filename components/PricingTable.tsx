@@ -70,9 +70,11 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
 
   // Promo code states
   const [promoInput, setPromoInput] = useState('');
+  const [promoDrawerOpen, setPromoDrawerOpen] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [validatingPromo, setValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
+  const [expandedPlanFeatures, setExpandedPlanFeatures] = useState<Record<string, boolean>>({});
 
   // Check URL query param ?promo=...
   useEffect(() => {
@@ -194,7 +196,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const calcNgn = (usdAmount: number) => Math.ceil((usdAmount * fxRate) / 100) * 100;
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-5 sm:space-y-7 pb-20 md:pb-0">
       {highlightedPlan && ['pro', 'plus', 'ultra'].includes(highlightedPlan) && (
         <div className="max-w-xl mx-auto rounded-2xl border border-[#2F6B4F]/25 dark:border-[#34D399]/30 bg-[#2F6B4F]/8 dark:bg-[#34D399]/10 px-4 py-3 text-center text-xs sm:text-[13px] font-medium text-[#11140F] dark:text-white">
           <span className="font-bold uppercase text-[#2F6B4F] dark:text-[#34D399]">
@@ -203,63 +205,75 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
           to publish your saved draft. Your draft stays safe and will reopen after checkout.
         </div>
       )}
-      {/* Dynamic Promo Code Bar */}
-      <div className="max-w-xl mx-auto p-3.5 sm:p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] shadow-xs">
+      {/* Compact Promo Code Chip / Collapsible Input (Workstream B) */}
+      <div className="max-w-xl mx-auto">
         {appliedPromo ? (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                <Tag className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-emerald-800 dark:text-emerald-300 text-sm font-mono">
-                    {appliedPromo.code}
-                  </span>
-                  <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10.5px] font-bold">
-                    {appliedPromo.type === 'percent'
-                      ? `${appliedPromo.value}% OFF`
-                      : `$${appliedPromo.value} OFF`}
-                  </span>
-                </div>
-                <p className="text-[11.5px] text-[#11140F]/65 dark:text-white/70 mt-0.5">
-                  {appliedPromo.description}
-                </p>
-              </div>
-            </div>
+          <div className="inline-flex flex-wrap items-center justify-center gap-2.5 w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs">
+            <Tag className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0" />
+            <span className="font-mono font-bold text-emerald-900 dark:text-emerald-200">
+              {appliedPromo.code}
+            </span>
+            <span className="rounded-full bg-emerald-600/15 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 font-mono text-[11px] font-bold">
+              {appliedPromo.type === 'percent' ? `${appliedPromo.value}% OFF` : `$${appliedPromo.value} OFF`}
+            </span>
             <button
               type="button"
               onClick={handleRemovePromo}
-              className="text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-700 hover:underline px-2.5 py-1 rounded cursor-pointer shrink-0"
+              aria-label="Remove promo code"
+              className="ml-auto min-h-[32px] px-2 rounded-lg text-xs font-semibold text-destructive hover:bg-destructive/10 inline-flex items-center gap-1 cursor-pointer"
             >
-              Remove code
+              <X className="w-3.5 h-3.5" />
+              <span>Remove</span>
+            </button>
+          </div>
+        ) : !promoDrawerOpen ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setPromoDrawerOpen(true)}
+              className="min-h-[40px] px-4 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Tag className="w-3.5 h-3.5 text-brand" />
+              <span>Have a promo code?</span>
             </button>
           </div>
         ) : (
-          <form onSubmit={handleApplyPromoSubmit} className="flex flex-col sm:flex-row items-center gap-2">
-            <div className="relative flex-1 w-full">
-              <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#11140F]/40 dark:text-white/40" />
-              <input
-                type="text"
-                value={promoInput}
-                onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                placeholder="Have a promo code? (e.g. BLACKFRIDAY40)"
-                className="w-full pl-9 pr-3 py-2 text-xs font-mono font-medium rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-[#161B13] text-[#11140F] dark:text-white focus:bg-white dark:focus:bg-[#161B13] focus:outline-hidden focus:border-[#34D399]"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={validatingPromo || !promoInput.trim()}
-              className="w-full sm:w-auto px-5 py-2 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 shadow-xs"
-            >
-              {validatingPromo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Apply Code'}
-            </button>
-          </form>
-        )}
-        {promoError && (
-          <p className="text-[11.5px] text-red-600 dark:text-red-400 mt-2 font-medium">
-            ⚠️ {promoError}
-          </p>
+          <div className="p-3 sm:p-3.5 rounded-2xl border border-border bg-surface-1 shadow-xs">
+            <form onSubmit={handleApplyPromoSubmit} className="flex flex-col sm:flex-row items-center gap-2">
+              <div className="relative flex-1 w-full">
+                <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="Enter promo code (e.g. FESTIVE1)"
+                  className="w-full min-h-[44px] pl-9 pr-3 text-xs font-mono font-medium rounded-xl border border-border bg-surface-2 text-foreground focus:outline-hidden focus:border-brand"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                <button
+                  type="submit"
+                  disabled={validatingPromo || !promoInput.trim()}
+                  className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {validatingPromo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Apply'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPromoDrawerOpen(false)}
+                  aria-label="Close promo code input"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-border bg-surface-2 text-muted-foreground hover:text-foreground inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </form>
+            {promoError && (
+              <p className="text-[11.5px] text-destructive mt-2 font-medium">
+                {promoError}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -385,6 +399,20 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                 <span>1-click RFC 8058 unsubscribe</span>
               </li>
             </ul>
+            {expandedPlanFeatures.free && (
+              <ul className="space-y-1.5 pt-2 border-t border-border text-[12px] text-muted-foreground">
+                <li>&bull; 7-day analytics &amp; 100-row CSV export</li>
+                <li>&bull; 14-day live Business Profile trial (+7d ext)</li>
+                <li>&bull; 3 vCard Looks &amp; 2 Business Looks</li>
+              </ul>
+            )}
+            <button
+              type="button"
+              onClick={() => setExpandedPlanFeatures((p) => ({ ...p, free: !p.free }))}
+              className="text-xs font-semibold text-brand hover:underline cursor-pointer"
+            >
+              {expandedPlanFeatures.free ? 'Show fewer features' : 'See all features'}
+            </button>
           </div>
 
           <div className="pt-6">
@@ -472,6 +500,20 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   <span>2 lists &amp; 3 Mobile Landing Pages</span>
                 </li>
               </ul>
+              {expandedPlanFeatures.pro && (
+                <ul className="space-y-1.5 pt-2 border-t border-border text-[12px] text-muted-foreground">
+                  <li>&bull; 30-day analytics &amp; location heatmaps</li>
+                  <li>&bull; 100-row bulk import &amp; 1-click undo</li>
+                  <li>&bull; Wrapped shareable story images</li>
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={() => setExpandedPlanFeatures((p) => ({ ...p, pro: !p.pro }))}
+                className="text-xs font-semibold text-brand hover:underline cursor-pointer"
+              >
+                {expandedPlanFeatures.pro ? 'Show fewer features' : 'See all features'}
+              </button>
             </div>
           </div>
 
@@ -563,6 +605,20 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   <span>5 lists &amp; 10 Landing Pages</span>
                 </li>
               </ul>
+              {expandedPlanFeatures.plus && (
+                <ul className="space-y-1.5 pt-2 border-t border-border text-[12px] text-muted-foreground">
+                  <li>&bull; 3 workspace seats &amp; RBAC roles</li>
+                  <li>&bull; 500-row bulk import &amp; sandbox API keys</li>
+                  <li>&bull; White-label pages &amp; scheduled digests</li>
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={() => setExpandedPlanFeatures((p) => ({ ...p, plus: !p.plus }))}
+                className="text-xs font-semibold text-brand hover:underline cursor-pointer"
+              >
+                {expandedPlanFeatures.plus ? 'Show fewer features' : 'See all features'}
+              </button>
             </div>
           </div>
 
@@ -654,6 +710,20 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                   <span>10 mailing lists &amp; 99.99% SLA</span>
                 </li>
               </ul>
+              {expandedPlanFeatures.ultra && (
+                <ul className="space-y-1.5 pt-2 border-t border-border text-[12px] text-muted-foreground">
+                  <li>&bull; 10 workspace seats &amp; audit CSV export</li>
+                  <li>&bull; Live REST API keys, OAuth &amp; MCP writes</li>
+                  <li>&bull; Full Look token editor &amp; custom CSS</li>
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={() => setExpandedPlanFeatures((p) => ({ ...p, ultra: !p.ultra }))}
+                className="text-xs font-semibold text-brand hover:underline cursor-pointer"
+              >
+                {expandedPlanFeatures.ultra ? 'Show fewer features' : 'See all features'}
+              </button>
             </div>
           </div>
 
@@ -678,7 +748,54 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
       </div>
 
-      {/* Compact trust strip lives once under CTAs on /pricing (Workstream B) */}
+      {/* Mobile Sticky Bottom CTA Bar (Workstream B) */}
+      {(() => {
+        const tiers = [
+          { id: 'free', name: 'Free', price: '$0/mo', cta: current === 'free' ? 'Current Plan' : 'Start Free' },
+          {
+            id: 'pro',
+            name: 'Pro',
+            price: `$${formatUsd(interval === 'year' ? proAnnualMonthly.discounted : proMonthly.discounted)}/mo`,
+            cta: current === 'pro' ? 'Current Plan' : 'Upgrade to Pro',
+          },
+          {
+            id: 'plus',
+            name: 'Plus',
+            price: `$${formatUsd(interval === 'year' ? plusAnnualMonthly.discounted : plusMonthly.discounted)}/mo`,
+            cta: current === 'plus' ? 'Current Plan' : 'Upgrade to Plus',
+          },
+          {
+            id: 'ultra',
+            name: 'Ultra',
+            price: `$${formatUsd(interval === 'year' ? ultraAnnualMonthly.discounted : ultraMonthly.discounted)}/mo`,
+            cta: current === 'ultra' ? 'Current Plan' : 'Upgrade to Ultra',
+          },
+        ] as const;
+        const selected = tiers[activeCardIdx] || tiers[1];
+        return (
+          <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-surface-1/95 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground font-medium">{selected.name} Plan</p>
+              <p className="text-base font-bold font-mono text-foreground leading-tight">{selected.price}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleCheckout(selected.id)}
+              disabled={current === selected.id || loadingPlan === selected.id}
+              className="min-h-[44px] px-5 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {loadingPlan === selected.id ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>{selected.cta}</span>
+                  {current !== selected.id && <ArrowRight className="w-4 h-4" />}
+                </>
+              )}
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }

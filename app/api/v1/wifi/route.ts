@@ -1,0 +1,103 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import QRCode from 'qrcode';
+import { prisma } from '@/lib/prisma';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { problemResponse } from '@/lib/api/v1/problem';
+import { generateBase62Code } from '@/lib/short-url';
+import { evaluateQrScannability } from '@/lib/qr/scannability';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * POST /api/v1/wifi (Appendix E9)
+ * Write-only Wi-Fi credential encoding: returns `{ password: { set: true }, qr: { payload_kind: 'wifi_direct', svg } }`.
+ * Never echoes plaintext password back in any API response.
+ */
+export async function POST(req: NextRequest) {
+  const auth = await resolveV1Auth(req, 'links:write');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    ssid?: string;
+    password?: string;
+    security?: 'WPA' | 'WEP' | 'nopass';
+    hidden?: boolean;
+    title?: string;
+  } | null;
+
+  const ssid = body?.ssid?.trim() || '';
+  if (!ssid || ssid.length > 64) {
+    return problemResponse({
+      code: 'validation_error',
+      title: 'Invalid SSID',
+      status: 422,
+      detail: 'A Wi-Fi network SSID (1-64 characters) is required.',
+    });
+  }
+
+  const security = body?.security || (body?.password ? 'WPA' : 'nopass');
+  const hidden = Boolean(body?.hidden);
+  const esc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
+  const wifiPayload = `WIFI:T:${security};S:${esc(ssid)};P:${security === 'nopass' ? '' : esc(body?.password || '')};H:${hidden ? 'true' : 'false'};;`;
+
+  const svg = await QRCode.toString(wifiPayload, {
+    type: 'svg',
+    margin: 4,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#11140F', light: '#FFFFFF' },
+  });
+  const scannability = evaluateQrScannability({
+    fgHex: '#11140F',
+    bgHex: '#FFFFFF',
+    quietZoneModules: 4,
+    logoCoveragePct: 0,
+    errorCorrection: 'M',
+  });
+
+  const slug = `wifi-${generateBase62Code(6).toLowerCase()}`;
+  const item = await prisma.microSaasItem.create({
+    data: {
+      userId: auth.actor.userId,
+      type: 'wifi',
+      title: (body?.title || `${ssid} Guest Wi-Fi`).slice(0, 80),
+      slug,
+      slugFold: slug.toLowerCase(),
+      qrPayloadKind: 'wifi_direct',
+      spec: {
+        ssid,
+        security,
+        hidden,
+        passwordSet: Boolean(body?.password),
+      } as any,
+    },
+  });
+
+  return NextResponse.json(
+    {
+      data: {
+        id: item.id,
+        slug: item.slug,
+        title: item.title,
+        ssid,
+        security,
+        hidden,
+        password: { set: Boolean(body?.password) },
+        qr: {
+          payload_kind: 'wifi_direct',
+          scannability,
+          svg,
+        },
+      },
+      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+    },
+    { status: 201 }
+  );
+}

@@ -71,7 +71,7 @@ export interface EntitlementConfig {
   email_blocks_media: boolean;
   email_blocks_promo_spotlight: boolean;
   email_blocks_per_recipient_wrapped: boolean;
-  /** Stored in minor USD cents to keep integer math exact (Appendix C.3 needs-decision) */
+  /** Stored in minor USD cents to keep integer math exact (Confirmed tightened margins: $0.25 / $1.50 / $4.50 / $9.00) */
   ai_credits_monthly_cents: number;
   bulk_import_rows_per_job: number;
   wrapped_story: boolean;

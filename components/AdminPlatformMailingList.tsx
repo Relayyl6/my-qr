@@ -36,6 +36,7 @@ import {
   adminDeletePlatformCampaign,
 } from '@/app/admin/actions';
 import ConfirmModal from '@/components/ConfirmModal';
+import { BroadcastDetailsModal, type BroadcastSnapshotView } from '@/components/email/BroadcastDetailsModal';
 
 export interface PlatformSubscriberItem {
   id: string;
@@ -120,6 +121,26 @@ export default function AdminPlatformMailingList({
 
   // Broadcast Inspection & Deletion
   const [inspectingBroadcast, setInspectingBroadcast] = useState<PlatformBroadcastItem | null>(null);
+  const [inspectingSnapshot, setInspectingSnapshot] = useState<BroadcastSnapshotView | null>(null);
+  const [inspectingIntegrity, setInspectingIntegrity] = useState(false);
+
+  const openBroadcastInspector = async (b: PlatformBroadcastItem) => {
+    setInspectingBroadcast(b);
+    setInspectingSnapshot(null);
+    setInspectingIntegrity(false);
+    try {
+      const res = await fetch(`/api/broadcasts/admin/${encodeURIComponent(b.id)}/snapshot`);
+      if (res.ok) {
+        const d = await res.json();
+        if (d.snapshot) {
+          setInspectingSnapshot(d.snapshot);
+          setInspectingIntegrity(Boolean(d.integrityVerified));
+        }
+      }
+    } catch {
+      // Fall back to legacy bodyHtml view
+    }
+  };
   const [campaignToDelete, setCampaignToDelete] = useState<PlatformBroadcastItem | null>(null);
   const [subPage, setSubPage] = useState(1);
   const [subPerPage, setSubPerPage] = useState(10);
@@ -715,9 +736,9 @@ export default function AdminPlatformMailingList({
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setInspectingBroadcast(b)}
+                          onClick={() => openBroadcastInspector(b)}
                           className="p-1.5 rounded-md text-[#11140F]/60 hover:text-[#11140F] hover:bg-[#EEF0EA] transition-colors cursor-pointer"
-                          title="View Broadcast Details & Audit Log"
+                          title="View Broadcast Details & Sandboxed Preview"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -1076,86 +1097,34 @@ export default function AdminPlatformMailingList({
         loading={sendingBroadcast}
       />
 
-      {/* Broadcast Campaign Audit & Details Modal */}
+      {/* Shared Sandboxed Broadcast Details & Preview Modal (Workstream G) */}
       {inspectingBroadcast && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-white dark:bg-[#101211] rounded-2xl p-6 border border-[#11140F]/15 dark:border-white/12 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto text-[#11140F] dark:text-white">
-            <div className="flex items-center justify-between pb-3 border-b border-[#11140F]/10 dark:border-white/10">
-              <div>
-                <h4 className="font-bold text-sm text-[#11140F] dark:text-white">Broadcast Campaign Details</h4>
-                <p className="text-xs text-[#11140F]/50 dark:text-white/50">
-                  {inspectingBroadcast.sentAt
-                    ? new Date(inspectingBroadcast.sentAt).toLocaleString()
-                    : new Date(inspectingBroadcast.createdAt).toLocaleString()}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setInspectingBroadcast(null)}
-                className="text-[#11140F]/40 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <span className="font-semibold text-[#11140F]/60 dark:text-white/60 block mb-0.5">Subject:</span>
-                <span className="font-bold text-[#11140F] dark:text-white text-sm">{inspectingBroadcast.subject}</span>
-              </div>
-
-              <div className="flex items-center gap-4 py-2 border-y border-[#11140F]/10 dark:border-white/10">
-                <div>
-                  <span className="text-[#11140F]/50 dark:text-white/50 block">Status</span>
-                  <span className="font-bold text-emerald-700 dark:text-[#34D399] capitalize">{inspectingBroadcast.status}</span>
-                </div>
-                <div>
-                  <span className="text-[#11140F]/50 dark:text-white/50 block">Recipients</span>
-                  <span className="font-bold text-[#11140F] dark:text-white">{inspectingBroadcast.recipientCount}</span>
-                </div>
-                <div>
-                  <span className="text-[#11140F]/50 dark:text-white/50 block">Provider</span>
-                  <span className="font-bold text-[#11140F] dark:text-white uppercase">{inspectingBroadcast.sentVia || 'gmail'}</span>
-                </div>
-              </div>
-
-              {/* Delivery Audit Logs */}
-              {Array.isArray(inspectingBroadcast.recipients) && inspectingBroadcast.recipients.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="font-semibold text-[#11140F] dark:text-white">Recipient Delivery Audit:</span>
-                  <div className="max-h-48 overflow-y-auto rounded-lg border border-[#11140F]/10 dark:border-white/10 divide-y divide-[#11140F]/5 dark:divide-white/5 text-[11px]">
-                    {inspectingBroadcast.recipients.map((rec: any, idx: number) => (
-                      <div key={idx} className="p-2 flex items-center justify-between">
-                        <span className="font-medium text-[#11140F] dark:text-white">{rec.email}</span>
-                        <div className="flex items-center gap-1.5">
-                          {rec.status === 'sent' ? (
-                            <span className="text-emerald-700 dark:text-[#34D399] bg-emerald-50 dark:bg-[#34D399]/15 px-1.5 py-0.2 rounded font-semibold text-[10px]">
-                              Delivered
-                            </span>
-                          ) : (
-                            <span className="text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 px-1.5 py-0.2 rounded font-semibold text-[10px]">
-                              Failed: {rec.error || 'Error'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setInspectingBroadcast(null)}
-                className="px-4 py-1.5 rounded-lg bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <BroadcastDetailsModal
+          open={Boolean(inspectingBroadcast)}
+          onClose={() => {
+            setInspectingBroadcast(null);
+            setInspectingSnapshot(null);
+          }}
+          subject={inspectingBroadcast.subject}
+          sentAt={inspectingBroadcast.sentAt ? String(inspectingBroadcast.sentAt) : null}
+          status={inspectingBroadcast.status}
+          recipientCount={inspectingBroadcast.recipientCount}
+          deliveredCount={inspectingBroadcast.deliveredCount}
+          snapshot={inspectingSnapshot}
+          legacyBodyHtml={inspectingBroadcast.bodyHtml}
+          integrityVerified={inspectingIntegrity}
+          deliveries={
+            Array.isArray(inspectingBroadcast.recipients)
+              ? inspectingBroadcast.recipients.map((r: any) => ({
+                  email: String(r.email || ''),
+                  firstName: r.firstName ?? null,
+                  status: String(r.status || 'sent'),
+                  error: r.error ?? null,
+                  sentAt: r.sentAt ? String(r.sentAt) : null,
+                }))
+              : []
+          }
+        />
       )}
 
       {/* Delete Campaign Confirmation Modal */}

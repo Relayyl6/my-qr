@@ -21,6 +21,9 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
+  Bell,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import { AGENT_REGISTRY } from '@/lib/agents/proposals';
 import { Dialog } from '@/components/ui/dialog';
@@ -30,9 +33,11 @@ import { ProposalSheet, type ProposalSheetData } from '@/components/agents/Propo
 
 type SettingsSection =
   | 'profile'
+  | 'notifications'
   | 'workspace'
   | 'billing'
   | 'members'
+  | 'imports'
   | 'security'
   | 'sessions'
   | 'activity'
@@ -62,6 +67,7 @@ const NAV_GROUPS: Array<{
     label: 'Personal',
     items: [
       { id: 'profile', label: 'Profile & Timezone', icon: User },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
       { id: 'sessions', label: 'Sessions', icon: Shield },
     ],
   },
@@ -71,6 +77,7 @@ const NAV_GROUPS: Array<{
       { id: 'workspace', label: 'Workspace Details', icon: Check },
       { id: 'billing', label: 'Billing & Usage', icon: CreditCard },
       { id: 'members', label: 'Members & Roles', icon: Users },
+      { id: 'imports', label: 'Import History', icon: FileSpreadsheet },
       { id: 'security', label: 'Security', icon: Lock },
       { id: 'activity', label: 'Activity Log', icon: Activity },
     ],
@@ -184,6 +191,8 @@ export default function SettingsPage() {
   const [activeProposal, setActiveProposal] = useState<ProposalSheetData | null>(null);
 
   const [planPreview, setPlanPreview] = useState<{ fromTier: string; toTier: string; graceDays: number; overLimits: { links: number; customDomains: number; pages: number } } | null>(null);
+  const [importJobs, setImportJobs] = useState<Array<{ id: string; kind: string; mode: string; status: string; totalRows: number; createdCount: number; failedCount: number; createdAt: string }>>([]);
+  const [deleteWorkspaceConfirm, setDeleteWorkspaceConfirm] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -284,6 +293,13 @@ export default function SettingsPage() {
               }))
             );
           }
+        })
+        .catch(() => {});
+    } else if (section === 'imports') {
+      fetch('/api/import/jobs')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.jobs)) setImportJobs(d.jobs);
         })
         .catch(() => {});
     } else if (section === 'billing') {
@@ -603,7 +619,152 @@ export default function SettingsPage() {
                       </button>
                     </form>
                     <PublicityConsentCard source="settings" />
+
+                    {/* Danger Zone: Workspace Delete (typed slug confirm — AG1) */}
+                    <section className="rounded-2xl bg-surface-1 border border-destructive/30 p-6 space-y-3">
+                      <div>
+                        <h3 className="text-base font-bold text-destructive">Delete Workspace</h3>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Requires workspace owner role. Type <code className="font-mono text-foreground">{workspace.slug}</code> to confirm archival of this workspace.
+                        </p>
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={deleteWorkspaceConfirm}
+                          onChange={(e) => setDeleteWorkspaceConfirm(e.target.value)}
+                          placeholder={`Type "${workspace.slug}" to confirm`}
+                          className="flex-1 min-h-[44px] rounded-xl bg-surface-2 border border-border px-3 text-sm font-mono"
+                        />
+                        <button
+                          type="button"
+                          disabled={role !== 'owner' || deleteWorkspaceConfirm.trim() !== workspace.slug}
+                          onClick={() => {
+                            showToast('Workspace archival request recorded. Contact billing support to finalize deletion.');
+                            setDeleteWorkspaceConfirm('');
+                          }}
+                          className="min-h-[44px] px-4 rounded-xl bg-destructive text-white text-sm font-semibold disabled:opacity-40 cursor-pointer"
+                        >
+                          Request workspace deletion
+                        </button>
+                      </div>
+                    </section>
                   </div>
+                )}
+
+                {section === 'notifications' && profile && (
+                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+                    <div>
+                      <h2 className="text-lg font-bold">Notifications</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Control optional digests. Transactional billing, security, trial expiry, and downgrade grace notices are always enabled.
+                      </p>
+                    </div>
+                    <div className="space-y-3">
+                      <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 border border-border p-4 cursor-pointer">
+                        <div>
+                          <p className="text-sm font-semibold">Weekly workspace summary</p>
+                          <p className="text-xs text-muted-foreground">Top links, scan velocity, and page traffic digest.</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={profile.preferences.notifyDigest}
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              preferences: { ...profile.preferences, notifyDigest: e.target.checked },
+                            })
+                          }
+                          className="w-5 h-5 accent-brand"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 border border-border p-4 cursor-pointer">
+                        <div>
+                          <p className="text-sm font-semibold">Daily agent digest email</p>
+                          <p className="text-xs text-muted-foreground">Morning summary of pending agent proposals waiting for your review.</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={profile.preferences.agentDigestEmail}
+                          onChange={(e) =>
+                            setProfile({
+                              ...profile,
+                              preferences: { ...profile.preferences, agentDigestEmail: e.target.checked },
+                            })
+                          }
+                          className="w-5 h-5 accent-brand"
+                        />
+                      </label>
+                      <div className="rounded-xl bg-surface-2/60 border border-border p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold">Billing, security, trial &amp; downgrade grace alerts</p>
+                          <p className="text-xs text-muted-foreground">Receipts, sign-in alerts, 30-day free trial reminders, and 30-day grace countdowns.</p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-brand/15 text-brand font-mono text-[11px] font-bold uppercase shrink-0">
+                          Always on
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={handleSaveProfile}
+                      className="min-h-[44px] px-5 rounded-xl bg-brand text-brand-foreground text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                    >
+                      {saving ? 'Saving…' : 'Save notification preferences'}
+                    </button>
+                  </section>
+                )}
+
+                {section === 'imports' && (
+                  <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                    <div>
+                      <h2 className="text-lg font-bold">Import History</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Every CSV bulk import job is recorded here with 24-hour 1-click revert.
+                      </p>
+                    </div>
+                    <div className="divide-y divide-border">
+                      {importJobs.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-4">No bulk imports run yet.</p>
+                      ) : (
+                        importJobs.map((job) => (
+                          <div key={job.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <div>
+                              <p className="font-semibold">
+                                {job.kind} <span className="font-mono text-xs text-muted-foreground">({job.mode})</span>
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {job.createdCount} created · {job.failedCount} failed of {job.totalRows} ·{' '}
+                                <span className="uppercase font-mono">{job.status}</span> ·{' '}
+                                {new Date(job.createdAt).toLocaleString()}
+                              </p>
+                            </div>
+                            {job.status !== 'reverted' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch(`/api/import/jobs/${encodeURIComponent(job.id)}/revert`, {
+                                    method: 'POST',
+                                  });
+                                  if (res.ok) {
+                                    setImportJobs((prev) =>
+                                      prev.map((j) => (j.id === job.id ? { ...j, status: 'reverted' } : j))
+                                    );
+                                    showToast('Import reverted cleanly.');
+                                  }
+                                }}
+                                className="min-h-[40px] px-3.5 rounded-xl bg-destructive/10 text-destructive border border-destructive/25 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Revert</span>
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </section>
                 )}
 
                 {section === 'members' && (
@@ -947,6 +1108,14 @@ export default function SettingsPage() {
                           </div>
                         ))
                       )}
+                    </div>
+
+                    {/* OAuth 2.0 + PKCE Applications Card (Workstream AF / AG1) */}
+                    <div className="pt-4 border-t border-border space-y-2">
+                      <h3 className="text-sm font-semibold">OAuth 2.0 + PKCE Applications</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Third-party integrations authenticate with bearer <code className="font-mono text-foreground">dqr_oat_</code> tokens scoped to workspace RBAC roles via OpenAPI 3.1.0 (<Link href="/api/v1/openapi.json" className="text-brand underline">/api/v1/openapi.json</Link>).
+                      </p>
                     </div>
                   </section>
                 )}

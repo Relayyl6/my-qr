@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { problemResponse } from '@/lib/api/v1/problem';
+
+export const dynamic = 'force-dynamic';
+
+function escVcf(s: string): string {
+  return s.replace(/[\r\n]/g, ' ').replace(/([,;\\])/g, '\\$1').trim();
+}
+
+/**
+ * GET /api/v1/pages/[id]/vcf (Appendix E7 — vCard 3.0 download)
+ */
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'links:read');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const page = await prisma.page.findFirst({
+    where: { id, createdById: auth.actor.userId },
+  });
+  if (!page) {
+    return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });
+  }
+
+  const doc = ((page.publishedDoc || page.doc) as Record<string, unknown>) || {};
+  const fn = escVcf(typeof doc.fullName === 'string' ? doc.fullName : page.title);
+  const email = typeof doc.email === 'string' ? escVcf(doc.email) : '';
+  const phone = typeof doc.phone === 'string' ? escVcf(doc.phone) : '';
+  const org = typeof doc.company === 'string' ? escVcf(doc.company) : '';
+
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `FN:${fn}`,
+    org ? `ORG:${org}` : '',
+    phone ? `TEL;TYPE=CELL:${phone}` : '',
+    email ? `EMAIL:${email}` : '',
+    'END:VCARD',
+  ].filter(Boolean);
+
+  return new NextResponse(lines.join('\r\n') + '\r\n', {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/vcard; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${page.slug}.vcf"`,
+    },
+  });
+}

@@ -3,7 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { Monitor, Smartphone, ShieldCheck, Copy, Check, FileText, Code2 } from 'lucide-react';
-import { SANDBOXED_PREVIEW_IFRAME_ATTRS } from '@/lib/broadcasts/snapshot';
+
+const SANDBOXED_PREVIEW_IFRAME_ATTRS = {
+  sandbox: '' as const,
+  referrerPolicy: 'no-referrer' as const,
+};
 
 export interface BroadcastSnapshotView {
   id: string;
