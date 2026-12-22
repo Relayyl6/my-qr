@@ -88,15 +88,18 @@ interface PlatformToolsSectionProps {
 }
 
 /**
- * Workstream I: Expanding-Panel Gallery (Desktop) + `grid-template-rows` Accordion (Mobile).
- * Uses semantic tokens only, lazy imagery, Arrow/Home/End keyboard navigation, and zero competitor terms.
+ * Workstream I: Expanding-Panel Gallery (Desktop, hover + click) +
+ * Single-Open Scroll-Driven Accordion (Mobile, opens next & closes previous as you scroll,
+ * while still allowing manual tap to open any tool).
  */
 export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsSectionProps) {
   const [activeId, setActiveId] = useState<PlatformToolId>('storefront');
-  const [mobileOpenIds, setMobileOpenIds] = useState<PlatformToolId[]>(['storefront']);
-  const manuallyClosedRef = useRef<Set<PlatformToolId>>(new Set());
+  const activeIdRef = useRef<PlatformToolId>('storefront');
+  const ignoreScrollUntilRef = useRef<number>(0);
+  const lastScrollYRef = useRef<number>(0);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mobileCardRefs = useRef<Record<PlatformToolId, HTMLDivElement | null>>({
+  const mobileListRef = useRef<HTMLDivElement | null>(null);
+  const mobileHeaderRefs = useRef<Record<PlatformToolId, HTMLButtonElement | null>>({
     storefront: null,
     vcard: null,
     mailing: null,
@@ -106,49 +109,69 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   });
   const [, startTransition] = useTransition();
 
-  // Auto-unfold mobile tool cards smoothly as the user scrolls down through them,
-  // while respecting any card the user manually closed or toggled.
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    activeIdRef.current = activeId;
+  }, [activeId]);
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const toOpen: PlatformToolId[] = [];
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const id = entry.target.getAttribute('data-tool-id') as PlatformToolId | null;
-          if (!id || manuallyClosedRef.current.has(id)) continue;
-          toOpen.push(id);
+  // Mobile single-open scroll switcher: as the user scrolls through the section,
+  // smoothly opens whichever card's header enters the focal zone and closes the previous one.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastScrollYRef.current = window.scrollY;
+    let rafId: number | null = null;
+
+    const evaluateScroll = () => {
+      rafId = null;
+      if (window.innerWidth >= 1024) return;
+      if (Date.now() < ignoreScrollUntilRef.current) return;
+
+      const listEl = mobileListRef.current;
+      if (!listEl) return;
+      const listRect = listEl.getBoundingClientRect();
+      const vh = window.innerHeight;
+      // Only run while the accordion list is actively in view
+      if (listRect.bottom < vh * 0.15 || listRect.top > vh * 0.85) return;
+
+      const deltaY = window.scrollY - lastScrollYRef.current;
+      lastScrollYRef.current = window.scrollY;
+      // Require intentional user scroll movement
+      if (Math.abs(deltaY) < 6) return;
+
+      // Bias focal line slightly lower when scrolling down, slightly higher when scrolling up
+      const focalY = deltaY > 0 ? vh * 0.42 : vh * 0.32;
+      let bestId: PlatformToolId | null = null;
+      let bestDist = Infinity;
+
+      for (const tool of PLATFORM_TOOLS) {
+        const btn = mobileHeaderRefs.current[tool.id];
+        if (!btn) continue;
+        const rect = btn.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > vh) continue;
+        const centerY = rect.top + rect.height / 2;
+        const dist = Math.abs(centerY - focalY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestId = tool.id;
         }
-        if (toOpen.length > 0) {
-          startTransition(() => {
-            setMobileOpenIds((prev) => {
-              let changed = false;
-              const next = [...prev];
-              for (const id of toOpen) {
-                if (!next.includes(id)) {
-                  next.push(id);
-                  changed = true;
-                }
-              }
-              return changed ? next : prev;
-            });
-          });
-        }
-      },
-      {
-        rootMargin: '0px 0px -18% 0px',
-        threshold: 0.25,
       }
-    );
 
-    for (const tool of PLATFORM_TOOLS) {
-      const node = mobileCardRefs.current[tool.id];
-      if (node) observer.observe(node);
-    }
+      if (bestId && bestId !== activeIdRef.current && bestDist < vh * 0.24) {
+        // Lock out scroll re-evaluation until the 250ms CSS height transition finishes
+        ignoreScrollUntilRef.current = Date.now() + 480;
+        activeIdRef.current = bestId;
+        startTransition(() => setActiveId(bestId));
+      }
+    };
 
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(evaluateScroll);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     };
   }, []);
@@ -167,29 +190,12 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
     }
   };
 
-  const selectTool = (id: PlatformToolId) => {
+  const selectTool = (id: PlatformToolId, scrollTarget?: HTMLElement | null) => {
     playAudioClick();
-    startTransition(() => {
-      setActiveId(id);
-      manuallyClosedRef.current.delete(id);
-      setMobileOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    });
-  };
-
-  const toggleMobileTool = (id: PlatformToolId, scrollTarget?: HTMLElement | null) => {
-    playAudioClick();
-    startTransition(() => {
-      setActiveId(id);
-      setMobileOpenIds((prev) => {
-        const isCurrentlyOpen = prev.includes(id);
-        if (isCurrentlyOpen) {
-          manuallyClosedRef.current.add(id);
-          return prev.filter((item) => item !== id);
-        }
-        manuallyClosedRef.current.delete(id);
-        return [...prev, id];
-      });
-    });
+    // Give manual tap priority for 900ms so scrolling settle never overrides user choice
+    ignoreScrollUntilRef.current = Date.now() + 900;
+    activeIdRef.current = id;
+    startTransition(() => setActiveId(id));
     if (scrollTarget && typeof window !== 'undefined' && window.innerWidth < 1024) {
       window.requestAnimationFrame(() => {
         scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -302,25 +308,21 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
         })}
       </div>
 
-      {/* Mobile & Tablet Scroll-Progressive Accordion (< lg) */}
-      <div className="lg:hidden space-y-2.5">
+      {/* Mobile & Tablet Single-Open Scroll Accordion (< lg) */}
+      <div ref={mobileListRef} className="lg:hidden space-y-2.5">
         {PLATFORM_TOOLS.map((tool, idx) => {
           const Icon = tool.icon;
-          const active = mobileOpenIds.includes(tool.id);
+          const active = tool.id === activeId;
           return (
-            <div
-              key={tool.id}
-              data-tool-id={tool.id}
-              ref={(el) => {
-                mobileCardRefs.current[tool.id] = el;
-              }}
-              className="rounded-2xl border border-border bg-surface-1 overflow-hidden"
-            >
+            <div key={tool.id} className="rounded-2xl border border-border bg-surface-1 overflow-hidden">
               <button
+                ref={(el) => {
+                  mobileHeaderRefs.current[tool.id] = el;
+                }}
                 type="button"
                 aria-expanded={active}
                 aria-controls={`mobile-panel-${tool.id}`}
-                onClick={(e) => toggleMobileTool(tool.id, e.currentTarget.parentElement)}
+                onClick={(e) => selectTool(tool.id, e.currentTarget.parentElement)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
                 className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
               >
@@ -351,7 +353,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
               <div
                 id={`mobile-panel-${tool.id}`}
                 role="region"
-                className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${
+                className={`grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none ${
                   active ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                 }`}
               >
