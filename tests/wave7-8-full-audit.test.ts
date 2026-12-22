@@ -196,4 +196,37 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(authActions.includes('[signIn Error]:'));
     assert.ok(authActions.includes('[signUp Error]:'));
   });
+
+  it('wires Command Planner, Portfolio Footprint navigation, /analytics 30d + lifetime totals, and persistent subpage sidebar', () => {
+    const wsShell = readSrc('components/WorkspaceShell.tsx');
+    assert.ok(wsShell.includes('SearchCommandModal'));
+    assert.ok(wsShell.includes('dynamicqr-open-command'));
+    assert.ok(wsShell.includes("addEventListener('hashchange'"));
+
+    const analyst = readSrc('components/CampaignAnalyst.tsx');
+    assert.ok(analyst.includes('dynamicqr-navigate-section'));
+    assert.ok(analyst.includes('dynamicqr-open-command'));
+    assert.ok(!analyst.includes("new KeyboardEvent('keydown', { key: 'k'"));
+
+    const cmdModal = readSrc('components/SearchCommandModal.tsx');
+    assert.ok(cmdModal.includes('initialQuery'));
+
+    const analyticsPage = readSrc('app/analytics/page.tsx');
+    assert.ok(analyticsPage.includes('useState(30)'));
+    assert.ok(analyticsPage.includes('totalLifetimeEngagements'));
+
+    const analyticsApi = readSrc('app/api/analytics/query/route.ts');
+    assert.ok(analyticsApi.includes('totalLifetimeEngagements'));
+    assert.ok(analyticsApi.includes('lifetimeLinkScans'));
+
+    for (const layoutPath of [
+      'app/analytics/layout.tsx',
+      'app/settings/layout.tsx',
+      'app/pages/layout.tsx',
+      'app/integrations/layout.tsx',
+    ]) {
+      const layoutSrc = readSrc(layoutPath);
+      assert.ok(layoutSrc.includes('WorkspaceSubpageServerShell'), `Missing WorkspaceSubpageServerShell in ${layoutPath}`);
+    }
+  });
 });

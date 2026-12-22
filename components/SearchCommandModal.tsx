@@ -32,6 +32,7 @@ import { ProposalSheet, type ProposalSheetData } from '@/components/agents/Propo
 export interface SearchCommandModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialQuery?: string;
   onSelectTab?: (tab: 'workspace' | 'overview') => void;
   onOpenAccountSettings?: () => void;
   user?: {
@@ -58,6 +59,7 @@ interface CommandItem {
 export default function SearchCommandModal({
   isOpen,
   onClose,
+  initialQuery = '',
   onSelectTab,
   onOpenAccountSettings,
   user,
@@ -126,7 +128,7 @@ export default function SearchCommandModal({
   // Auto-focus input when opened
   useEffect(() => {
     if (isOpen) {
-      setQuery('');
+      setQuery(initialQuery || '');
       setSelectedIndex(0);
       const timer = setTimeout(() => {
         inputRef.current?.focus();
@@ -137,7 +139,7 @@ export default function SearchCommandModal({
         document.body.style.overflow = '';
       };
     }
-  }, [isOpen]);
+  }, [isOpen, initialQuery]);
 
   const handleNavigateTab = (tab: 'workspace' | 'overview') => {
     onClose();

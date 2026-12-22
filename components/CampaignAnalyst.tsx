@@ -42,8 +42,13 @@ interface CampaignAnalystProps {
 
 function navigateWorkspaceSection(section: string) {
   if (typeof window === 'undefined') return;
-  window.location.hash = `#workspace?section=${section}`;
-  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  if (window.location.pathname !== '/') {
+    window.location.href = `/#workspace?section=${encodeURIComponent(section)}`;
+    return;
+  }
+  window.history.replaceState(null, '', `#workspace?section=${section}`);
+  window.dispatchEvent(new CustomEvent('dynamicqr-navigate-section', { detail: { section } }));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 export default function CampaignAnalyst({ userTier = 'free', isAdmin = false }: CampaignAnalystProps) {
@@ -586,7 +591,7 @@ export default function CampaignAnalyst({ userTier = 'free', isAdmin = false }: 
                 type="button"
                 onClick={() => {
                   window.dispatchEvent(
-                    new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })
+                    new CustomEvent('dynamicqr-open-command', { detail: { initialQuery: 'Do: ' } })
                   );
                 }}
                 className="min-h-[44px] px-4 rounded-xl bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer shrink-0"

@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import BulkImportWizard from './BulkImportWizard';
 import AccountSettingsModal from './AccountSettingsModal';
+import SearchCommandModal from './SearchCommandModal';
 import Dialog from './ui/dialog';
 import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
@@ -156,6 +157,8 @@ export default function WorkspaceShell({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandInitialQuery, setCommandInitialQuery] = useState('');
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [broadcastDismissed, setBroadcastDismissed] = useState(false);
 
@@ -257,7 +260,25 @@ export default function WorkspaceShell({
         handleSelectSection(e.detail.section === 'all' ? 'overview' : e.detail.section);
       }
     };
+    const handleHashChange = () => {
+      const h = window.location.hash;
+      const match = h.match(/section=([a-z0-9_-]+)/i);
+      if (match && VALID_SECTIONS.includes(match[1] as WorkspaceSection)) {
+        handleSelectSection(match[1] === 'all' ? 'overview' : (match[1] as WorkspaceSection));
+      }
+    };
+    const handleOpenCommand = (e: Event) => {
+      const detail = (e as CustomEvent<{ initialQuery?: string }>).detail;
+      setCommandInitialQuery(detail?.initialQuery || '');
+      setCommandOpen(true);
+    };
     const handleSidebarKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandInitialQuery('');
+        setCommandOpen((prev) => !prev);
+        return;
+      }
       if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement as HTMLElement)?.isContentEditable) return;
@@ -265,11 +286,15 @@ export default function WorkspaceShell({
       handleToggleSidebar();
     };
     window.addEventListener('dynamicqr-navigate-section', handleNavigateEvent);
+    window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('dynamicqr-open-command', handleOpenCommand);
     window.addEventListener('keydown', handleSidebarKey);
 
     return () => {
       window.removeEventListener('dynamicqr-preferences-change', handlePrefChange);
       window.removeEventListener('dynamicqr-navigate-section', handleNavigateEvent);
+      window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('dynamicqr-open-command', handleOpenCommand);
       window.removeEventListener('keydown', handleSidebarKey);
     };
   }, [storageSectionKey, storageTabKey]);
@@ -1310,6 +1335,15 @@ export default function WorkspaceShell({
           onClose={() => setShowAccountModal(false)}
         />
       )}
+
+      <SearchCommandModal
+        isOpen={commandOpen}
+        initialQuery={commandInitialQuery}
+        onClose={() => setCommandOpen(false)}
+        onOpenAccountSettings={() => setShowAccountModal(true)}
+        user={user}
+        isAdmin={isAdmin}
+      />
     </div>
   );
 }

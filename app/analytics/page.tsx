@@ -11,6 +11,10 @@ interface AnalyticsPayload {
   maxAllowedDays: number | null;
   csvMaxRows?: number | null;
   totalScans: number;
+  lifetimeLinkScans?: number;
+  microSaasScans?: number;
+  totalLifetimeEngagements?: number;
+  latestScanAt?: string | null;
   dailySeries: Array<{ date: string; scans: number }>;
   byDevice: Record<string, number>;
   byCountry: Array<{ country: string; scans: number }>;
@@ -29,7 +33,7 @@ const EMPTY_DATA: AnalyticsPayload = {
 export default function AnalyticsHubPage() {
   const [tab, setTab] = useState<'overview' | 'insights'>('overview');
   const [viewMode, setViewMode] = useState<'chart' | 'table'>('chart');
-  const [rangeDays, setRangeDays] = useState(7);
+  const [rangeDays, setRangeDays] = useState(30);
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -181,9 +185,30 @@ export default function AnalyticsHubPage() {
         )}
 
         {isEmpty && !unauthorized && (
-          <div className="p-4 rounded-2xl bg-surface-2 border border-border text-sm text-muted-foreground">
-            No scans recorded in the last {display.rangeDays} days yet. Live scan telemetry appears
-            here automatically once your QR codes or short links receive traffic.
+          <div className="p-4 rounded-2xl bg-surface-2 border border-border flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+            <div>
+              {display.totalLifetimeEngagements && display.totalLifetimeEngagements > 0 ? (
+                <span>
+                  No scans recorded in the last {display.rangeDays} days. You have{' '}
+                  <strong className="text-foreground">{display.totalLifetimeEngagements.toLocaleString()} lifetime engagements</strong>{' '}
+                  ({(display.lifetimeLinkScans ?? 0).toLocaleString()} QR links &middot; {(display.microSaasScans ?? 0).toLocaleString()} storefronts/vCards)
+                  {display.latestScanAt ? ` · last scan ${new Date(display.latestScanAt).toLocaleDateString()}` : ''}.
+                </span>
+              ) : (
+                <span>
+                  No scans recorded in the last {display.rangeDays} days yet. Live scan telemetry appears here automatically once your QR codes or short links receive traffic.
+                </span>
+              )}
+            </div>
+            {display.totalLifetimeEngagements && display.totalLifetimeEngagements > 0 && rangeDays < 365 && (
+              <button
+                type="button"
+                onClick={() => setRangeDays(365)}
+                className="min-h-[38px] px-3.5 rounded-xl bg-brand text-brand-foreground text-xs font-semibold shrink-0 cursor-pointer"
+              >
+                View 12 months
+              </button>
+            )}
           </div>
         )}
 
@@ -230,9 +255,14 @@ export default function AnalyticsHubPage() {
               <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-1">
                 <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <BarChart3 className="w-3.5 h-3.5 text-brand" />
-                  Total Engagements
+                  Period Engagements ({display.rangeDays}d)
                 </span>
                 <p className="text-3xl font-bold">{display.totalScans.toLocaleString()}</p>
+                {typeof display.totalLifetimeEngagements === 'number' && display.totalLifetimeEngagements > 0 && (
+                  <p className="text-xs text-muted-foreground font-mono">
+                    {display.totalLifetimeEngagements.toLocaleString()} lifetime ({(display.lifetimeLinkScans ?? 0).toLocaleString()} QR &middot; {(display.microSaasScans ?? 0).toLocaleString()} pages)
+                  </p>
+                )}
               </div>
               <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-1">
                 <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -278,20 +308,27 @@ export default function AnalyticsHubPage() {
               </div>
 
               {viewMode === 'chart' ? (
-                <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4">
-                  {display.dailySeries.slice(-7).map((pt) => (
-                    <div key={pt.date} className="flex flex-col items-center gap-2 h-full justify-end">
-                      <div
-                        className="w-full max-w-[44px] rounded-t-lg bg-brand/85 transition-all"
-                        style={{ height: `${Math.max(8, Math.round((pt.scans / maxDayScans) * 100))}%` }}
-                        title={`${pt.date}: ${pt.scans} scans`}
-                      />
-                      <span className="text-[11px] font-mono text-muted-foreground truncate max-w-full">
-                        {pt.date.slice(-5)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                display.dailySeries.length === 0 ? (
+                  <div className="h-44 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                    No daily scan bars for this {display.rangeDays}d window.
+                  </div>
+                ) : (
+                  <div className="grid grid-flow-col auto-cols-fr gap-2 items-end h-44 pt-4">
+                    {display.dailySeries.slice(-14).map((pt) => (
+                      <div key={pt.date} className="flex flex-col items-center gap-2 h-full justify-end min-w-0">
+                        <span className="text-[10px] font-mono text-foreground">{pt.scans}</span>
+                        <div
+                          className="w-full max-w-[44px] rounded-t-lg bg-brand/85 transition-all"
+                          style={{ height: `${Math.max(8, Math.round((pt.scans / maxDayScans) * 100))}%` }}
+                          title={`${pt.date}: ${pt.scans} scans`}
+                        />
+                        <span className="text-[10px] font-mono text-muted-foreground truncate max-w-full">
+                          {pt.date.slice(-5)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">

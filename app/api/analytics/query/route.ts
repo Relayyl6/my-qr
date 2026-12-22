@@ -7,8 +7,10 @@ import { runAnalyticsQuery } from '@/lib/analytics/query';
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/analytics/query (Workstream T)
- * Reads pre-aggregated `DailyScanRollup` first (falling back to raw `Scan` only if no rollups exist yet).
+ * POST /api/analytics/query
+ * Reads pre-aggregated `DailyScanRollup` first (falling back to raw `Scan` rows if needed),
+ * and always returns lifetime QR + Micro-SaaS engagement totals so narrow date ranges
+ * never misrepresent active accounts as empty.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -30,6 +32,29 @@ export async function POST(req: NextRequest) {
       maxDays === null ? Math.max(1, requestedDays) : Math.max(1, Math.min(requestedDays, maxDays));
     const since = new Date(Date.now() - clampedDays * 86_400_000);
     const sinceDateKey = since.toISOString().slice(0, 10);
+
+    // Fetch lifetime totals across both QR links and Micro-SaaS assets
+    const [links, msItems] = await Promise.all([
+      prisma.qrLink.findMany({
+        where: { userId: user.id, ...(body.linkId ? { id: body.linkId } : {}) },
+        select: { id: true, scanCount: true, lastScannedAt: true },
+      }),
+      body.linkId
+        ? Promise.resolve([])
+        : prisma.microSaasItem.findMany({
+            where: { userId: user.id },
+            select: { type: true, scansCount: true },
+          }),
+    ]);
+
+    const linkIds = links.map((l) => l.id);
+    const lifetimeLinkScans = links.reduce((sum, l) => sum + (l.scanCount || 0), 0);
+    const microSaasScans = msItems.reduce((sum, m) => sum + (m.scansCount || 0), 0);
+    const totalLifetimeEngagements = lifetimeLinkScans + microSaasScans;
+
+    const latestFromLinks = links
+      .map((l) => l.lastScannedAt?.getTime() || 0)
+      .reduce((max, t) => (t > max ? t : max), 0);
 
     // 1. Try pre-aggregated DailyScanRollup first
     const rollups = user.activeWorkspaceId
@@ -67,45 +92,46 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const dailySeries = Array.from(dayMap.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([date, scans]) => ({ date, scans }));
+      if (totalScans > 0) {
+        const dailySeries = Array.from(dayMap.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([date, scans]) => ({ date, scans }));
 
-      const byCountry = Array.from(countryMap.entries())
-        .sort((a, b) => b[1] - a[1])
-        .map(([country, scans]) => ({ country, scans }));
+        const byCountry = Array.from(countryMap.entries())
+          .sort((a, b) => b[1] - a[1])
+          .map(([country, scans]) => ({ country, scans }));
 
-      return NextResponse.json({
-        source: 'daily_rollup',
-        isLowSample: totalScans > 0 && totalScans < 5,
-        rangeDays: clampedDays,
-        maxAllowedDays: maxDays,
-        csvMaxRows,
-        totalScans,
-        dailySeries,
-        byDevice: deviceMap,
-        byCountry,
-      });
+        return NextResponse.json({
+          source: 'daily_rollup',
+          isLowSample: totalScans < 5,
+          rangeDays: clampedDays,
+          maxAllowedDays: maxDays,
+          csvMaxRows,
+          totalScans,
+          lifetimeLinkScans,
+          microSaasScans,
+          totalLifetimeEngagements,
+          latestScanAt: latestFromLinks > 0 ? new Date(latestFromLinks).toISOString() : null,
+          dailySeries,
+          byDevice: deviceMap,
+          byCountry,
+        });
+      }
     }
 
-    // 2. Fallback to raw Scan rows if rollups haven't been populated for this workspace
-    const links = await prisma.qrLink.findMany({
-      where: {
-        userId: user.id,
-        ...(body.linkId ? { id: body.linkId } : {}),
-      },
-      select: { id: true },
-    });
-    const linkIds = links.map((l) => l.id);
-
+    // 2. Fallback to raw Scan rows if rollups are missing or empty for this range
     if (linkIds.length === 0) {
       return NextResponse.json({
-        source: 'daily_rollup',
+        source: 'raw_scan',
         isLowSample: false,
         rangeDays: clampedDays,
         maxAllowedDays: maxDays,
         csvMaxRows,
         totalScans: 0,
+        lifetimeLinkScans,
+        microSaasScans,
+        totalLifetimeEngagements,
+        latestScanAt: null,
         dailySeries: [],
         byDevice: {},
         byCountry: [],
@@ -145,6 +171,10 @@ export async function POST(req: NextRequest) {
       rangeDays: clampedDays,
       maxAllowedDays: maxDays,
       csvMaxRows,
+      lifetimeLinkScans,
+      microSaasScans,
+      totalLifetimeEngagements,
+      latestScanAt: latestFromLinks > 0 ? new Date(latestFromLinks).toISOString() : null,
       ...result,
     });
   } catch (err: unknown) {
