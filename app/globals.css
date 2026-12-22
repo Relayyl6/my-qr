@@ -131,3 +131,20 @@ body,
   animation: hero-cloud-drift-reverse 24s ease-in-out infinite;
   will-change: transform;
 }
+
+/* Workstream A: Short-viewport Hero tightening (<= 700px height phones like iPhone SE 375x667) */
+@media (max-height: 700px) {
+  .hero-viewport-section {
+    padding-top: 3.5rem;
+  }
+  .hero-viewport-copy {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .hero-viewport-hills {
+    height: 135px;
+  }
+  .hero-viewport-preview {
+    max-height: 165px;
+  }
+}

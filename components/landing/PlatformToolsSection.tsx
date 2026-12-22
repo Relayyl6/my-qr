@@ -95,9 +95,14 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   const [activeId, setActiveId] = useState<PlatformToolId>('storefront');
   const [, startTransition] = useTransition();
 
-  const selectTool = (id: PlatformToolId) => {
+  const selectTool = (id: PlatformToolId, scrollTarget?: HTMLElement | null) => {
     playAudioClick();
     startTransition(() => setActiveId(id));
+    if (scrollTarget && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.requestAnimationFrame(() => {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -146,6 +151,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
               <img
                 src={tool.screenshot}
                 alt={tool.screenshotAlt}
+                width={1200}
+                height={760}
                 loading="lazy"
                 className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-300 ${
                   active ? 'opacity-100' : 'opacity-25'
@@ -154,7 +161,12 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
               <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/45 to-background/10" />
 
               {active ? (
-                <div className="relative z-10 h-full p-7 flex flex-col justify-end gap-3">
+                <div
+                  id={`panel-${tool.id}`}
+                  role="region"
+                  aria-label={tool.name}
+                  className="relative z-10 h-full p-7 flex flex-col justify-end gap-3"
+                >
                   <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-brand">
                     <Icon className="w-4 h-4" />
                     <span>{tool.name}</span>
@@ -176,7 +188,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                   type="button"
                   aria-expanded={false}
                   aria-controls={`panel-${tool.id}`}
-                  onClick={() => selectTool(tool.id)}
+                  onClick={(e) => selectTool(tool.id, e.currentTarget.parentElement)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
                   className="relative z-10 w-full h-full p-4 flex flex-col items-center justify-between text-foreground cursor-pointer"
                 >
@@ -207,7 +219,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                 type="button"
                 aria-expanded={active}
                 aria-controls={`mobile-panel-${tool.id}`}
-                onClick={() => selectTool(tool.id)}
+                onClick={(e) => selectTool(tool.id, e.currentTarget.parentElement)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
                 className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
               >
@@ -215,6 +227,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                   <img
                     src={tool.screenshot}
                     alt=""
+                    width={44}
+                    height={44}
                     loading="lazy"
                     aria-hidden="true"
                     className="w-11 h-11 rounded-xl object-cover object-top shrink-0 border border-border"
@@ -245,6 +259,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                     <img
                       src={tool.screenshot}
                       alt={tool.screenshotAlt}
+                      width={960}
+                      height={540}
                       loading="lazy"
                       className="w-full aspect-video object-cover object-top rounded-xl border border-border"
                     />

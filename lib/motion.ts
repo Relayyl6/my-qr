@@ -377,3 +377,100 @@ export function slideIndicator(el: HTMLElement | null, translateX: number): Moti
     finished,
   });
 }
+
+export function spring(
+  el: HTMLElement | null,
+  props: { scale?: [number, number]; translateY?: [number, number]; opacity?: [number, number] } = {
+    scale: [0.96, 1],
+    opacity: [0, 1],
+  }
+): MotionHandle {
+  if (!el) return NOOP_HANDLE;
+  if (prefersReducedMotion()) {
+    cancelElementMotion(el);
+    applyInstantStyles(el, { opacity: '1', transform: 'none' });
+    return NOOP_HANDLE;
+  }
+
+  let cancelled = false;
+  let animInstance: { cancel?: () => void } | null = null;
+  const duration = readDurationTokenMs('--motion-base', 260);
+
+  const finished = loadAnime()
+    .then((mod) => {
+      if (cancelled) return;
+      const inst = mod.animate(el, {
+        ...props,
+        duration,
+        ease: 'outBack',
+        loop: false,
+      });
+      animInstance = inst;
+      return inst.then?.(() => undefined);
+    })
+    .catch(() => {
+      applyInstantStyles(el, { opacity: '1', transform: 'none' });
+    });
+
+  return registerActive(el, {
+    cancel: () => {
+      cancelled = true;
+      animInstance?.cancel?.();
+    },
+    finished,
+  });
+}
+
+export function scrollReveal(
+  el: HTMLElement | null,
+  preset: MotionPreset = 'slideUp',
+  threshold = 0.15
+): () => void {
+  if (!el || typeof window === 'undefined') return () => {};
+  if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+    applyInstantStyles(el, { opacity: '1', transform: 'none' });
+    return () => {};
+  }
+
+  let activeHandle: MotionHandle | null = null;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          activeHandle = enter(el, preset);
+          observer.disconnect();
+          break;
+        }
+      }
+    },
+    { threshold }
+  );
+  observer.observe(el);
+
+  return () => {
+    observer.disconnect();
+    activeHandle?.cancel();
+  };
+}
+
+export function createMotionScope() {
+  const handles = new Set<MotionHandle>();
+  const cleanups = new Set<() => void>();
+
+  return {
+    track<T extends MotionHandle>(handle: T): T {
+      handles.add(handle);
+      handle.finished.finally(() => handles.delete(handle));
+      return handle;
+    },
+    addCleanup(fn: () => void) {
+      cleanups.add(fn);
+    },
+    revert() {
+      for (const h of Array.from(handles)) h.cancel();
+      handles.clear();
+      for (const fn of Array.from(cleanups)) fn();
+      cleanups.clear();
+    },
+  };
+}

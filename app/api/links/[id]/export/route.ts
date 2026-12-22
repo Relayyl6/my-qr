@@ -55,9 +55,9 @@ export async function GET(
     );
   }
 
-  // Row limits per plan: Pro 100 rows, Plus 1,000 rows (Matrix #75), Ultra uncapped
-  const maxRows = isAdmin || userTier === 'ultra' ? 999999 : userTier === 'plus' ? 1000 : 100;
-  const scansToExport = link.scans.slice(0, maxRows);
+  // Row limits per plan: Pro 100 rows, Plus 1,000 rows, Ultra uncapped (null)
+  const maxRows: number | null = isAdmin || userTier === 'ultra' ? null : userTier === 'plus' ? 1000 : 100;
+  const scansToExport = maxRows === null ? link.scans : link.scans.slice(0, maxRows);
 
   // Build CSV content
   const headers = ['Scanned At (UTC)', 'Device OS', 'Country', 'City', 'Rule Matched', 'Referrer', 'User Agent'];

@@ -44,7 +44,7 @@ function HeroCloud({
 
 export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
   return (
-    <section className="relative w-full min-h-[100svh] flex flex-col justify-between overflow-hidden pt-16 sm:pt-20 bg-gradient-to-b from-[#BCE0F4] via-[#DCEEF8] to-[#F7F8F5] dark:from-[#081318] dark:via-[#0A130F] dark:to-[#080907] transition-colors duration-300 font-sans">
+    <section className="hero-viewport-section relative w-full min-h-[100svh] flex flex-col justify-between overflow-hidden pt-16 sm:pt-20 bg-gradient-to-b from-[#BCE0F4] via-[#DCEEF8] to-[#F7F8F5] dark:from-[#081318] dark:via-[#0A130F] dark:to-[#080907] transition-colors duration-300 font-sans">
       {/* Soft Sky Atmospheric Glow */}
       <div
         className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[380px] rounded-full blur-[110px] opacity-40 dark:opacity-25"
@@ -86,7 +86,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
       </div>
 
       {/* Vertically & Horizontally Centered Headline + Dual Pill CTA Lockup */}
-      <div className="relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
+      <div className="hero-viewport-copy relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
         <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
           <h1
             className="text-[clamp(1.75rem,0.97rem+3.75vw,3.25rem)] font-bold tracking-[-0.035em] leading-[1.06] text-foreground"
@@ -128,7 +128,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
       <div className="relative z-20 w-full mt-auto overflow-hidden shrink-0 pt-2">
         {/* Workspace Overview Screenshot (z-10, grows upward above mountain horizon without pushing hills down) */}
         <div className="relative z-10 max-w-[920px] xl:max-w-[1040px] mx-auto px-4 sm:px-6 md:px-8 pb-6 sm:pb-10 lg:pb-14">
-          <div className="rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 bg-[#0A0C09] shadow-[0_32px_95px_-12px_rgba(17,20,15,0.42)] dark:shadow-[0_36px_110px_-10px_rgba(0,0,0,0.95)] overflow-hidden max-h-[210px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[385px] xl:max-h-[415px]">
+          <div className="hero-viewport-preview rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 bg-[#0A0C09] shadow-[0_32px_95px_-12px_rgba(17,20,15,0.42)] dark:shadow-[0_36px_110px_-10px_rgba(0,0,0,0.95)] overflow-hidden max-h-[210px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[385px] xl:max-h-[415px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/workspace-overview-real.jpg"
@@ -149,7 +149,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
             aria-hidden="true"
             loading="eager"
             decoding="async"
-            className="w-full h-[175px] sm:h-[235px] md:h-[275px] lg:h-[310px] xl:h-[340px] block object-cover object-bottom dark:brightness-[0.76] dark:contrast-[1.08]"
+            className="hero-viewport-hills w-full h-[175px] sm:h-[235px] md:h-[275px] lg:h-[310px] xl:h-[340px] block object-cover object-bottom dark:brightness-[0.76] dark:contrast-[1.08]"
           />
           <div
             aria-hidden="true"

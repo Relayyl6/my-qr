@@ -29,7 +29,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
-import ThemeSoundControls from './ThemeSoundControls';
+import CreateHub from './home/CreateHub';
 
 interface WorkspaceOverviewTabProps {
   user: {
@@ -713,24 +713,23 @@ export default function WorkspaceOverviewTab({
   const userInitial = displayName.charAt(0).toUpperCase();
 
   const selectedMonthBar = displayedBars[selectedBarIndex] || displayedBars[peakMonthIndex];
+  const draftLinksCount = links.filter((l: any) => l && l.published === false).length;
 
   return (
-    <div className="w-full lg:h-full flex flex-col justify-between gap-3 sm:gap-3.5 text-[#11140F] dark:text-white font-sans select-none overflow-y-auto lg:overflow-hidden max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 py-1 transition-colors duration-200">
+    <div className="w-full flex flex-col gap-3 sm:gap-4 text-[#11140F] dark:text-white font-sans max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 py-1 transition-colors duration-200">
       
-      {/* 1. TOP HEADER ISLAND: TITLE + OPERATIONAL SEARCH + THEME + USER PROFILE */}
+      {/* 1. TOP HEADER ISLAND: HOME TITLE + OPERATIONAL SEARCH + USER PROFILE */}
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[#11140F] dark:text-white truncate">
-            Overview
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white truncate">
+            Home
           </h1>
           <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-[#11140F]/5 dark:bg-white/5 border border-[#11140F]/10 dark:border-white/10 text-[10px] font-mono text-[#11140F]/60 dark:text-white/50">
-            {links.length} Active Routes • {totalSubscribers} Captured Leads
+            {links.length} Active Routes • {totalSubscribers} Subscribers
           </span>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5">
-          <ThemeSoundControls showSound={false} />
-
           {/* Operational Pill Search */}
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[#11140F]/45 dark:text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -789,6 +788,29 @@ export default function WorkspaceOverviewTab({
           </button>
         </div>
       </div>
+
+      {/* Workstream AC / W1: Unified 5-Tool Create Hub at Top of Home */}
+      <CreateHub
+        onQuickCreateUrl={(_url, tool) => {
+          onNavigateSection(tool === 'short_link' ? 'shortener' : 'links');
+        }}
+      />
+
+      {/* Workstream AC: Needs Attention Strip (hidden when 0 issues) */}
+      {draftLinksCount > 0 && (
+        <div className="rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-foreground">
+            You have <strong>{draftLinksCount}</strong> unpublished draft link{draftLinksCount === 1 ? '' : 's'} waiting to go live.
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigateSection('links')}
+            className="font-semibold text-brand hover:underline cursor-pointer"
+          >
+            Review drafts →
+          </button>
+        </div>
+      )}
 
       {/* 2. UPPER BENTO ROW: SCAN VELOCITY (8 COLS) + CALENDAR WIDGET (4 COLS) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 flex-1 min-h-0">

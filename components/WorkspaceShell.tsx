@@ -36,12 +36,10 @@ import {
 } from 'lucide-react';
 import BulkImportWizard from './BulkImportWizard';
 import AccountSettingsModal from './AccountSettingsModal';
-import EntryPromoModal from './EntryPromoModal';
 import Dialog from './ui/dialog';
 import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
 import NameLaunchService from './NameLaunchService';
-import ThemeSoundControls from './ThemeSoundControls';
 import NewToolDropdown from './NewToolDropdown';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { signOut } from '@/app/auth-actions';
@@ -152,13 +150,12 @@ export default function WorkspaceShell({
     };
   }, [router]);
 
-  const [activeSection, setActiveSection] = useState<WorkspaceSection>('links');
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>('overview');
   const [microSaasTab, setMicroSaasTab] = useState<'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi'>('mailing');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
-  const [showPromoModalPreview, setShowPromoModalPreview] = useState(false);
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [broadcastDismissed, setBroadcastDismissed] = useState(false);
 
@@ -243,9 +240,11 @@ export default function WorkspaceShell({
     } catch (e) {}
 
     if (targetSection) {
-      setActiveSection(targetSection);
-      if (['mailing', 'vcard', 'shortener', 'menu', 'wifi'].includes(targetSection)) {
-        setMicroSaasTab(targetSection as any);
+      // Workstream AC: Redirect legacy 'all' ("All Tools") cleanly to Home ('overview')
+      const normalizedSection: WorkspaceSection = targetSection === 'all' ? 'overview' : targetSection;
+      setActiveSection(normalizedSection);
+      if (['mailing', 'vcard', 'shortener', 'menu', 'wifi'].includes(normalizedSection)) {
+        setMicroSaasTab(normalizedSection as any);
       } else if (targetMicroTab) {
         setMicroSaasTab(targetMicroTab);
       }
@@ -255,18 +254,28 @@ export default function WorkspaceShell({
 
     const handleNavigateEvent = (e: any) => {
       if (e.detail?.section && VALID_SECTIONS.includes(e.detail.section)) {
-        handleSelectSection(e.detail.section);
+        handleSelectSection(e.detail.section === 'all' ? 'overview' : e.detail.section);
       }
     };
+    const handleSidebarKey = (e: KeyboardEvent) => {
+      if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement as HTMLElement)?.isContentEditable) return;
+      e.preventDefault();
+      handleToggleSidebar();
+    };
     window.addEventListener('dynamicqr-navigate-section', handleNavigateEvent);
+    window.addEventListener('keydown', handleSidebarKey);
 
     return () => {
       window.removeEventListener('dynamicqr-preferences-change', handlePrefChange);
       window.removeEventListener('dynamicqr-navigate-section', handleNavigateEvent);
+      window.removeEventListener('keydown', handleSidebarKey);
     };
   }, [storageSectionKey, storageTabKey]);
 
-  const handleSelectSection = (section: WorkspaceSection) => {
+  const handleSelectSection = (rawSection: WorkspaceSection) => {
+    const section: WorkspaceSection = rawSection === 'all' ? 'overview' : rawSection;
     setActiveSection(section);
     if (['mailing', 'vcard', 'shortener', 'menu', 'wifi'].includes(section)) {
       setMicroSaasTab(section as any);
@@ -358,24 +367,19 @@ export default function WorkspaceShell({
       items: [
         {
           id: 'overview' as WorkspaceSection,
-          label: 'Overview',
+          label: 'Home',
           icon: LayoutDashboard,
         },
         {
-          id: 'all' as WorkspaceSection,
-          label: 'All Tools',
-          icon: Layers,
-        },
-        {
           id: 'links' as WorkspaceSection,
-          label: 'Dynamic QR Links',
+          label: 'Links & QR',
           icon: QrCode,
           badge: `${activeLinksCount}`,
           badgeColor: 'bg-[#11140F]/8 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70',
         },
         {
           id: 'analyst' as WorkspaceSection,
-          label: 'Campaign Analyst',
+          label: 'Insights',
           icon: Sparkles,
         },
         {
@@ -386,12 +390,12 @@ export default function WorkspaceShell({
       ],
     },
     {
-      group: 'APPS & SERVICES',
+      group: 'TOOLS',
       items: [
         {
-          id: 'mailing' as WorkspaceSection,
-          label: 'Mailing Lists & Print',
-          icon: Mail,
+          id: 'menu' as WorkspaceSection,
+          label: 'Business Profiles',
+          icon: Store,
         },
         {
           id: 'vcard' as WorkspaceSection,
@@ -399,14 +403,14 @@ export default function WorkspaceShell({
           icon: Contact,
         },
         {
-          id: 'shortener' as WorkspaceSection,
-          label: 'Smart Link Shortener',
-          icon: Link2,
+          id: 'mailing' as WorkspaceSection,
+          label: 'Mailing Lists',
+          icon: Mail,
         },
         {
-          id: 'menu' as WorkspaceSection,
-          label: 'Business Profiles',
-          icon: Store,
+          id: 'shortener' as WorkspaceSection,
+          label: 'Short Links',
+          icon: Link2,
         },
         {
           id: 'wifi' as WorkspaceSection,
@@ -508,27 +512,15 @@ export default function WorkspaceShell({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <ThemeSoundControls compact showSound={false} />
           {isAdmin && (
-            <>
-              <Link
-                href="/admin"
-                className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 shadow-2xs hover:bg-emerald-500/20 transition-colors"
-                title="Super-Admin Sovereign Console"
-              >
-                <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-[11px] font-mono uppercase font-bold hidden xs:inline">Admin</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setShowPromoModalPreview(true)}
-                className="min-w-[38px] min-h-[38px] p-2 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] text-xs font-semibold text-[#11140F] dark:text-white flex items-center gap-1"
-                title="Preview Entry Promo Modal"
-              >
-                <Eye className="w-4 h-4 text-emerald-600" />
-                <span className="hidden sm:inline">Modal</span>
-              </button>
-            </>
+            <Link
+              href="/admin"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 shadow-2xs hover:bg-emerald-500/20 transition-colors"
+              title="Admin Console"
+            >
+              <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-[11px] font-mono uppercase font-bold hidden xs:inline">Admin</span>
+            </Link>
           )}
           <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-500/20">
             {tierName}
@@ -627,50 +619,21 @@ export default function WorkspaceShell({
           )}
         </div>
 
-        {/* Primary Action Button (New QR Code & Test Promo Modal) */}
-        <div className={`shrink-0 ${sidebarCollapsed ? 'p-2 flex flex-col items-center gap-2' : 'p-3 space-y-2'}`}>
+        {/* Primary Action Button (+ Create) */}
+        <div className={`shrink-0 ${sidebarCollapsed ? 'p-2 flex flex-col items-center gap-2' : 'p-3'}`}>
           <button
             type="button"
             onClick={handleCreateNewClick}
             className={`rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-bold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-all flex items-center justify-center shadow-xs cursor-pointer ${
               sidebarCollapsed
                 ? 'w-10 h-10 p-0'
-                : 'w-full py-2.5 px-3.5 text-xs gap-2'
+                : 'w-full min-h-[40px] py-2 px-3.5 text-xs gap-2'
             }`}
-            title="Create New QR Code"
+            title="Create"
           >
             <Plus className="w-4 h-4 shrink-0 text-emerald-400 dark:text-[#2F6B4F]" />
-            {!sidebarCollapsed && <span>New QR Code</span>}
+            {!sidebarCollapsed && <span>Create</span>}
           </button>
-
-          {/* Test / Preview Promo Modal Button (Admin only) */}
-          {isAdmin && (
-            sidebarCollapsed ? (
-              <button
-                type="button"
-                onClick={() => setShowPromoModalPreview(true)}
-                className="w-10 h-8 rounded-xl border border-dashed border-[#11140F]/20 dark:border-white/20 hover:border-emerald-500/50 bg-[#11140F]/[0.02] dark:bg-white/[0.02] flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-[#11140F]/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                title="Preview Promotional Popup Modal"
-              >
-                <Eye className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowPromoModalPreview(true)}
-                className="w-full py-2 px-3 rounded-xl border border-dashed border-[#11140F]/20 dark:border-white/20 hover:border-[#11140F]/40 dark:hover:border-white/40 bg-[#11140F]/[0.02] dark:bg-white/[0.02] text-xs font-semibold text-[#11140F]/80 dark:text-white/80 transition-colors flex items-center justify-between cursor-pointer"
-                title="Preview Promotional Popup Modal"
-              >
-                <div className="flex items-center gap-1.5">
-                  <Eye className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Test Promo Modal</span>
-                </div>
-                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 uppercase font-bold">
-                  Preview
-                </span>
-              </button>
-            )
-          )}
         </div>
 
         {/* Scrollable Navigation List */}
@@ -733,7 +696,7 @@ export default function WorkspaceShell({
             </div>
           ))}
 
-          {/* Platform Navigation & Utilities */}
+          {/* Platform Navigation & Utilities (AA3: Analytics, Pages, Integrations, Settings) */}
           <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-0.5">
             {!sidebarCollapsed && (
               <div className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider font-semibold text-[#11140F]/40 dark:text-white/40">
@@ -742,16 +705,55 @@ export default function WorkspaceShell({
             )}
 
             <Link
-              href="/pricing"
+              href="/analytics"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${
                 sidebarCollapsed
                   ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                   : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
               }`}
-              title="Pricing Plans"
+              title="Analytics"
             >
-              <CreditCard className="w-4 h-4 shrink-0 opacity-75" />
-              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Pricing Plans</span>}
+              <TrendingUp className="w-4 h-4 shrink-0 opacity-75" />
+              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Analytics</span>}
+            </Link>
+
+            <Link
+              href="/pages"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${
+                sidebarCollapsed
+                  ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                  : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+              title="Pages & Templates"
+            >
+              <Layers className="w-4 h-4 shrink-0 opacity-75" />
+              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Pages</span>}
+            </Link>
+
+            <Link
+              href="/integrations"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${
+                sidebarCollapsed
+                  ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                  : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+              title="Integrations & MCP"
+            >
+              <Compass className="w-4 h-4 shrink-0 opacity-75" />
+              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Integrations</span>}
+            </Link>
+
+            <Link
+              href="/settings"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${
+                sidebarCollapsed
+                  ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                  : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+              title="Workspace Settings"
+            >
+              <Settings className="w-4 h-4 shrink-0 opacity-75" />
+              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Settings</span>}
             </Link>
 
             <button
@@ -764,21 +766,21 @@ export default function WorkspaceShell({
               }`}
               title="Bulk Import"
             >
-              <Layers className="w-4 h-4 shrink-0 opacity-75" />
+              <Share2 className="w-4 h-4 shrink-0 opacity-75" />
               {!sidebarCollapsed && <span className="truncate flex-1 text-left">Bulk Import</span>}
             </button>
 
             <Link
-              href="/product-tour?tour=true"
+              href="/pricing"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${
                 sidebarCollapsed
                   ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                   : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
               }`}
-              title="Interactive Product Tour"
+              title="Pricing Plans"
             >
-              <Compass className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 opacity-85" />
-              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Product Tour</span>}
+              <CreditCard className="w-4 h-4 shrink-0 opacity-75" />
+              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Pricing</span>}
             </Link>
 
             {isAdmin && (
@@ -968,27 +970,8 @@ export default function WorkspaceShell({
                 className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs"
               >
                 <Plus className="w-4 h-4 text-emerald-400 dark:text-[#2F6B4F]" />
-                <span>New QR Code</span>
+                <span>Create</span>
               </button>
-
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowPromoModalPreview(true);
-                    setMobileDrawerOpen(false);
-                  }}
-                  className="w-full min-h-[44px] py-2.5 px-3.5 rounded-xl border border-dashed border-[#11140F]/20 dark:border-white/20 bg-white/50 text-[13.5px] font-semibold text-[#11140F] dark:text-white flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-2">
-                    <Eye className="w-4 h-4 text-emerald-600" />
-                    <span>Test Promo Modal</span>
-                  </div>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 uppercase font-bold">
-                    Preview
-                  </span>
-                </button>
-              )}
 
               {navSections.map((group, idx) => (
                 <div key={idx} className="space-y-1">
@@ -1157,7 +1140,7 @@ export default function WorkspaceShell({
       <main
         className={`flex-1 min-w-0 transition-all duration-150 ${
           activeSection === 'overview'
-            ? 'p-2 sm:p-3 lg:p-4 h-[calc(100vh-var(--announcement-bar-height,0px))] overflow-y-auto lg:overflow-hidden flex flex-col justify-between bg-[#090A0E] text-white'
+            ? 'p-3 sm:p-4 lg:p-6 space-y-4 bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
             : density === 'compact'
             ? 'p-3 sm:p-4 lg:p-6 space-y-4'
             : 'p-4 sm:p-6 lg:p-8 space-y-6'
@@ -1182,55 +1165,28 @@ export default function WorkspaceShell({
             </button>
           </div>
         )}
-        {/* Unified Contextual Page Header (Consistent across all sidebar menu pages) */}
+        {/* Compact Single-Band App Bar (Workstream AA: content starts <= 120px) */}
         {activeSection !== 'overview' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-[#11140F]/10 dark:border-white/[0.08]">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#11140F]/45 dark:text-white/45">
-                <span>Workspace</span>
-                <span>/</span>
-                <span className="text-[#2F6B4F] dark:text-[#34D399] truncate">
-                  {activeMeta.breadcrumb}
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white mt-0.5 truncate">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-border min-h-[48px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => handleSelectSection('overview')}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+              >
+                Home
+              </button>
+              <span className="text-muted-foreground/50">/</span>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
                 {activeMeta.title}
               </h1>
-              <p className="text-xs sm:text-[13px] text-[#11140F]/60 dark:text-white/55 mt-0.5 line-clamp-2">
-                {activeMeta.subtitle}
-              </p>
             </div>
 
-            {/* Compact, content-sized >=44px Actions */}
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
-              <ThemeSoundControls showSound={false} />
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowPromoModalPreview(true)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/[0.03] dark:hover:bg-white/[0.08] text-xs font-medium text-[#11140F]/80 dark:text-white/85 transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  title="Test Promotional Entry Popup"
-                >
-                  <Eye className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                  <span>Preview Promo</span>
-                </button>
-              )}
-
+            <div className="flex items-center gap-2 shrink-0">
               <NewToolDropdown
                 activeSection={activeSection}
                 onCreateTool={handleCreateToolFromHeader}
               />
-
-              {activeSection !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectSection('all')}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-medium text-[#11140F]/80 dark:text-white/85 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                  <span>All Tools</span>
-                </button>
-              )}
             </div>
           </div>
         )}
@@ -1352,14 +1308,6 @@ export default function WorkspaceShell({
         <AccountSettingsModal
           user={user}
           onClose={() => setShowAccountModal(false)}
-        />
-      )}
-
-      {/* Promo Modal Live Test / Preview */}
-      {showPromoModalPreview && (
-        <EntryPromoModal
-          forceOpen={true}
-          onClose={() => setShowPromoModalPreview(false)}
         />
       )}
     </div>

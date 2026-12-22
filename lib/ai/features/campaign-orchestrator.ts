@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { ENTITLEMENTS, type ActorTier } from "@/lib/entitlements";
 import { getCurrentUser } from "@/lib/auth";
 import { runAI } from "@/lib/ai/run";
 import { assertFeatureAccess } from "@/lib/ai/flags";
@@ -84,14 +85,13 @@ export async function applyOrchestratedCampaignAction(
     throw new Error(access.reason || "Deploying bulk campaigns requires a Pro, Plus, or Ultra subscription.");
   }
 
-  // Enforce tier link limits
-  const tier = (user.tier || "free").toLowerCase();
-  const linkLimits: Record<string, number> = { free: 5, pro: 50, plus: 500, ultra: 999999 };
+  // Enforce tier link limits via canonical ENTITLEMENTS (null = unlimited)
+  const tier = ((user.tier || "free").toLowerCase() as ActorTier);
+  const maxAllowed = (ENTITLEMENTS[tier] ?? ENTITLEMENTS.free).links_total;
   const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
   const isAdmin = user.email.toLowerCase() === adminEmail;
 
-  if (!isAdmin) {
-    const maxAllowed = linkLimits[tier] ?? 5;
+  if (!isAdmin && maxAllowed !== null) {
     const currentActive = await prisma.qrLink.count({
       where: { userId: user.id, isArchived: false },
     });
