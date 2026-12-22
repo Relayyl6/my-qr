@@ -1,20 +1,20 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/broadcasts/admin/[id]/snapshot (Workstream G)
- * Returns immutable BroadcastSnapshot for an admin newsletter campaign.
+ * GET /api/broadcasts/admin/[id]/snapshot
+ * Returns immutable BroadcastSnapshot (plus integrity status) for an admin newsletter campaign.
  */
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-  if (!user || user.email.toLowerCase() !== adminEmail) {
+  if (!user || !isPlatformAdminEmail(user.email)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -27,15 +27,41 @@ export async function GET(
     return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
   }
 
+  const snap = campaign.snapshot;
+  const fallbackPlain = campaign.bodyHtml.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+  const computedHashA = snap
+    ? crypto.createHash('sha256').update(`${snap.subject}\n${snap.renderedHtml}`).digest('hex')
+    : '';
+  const computedHashB = snap
+    ? crypto.createHash('sha256').update(`${snap.subject}\n${snap.renderedHtml}\n${snap.plainText}`).digest('hex')
+    : '';
+  const integrityVerified = Boolean(
+    snap && (snap.sha256 === computedHashA || snap.sha256 === computedHashB)
+  );
+
+  const snapshotPayload = snap
+    ? {
+        id: snap.id,
+        subject: snap.subject,
+        preheader: snap.preheader,
+        renderedHtml: snap.renderedHtml,
+        plainText: snap.plainText,
+        renderVersion: snap.renderVersion,
+        sha256: snap.sha256,
+        recipientCount: snap.recipientCount,
+        sentAt: (campaign.sentAt || snap.sentAt).toISOString(),
+      }
+    : null;
+
   return NextResponse.json({
     id: campaign.id,
-    subject: campaign.snapshot?.subject || campaign.subject,
-    renderedHtml: campaign.snapshot?.renderedHtml || campaign.bodyHtml,
-    plainText:
-      campaign.snapshot?.plainText ||
-      campaign.bodyHtml.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim(),
-    sha256: campaign.snapshot?.sha256 || null,
+    subject: snap?.subject || campaign.subject,
+    renderedHtml: snap?.renderedHtml || campaign.bodyHtml,
+    plainText: snap?.plainText || fallbackPlain,
+    sha256: snap?.sha256 || null,
     sentAt: campaign.sentAt?.toISOString() || null,
     recipientCount: campaign.recipientCount,
+    integrityVerified,
+    snapshot: snapshotPayload,
   });
 }

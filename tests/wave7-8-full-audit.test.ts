@@ -229,4 +229,28 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
       assert.ok(layoutSrc.includes('WorkspaceSubpageServerShell'), `Missing WorkspaceSubpageServerShell in ${layoutPath}`);
     }
   });
+
+  it('persists sidebar scroll position, keeps Settings & Docs rails sticky, and saves platform broadcast snapshots', () => {
+    const wsShell = readSrc('components/WorkspaceShell.tsx');
+    const subShell = readSrc('components/WorkspaceSubpageLayout.tsx');
+    assert.ok(wsShell.includes('dynamicqr_sidebar_scroll'));
+    assert.ok(subShell.includes('dynamicqr_sidebar_scroll'));
+    assert.ok(subShell.includes('PLATFORM'));
+    assert.ok(subShell.includes('Bulk Import'));
+
+    const settingsSrc = readSrc('app/settings/page.tsx');
+    assert.ok(settingsSrc.includes('lg:sticky lg:top-6'));
+
+    const docsSrc = readSrc('app/docs/page.tsx');
+    assert.ok(docsSrc.includes('lg:sticky lg:top-[84px]'));
+    assert.ok(docsSrc.includes('Available MCP Tools'));
+    assert.ok(docsSrc.includes('Event Catalog'));
+
+    const adminActions = readSrc('app/admin/actions.ts');
+    assert.ok(adminActions.includes('prisma.broadcastSnapshot.upsert'));
+
+    const snapRoute = readSrc('app/api/broadcasts/admin/[id]/snapshot/route.ts');
+    assert.ok(snapRoute.includes('integrityVerified'));
+    assert.ok(snapRoute.includes('snapshot: snapshotPayload'));
+  });
 });

@@ -461,8 +461,11 @@ export default function SettingsPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,880px)] gap-8 items-start">
-          {/* Secondary Left Nav */}
-          <nav className="space-y-5" aria-label="Settings navigation">
+          {/* Secondary Left Nav — sticky while scrolling right pane */}
+          <nav
+            className="space-y-5 lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:pr-1"
+            aria-label="Settings navigation"
+          >
             {NAV_GROUPS.map((group) => (
               <div key={group.label} className="space-y-1">
                 <p className="px-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">

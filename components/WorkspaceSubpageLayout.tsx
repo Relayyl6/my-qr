@@ -24,7 +24,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Plug,
+  Compass,
+  Share2,
   BarChart3,
   Layers,
   CreditCard,
@@ -81,6 +82,16 @@ export function WorkspaceSubpageLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandInitialQuery, setCommandInitialQuery] = useState('');
+  const sidebarNavRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const savedScroll = Number(sessionStorage.getItem('dynamicqr_sidebar_scroll') || '0');
+      if (savedScroll > 0 && sidebarNavRef.current) {
+        sidebarNavRef.current.scrollTop = savedScroll;
+      }
+    } catch {}
+  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -137,8 +148,6 @@ export function WorkspaceSubpageLayout({
       items: [
         { href: '/#workspace?section=overview', label: 'Home', icon: LayoutDashboard, active: false },
         { href: '/#workspace?section=links', label: 'Links & QR', icon: QrCode, active: false, badge: String(activeLinksCount) },
-        { href: '/analytics', label: 'Analytics', icon: BarChart3, active: pathname.startsWith('/analytics') },
-        { href: '/pages', label: 'Pages', icon: Layers, active: pathname.startsWith('/pages') },
         { href: '/#workspace?section=analyst', label: 'Insights', icon: Sparkles, active: false },
         { href: '/#workspace?section=domains', label: 'Branded Domains', icon: Globe, active: false },
       ],
@@ -155,6 +164,14 @@ export function WorkspaceSubpageLayout({
       ],
     },
   ];
+
+  const saveSidebarScroll = () => {
+    try {
+      if (sidebarNavRef.current) {
+        sessionStorage.setItem('dynamicqr_sidebar_scroll', String(sidebarNavRef.current.scrollTop));
+      }
+    } catch {}
+  };
 
   const tierName = (user.tier || 'free').toUpperCase();
   const initial = (user.name || user.email || 'U').charAt(0).toUpperCase();
@@ -200,34 +217,22 @@ export function WorkspaceSubpageLayout({
           )}
         </div>
 
-        <div className={`shrink-0 ${compact ? 'p-2 flex flex-col items-center gap-2' : 'p-3 space-y-2'}`}>
+        <div className={`shrink-0 ${compact ? 'p-2 flex flex-col items-center gap-2' : 'p-3'}`}>
           <Link
             href="/#workspace?section=links"
+            onClick={saveSidebarScroll}
             className={`rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-bold hover:opacity-90 transition-all flex items-center justify-center shadow-xs ${compact ? 'w-10 h-10 p-0' : 'w-full min-h-[40px] py-2 px-3.5 text-xs gap-2'}`}
           >
             <Plus className="w-4 h-4 shrink-0 text-emerald-400 dark:text-[#2F6B4F]" />
             {!compact && <span>Create</span>}
           </Link>
-          {!compact && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                setCommandInitialQuery('');
-                setCommandOpen(true);
-              }}
-              className="w-full min-h-[38px] px-3 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-xs text-muted-foreground flex items-center justify-between cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Search className="w-3.5 h-3.5" />
-                <span>Search / Do:</span>
-              </span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-1 border border-border">⌘K</kbd>
-            </button>
-          )}
         </div>
 
-        <div className={`flex-1 overflow-y-auto space-y-4 ${compact ? 'px-2 py-2' : 'px-3 py-2'}`}>
+        <div
+          ref={isMobile ? undefined : sidebarNavRef}
+          onScroll={isMobile ? undefined : saveSidebarScroll}
+          className={`flex-1 overflow-y-auto space-y-4 scrollbar-thin scrollbar-thumb-white/10 ${compact ? 'px-2 py-2' : 'px-3 py-2'}`}
+        >
           {navGroups.map((group) => (
             <div key={group.label} className="space-y-1">
               {!compact && (
@@ -241,7 +246,10 @@ export function WorkspaceSubpageLayout({
                   <Link
                     key={item.label}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => {
+                      saveSidebarScroll();
+                      setMobileOpen(false);
+                    }}
                     title={item.label}
                     className={`rounded-xl text-[12.5px] font-medium transition-all ${
                       compact
@@ -250,10 +258,10 @@ export function WorkspaceSubpageLayout({
                     } ${
                       item.active
                         ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold shadow-xs'
-                        : 'text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                        : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon className="w-4 h-4 shrink-0 opacity-75" />
                     {!compact && <span className="truncate flex-1">{item.label}</span>}
                     {!compact && item.badge && (
                       <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded-full bg-[#11140F]/8 dark:bg-white/10">
@@ -266,55 +274,87 @@ export function WorkspaceSubpageLayout({
             </div>
           ))}
 
-          <div className="space-y-1 pt-2 border-t border-[#11140F]/10 dark:border-white/10">
+          <div className="space-y-0.5 pt-2 border-t border-[#11140F]/10 dark:border-white/10">
+            {!compact && (
+              <div className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider font-semibold text-[#11140F]/40 dark:text-white/40">
+                PLATFORM
+              </div>
+            )}
+            <Link
+              href="/analytics"
+              onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
+              title="Analytics"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/analytics') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+            >
+              <TrendingUp className="w-4 h-4 shrink-0 opacity-75" />
+              {!compact && <span>Analytics</span>}
+            </Link>
+            <Link
+              href="/pages"
+              onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
+              title="Pages"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/pages') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+            >
+              <Layers className="w-4 h-4 shrink-0 opacity-75" />
+              {!compact && <span>Pages</span>}
+            </Link>
             <Link
               href="/integrations"
-              onClick={() => setMobileOpen(false)}
+              onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Integrations"
-              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/integrations') ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/integrations') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Plug className="w-4 h-4 shrink-0" />
+              <Compass className="w-4 h-4 shrink-0 opacity-75" />
               {!compact && <span>Integrations</span>}
             </Link>
             <Link
               href="/settings"
-              onClick={() => setMobileOpen(false)}
+              onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Settings"
-              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/settings') ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/settings') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Settings className="w-4 h-4 shrink-0" />
+              <Settings className="w-4 h-4 shrink-0 opacity-75" />
               {!compact && <span>Settings</span>}
             </Link>
             <Link
+              href="/#workspace?section=links"
+              onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
+              title="Bulk Import"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5`}
+            >
+              <Share2 className="w-4 h-4 shrink-0 opacity-75" />
+              {!compact && <span>Bulk Import</span>}
+            </Link>
+            <Link
               href="/pricing"
-              onClick={() => setMobileOpen(false)}
+              onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Pricing Plans"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5`}
             >
-              <CreditCard className="w-4 h-4 shrink-0" />
+              <CreditCard className="w-4 h-4 shrink-0 opacity-75" />
               {!compact && <span>Pricing</span>}
             </Link>
 
             {isAdmin && (
               <>
-                <Link href="/admin" onClick={() => setMobileOpen(false)} title="Admin Console" className={`rounded-xl text-[12.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
+                <Link href="/admin" onClick={() => { saveSidebarScroll(); setMobileOpen(false); }} title="Admin Console" className={`rounded-xl text-[12.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
                   <Shield className="w-4 h-4 shrink-0" />
                   {!compact && <span>Admin Console</span>}
                 </Link>
-                <Link href="/admin/wrapped" onClick={() => setMobileOpen(false)} title="Wrapped Studio" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
-                  <Sparkles className="w-4 h-4 shrink-0" />
+                <Link href="/admin/wrapped" onClick={() => { saveSidebarScroll(); setMobileOpen(false); }} title="Wrapped Studio" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
+                  <Sparkles className="w-4 h-4 shrink-0 opacity-75" />
                   {!compact && <span>Wrapped Studio</span>}
                 </Link>
-                <Link href="/admin/ai-usage" onClick={() => setMobileOpen(false)} title="AI Telemetry" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
-                  <Activity className="w-4 h-4 shrink-0" />
+                <Link href="/admin/ai-usage" onClick={() => { saveSidebarScroll(); setMobileOpen(false); }} title="AI Telemetry" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
+                  <Activity className="w-4 h-4 shrink-0 opacity-75" />
                   {!compact && <span>AI Telemetry</span>}
                 </Link>
-                <Link href="/admin/analytics" onClick={() => setMobileOpen(false)} title="Analytics Hub" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
-                  <TrendingUp className="w-4 h-4 shrink-0" />
+                <Link href="/admin/analytics" onClick={() => { saveSidebarScroll(); setMobileOpen(false); }} title="Analytics Hub" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
+                  <BarChart3 className="w-4 h-4 shrink-0 opacity-75" />
                   {!compact && <span>Analytics Hub</span>}
                 </Link>
-                <Link href="/admin/sessions" onClick={() => setMobileOpen(false)} title="Session Replay" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
-                  <Video className="w-4 h-4 shrink-0" />
+                <Link href="/admin/sessions" onClick={() => { saveSidebarScroll(); setMobileOpen(false); }} title="Session Replay" className={`rounded-xl text-[12.5px] font-medium text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'}`}>
+                  <Video className="w-4 h-4 shrink-0 opacity-75" />
                   {!compact && <span>Session Replay</span>}
                 </Link>
               </>

@@ -161,6 +161,16 @@ export default function WorkspaceShell({
   const [commandInitialQuery, setCommandInitialQuery] = useState('');
   const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [broadcastDismissed, setBroadcastDismissed] = useState(false);
+  const sidebarNavRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const savedScroll = Number(sessionStorage.getItem('dynamicqr_sidebar_scroll') || '0');
+      if (savedScroll > 0 && sidebarNavRef.current) {
+        sidebarNavRef.current.scrollTop = savedScroll;
+      }
+    } catch {}
+  }, []);
 
   const storageSectionKey = user?.id ? `dynamicqr_workspace_section_${user.id}` : 'dynamicqr_workspace_section';
   const storageTabKey = user?.id ? `dynamicqr_microsaas_tab_${user.id}` : 'dynamicqr_microsaas_tab';
@@ -662,9 +672,17 @@ export default function WorkspaceShell({
         </div>
 
         {/* Scrollable Navigation List */}
-        <div className={`flex-1 overflow-y-auto space-y-4 scrollbar-thin scrollbar-thumb-white/10 ${
-          sidebarCollapsed ? 'px-2 py-2' : 'px-3 py-2'
-        }`}>
+        <div
+          ref={sidebarNavRef}
+          onScroll={(e) => {
+            try {
+              sessionStorage.setItem('dynamicqr_sidebar_scroll', String(e.currentTarget.scrollTop));
+            } catch {}
+          }}
+          className={`flex-1 overflow-y-auto space-y-4 scrollbar-thin scrollbar-thumb-white/10 ${
+            sidebarCollapsed ? 'px-2 py-2' : 'px-3 py-2'
+          }`}
+        >
           {navSections.map((group, idx) => (
             <div key={idx} className="space-y-1">
               {!sidebarCollapsed ? (

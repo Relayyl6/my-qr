@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -17,6 +17,18 @@ import {
   Info,
   ThumbsUp,
   ThumbsDown,
+  Search,
+  QrCode,
+  Layers,
+  Contact,
+  Store,
+  Mail,
+  Wifi,
+  Globe,
+  BarChart3,
+  Webhook,
+  Bot,
+  Key,
 } from 'lucide-react';
 
 type LangTab = 'curl' | 'typescript' | 'python';
@@ -48,28 +60,169 @@ const link = await dqr.links.create({
   destination: 'https://example.com/menu',
   title: 'Table tent menu',
   backHalf: 'menu-ikoyi',
-});`,
+});
+
+// Update destination later with optimistic concurrency
+await dqr.links.update(
+  link.id,
+  { destination: 'https://example.com/evening-menu' },
+  { ifMatch: link.version }
+);`,
   python: `import os, requests
 
 res = requests.post(
     "https://my-qr-sandy.vercel.app/api/v1/links",
-    headers={"Authorization": f"Bearer {os.environ['DQR_API_KEY']}"},
-    json={"destination": "https://example.com/menu", "title": "Table tent menu"},
+    headers={
+        "Authorization": f"Bearer {os.environ['DQR_API_KEY']}",
+        "Idempotency-Key": "6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10",
+    },
+    json={
+        "destination": "https://example.com/menu",
+        "title": "Table tent menu",
+        "back_half": "menu-ikoyi",
+    },
 )
 print(res.json())`,
 };
 
+const QR_SDK_SNIPPET = `import { renderQr } from '@dynamicqr/qr';
+
+const svg = renderQr({
+  value: 'https://my-qr-sandy.vercel.app/menu-ikoyi',
+  fgHex: '#11140F',
+  bgHex: '#FFFFFF',
+  quietZoneModules: 4, // Enforced print-safe minimum
+  errorCorrection: 'H',
+});`;
+
+const AUTH_CHECK_SNIPPET = `curl -s https://my-qr-sandy.vercel.app/api/v1/me \\
+  -H "Authorization: Bearer dqr_test_your_sandbox_key" | jq`;
+
 const WEBHOOK_SNIPPET = `import { DynamicQR } from '@dynamicqr/sdk';
 
-const event = DynamicQR.webhooks.verifyAndParse(
-  rawBody,
-  request.headers['dqr-signature'],
-  [process.env.DQR_WEBHOOK_SECRET!],
-  { toleranceSec: 300 },
-);
-if (event.type === 'lead.created') {
-  console.log('New lead received:', event.data);
+export async function POST(req: Request) {
+  const rawBody = await req.text();
+  const signature = req.headers.get('dqr-signature') || '';
+
+  const event = DynamicQR.webhooks.verifyAndParse(
+    rawBody,
+    signature,
+    [process.env.DQR_WEBHOOK_SECRET!, process.env.DQR_PREVIOUS_SECRET].filter(Boolean) as string[],
+    { toleranceSec: 300 },
+  );
+
+  if (event.type === 'lead.created') {
+    console.log('New vCard lead:', event.data);
+  }
+  return new Response('ok', { status: 200 });
 }`;
+
+const MCP_CONFIG_SNIPPET = `{
+  "mcpServers": {
+    "dynamicqr": {
+      "url": "https://my-qr-sandy.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer dqr_live_YOUR_API_KEY"
+      }
+    }
+  }
+}`;
+
+const MCP_CURL_SNIPPET = `curl -X POST https://my-qr-sandy.vercel.app/api/mcp \\
+  -H "Authorization: Bearer $DQR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "list_links",
+      "arguments": { "limit": 10 }
+    }
+  }'`;
+
+const SAMPLE_PROBLEM_JSON = `{
+  "type": "https://my-qr-sandy.vercel.app/docs#errors",
+  "title": "Slug Unavailable",
+  "status": 409,
+  "code": "slug_unavailable",
+  "detail": "The back-half 'menu' is reserved or already assigned in this workspace."
+}`;
+
+const PLATFORM_PILLARS = [
+  {
+    icon: QrCode,
+    title: 'Dynamic QR & Root Short Links',
+    desc: 'Permanent Base62 shortcodes backed by HTTP 307 redirects. Update destinations anytime without reprinting, attach dayparting/OS/country rules, and validate print scannability before export.',
+  },
+  {
+    icon: Layers,
+    title: 'Pages, Storefronts & 50 Templates',
+    desc: 'Mobile-first landing pages, link-in-bio hubs, digital business cards, and menus built from 50 unique layouts and 18 publish-time Looks.',
+  },
+  {
+    icon: Store,
+    title: 'Catalog, Bag & WhatsApp Checkout',
+    desc: 'Built-in wishlist, slide-out order bag, shareable receipt links (/m/[slug]/[orderRef]), and owner order tracking with instant WhatsApp handoff.',
+  },
+  {
+    icon: Contact,
+    title: 'Digital vCards & Lead Exchange',
+    desc: 'RFC 6350 .vcf contact downloads, light/dark card surfaces, two-way lead exchange forms, and CSV export with full ownership controls.',
+  },
+  {
+    icon: Mail,
+    title: 'Mailing Lists & Broadcasts',
+    desc: 'Double opt-in subscriber lists, HTML/plain-text broadcasts, frozen SHA-256 send snapshots, and unsubscribe compliance.',
+  },
+  {
+    icon: Wifi,
+    title: 'Guest Wi-Fi QR Codes',
+    desc: 'Print-ready hospitality and office Wi-Fi cards created with write-only credential handling so secrets are never exposed in logs.',
+  },
+  {
+    icon: Globe,
+    title: 'Branded Domains & DNS',
+    desc: 'Search, register, and manage custom domains, DNS records, custom-host short links, and Bio Hub landing pages in one dashboard.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Analytics & Wrapped Stories',
+    desc: 'Daily Lagos-time scan rollups, device/location breakdowns, CSV export, multi-slide Wrapped story recaps, and AI anomaly insights.',
+  },
+];
+
+const OAUTH_SCOPES = [
+  ['links:read', 'Read dynamic links, aliases, rules, and QR style configs'],
+  ['links:write', 'Create, update, archive links and update QR designs'],
+  ['analytics:read', 'Query scan rollups, summaries, and breakdowns'],
+  ['pages:read', 'List pages, templates, Looks, and publication status'],
+  ['pages:write', 'Create, publish, and extend pages'],
+  ['imports:write', 'Validate, apply, and revert bulk import jobs'],
+  ['webhooks:manage', 'Configure webhook endpoints, test pings, and inspect logs'],
+  ['mcp:use', 'Connect AI assistants via POST /api/mcp'],
+];
+
+const WEBHOOK_EVENTS = [
+  ['scan.recorded', 'Fired when a QR code or short link receives a redirect hit'],
+  ['lead.created', 'Fired when a visitor submits a Digital vCard lead exchange form'],
+  ['order.submitted', 'Fired when a storefront/menu bag checks out with a receipt ref'],
+  ['page.published', 'Fired when a page transitions to live_paid or live_free'],
+  ['domain.active', 'Fired once DNS verification and TLS provisioning complete'],
+  ['import.completed', 'Fired after a bulk CSV import finishes committing rows'],
+  ['proposal.applied', 'Fired when a reviewed AI action proposal is applied'],
+];
+
+const MCP_TOOLS_DOC = [
+  ['validate_url', 'Read', 'Validate and normalize a destination URL against safety checks'],
+  ['evaluate_qr_scannability', 'Read', 'Score contrast ratio, quiet zone, and logo coverage for a QR design'],
+  ['list_looks', 'Read', 'List all 18 publish-time Looks for storefronts and vCards'],
+  ['list_links', 'Read', 'List active dynamic QR links in the authenticated workspace'],
+  ['get_link', 'Read', 'Fetch a single QR link by ID with metadata and counts'],
+  ['get_usage', 'Read', 'Check current plan limits and active workspace resource usage'],
+  ['create_link', 'Write', 'Create a new dynamic short link (counts against daily write cap)'],
+  ['update_link', 'Write', 'Update an existing link destination or title (counts against daily cap)'],
+];
 
 const ERROR_CODES = [
   ['400', 'invalid_request', 'Request body failed schema validation'],
@@ -119,8 +272,10 @@ export default function DeveloperDocsPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [helpfulVote, setHelpfulVote] = useState<'yes' | 'no' | null>(null);
 
-  // Live OpenAPI paths + Sandbox Try-It Console (sandbox keys in memory only)
+  // Live OpenAPI paths + filter + Sandbox Console (in-memory only)
   const [apiPaths, setApiPaths] = useState<OpenApiPathItem[]>([]);
+  const [apiFilter, setApiFilter] = useState('');
+  const [methodFilter, setMethodFilter] = useState<string>('ALL');
   const [sandboxKey, setSandboxKey] = useState('');
   const [tryEndpoint, setTryEndpoint] = useState('/api/v1/me');
   const [tryLoading, setTryLoading] = useState(false);
@@ -149,6 +304,22 @@ export default function DeveloperDocsPage() {
       .catch(() => {});
   }, []);
 
+  const filteredPaths = useMemo(() => {
+    const q = apiFilter.trim().toLowerCase();
+    return apiPaths
+      .map((row) => ({
+        ...row,
+        methods: row.methods.filter((m) => methodFilter === 'ALL' || m.method === methodFilter),
+      }))
+      .filter(
+        (row) =>
+          row.methods.length > 0 &&
+          (!q ||
+            row.path.toLowerCase().includes(q) ||
+            row.methods.some((m) => m.summary.toLowerCase().includes(q)))
+      );
+  }, [apiPaths, apiFilter, methodFilter]);
+
   const selectLang = (next: LangTab) => {
     setLang(next);
     try {
@@ -160,6 +331,12 @@ export default function DeveloperDocsPage() {
     navigator.clipboard?.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  };
+
+  const selectSection = (next: DocSection) => {
+    setSection(next);
+    setMobileNavOpen(false);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRunSandbox = async (e: React.FormEvent) => {
@@ -200,7 +377,7 @@ export default function DeveloperDocsPage() {
           </span>
           <button
             type="button"
-            onClick={() => setSection('mcp')}
+            onClick={() => selectSection('mcp')}
             className="font-semibold text-brand underline cursor-pointer"
           >
             Take me there
@@ -275,10 +452,13 @@ export default function DeveloperDocsPage() {
         </div>
       </header>
 
-      {/* 3-Column Docs Body */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Navigation Tree */}
-        <aside className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block lg:col-span-3 space-y-5`}>
+      {/* Body with sticky left navigation */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <aside
+          className={`${
+            mobileNavOpen ? 'block' : 'hidden'
+          } lg:block lg:col-span-3 lg:sticky lg:top-[84px] lg:self-start lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto lg:pr-2 space-y-5`}
+        >
           {NAV_GROUPS.map((group) => (
             <div key={group.title} className="space-y-1.5">
               <p className="px-3 text-[11px] font-mono uppercase tracking-wider font-bold text-muted-foreground">
@@ -288,10 +468,7 @@ export default function DeveloperDocsPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    setSection(item.id);
-                    setMobileNavOpen(false);
-                  }}
+                  onClick={() => selectSection(item.id)}
                   className={`w-full min-h-[40px] px-3 rounded-xl text-left text-sm font-medium transition-colors cursor-pointer ${
                     section === item.id
                       ? 'bg-brand/15 text-brand font-semibold'
@@ -308,23 +485,25 @@ export default function DeveloperDocsPage() {
         {/* Main Content Column */}
         <main className="lg:col-span-9 space-y-8 min-w-0">
           {section === 'introduction' && (
-            <section className="space-y-5">
-              <div className="space-y-2">
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">The DynamicQR API</h2>
+            <section className="space-y-6">
+              <div className="space-y-2.5">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">DynamicQR Platform &amp; API</h2>
                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                  Create permanent root-level short links and print-safe QR codes, change destinations anytime without reprinting, manage conditional routing rules, publish mobile storefronts and vCards, and inspect scan rollups from code.
+                  DynamicQR is an all-in-one routing, QR design, mobile storefront, and digital identity platform. Create permanent short links and print-safe QR codes, swap destinations anytime without reprinting, publish mobile pages across 50 templates and 18 Looks, collect leads or WhatsApp orders, and automate every workflow over REST, webhooks, or MCP.
                 </p>
               </div>
+
               <div className="rounded-2xl border-l-4 border-brand bg-surface-1 border-y border-r border-border p-4 flex items-start gap-3">
                 <Info className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                 <p className="text-sm text-muted-foreground">
-                  Ready to explore every endpoint? Jump to the{' '}
-                  <button type="button" onClick={() => setSection('api-reference')} className="text-brand font-semibold underline cursor-pointer">
+                  Jump straight into the{' '}
+                  <button type="button" onClick={() => selectSection('api-reference')} className="text-brand font-semibold underline cursor-pointer">
                     Live API Reference
                   </button>{' '}
-                  or test calls directly in the Sandbox Console.
+                  to inspect all {apiPaths.length || 30}+ endpoints, or test calls directly in the in-browser Sandbox Console.
                 </p>
               </div>
+
               <div className="grid sm:grid-cols-3 gap-4">
                 <div className="rounded-2xl bg-surface-1 border border-border p-4 space-y-1">
                   <p className="text-xs font-mono uppercase text-brand font-bold">Base URL</p>
@@ -339,63 +518,165 @@ export default function DeveloperDocsPage() {
                   <p className="text-xs text-muted-foreground">RFC 9457 <code className="font-mono">application/problem+json</code></p>
                 </div>
               </div>
+
+              <div className="space-y-3 pt-2">
+                <h3 className="text-lg font-bold">Platform Capabilities</h3>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {PLATFORM_PILLARS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={item.title} className="rounded-2xl bg-surface-1 border border-border p-4 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="w-7 h-7 rounded-lg bg-brand/12 text-brand flex items-center justify-center shrink-0">
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <h4 className="text-sm font-bold">{item.title}</h4>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-3 gap-3 pt-2">
+                <button type="button" onClick={() => selectSection('authentication')} className="text-left rounded-2xl bg-surface-1 hover:border-brand border border-border p-4 space-y-1 cursor-pointer transition-colors">
+                  <Key className="w-4 h-4 text-brand" />
+                  <p className="text-sm font-bold">Authentication →</p>
+                  <p className="text-xs text-muted-foreground">API keys, OAuth 2.0 + PKCE, and isolated sandboxes.</p>
+                </button>
+                <button type="button" onClick={() => selectSection('webhooks')} className="text-left rounded-2xl bg-surface-1 hover:border-brand border border-border p-4 space-y-1 cursor-pointer transition-colors">
+                  <Webhook className="w-4 h-4 text-brand" />
+                  <p className="text-sm font-bold">Signed Webhooks →</p>
+                  <p className="text-xs text-muted-foreground">HMAC-SHA256 delivery events with key rotation.</p>
+                </button>
+                <button type="button" onClick={() => selectSection('mcp')} className="text-left rounded-2xl bg-surface-1 hover:border-brand border border-border p-4 space-y-1 cursor-pointer transition-colors">
+                  <Bot className="w-4 h-4 text-brand" />
+                  <p className="text-sm font-bold">Remote MCP →</p>
+                  <p className="text-xs text-muted-foreground">8 JSON-RPC tools for Claude, Cursor, and agents.</p>
+                </button>
+              </div>
             </section>
           )}
 
           {section === 'authentication' && (
-            <section className="space-y-4">
-              <h2 className="text-2xl font-bold tracking-tight">Authentication &amp; Sandbox Isolation</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Authenticate requests using a workspace API key (<code className="font-mono text-foreground">dqr_live_…</code> for production or <code className="font-mono text-foreground">dqr_test_…</code> for isolated sandbox data) or an OAuth 2.0 + PKCE bearer token (<code className="font-mono text-foreground">dqr_oat_…</code>).
-              </p>
-              <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-2 text-sm">
+            <section className="space-y-6">
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold tracking-tight">Authentication &amp; Sandbox Isolation</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Every API request authenticates using a Bearer token from your workspace Settings. Production keys start with <code className="font-mono text-foreground">dqr_live_</code>, sandbox keys start with <code className="font-mono text-foreground">dqr_test_</code>, and OAuth 2.0 + PKCE access tokens start with <code className="font-mono text-foreground">dqr_oat_</code>.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3 text-sm">
                 <p className="font-semibold flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-brand" />
                   <span>Sandbox guarantees</span>
                 </p>
-                <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
-                  <li>Sandbox keys operate in an isolated environment and never read or mutate live links.</li>
-                  <li>Webhook test pings in sandbox mode are simulated without hitting external hosts.</li>
-                  <li>Every key inherits its creator&apos;s workspace RBAC role ceiling and plan entitlements.</li>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1.5">
+                  <li>Sandbox keys operate in an isolated environment and never read or mutate live links, pages, or billing records.</li>
+                  <li>Webhook test pings in sandbox mode are simulated cleanly without contacting external hosts.</li>
+                  <li>Keys inherit the workspace RBAC role ceiling and active plan entitlements of their creator.</li>
+                  <li>Secrets are shown once at creation time and stored hashed server-side.</li>
                 </ul>
+              </div>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Verify your key with GET /api/v1/me</h3>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('auth-curl', AUTH_CHECK_SNIPPET)}
+                    className="min-h-[36px] px-3 rounded-xl bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'auth-curl' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === 'auth-curl' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <pre className="rounded-xl bg-surface-2 border border-border p-4 text-xs font-mono overflow-x-auto">{AUTH_CHECK_SNIPPET}</pre>
+              </div>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3">
+                <h3 className="text-base font-bold">OAuth 2.0 + PKCE Scopes</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-4">Scope</th>
+                        <th className="py-2">Grants</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {OAUTH_SCOPES.map(([scope, desc]) => (
+                        <tr key={scope}>
+                          <td className="py-2 pr-4 font-mono text-brand font-semibold whitespace-nowrap">{scope}</td>
+                          <td className="py-2 text-muted-foreground">{desc}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </section>
           )}
 
           {section === 'quickstart' && (
-            <section className="rounded-2xl bg-surface-1 border border-border p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-brand" />
-                  <span>Quickstart — POST /api/v1/links</span>
-                </h2>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 bg-surface-2 p-1 rounded-xl border border-border">
-                    {(['curl', 'typescript', 'python'] as const).map((tab) => (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => selectLang(tab)}
-                        className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
-                          lang === tab ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {tab}
-                      </button>
-                    ))}
+            <section className="space-y-6">
+              <div className="rounded-2xl bg-surface-1 border border-border p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold flex items-center gap-2">
+                    <Terminal className="w-4 h-4 text-brand" />
+                    <span>Quickstart — Create &amp; Update a Dynamic Link</span>
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 bg-surface-2 p-1 rounded-xl border border-border">
+                      {(['curl', 'typescript', 'python'] as const).map((tab) => (
+                        <button
+                          key={tab}
+                          type="button"
+                          onClick={() => selectLang(tab)}
+                          className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold capitalize cursor-pointer ${
+                            lang === tab ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {tab}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('qs', SNIPPETS[lang])}
+                      aria-label="Copy code snippet"
+                      className="min-w-[44px] min-h-[44px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3 cursor-pointer"
+                    >
+                      {copiedId === 'qs' ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
+                    </button>
                   </div>
+                </div>
+                <div className="rounded-xl bg-surface-2 border border-border p-4 overflow-x-auto">
+                  <pre className="text-[13px] font-mono leading-relaxed">{SNIPPETS[lang]}</pre>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  All mutating <code className="font-mono">POST</code> routes support <code className="font-mono">Idempotency-Key</code> so safe retries never duplicate links or imports. Pass <code className="font-mono">If-Match: &quot;1&quot;</code> on <code className="font-mono">PATCH</code>/<code className="font-mono">PUT</code> requests to guard against concurrent edits.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-5 sm:p-6 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold">Render print-safe QR SVG (@dynamicqr/qr)</h3>
                   <button
                     type="button"
-                    onClick={() => handleCopy('qs', SNIPPETS[lang])}
-                    aria-label="Copy code snippet"
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3 cursor-pointer"
+                    onClick={() => handleCopy('qr-sdk', QR_SDK_SNIPPET)}
+                    className="min-h-[36px] px-3 rounded-xl bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    {copiedId === 'qs' ? <Check className="w-4 h-4 text-brand" /> : <Copy className="w-4 h-4" />}
+                    {copiedId === 'qr-sdk' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === 'qr-sdk' ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
-              </div>
-              <div className="rounded-xl bg-surface-2 border border-border p-4 overflow-x-auto">
-                <pre className="text-[13px] font-mono leading-relaxed">{SNIPPETS[lang]}</pre>
+                <pre className="rounded-xl bg-surface-2 border border-border p-4 text-xs font-mono overflow-x-auto">{QR_SDK_SNIPPET}</pre>
+                <p className="text-xs text-muted-foreground">
+                  Enforces a minimum 4-module quiet zone, ≤ 20% logo coverage with Level H error correction, and WCAG contrast checking before saving or printing.
+                </p>
               </div>
             </section>
           )}
@@ -403,13 +684,15 @@ export default function DeveloperDocsPage() {
           {section === 'api-reference' && (
             <section className="space-y-6">
               <div>
-                <h2 className="text-2xl font-bold tracking-tight">Live API Reference ({apiPaths.length} endpoints)</h2>
-                <p className="text-sm text-muted-foreground">Generated directly from <code className="font-mono">/api/v1/openapi.json</code>.</p>
+                <h2 className="text-2xl font-bold tracking-tight">Live API Reference ({apiPaths.length} paths)</h2>
+                <p className="text-sm text-muted-foreground">
+                  Generated live from <code className="font-mono">/api/v1/openapi.json</code>. Filter by keyword or HTTP method below.
+                </p>
               </div>
 
               {/* Sandbox Try-It Console */}
               <form onSubmit={handleRunSandbox} className="rounded-2xl bg-surface-1 border border-brand/30 p-5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     <Play className="w-4 h-4 text-brand" />
                     <span>Sandbox Console (in-memory only)</span>
@@ -428,6 +711,8 @@ export default function DeveloperDocsPage() {
                     <option value="/api/v1/looks">GET /api/v1/looks</option>
                     <option value="/api/v1/usage">GET /api/v1/usage</option>
                     <option value="/api/v1/domains">GET /api/v1/domains</option>
+                    <option value="/api/v1/pages">GET /api/v1/pages</option>
+                    <option value="/api/v1/webhooks">GET /api/v1/webhooks</option>
                   </select>
                   <input
                     type="password"
@@ -453,10 +738,50 @@ export default function DeveloperDocsPage() {
                 )}
               </form>
 
+              {/* Filter Bar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={apiFilter}
+                    onChange={(e) => setApiFilter(e.target.value)}
+                    placeholder="Filter endpoints (e.g. links, qr, webhooks, analytics)…"
+                    className="w-full min-h-[42px] rounded-xl bg-surface-1 border border-border pl-9 pr-3 text-xs"
+                  />
+                </div>
+                <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+                  {['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setMethodFilter(m)}
+                      className={`min-h-[38px] px-2.5 rounded-lg text-[11px] font-mono font-bold border cursor-pointer shrink-0 ${
+                        methodFilter === m
+                          ? 'bg-brand text-brand-foreground border-brand'
+                          : 'bg-surface-1 text-muted-foreground border-border'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="rounded-2xl bg-surface-1 border border-border divide-y divide-border">
-                {apiPaths.map((row) => (
+                {filteredPaths.map((row) => (
                   <div key={row.path} className="p-4 space-y-2">
-                    <code className="text-sm font-mono font-bold text-foreground">/api/v1{row.path}</code>
+                    <div className="flex items-center justify-between gap-2">
+                      <code className="text-sm font-mono font-bold text-foreground">/api/v1{row.path}</code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(`ep-${row.path}`, `/api/v1${row.path}`)}
+                        aria-label={`Copy /api/v1${row.path}`}
+                        className="p-1.5 rounded-lg hover:bg-surface-2 text-muted-foreground cursor-pointer"
+                      >
+                        {copiedId === `ep-${row.path}` ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                     <div className="space-y-1">
                       {row.methods.map((m) => (
                         <div key={`${row.path}-${m.method}`} className="flex items-center gap-2.5 text-xs">
@@ -469,82 +794,212 @@ export default function DeveloperDocsPage() {
                     </div>
                   </div>
                 ))}
+                {filteredPaths.length === 0 && (
+                  <p className="p-6 text-center text-xs text-muted-foreground">No endpoints match your filter.</p>
+                )}
               </div>
             </section>
           )}
 
           {section === 'webhooks' && (
-            <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xl font-bold">Signed Webhooks (DQR-Signature)</h2>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('wh', WEBHOOK_SNIPPET)}
-                  className="min-h-[40px] px-3 rounded-xl bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {copiedId === 'wh' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedId === 'wh' ? 'Copied' : 'Copy verify helper'}</span>
-                </button>
+            <section className="space-y-6">
+              <div className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-bold">Signed Webhooks (DQR-Signature)</h2>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('wh', WEBHOOK_SNIPPET)}
+                    className="min-h-[40px] px-3 rounded-xl bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'wh' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === 'wh' ? 'Copied' : 'Copy verify helper'}</span>
+                  </button>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Every webhook delivery includes <code className="font-mono text-foreground">DQR-Signature: t=&lt;unix&gt;,v1=&lt;hmac_sha256&gt;</code> computed over <code className="font-mono">{'${timestamp}.${rawBody}'}</code>. Rotating a signing secret keeps the previous secret valid for 24 hours so deployments never drop events.
+                </p>
+                <pre className="rounded-xl bg-surface-2 border border-border p-4 text-xs font-mono overflow-x-auto">
+                  {WEBHOOK_SNIPPET}
+                </pre>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Every webhook delivery includes <code className="font-mono text-foreground">DQR-Signature: t=&lt;unix&gt;,v1=&lt;hmac_sha256&gt;</code> computed over <code className="font-mono">{'${timestamp}.${rawBody}'}</code> with 24-hour key-rotation overlap support.
-              </p>
-              <pre className="rounded-xl bg-surface-2 border border-border p-4 text-xs font-mono overflow-x-auto">
-                {WEBHOOK_SNIPPET}
-              </pre>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-6 space-y-3">
+                <h3 className="text-base font-bold">Event Catalog</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-4">Event</th>
+                        <th className="py-2">Triggered When</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {WEBHOOK_EVENTS.map(([ev, desc]) => (
+                        <tr key={ev}>
+                          <td className="py-2 pr-4 font-mono text-brand font-semibold whitespace-nowrap">{ev}</td>
+                          <td className="py-2 text-muted-foreground">{desc}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </section>
           )}
 
           {section === 'mcp' && (
-            <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-              <h2 className="text-xl font-bold">Remote MCP Server (POST /api/mcp)</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Connect Claude Desktop, Cursor, ChatGPT, or custom agents over JSON-RPC 2.0 (<code className="font-mono">initialize</code>, <code className="font-mono">tools/list</code>, <code className="font-mono">tools/call</code>). Daily write quotas follow your plan tier (Free 20, Pro 100, Plus 500, Ultra 2,000 writes/day).
-              </p>
-              <Link
-                href="/integrations"
-                className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                <span>Open Guided MCP Connect Sheet</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
+            <section className="space-y-6">
+              <div className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                <h2 className="text-xl font-bold">Remote MCP Server (POST /api/mcp)</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Connect Claude Desktop, Cursor, ChatGPT, or custom agents over HTTP JSON-RPC 2.0 (<code className="font-mono">initialize</code>, <code className="font-mono">tools/list</code>, <code className="font-mono">tools/call</code>). Authenticated calls respect workspace RBAC permissions and daily write quotas.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    ['Free', '20 / day'],
+                    ['Pro', '100 / day'],
+                    ['Plus', '500 / day'],
+                    ['Ultra', '2,000 / day'],
+                  ].map(([plan, cap]) => (
+                    <div key={plan} className="rounded-xl bg-surface-2 border border-border p-3 text-center">
+                      <p className="text-[11px] font-mono uppercase text-muted-foreground">{plan}</p>
+                      <p className="text-sm font-bold text-brand">{cap}</p>
+                    </div>
+                  ))}
+                </div>
+                <Link
+                  href="/integrations"
+                  className="min-h-[44px] px-4 rounded-xl bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <span>Open Guided MCP Connect Sheet</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-6 space-y-3">
+                <h3 className="text-base font-bold">Available MCP Tools ({MCP_TOOLS_DOC.length})</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-4">Tool</th>
+                        <th className="py-2 pr-4">Access</th>
+                        <th className="py-2">Description</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {MCP_TOOLS_DOC.map(([name, mode, desc]) => (
+                        <tr key={name}>
+                          <td className="py-2 pr-4 font-mono text-brand font-semibold whitespace-nowrap">{name}</td>
+                          <td className="py-2 pr-4">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono uppercase ${mode === 'Write' ? 'bg-amber-500/15 text-amber-500' : 'bg-brand/15 text-brand'}`}>
+                              {mode}
+                            </span>
+                          </td>
+                          <td className="py-2 text-muted-foreground">{desc}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold">Claude Desktop / Cursor config</h3>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('mcp-json', MCP_CONFIG_SNIPPET)}
+                      className="text-xs font-semibold text-brand cursor-pointer"
+                    >
+                      {copiedId === 'mcp-json' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre className="rounded-xl bg-surface-2 border border-border p-3 text-[11px] font-mono overflow-x-auto">{MCP_CONFIG_SNIPPET}</pre>
+                </div>
+                <div className="rounded-2xl bg-surface-1 border border-border p-5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold">Raw JSON-RPC 2.0 call</h3>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('mcp-curl', MCP_CURL_SNIPPET)}
+                      className="text-xs font-semibold text-brand cursor-pointer"
+                    >
+                      {copiedId === 'mcp-curl' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre className="rounded-xl bg-surface-2 border border-border p-3 text-[11px] font-mono overflow-x-auto">{MCP_CURL_SNIPPET}</pre>
+                </div>
+              </div>
             </section>
           )}
 
           {section === 'errors' && (
-            <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
-              <h2 className="text-xl font-bold">RFC 9457 Error Codes (application/problem+json)</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border text-xs font-mono uppercase text-muted-foreground">
-                      <th className="py-2 pr-4">Status</th>
-                      <th className="py-2 pr-4">Code</th>
-                      <th className="py-2">Meaning</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/50">
-                    {ERROR_CODES.map(([status, code, meaning]) => (
-                      <tr key={`${status}-${code}`}>
-                        <td className="py-2 pr-4 font-mono font-semibold">{status}</td>
-                        <td className="py-2 pr-4 font-mono text-brand">{code}</td>
-                        <td className="py-2 text-muted-foreground">{meaning}</td>
+            <section className="space-y-6">
+              <div className="rounded-2xl bg-surface-1 border border-border p-6 space-y-4">
+                <h2 className="text-xl font-bold">RFC 9457 Error Codes (application/problem+json)</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border text-xs font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-4">Status</th>
+                        <th className="py-2 pr-4">Code</th>
+                        <th className="py-2">Meaning</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {ERROR_CODES.map(([status, code, meaning]) => (
+                        <tr key={`${status}-${code}`}>
+                          <td className="py-2 pr-4 font-mono font-semibold">{status}</td>
+                          <td className="py-2 pr-4 font-mono text-brand">{code}</td>
+                          <td className="py-2 text-muted-foreground">{meaning}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-surface-1 border border-border p-6 space-y-3">
+                <h3 className="text-base font-bold">Sample Error Payload</h3>
+                <pre className="rounded-xl bg-surface-2 border border-border p-4 text-xs font-mono overflow-x-auto">{SAMPLE_PROBLEM_JSON}</pre>
+                <p className="text-xs text-muted-foreground">
+                  Rate-limited (<code className="font-mono">429</code>) responses include a <code className="font-mono">Retry-After</code> header indicating seconds to wait before retrying.
+                </p>
               </div>
             </section>
           )}
 
           {section === 'changelog' && (
-            <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-3">
-              <h2 className="text-xl font-bold">API Changelog</h2>
-              <div className="space-y-2 text-sm">
+            <section className="rounded-2xl bg-surface-1 border border-border p-6 space-y-5">
+              <h2 className="text-xl font-bold">Platform &amp; API Changelog</h2>
+              <div className="space-y-2 border-b border-border pb-4">
                 <p className="font-mono text-xs text-brand font-bold">2026-12-22 · v1.2.0</p>
-                <p className="text-muted-foreground">
-                  Added QR style updates with scannability checks, page publication &amp; trial extensions, write-only Wi-Fi QR creation, bulk import dry-run/apply/undo, signed webhook test pings &amp; delivery logs, and 8-tool remote MCP support.
-                </p>
+                <p className="text-sm font-semibold">50 Visual Page Templates, Unified Workspace Shell &amp; Expanded API</p>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
+                  <li>Visual template gallery with 50 distinct page layouts, 14 preview archetypes, and redesigned Pages onboarding.</li>
+                  <li>Persistent Workspace sidebar across Analytics, Pages, Integrations, and Settings with preserved scroll state.</li>
+                  <li>Analytics Hub now defaults to 30 days, shows lifetime engagement counts, and supports raw scan fallback.</li>
+                  <li>Added QR style validation, page publication &amp; trial extensions, write-only Wi-Fi creation, bulk import apply/undo, and webhook delivery logs.</li>
+                </ul>
+              </div>
+              <div className="space-y-2 border-b border-border pb-4">
+                <p className="font-mono text-xs text-brand font-bold">2026-12-18 · v1.1.0</p>
+                <p className="text-sm font-semibold">Remote MCP Server, Signed Webhooks &amp; 18 Publish-Time Looks</p>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
+                  <li>Launched authenticated <code className="font-mono">POST /api/mcp</code> with 8 tools and per-plan daily write limits.</li>
+                  <li>Added <code className="font-mono">DQR-Signature</code> HMAC-SHA256 webhooks with 24-hour secret rotation overlap.</li>
+                  <li>Shipped 18 publish-time Looks across digital cards, business profiles, menus, and storefronts.</li>
+                </ul>
+              </div>
+              <div className="space-y-2">
+                <p className="font-mono text-xs text-brand font-bold">2026-12-10 · v1.0.0</p>
+                <p className="text-sm font-semibold">Initial REST v1 API Release</p>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
+                  <li>Core dynamic link CRUD, root-level Base62 shortcodes, conditional routing rules, and daily scan rollups.</li>
+                  <li>RFC 9457 error formatting, bare integer ETag optimistic concurrency, and isolated sandbox API keys.</li>
+                </ul>
               </div>
             </section>
           )}

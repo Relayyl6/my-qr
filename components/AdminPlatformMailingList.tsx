@@ -135,6 +135,18 @@ export default function AdminPlatformMailingList({
         if (d.snapshot) {
           setInspectingSnapshot(d.snapshot);
           setInspectingIntegrity(Boolean(d.integrityVerified));
+        } else if (d.renderedHtml && d.sha256) {
+          setInspectingSnapshot({
+            id: d.id || b.id,
+            subject: d.subject || b.subject,
+            renderedHtml: d.renderedHtml,
+            plainText: d.plainText || '',
+            renderVersion: 'v1',
+            sha256: d.sha256,
+            recipientCount: d.recipientCount ?? b.recipientCount,
+            sentAt: d.sentAt || String(b.sentAt || new Date().toISOString()),
+          });
+          setInspectingIntegrity(Boolean(d.integrityVerified));
         }
       }
     } catch {

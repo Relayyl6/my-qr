@@ -4,6 +4,7 @@ import {
   PAGE_TEMPLATE_OUTLINES,
   createPageDocumentFromTemplate,
 } from '../lib/pages/templates';
+import { TEMPLATE_PREVIEWS } from '../lib/pages/templatePreviews';
 import { LOOKS_CATALOG } from '../lib/looks/catalog';
 
 test('Workstreams U & V: Appendix A has exact 50 templates, exact category & tier counts, and valid Looks', () => {
@@ -42,4 +43,19 @@ test('Workstreams U & V: Appendix A has exact 50 templates, exact category & tie
   assert.equal(doc.status, 'draft');
   assert.equal(doc.lookId, 'look_signature');
   assert.ok(doc.blocks.length >= 2);
+});
+
+test('All 50 page templates have unique visual preview specimens with broad layout diversity', () => {
+  const layouts = new Set<string>();
+  const brands = new Set<string>();
+  for (const tpl of PAGE_TEMPLATE_OUTLINES) {
+    const spec = TEMPLATE_PREVIEWS[tpl.id];
+    assert.ok(spec, `Missing TEMPLATE_PREVIEWS entry for ${tpl.id}`);
+    assert.ok(spec.brand.trim().length > 0, `Empty brand for ${tpl.id}`);
+    assert.ok(spec.cta.trim().length > 0, `Empty cta for ${tpl.id}`);
+    assert.ok(!brands.has(spec.brand), `Duplicate preview brand "${spec.brand}" on ${tpl.id}`);
+    brands.add(spec.brand);
+    layouts.add(spec.layout);
+  }
+  assert.ok(layouts.size >= 12, `Expected >= 12 distinct layout archetypes, got ${layouts.size}`);
 });

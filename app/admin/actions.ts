@@ -625,6 +625,48 @@ export async function adminSendPlatformBroadcast(payload: PlatformBroadcastPaylo
     throw new Error(result.error || 'Failed to dispatch broadcast campaign');
   }
 
+  // Persist immutable BroadcastSnapshot so admin preview & SHA-256 integrity work immediately
+  try {
+    const crypto = await import('node:crypto');
+    const siteUrl = APP_URL;
+    const sampleHtml = buildBroadcastEmailHtml({
+      body: bodyHtml
+        .trim()
+        .replace(/{{first_name}}/g, 'there')
+        .replace(/{{unsubscribe_url}}/g, `${siteUrl}/api/newsletter/unsubscribe?token=preview`)
+        .replace(/{{site_url}}/g, siteUrl),
+      unsubscribeUrl: `${siteUrl}/api/newsletter/unsubscribe?token=preview`,
+      siteUrl,
+      businessName: 'DynamicQR',
+      isCustomerBroadcast: false,
+    });
+    const plainText = sampleHtml.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+    const sha256 = crypto
+      .createHash('sha256')
+      .update(`${subject.trim()}\n${sampleHtml}`)
+      .digest('hex');
+
+    await prisma.broadcastSnapshot.upsert({
+      where: { platformCampaignId: campaign.id },
+      create: {
+        campaignType: 'platform',
+        platformCampaignId: campaign.id,
+        subject: subject.trim(),
+        preheader: preheader?.trim() || null,
+        documentJson: { rawHtml: bodyHtml.trim() },
+        renderedHtml: sampleHtml,
+        plainText,
+        assetUrls: [],
+        renderVersion: 'v1',
+        sha256,
+        recipientCount: result.sentCount || activeCount,
+      },
+      update: {},
+    });
+  } catch (snapErr) {
+    console.error('[adminSendPlatformBroadcast snapshot error]:', snapErr);
+  }
+
   await logAdminAction(
     admin.email,
     `Dispatched platform broadcast "${subject.trim()}" to ${result.sentCount} active subscribers via ${result.provider}`
