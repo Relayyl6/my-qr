@@ -304,8 +304,8 @@ export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
   }, [search, category, sortBy]);
 
   return (
-    <div className="text-foreground px-4 py-4 sm:px-6">
-      <div className="max-w-5xl mx-auto space-y-4">
+    <div className="text-foreground px-4 py-4 sm:px-6 lg:px-8">
+      <div className="w-full space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-border">
           <div className="flex items-center gap-2.5">
             <Link
