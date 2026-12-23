@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { APP_URL } from '@/lib/config';
+import { SUPPORTED_WEBHOOK_EVENTS } from '@/lib/webhooks/security';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,47 +9,63 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   const base = APP_URL.replace(/\/$/, '');
+  const eventsList = SUPPORTED_WEBHOOK_EVENTS.join(', ');
   const body = `# DynamicQR Developer Platform
 
-> Programmable dynamic QR codes, root-level short links, storefronts, publish-time Looks, analytics, signed webhooks, and remote MCP tools.
+> Programmable dynamic QR codes, root-level short links, storefronts, publish-time Looks, analytics, signed webhooks, AI agent proposals, and remote MCP tools.
 
 ## Base URL
 ${base}
 
-## Authentication
+## Authentication & Isolation
 - REST API v1: \`Authorization: Bearer dqr_live_<token>\` (or \`dqr_test_<token>\` for isolated sandbox) or OAuth 2.0 bearer (\`dqr_oat_<token>\`)
+- Sandbox (\`dqr_test_\`): isolated from live data; blocks live page creation/publish, live Wi-Fi creation, and live webhook mutations (\`403 sandbox_restricted\`)
 - Idempotency: \`Idempotency-Key: <uuid>\` on POST writes
 - Optimistic Concurrency: bare integer \`ETag: "1"\` and \`If-Match: "1"\` on PATCH writes
-- Errors: RFC 9457 \`application/problem+json\` with stable \`code\` fields
+- Errors: RFC 9457 \`application/problem+json\` with stable \`code\` and \`request_id\` fields
 
 ## REST API v1 Endpoints
-- \`GET ${base}/api/v1/openapi.json\` — OpenAPI 3.1.0 specification
-- \`GET ${base}/api/v1/me\` — Authenticated workspace actor and scopes
+- \`GET ${base}/api/v1/openapi.json\` — OpenAPI 3.1.0 specification (public)
+- \`GET ${base}/api/v1/me\` — Authenticated workspace actor, role, environment, and scopes
 - \`GET / POST ${base}/api/v1/links\` — List or create dynamic links & QR codes
-- \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination without reprinting, or archive
+- \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination without reprinting (\`If-Match\`), or archive
 - \`POST ${base}/api/v1/links/{id}/archive\` — Archive a link explicitly
-- \`GET ${base}/api/v1/links/{id}/qr\` — Render SVG QR or JSON scan-check metadata
+- \`GET ${base}/api/v1/links/{id}/qr?format=svg|json\` — Render SVG QR or JSON scan-check metadata
 - \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR style with scannability validation
 - \`GET / POST ${base}/api/v1/links/{id}/aliases\` — Manage preserved back-half aliases
 - \`GET / PUT / POST ${base}/api/v1/links/{id}/rules\` — Manage conditional routing rules or simulate evaluation
-- \`GET ${base}/api/v1/analytics/summary\` — Period & lifetime scan totals
-- \`GET ${base}/api/v1/analytics/timeseries\` — Daily scan rollup series
-- \`GET ${base}/api/v1/analytics/breakdown?dimension=device|country|referrer|hour|rule\` — Dimensional breakdowns
+- \`GET ${base}/api/v1/analytics/summary?days=30\` — Period & lifetime scan totals
+- \`GET ${base}/api/v1/analytics/timeseries?days=30\` — Daily scan rollup series
+- \`GET ${base}/api/v1/analytics/breakdown?dimension=device|country|referrer|hour|rule&days=30\` — Dimensional breakdowns
 - \`POST ${base}/api/v1/analytics/query\` — Multi-series rollup query
-- \`GET / POST ${base}/api/v1/pages\` — List or create pages
+- \`GET / POST ${base}/api/v1/pages\` — List or create draft pages
 - \`POST ${base}/api/v1/pages/{id}/publish\` — Publish page (paid or free 30-day business page trial)
 - \`GET ${base}/api/v1/pages/{id}/publication\` — Inspect publication & trial timeline
 - \`POST ${base}/api/v1/pages/{id}/extend\` — Grant one-time 5-day trial extension
 - \`GET ${base}/api/v1/pages/{id}/vcf\` — Download RFC 6350 vCard 3.0 (.vcf)
-- \`GET ${base}/api/v1/templates\` — Browse 50 page templates
-- \`GET ${base}/api/v1/looks\` — Browse 18 publish-time Looks
+- \`GET ${base}/api/v1/templates?category=<slug>\` — Browse 50 page templates
+- \`GET ${base}/api/v1/looks?target=storefront|vcard\` — Browse 18 publish-time Looks
 - \`POST ${base}/api/v1/wifi\` — Create write-only Wi-Fi QR code (passwords never echoed)
-- \`GET / POST ${base}/api/v1/imports\` — Dry-run or commit bulk import jobs
-- \`GET ${base}/api/v1/imports/{id}\`, \`POST /apply\`, \`POST /undo\` — Inspect, apply, or revert imports
-- \`GET ${base}/api/v1/domains\` — List workspace custom domains
-- \`GET / POST / DELETE ${base}/api/v1/webhooks\`, \`POST /{id}/test\`, \`GET /{id}/deliveries\` — Manage signed webhooks (\`DQR-Signature\`)
+- \`GET / POST ${base}/api/v1/imports\` — Dry-run, save draft (\`save_draft: true\`), or commit bulk import jobs
+- \`GET ${base}/api/v1/imports/{id}\`, \`POST /apply\`, \`POST /undo\` — Inspect, apply, or revert imports (24h window)
+- \`GET ${base}/api/v1/domains\` — List workspace custom domains (read-only)
+- \`GET / POST / DELETE ${base}/api/v1/webhooks?id={id}\` — List, create, or delete signed webhook endpoints (Plus/Ultra)
+- \`PATCH / DELETE ${base}/api/v1/webhooks/{id}\` — Update events, toggle enabled, rotate secret (24h dual-signature overlap), or delete
+- \`POST ${base}/api/v1/webhooks/{id}/test\` — Send a signed \`DQR-Signature\` test event
+- \`GET ${base}/api/v1/webhooks/{id}/deliveries\` — Inspect delivery attempts & statuses
 - \`GET ${base}/api/v1/proposals\`, \`POST /{id}/apply\` — Review and apply AI agent proposals
 - \`GET ${base}/api/v1/usage\` — Plan limits (\`null\` = unlimited), usage, and downgrade grace state
+
+## Webhooks
+- Header: \`DQR-Signature: t=<unix>,v1=<hex>\` (dual \`v1=\` signatures during 24h secret rotation overlap)
+- Supported events: ${eventsList}
+- Automatic retries: exponential backoff worker via \`/api/cron/webhook-retries\`
+- Security: HTTPS only, SSRF-blocked & IP-pinned delivery, 8KB response cap
+
+## In-App Agent Endpoints (Session Auth)
+- \`GET / POST ${base}/api/agents/proposals\` — List or create reviewable proposals (30-min expiry)
+- \`POST ${base}/api/agents/proposals/run\` — Run one of the 8 registered agents (\`link_doctor\`, \`campaign_analyst\`, \`routing_designer\`, \`page_builder\`, \`import_mapper\`, \`email_composer\`, \`domain_setup\`, \`wrapped_writer\`)
+- \`POST ${base}/api/agents/proposals/{id}\` — Apply, reject, or undo a proposal (\`decision: apply|reject|undo\`)
 
 ## Remote MCP Server
 - Endpoint: \`POST ${base}/api/mcp\` (JSON-RPC 2.0: \`initialize\`, \`tools/list\`, \`tools/call\`)

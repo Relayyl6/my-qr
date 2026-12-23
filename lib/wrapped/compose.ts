@@ -36,6 +36,46 @@ export type WrappedThemeId =
 
 export type WrappedPattern = 'aurora' | 'grid' | 'waves' | 'orbs' | 'minimal';
 export type WrappedTypography = 'bold' | 'editorial' | 'mono';
+export type WrappedSlideLayout =
+  | 'poster_hero'
+  | 'giant_watermark'
+  | 'split_stat'
+  | 'diagonal_ticker'
+  | 'ring_spotlight'
+  | 'bar_race';
+
+export const WRAPPED_SLIDE_LAYOUTS: readonly WrappedSlideLayout[] = [
+  'poster_hero',
+  'giant_watermark',
+  'split_stat',
+  'diagonal_ticker',
+  'ring_spotlight',
+  'bar_race',
+] as const;
+
+export function resolveSlideLayout(
+  slide: Pick<WrappedSlide, 'id' | 'kind' | 'layout' | 'chartBars'>,
+  index: number,
+  seed = 0
+): WrappedSlideLayout {
+  if (slide.layout && WRAPPED_SLIDE_LAYOUTS.includes(slide.layout)) {
+    return slide.layout;
+  }
+  const hasBars = Boolean(slide.chartBars && slide.chartBars.length > 0);
+  const str = `${slide.id}:${slide.kind}:${index}:${seed}`;
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const unsigned = h >>> 0;
+  if (hasBars && unsigned % 2 === 0) return 'bar_race';
+  if (slide.kind === 'intro') return seed % 2 === 0 ? 'poster_hero' : 'diagonal_ticker';
+  if (slide.kind === 'archetype') return seed % 2 === 0 ? 'ring_spotlight' : 'diagonal_ticker';
+  const pool = WRAPPED_SLIDE_LAYOUTS;
+  const pickIdx = (unsigned + index * 3 + seed) % pool.length;
+  return pool[pickIdx];
+}
 
 export interface WrappedThemePreset {
   id: WrappedThemeId;
@@ -222,6 +262,7 @@ export interface WrappedSlide {
   ctaLabel?: string;
   ctaUrl?: string;
   chartBars?: WrappedChartBar[];
+  layout?: WrappedSlideLayout;
 }
 
 export interface WrappedStory {

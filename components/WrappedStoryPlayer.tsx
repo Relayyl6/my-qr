@@ -16,8 +16,10 @@ import {
   FileSpreadsheet,
   LayoutGrid,
   ExternalLink,
+  Shuffle,
 } from 'lucide-react';
 import {
+  resolveSlideLayout,
   resolveWrappedTheme,
   type WrappedPattern,
   type WrappedSlide,
@@ -144,6 +146,7 @@ export default function WrappedStoryPlayer({
   const [exporting, setExporting] = useState<string | null>(null);
   const [summaryMode, setSummaryMode] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
+  const [remixSeed, setRemixSeed] = useState(0);
 
   const touchStartX = useRef<number | null>(null);
   const pointerDownAt = useRef<number>(0);
@@ -152,6 +155,14 @@ export default function WrappedStoryPlayer({
   const reduced = typeof window !== 'undefined' ? prefersReducedMotion() : false;
   const safeIndex = Math.min(index, slides.length - 1);
   const slide = slides[safeIndex] || FALLBACK_SLIDE;
+  const slideLayout = useMemo(
+    () => resolveSlideLayout(slide, safeIndex, remixSeed),
+    [slide, safeIndex, remixSeed]
+  );
+  const tiltDeg = useMemo(() => {
+    const angles = [-4, 3, -2, 4, -3, 2];
+    return angles[(safeIndex + remixSeed) % angles.length];
+  }, [safeIndex, remixSeed]);
 
   const goNext = useCallback(() => {
     setSummaryMode(false);
@@ -376,6 +387,16 @@ export default function WrappedStoryPlayer({
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
+                onClick={() => setRemixSeed((s) => s + 1)}
+                title="Shuffle slide layout"
+                aria-label="Shuffle slide layout"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80"
+                style={{ background: subtleBg, color: preset.textPrimary }}
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => handleDownloadCard(summaryMode ? 'summary' : 'slide', 'story_9_16')}
                 disabled={Boolean(exporting)}
                 title="Download 9:16 Share Card (PNG)"
@@ -534,14 +555,87 @@ export default function WrappedStoryPlayer({
               />
             </div>
 
-            <div className="relative z-10 pointer-events-none space-y-3.5">
+            {/* Randomized decorative background elements per slide */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              {slideLayout === 'giant_watermark' && (
+                <span
+                  className="absolute -right-4 top-6 text-[128px] sm:text-[148px] font-black leading-none tracking-tighter opacity-[0.09] select-none"
+                  style={{ color: preset.accent, transform: `rotate(${tiltDeg}deg)` }}
+                >
+                  {slide.metric ? slide.metric.split(' ')[0] : String(safeIndex + 1).padStart(2, '0')}
+                </span>
+              )}
+              {slideLayout === 'ring_spotlight' && (
+                <svg
+                  viewBox="0 0 260 260"
+                  className="absolute -right-12 top-1/2 -translate-y-1/2 w-60 h-60 opacity-25"
+                >
+                  <circle cx="130" cy="130" r="110" fill="none" stroke={preset.accent} strokeWidth="2" strokeDasharray="10 8" />
+                  <circle cx="130" cy="130" r="78" fill="none" stroke={preset.accentSecondary} strokeWidth="1.5" />
+                  <circle cx="130" cy="130" r="46" fill={`${preset.accent}18`} />
+                </svg>
+              )}
+              {slideLayout === 'diagonal_ticker' && (
+                <div
+                  className="absolute -left-10 -right-10 top-6 py-1.5 text-center font-mono text-[9.5px] font-bold uppercase tracking-[0.28em] opacity-25"
+                  style={{
+                    background: preset.accent,
+                    color: ctaTextColor,
+                    transform: `rotate(${tiltDeg}deg)`,
+                  }}
+                >
+                  {themeCfg.brandName} • {story.periodLabel} • {slide.eyebrow} • {themeCfg.brandName}
+                </div>
+              )}
+              {slideLayout === 'poster_hero' && (
+                <div
+                  className="absolute -bottom-10 -left-8 w-36 h-36 rounded-3xl opacity-20"
+                  style={{
+                    background: `linear-gradient(135deg, ${preset.accent}, ${preset.accentSecondary})`,
+                    transform: `rotate(${tiltDeg * 3}deg)`,
+                  }}
+                />
+              )}
+              {slideLayout === 'split_stat' && (
+                <div
+                  className="absolute right-4 top-2 w-14 h-14 rounded-full border-2 border-dashed opacity-30"
+                  style={{ borderColor: preset.accentSecondary }}
+                />
+              )}
+              {slideLayout === 'bar_race' && (
+                <div
+                  className="absolute -right-6 bottom-6 grid grid-cols-4 gap-2 opacity-20"
+                >
+                  {Array.from({ length: 12 }).map((_, dotIdx) => (
+                    <span
+                      key={dotIdx}
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ background: dotIdx % 2 === 0 ? preset.accent : preset.accentSecondary }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div
+              className={`relative z-10 pointer-events-none space-y-3.5 ${
+                slideLayout === 'diagonal_ticker'
+                  ? 'text-center pt-6'
+                  : slideLayout === 'poster_hero'
+                    ? 'text-left'
+                    : slideLayout === 'ring_spotlight'
+                      ? 'text-center'
+                      : 'text-left'
+              }`}
+            >
               {slide.badge && themeCfg.showPercentileBadge && (
                 <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-mono font-bold uppercase tracking-wider"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-mono font-bold uppercase tracking-wider shadow-sm"
                   style={{
-                    background: `${preset.accent}24`,
-                    color: preset.accent,
+                    background: slideLayout === 'diagonal_ticker' ? preset.accent : `${preset.accent}24`,
+                    color: slideLayout === 'diagonal_ticker' ? ctaTextColor : preset.accent,
                     border: `1px solid ${preset.accent}55`,
+                    transform: `rotate(${slideLayout === 'split_stat' || slideLayout === 'poster_hero' ? tiltDeg : 0}deg)`,
                   }}
                 >
                   <Sparkles className="w-3 h-3" />
@@ -549,18 +643,67 @@ export default function WrappedStoryPlayer({
                 </span>
               )}
 
-              {slide.metric && (
-                <p
-                  className="text-4xl sm:text-5xl font-black tracking-tight leading-none break-words"
-                  style={{ color: preset.accent }}
+              {slideLayout === 'split_stat' && slide.metric ? (
+                <div
+                  className="rounded-2xl p-4 grid grid-cols-[auto_1fr] items-center gap-3.5"
+                  style={{ background: preset.cardSurface, border: `1px solid ${preset.accent}45` }}
                 >
-                  {slide.metric}
-                </p>
-              )}
+                  <p
+                    className="text-4xl font-black tracking-tight leading-none"
+                    style={{ color: preset.accent }}
+                  >
+                    {slide.metric}
+                  </p>
+                  <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-tight break-words">
+                    {slide.headline}
+                  </h1>
+                </div>
+              ) : slideLayout === 'ring_spotlight' && slide.metric ? (
+                <div className="space-y-3">
+                  <div
+                    className="w-32 h-32 mx-auto rounded-full flex items-center justify-center border-2 shadow-lg"
+                    style={{
+                      borderColor: preset.accent,
+                      background: `radial-gradient(circle, ${preset.accent}24, transparent 72%)`,
+                    }}
+                  >
+                    <p
+                      className="text-3xl font-black tracking-tight leading-none text-center px-2"
+                      style={{ color: preset.accent }}
+                    >
+                      {slide.metric}
+                    </p>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
+                    {slide.headline}
+                  </h1>
+                </div>
+              ) : (
+                <>
+                  {slide.metric && (
+                    <p
+                      className={`font-black tracking-tight leading-none break-words ${
+                        slideLayout === 'poster_hero'
+                          ? 'text-5xl sm:text-6xl'
+                          : slideLayout === 'giant_watermark'
+                            ? 'text-4xl sm:text-5xl'
+                            : 'text-4xl sm:text-5xl'
+                      }`}
+                      style={{ color: preset.accent }}
+                    >
+                      {slide.metric}
+                    </p>
+                  )}
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
-                {slide.headline}
-              </h1>
+                  <h1
+                    className={`font-extrabold tracking-tight leading-tight break-words ${
+                      slideLayout === 'poster_hero' ? 'text-3xl sm:text-[32px]' : 'text-2xl sm:text-3xl'
+                    }`}
+                  >
+                    {slide.headline}
+                  </h1>
+                </>
+              )}
 
               <p className="text-sm leading-relaxed break-words" style={{ color: preset.textMuted }}>
                 {slide.subcopy}

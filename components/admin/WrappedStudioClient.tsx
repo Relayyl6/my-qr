@@ -561,6 +561,15 @@ export function WrappedStudioClient() {
           </div>
         </header>
 
+        <div className="rounded-xl border border-border bg-surface-1 px-4 py-2.5 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Published <strong>platform</strong> snapshots power <code className="font-mono text-foreground">/wrapped/&lt;slug&gt;</code> globally and also apply your theme preset to every signed-in user&apos;s own personal recap at <code className="font-mono text-foreground">/wrapped/me</code>.
+          </span>
+          <Link href="/wrapped/me" target="_blank" className="font-mono text-brand underline shrink-0">
+            Preview /wrapped/me
+          </Link>
+        </div>
+
         {status && (
           <div
             role="status"

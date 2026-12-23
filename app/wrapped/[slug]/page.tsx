@@ -46,13 +46,17 @@ export default async function WrappedStoryPage({
   } catch {
     slug = rawSlug || '2026';
   }
-  const periodLabel = slug.replace(/-/g, ' ').toUpperCase();
+  const isPersonalSlug = slug.toLowerCase() === 'me';
+  const currentYear = new Date().getUTCFullYear();
+  const periodLabel = isPersonalSlug ? String(currentYear) : slug.replace(/-/g, ' ').toUpperCase();
   const user = await getCurrentUser().catch(() => null);
 
-  // 1. Read immutable pre-computed WrappedDocument snapshot first.
-  const doc = await prisma.wrappedDocument
-    .findUnique({ where: { slug } })
-    .catch(() => null);
+  // 1. Read immutable pre-computed WrappedDocument snapshot first (skipped for /wrapped/me so every user sees their own data).
+  const doc = isPersonalSlug
+    ? null
+    : await prisma.wrappedDocument
+        .findUnique({ where: { slug } })
+        .catch(() => null);
 
   if (doc) {
     let isOwner = false;
@@ -213,9 +217,15 @@ export default async function WrappedStoryPage({
 
   // Fallback to workspace owner's raw Scan rows if rollups are empty for this year
   if (dayBuckets.size === 0) {
+    const ownerRow = workspaceId
+      ? await prisma.workspace
+          .findUnique({ where: { id: workspaceId }, select: { ownerId: true } })
+          .catch(() => null)
+      : null;
+    const ownerId = ownerRow?.ownerId || user.id;
     const userLinks = await prisma.qrLink
       .findMany({
-        where: { userId: user.id },
+        where: { userId: ownerId },
         select: { id: true, label: true, shortCode: true },
       })
       .catch(() => []);
@@ -300,6 +310,17 @@ export default async function WrappedStoryPage({
       };
     });
 
+  const latestPlatformTheme = await prisma.wrappedDocument
+    .findFirst({
+      where: { scope: 'platform', status: 'published', publicShareEnabled: true, revokedAt: null },
+      orderBy: { publishedAt: 'desc' },
+      select: { themeJson: true },
+    })
+    .catch(() => null);
+
   const story = composeWrappedStory(periodLabel, rollups);
+  if (latestPlatformTheme?.themeJson && typeof latestPlatformTheme.themeJson === 'object') {
+    story.theme = latestPlatformTheme.themeJson as Partial<WrappedThemeConfig>;
+  }
   return <WrappedStoryPlayer story={story} showAnalyticsLink={true} />;
 }

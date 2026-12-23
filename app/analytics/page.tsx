@@ -68,7 +68,6 @@ export default function AnalyticsHubPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
-  const currentYear = new Date().getFullYear();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -191,11 +190,11 @@ export default function AnalyticsHubPage() {
 
           <div className="flex flex-wrap items-center gap-1.5">
             <Link
-              href={`/wrapped/${currentYear}`}
+              href="/wrapped/me"
               className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-3 h-3 text-brand" />
-              <span>Wrapped Story</span>
+              <span>Your Wrapped</span>
             </Link>
             <label className="sr-only" htmlFor="analytics-range">
               Date range

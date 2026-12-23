@@ -264,6 +264,7 @@ export default function SettingsPage() {
   const [deleteWorkspaceConfirm, setDeleteWorkspaceConfirm] = useState('');
   const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
   const [busyWebhookId, setBusyWebhookId] = useState<string | null>(null);
+  const [runningAgentId, setRunningAgentId] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [webhookDeliveries, setWebhookDeliveries] = useState<Record<string, Array<{ id: string; event_type?: string; eventType?: string; status: string; last_status_code?: number | null; httpStatus?: number | null; created_at?: string; createdAt?: string }>>>({});
 
@@ -2144,14 +2145,73 @@ export default function SettingsPage() {
                       </p>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-2.5">
-                      {AGENT_REGISTRY.map((ag) => (
-                        <div key={ag.id} className="rounded-lg bg-surface-2 border border-border p-3">
-                          <p className="text-xs font-semibold">{ag.name}</p>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">
-                            {ag.readOnly ? 'Read-only analyst' : 'Creates reviewable proposals before writes'}
-                          </p>
-                        </div>
-                      ))}
+                      {AGENT_REGISTRY.map((ag) => {
+                        const isRunning = runningAgentId === ag.id;
+                        return (
+                          <div key={ag.id} className="rounded-lg bg-surface-2 border border-border p-3 flex items-center justify-between gap-2.5">
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold truncate">{ag.name}</p>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">
+                                {ag.readOnly ? 'Read-only analyst' : 'Creates reviewable proposals before writes'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={Boolean(runningAgentId)}
+                              onClick={async () => {
+                                setRunningAgentId(ag.id);
+                                setTabNoticeError(null);
+                                try {
+                                  const res = await fetch('/api/agents/proposals/run', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ agentId: ag.id }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (!res.ok) {
+                                    setTabNoticeError(d.detail || d.error || `Could not run ${ag.name}.`);
+                                    return;
+                                  }
+                                  const p = d.proposal;
+                                  if (p) {
+                                    const mapped: ProposalSheetData = {
+                                      id: p.id,
+                                      agentId: p.agentId,
+                                      title: p.title,
+                                      summary: p.summary,
+                                      status: p.status,
+                                      actions: Array.isArray(p.actionsJson) ? p.actionsJson : [],
+                                      evidence: Array.isArray(p.evidenceJson) ? p.evidenceJson : [],
+                                      hasIrreversible: Boolean(p.hasIrreversible),
+                                      expiresAt: p.expiresAt,
+                                    };
+                                    setProposals((prev) => [mapped, ...prev]);
+                                    setActiveProposal(mapped);
+                                    showToast(`${ag.name} created a reviewable proposal.`);
+                                  }
+                                } catch {
+                                  setTabNoticeError(`Network error while running ${ag.name}.`);
+                                } finally {
+                                  setRunningAgentId(null);
+                                }
+                              }}
+                              className="h-8 px-3 rounded-lg bg-surface-1 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                            >
+                              {isRunning ? (
+                                <>
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  <span>Running</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Bot className="w-3 h-3" />
+                                  <span>Run</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="pt-3 border-t border-border space-y-2">

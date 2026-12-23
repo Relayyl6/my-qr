@@ -81,26 +81,51 @@ export default function SearchCommandModal({
     setCreatingProposal(true);
     setDoError(null);
     try {
-      const res = await fetch('/api/agents/proposals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agentId: 'campaign-planner',
-          title: doInstruction.slice(0, 80),
-          summary: `Command Bar action plan for: "${doInstruction}"`,
-          actions: [
-            {
-              id: 'act_plan_1',
-              toolName: 'links.update_or_create',
-              description: doInstruction,
-              before: { state: 'current workspace configuration' },
-              after: { instruction: doInstruction, mode: 'proposal_review' },
-              reversible: true,
-            },
-          ],
-          evidence: [{ label: 'Source', value: 'Command Bar Do: mode' }],
-        }),
-      });
+      const lower = doInstruction.toLowerCase();
+      const matchedAgent = lower.includes('doctor') || lower.includes('broken') || lower.includes('https') || lower.includes('audit link')
+        ? 'link_doctor'
+        : lower.includes('routing') || lower.includes('rule') || lower.includes('redirect')
+          ? 'routing_designer'
+          : lower.includes('page') || lower.includes('template') || lower.includes('draft')
+            ? 'page_builder'
+            : lower.includes('import') || lower.includes('csv')
+              ? 'import_mapper'
+              : lower.includes('email') || lower.includes('broadcast') || lower.includes('newsletter')
+                ? 'email_composer'
+                : lower.includes('domain') || lower.includes('dns') || lower.includes('cname')
+                  ? 'domain_setup'
+                  : lower.includes('wrapped') || lower.includes('recap')
+                    ? 'wrapped_writer'
+                    : lower.includes('analyst') || lower.includes('stats') || lower.includes('analytics')
+                      ? 'campaign_analyst'
+                      : null;
+
+      const res = matchedAgent
+        ? await fetch('/api/agents/proposals/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agentId: matchedAgent, instruction: doInstruction }),
+          })
+        : await fetch('/api/agents/proposals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              agentId: 'campaign_analyst',
+              title: doInstruction.slice(0, 80),
+              summary: `Command Bar action plan for: "${doInstruction}"`,
+              actions: [
+                {
+                  actionId: 'act_plan_1',
+                  type: 'advisory_note',
+                  toolName: 'links.list',
+                  targetResource: 'workspace',
+                  summary: doInstruction,
+                  after: { instruction: doInstruction, mode: 'proposal_review' },
+                },
+              ],
+              evidence: [{ label: 'Source: Command Bar Do: mode' }],
+            }),
+          });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setDoError(data.error || data.detail || 'Sign in to create reviewable agent action plans.');

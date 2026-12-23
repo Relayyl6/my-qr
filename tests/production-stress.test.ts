@@ -439,4 +439,57 @@ describe('Round-4 Architectural Follow-Ups', () => {
     assert.match(read('components/HeaderNav.tsx'), /setAccountModalOpen\(true\)/);
     assert.match(read('components/AccountSettingsModal.tsx'), /href="\/settings"/);
   });
+
+  it('wires real in-app agent runners, fixes Do: command bar payload, enriches API docs, and randomizes Wrapped layouts', async () => {
+    const runRoute = read('app/api/agents/proposals/run/route.ts');
+    assert.match(runRoute, /withProblemHandler/);
+    assert.match(runRoute, /runInAppAgent/);
+
+    const runner = read('lib/agents/runAgent.ts');
+    for (const id of [
+      'link_doctor',
+      'campaign_analyst',
+      'routing_designer',
+      'page_builder',
+      'import_mapper',
+      'email_composer',
+      'domain_setup',
+      'wrapped_writer',
+    ]) {
+      assert.ok(runner.includes(`'${id}'`), `runAgent must support ${id}`);
+    }
+
+    const cmd = read('components/SearchCommandModal.tsx');
+    assert.match(cmd, /actionId: 'act_plan_1'/);
+    assert.match(cmd, /targetResource: 'workspace'/);
+    assert.match(cmd, /\/api\/agents\/proposals\/run/);
+    assert.doesNotMatch(cmd, /toolName: 'links\.update_or_create'/);
+
+    const settings = read('app/settings/page.tsx');
+    assert.match(settings, /\/api\/agents\/proposals\/run/);
+    assert.match(settings, /runningAgentId/);
+
+    const openapi = read('lib/api/v1/openapi.ts');
+    assert.match(openapi, /WebhookEndpoint/);
+    assert.match(openapi, /Proposal/);
+    assert.match(openapi, /\/openapi\.json/);
+    assert.match(openapi, /SUPPORTED_WEBHOOK_EVENTS/);
+
+    const llms = read('app/docs/llms.txt/route.ts');
+    assert.match(llms, /PATCH \/ DELETE .*\/api\/v1\/webhooks\/\{id\}/);
+    assert.match(llms, /\/api\/agents\/proposals\/run/);
+    assert.match(llms, /SUPPORTED_WEBHOOK_EVENTS/);
+
+    const { resolveSlideLayout, WRAPPED_SLIDE_LAYOUTS } = await import('../lib/wrapped/compose');
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      seen.add(resolveSlideLayout({ id: `s${i}`, kind: 'peak_day' }, i, i));
+    }
+    assert.ok(seen.size >= 4, `expected diverse layouts, saw ${Array.from(seen).join(', ')}`);
+    assert.equal(WRAPPED_SLIDE_LAYOUTS.length, 6);
+
+    assert.match(read('components/WrappedStoryPlayer.tsx'), /Shuffle/);
+    assert.match(read('app/wrapped/[slug]/page.tsx'), /isPersonalSlug/);
+    assert.match(read('app/analytics/page.tsx'), /href="\/wrapped\/me"/);
+  });
 });
