@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { isAgentsKillSwitchActive } from '@/lib/ai/tool-registry';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ const CreateProposalSchema = z.object({
     .default([]),
 });
 
-export async function GET() {
+export const GET = withProblemHandler('agents/proposals GET', async () => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -65,9 +66,9 @@ export async function GET() {
   });
 
   return NextResponse.json({ proposals, agentsDisabled: isAgentsKillSwitchActive() });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('agents/proposals POST', async (req: NextRequest) => {
   if (isAgentsKillSwitchActive()) {
     return NextResponse.json(
       { error: 'AI agents are temporarily disabled by workspace policy.', code: 'agents_disabled' },
@@ -127,4 +128,4 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ proposal }, { status: 201 });
-}
+});

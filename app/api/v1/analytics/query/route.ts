@@ -4,6 +4,7 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 import { runAnalyticsQuery } from '@/lib/analytics/query';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
  * Authenticated REST v1 endpoint (Bearer API key / OAuth / workspace session)
  * querying workspace scan rollups with live raw-scan merge/fallback.
  */
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('v1/analytics/query POST', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'analytics:read');
   if (!auth.ok) {
     return problemResponse({
@@ -173,4 +174,4 @@ export async function POST(req: NextRequest) {
       detail: 'Unable to query workspace analytics right now.',
     });
   }
-}
+});

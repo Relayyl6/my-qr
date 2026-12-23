@@ -7,6 +7,7 @@ import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { formatShortUrl } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,10 +38,9 @@ function serializeLink(l: {
   };
 }
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id] GET',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -76,12 +76,11 @@ export async function GET(
     },
     { headers: { ETag: `"${link.version}"` } }
   );
-}
+});
 
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id] PATCH',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -203,12 +202,11 @@ export async function PATCH(
     },
     { headers: { ETag: `"${updated.version}"` } }
   );
-}
+});
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const DELETE = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id] DELETE',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:delete');
   if (!auth.ok) {
     return problemResponse({
@@ -255,4 +253,4 @@ export async function DELETE(
     id: existing.id,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

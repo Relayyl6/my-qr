@@ -3,13 +3,14 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/v1/proposals (Appendix E12)
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/proposals GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -39,4 +40,4 @@ export async function GET(req: NextRequest) {
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

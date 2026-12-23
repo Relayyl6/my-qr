@@ -3,16 +3,16 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/v1/webhooks/[id]/deliveries
  */
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/webhooks/[id]/deliveries GET',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -49,4 +49,4 @@ export async function GET(
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

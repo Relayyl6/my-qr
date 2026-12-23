@@ -10,13 +10,14 @@ import { ENTITLEMENTS } from '@/lib/entitlements';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/v1/links (Appendix E1)
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/links GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -53,12 +54,12 @@ export async function GET(req: NextRequest) {
     next_cursor: null,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
 /**
  * POST /api/v1/links (Appendix E1)
  */
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('v1/links POST', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -216,4 +217,4 @@ export async function POST(req: NextRequest) {
     },
     { status: 201 }
   );
-}
+});

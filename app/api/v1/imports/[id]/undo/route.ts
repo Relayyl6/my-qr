@@ -4,16 +4,16 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/v1/imports/[id]/undo
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/imports/[id]/undo POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:delete');
   if (!auth.ok) {
     return problemResponse({
@@ -105,4 +105,4 @@ export async function POST(
     data: { id: job.id, status: 'reverted', reverted_count: targetIds.length },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

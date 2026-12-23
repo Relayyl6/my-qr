@@ -12,11 +12,11 @@ import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspa
 import { checkEntitlement } from '@/lib/entitlements';
 import { APP_URL } from '@/lib/config';
 import { sendEmail, escapeEmailHtml } from '@/lib/email/send';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
-export async function POST(
-  req: NextRequest,
-  context: { params: { id: string } }
-) {
+export const POST = withProblemHandler<{ params: { id: string } }>(
+  'settings/members/invites/[id]/resend POST',
+  async (req: NextRequest, context: { params: { id: string } }) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -92,4 +92,4 @@ export async function POST(
   });
 
   return NextResponse.json({ invite: updated, inviteUrl });
-}
+});

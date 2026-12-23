@@ -5,16 +5,16 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { validateCustomBackHalf } from '@/lib/short-url';
 import { checkEntitlement } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET / POST /api/v1/links/[id]/aliases (Appendix E4)
  */
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/aliases GET',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -42,12 +42,11 @@ export async function GET(
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/aliases POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -123,4 +122,4 @@ export async function POST(
     },
     { status: 201 }
   );
-}
+});

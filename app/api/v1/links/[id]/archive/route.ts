@@ -4,16 +4,16 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/v1/links/[id]/archive (Appendix E3)
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/archive POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:delete');
   if (!auth.ok) {
     return problemResponse({
@@ -49,4 +49,4 @@ export async function POST(
     data: { id: updated.id, archived: updated.isArchived, version: updated.version },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

@@ -7,6 +7,7 @@ import { problemResponse } from '@/lib/api/problem';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 import { isPlatformAdminEmail } from '@/lib/auth';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ const AcceptSchema = z.object({
  * Atomically verifies and consumes a pending workspace invite token.
  * Never downgrades an existing owner/admin who accepts a lower-role invite.
  */
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('settings/members/invites/accept POST', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -157,4 +158,4 @@ export async function POST(req: NextRequest) {
     workspace: result.workspace,
     role: result.role,
   });
-}
+});

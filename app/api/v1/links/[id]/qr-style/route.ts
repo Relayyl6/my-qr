@@ -5,6 +5,7 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { checkEntitlement } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const ALLOWED_SHAPES = new Set(['square', 'rounded', 'dots', 'diamond', 'classy']);
@@ -16,10 +17,9 @@ export const dynamic = 'force-dynamic';
  * PUT /api/v1/links/[id]/qr-style
  * Validates scannability (contrast, quiet zone, logo coverage) and persists QR styling.
  */
-export async function PUT(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/qr-style PUT',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -130,4 +130,4 @@ export async function PUT(
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

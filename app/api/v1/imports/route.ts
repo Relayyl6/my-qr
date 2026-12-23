@@ -8,13 +8,14 @@ import { generateBase62Code } from '@/lib/short-url';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET / POST /api/v1/imports
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/imports GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -47,9 +48,9 @@ export async function GET(req: NextRequest) {
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('v1/imports POST', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -387,4 +388,4 @@ export async function POST(req: NextRequest) {
       detail: 'The import job encountered an unexpected error and was marked failed.',
     });
   }
-}
+});

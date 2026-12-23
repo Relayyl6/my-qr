@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,10 +10,9 @@ export const dynamic = 'force-dynamic';
  * POST /api/import/jobs/[id]/revert
  * Archives all links created by a bulk ImportJob and marks the job reverted.
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'import/jobs/[id]/revert POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -91,4 +91,4 @@ export async function POST(
   }).catch(() => {});
 
   return NextResponse.json({ ok: true, revertedCount: createdIds.length });
-}
+});

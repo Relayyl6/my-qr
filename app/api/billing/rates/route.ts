@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getDomainPricingConfig } from '@/lib/domains/fxEngine';
 import { PLANS } from '@/lib/stripe';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export const GET = withProblemHandler('billing/rates GET', async () => {
   try {
     const config = await getDomainPricingConfig().catch(() => null);
     const effectiveRate = config
@@ -40,4 +41,4 @@ export async function GET() {
   } catch (err: any) {
     return NextResponse.json({ effectiveFxRate: 1400, currency: 'NGN' });
   }
-}
+});

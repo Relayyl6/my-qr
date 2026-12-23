@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +13,9 @@ function escVcf(s: string): string {
 /**
  * GET /api/v1/pages/[id]/vcf (Appendix E7 — vCard 3.0 download)
  */
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/pages/[id]/vcf GET',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'pages:read');
   if (!auth.ok) {
     return problemResponse({
@@ -60,4 +60,4 @@ export async function GET(
       'Cache-Control': 'private, no-store',
     },
   });
-}
+});

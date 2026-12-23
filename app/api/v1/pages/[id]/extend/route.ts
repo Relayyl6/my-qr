@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { EXTENSION_DAYS } from '@/lib/lifecycle/publication';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,10 +12,9 @@ export const dynamic = 'force-dynamic';
  * POST /api/v1/pages/[id]/extend
  * Grants the one-time 5-day free-trial extension on an eligible page.
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/pages/[id]/extend POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'pages:write');
   if (!auth.ok) {
     return problemResponse({
@@ -111,4 +111,4 @@ export async function POST(
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

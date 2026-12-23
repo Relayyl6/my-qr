@@ -7,6 +7,7 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { generateBase62Code } from '@/lib/short-url';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
  * Write-only Wi-Fi credential encoding: returns `{ password: { set: true }, qr: { payload_kind: 'wifi_direct', svg } }`.
  * Never echoes plaintext password back in any API response.
  */
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -135,4 +136,4 @@ export async function POST(req: NextRequest) {
     },
     { status: 201 }
   );
-}
+});

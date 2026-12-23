@@ -4,13 +4,14 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { generateBase62Code } from '@/lib/short-url';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET / POST /api/v1/pages (Appendix E7)
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/pages GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'pages:read');
   if (!auth.ok) {
     return problemResponse({
@@ -41,9 +42,9 @@ export async function GET(req: NextRequest) {
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('v1/pages POST', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'pages:write');
   if (!auth.ok) {
     return problemResponse({
@@ -123,4 +124,4 @@ export async function POST(req: NextRequest) {
     },
     { status: 201 }
   );
-}
+});

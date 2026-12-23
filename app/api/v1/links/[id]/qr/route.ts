@@ -7,6 +7,7 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { formatShortUrl } from '@/lib/short-url';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,10 +15,9 @@ export const dynamic = 'force-dynamic';
  * GET /api/v1/links/[id]/qr (Appendix E2)
  * Renders live QR code as SVG (`format=svg`, default) or JSON metadata (`format=json`).
  */
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/qr GET',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -117,4 +117,4 @@ export async function GET(
       'Cache-Control': 'private, max-age=60',
     },
   });
-}
+});

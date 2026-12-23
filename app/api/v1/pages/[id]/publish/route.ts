@@ -6,16 +6,16 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { FREE_TRIAL_DAYS } from '@/lib/lifecycle/publication';
 import { checkEntitlement } from '@/lib/entitlements';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/v1/pages/[id]/publish (Appendix E7 + Workstream Y)
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/pages/[id]/publish POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'pages:write');
   if (!auth.ok) {
     return problemResponse({
@@ -149,4 +149,4 @@ export async function POST(
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

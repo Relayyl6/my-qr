@@ -4,13 +4,14 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/v1/analytics/timeseries?days=30 (Appendix E6)
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/analytics/timeseries GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'analytics:read');
   if (!auth.ok) {
     return problemResponse({
@@ -56,4 +57,4 @@ export async function GET(req: NextRequest) {
     range_days: days,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

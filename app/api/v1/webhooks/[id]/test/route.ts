@@ -9,6 +9,7 @@ import {
   signWebhookPayload,
 } from '@/lib/webhooks/security';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,10 +18,9 @@ export const dynamic = 'force-dynamic';
  * Dispatches a real, SSRF-safe, AES-decrypted signed `DQR-Signature` test event
  * (no redirect following, full private/CGNAT/IPv6 blocking) and logs the delivery.
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/webhooks/[id]/test POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -142,4 +142,4 @@ export async function POST(
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

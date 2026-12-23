@@ -10,6 +10,7 @@ import {
   CreditCard,
   Shield,
   Settings,
+  SlidersHorizontal,
   ChevronDown,
   LogOut,
   Search,
@@ -152,28 +153,43 @@ export default function HeaderNav({
   const [avatarError, setAvatarError] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    const avatarStorageKey = user?.id ? `dynamicqr_user_avatar_${user.id}` : null;
+
     if (user?.avatarUrl) {
       setAvatarUrl(user.avatarUrl);
       setAvatarError(false);
-    } else {
+    } else if (avatarStorageKey) {
       try {
-        const cached = typeof window !== 'undefined' ? localStorage.getItem('dynamicqr_user_avatar') : null;
-        if (cached) {
-          setAvatarUrl(cached);
-          setAvatarError(false);
-        }
-      } catch (e) {}
+        const cached = typeof window !== 'undefined' ? localStorage.getItem(avatarStorageKey) : null;
+        setAvatarUrl(cached || null);
+        setAvatarError(false);
+      } catch (e) {
+        setAvatarUrl(null);
+      }
+    } else {
+      setAvatarUrl(null);
+      setAvatarError(false);
     }
 
-    if (user?.id) {
+    if (user?.id && avatarStorageKey) {
       getUserProfileAvatar()
         .then((serverUrl) => {
+          if (cancelled) return;
           if (serverUrl) {
             setAvatarUrl(serverUrl);
             setAvatarError(false);
             try {
-              localStorage.setItem('dynamicqr_user_avatar', serverUrl);
+              localStorage.setItem(avatarStorageKey, serverUrl);
             } catch (e) {}
+          } else {
+            try {
+              localStorage.removeItem(avatarStorageKey);
+            } catch (e) {}
+            if (!user?.avatarUrl) {
+              setAvatarUrl(null);
+              setAvatarError(false);
+            }
           }
         })
         .catch(() => {});
@@ -186,7 +202,10 @@ export default function HeaderNav({
       }
     };
     window.addEventListener('dynamicqr-avatar-change', handleAvatarChange);
-    return () => window.removeEventListener('dynamicqr-avatar-change', handleAvatarChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('dynamicqr-avatar-change', handleAvatarChange);
+    };
   }, [user?.id, user?.avatarUrl]);
 
   useEffect(() => {
@@ -455,6 +474,17 @@ export default function HeaderNav({
                           <span className="text-[10px] font-mono uppercase text-[#2F6B4F] dark:text-[#34D399] font-semibold">
                             {userTier}
                           </span>
+                        </Link>
+
+                        <Link
+                          href="/settings"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
+                        >
+                          <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/15 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                            <SlidersHorizontal className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="text-[12.5px] font-semibold">Workspace Settings</span>
                         </Link>
 
                         {/* Appearance Theme Switcher Inside Account Dropdown */}

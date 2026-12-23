@@ -7,16 +7,16 @@ import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { resolveRule, type DevicePlatform, type RoutingRule as SimRule } from '@/lib/routing/resolveRule';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET / POST (simulate) /api/v1/links/[id]/rules (Appendix E5)
  */
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/rules GET',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -46,12 +46,11 @@ export async function GET(
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/rules POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:read');
   if (!auth.ok) {
     return problemResponse({
@@ -98,12 +97,11 @@ export async function POST(
     data: resolved,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function PUT(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/links/[id]/rules PUT',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -266,4 +264,4 @@ export async function PUT(
     })),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

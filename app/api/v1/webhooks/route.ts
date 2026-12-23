@@ -7,6 +7,7 @@ import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { assertSafeWebhookTarget, encryptWebhookSecret, SUPPORTED_WEBHOOK_EVENTS } from '@/lib/webhooks/security';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
  * Secrets are stored encrypted with AES-256-GCM so signing verifies cleanly against
  * the plaintext `signing_secret` returned once on creation/rotation.
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/webhooks GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -58,9 +59,9 @@ export async function GET(req: NextRequest) {
     supported_events: SUPPORTED_WEBHOOK_EVENTS,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('v1/webhooks POST', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -192,9 +193,9 @@ export async function POST(req: NextRequest) {
     },
     { status: 201 }
   );
-}
+});
 
-export async function DELETE(req: NextRequest) {
+export const DELETE = withProblemHandler('v1/webhooks DELETE', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -251,4 +252,4 @@ export async function DELETE(req: NextRequest) {
     id,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

@@ -381,4 +381,62 @@ describe('Round-4 Architectural Follow-Ups', () => {
     assert.match(vercel, /\/api\/cron\/publication-lifecycle/);
     assert.doesNotMatch(vercel, /\*\/10/);
   });
+
+  it('wraps remaining v1, import, proposals, invites, and rates routes in withProblemHandler', () => {
+    for (const file of [
+      'app/api/v1/analytics/breakdown/route.ts',
+      'app/api/v1/analytics/query/route.ts',
+      'app/api/v1/analytics/summary/route.ts',
+      'app/api/v1/analytics/timeseries/route.ts',
+      'app/api/v1/imports/route.ts',
+      'app/api/v1/imports/[id]/route.ts',
+      'app/api/v1/imports/[id]/undo/route.ts',
+      'app/api/v1/links/route.ts',
+      'app/api/v1/links/[id]/route.ts',
+      'app/api/v1/links/[id]/aliases/route.ts',
+      'app/api/v1/links/[id]/archive/route.ts',
+      'app/api/v1/links/[id]/qr/route.ts',
+      'app/api/v1/links/[id]/qr-style/route.ts',
+      'app/api/v1/links/[id]/rules/route.ts',
+      'app/api/v1/looks/route.ts',
+      'app/api/v1/me/route.ts',
+      'app/api/v1/openapi.json/route.ts',
+      'app/api/v1/pages/route.ts',
+      'app/api/v1/pages/[id]/extend/route.ts',
+      'app/api/v1/pages/[id]/publication/route.ts',
+      'app/api/v1/pages/[id]/publish/route.ts',
+      'app/api/v1/pages/[id]/vcf/route.ts',
+      'app/api/v1/proposals/route.ts',
+      'app/api/v1/templates/route.ts',
+      'app/api/v1/webhooks/route.ts',
+      'app/api/v1/webhooks/[id]/deliveries/route.ts',
+      'app/api/v1/webhooks/[id]/test/route.ts',
+      'app/api/v1/wifi/route.ts',
+      'app/api/import/jobs/route.ts',
+      'app/api/import/jobs/[id]/revert/route.ts',
+      'app/api/agents/proposals/route.ts',
+      'app/api/settings/members/invites/accept/route.ts',
+      'app/api/settings/members/invites/[id]/resend/route.ts',
+      'app/api/billing/rates/route.ts',
+    ]) {
+      assert.match(read(file), /withProblemHandler/, `${file} must use withProblemHandler`);
+    }
+  });
+
+  it('scopes avatar localStorage by user.id and exposes direct /settings shortcuts', () => {
+    for (const file of [
+      'components/HeaderNav.tsx',
+      'components/WorkspaceOverviewTab.tsx',
+      'components/WorkspaceShell.tsx',
+      'components/AccountSettingsModal.tsx',
+    ]) {
+      const src = read(file);
+      assert.doesNotMatch(src, /'dynamicqr_user_avatar'/, `${file} must not use global avatar key`);
+      assert.match(src, /dynamicqr_user_avatar_\$\{user\.id\}/, `${file} must scope avatar key by user.id`);
+    }
+
+    assert.match(read('components/HeaderNav.tsx'), /href="\/settings"/);
+    assert.match(read('components/HeaderNav.tsx'), /setAccountModalOpen\(true\)/);
+    assert.match(read('components/AccountSettingsModal.tsx'), /href="\/settings"/);
+  });
 });

@@ -359,13 +359,18 @@ export default function WorkspaceOverviewTab({
   const [userAvatar, setUserAvatar] = useState<string | null>(user?.avatarUrl || null);
 
   useEffect(() => {
+    const avatarStorageKey = user?.id ? `dynamicqr_user_avatar_${user.id}` : null;
     if (user?.avatarUrl) {
       setUserAvatar(user.avatarUrl);
-    } else {
+    } else if (avatarStorageKey) {
       try {
-        const cached = localStorage.getItem('dynamicqr_user_avatar');
-        if (cached) setUserAvatar(cached);
-      } catch (e) {}
+        const cached = localStorage.getItem(avatarStorageKey);
+        setUserAvatar(cached || null);
+      } catch (e) {
+        setUserAvatar(null);
+      }
+    } else {
+      setUserAvatar(null);
     }
 
     const handleAvatarChange = (e: any) => {
@@ -375,7 +380,7 @@ export default function WorkspaceOverviewTab({
     };
     window.addEventListener('dynamicqr-avatar-change', handleAvatarChange);
     return () => window.removeEventListener('dynamicqr-avatar-change', handleAvatarChange);
-  }, [user?.avatarUrl]);
+  }, [user?.id, user?.avatarUrl]);
 
   // 3. REAL SERVICE DISTRIBUTION DONUT (Calculated directly from DB)
   const distributionData = useMemo(() => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   deactivateSelfAccount,
   deleteSelfAccount,
@@ -32,6 +33,7 @@ import {
   Bell,
   Sparkles,
   ArrowUpRight,
+  Settings,
 } from 'lucide-react';
 import {
   ThemeMode,
@@ -257,13 +259,24 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
           </div>
 
           <div className="flex items-center gap-2">
-            <a
+            <Link
               href="/pricing"
-              className="flex-1 py-2 px-4 rounded-xl bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] font-bold text-xs transition-all shadow-sm inline-flex items-center justify-center gap-1.5"
+              onClick={onClose}
+              className="flex-1 py-2 px-3 rounded-xl bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] font-bold text-xs transition-all shadow-sm inline-flex items-center justify-center gap-1.5"
             >
               <span>Manage Plan &amp; Upgrades</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
+            </Link>
+            <Link
+              href="/settings"
+              onClick={onClose}
+              title="Open Workspace Settings"
+              aria-label="Workspace Settings"
+              className="py-2 px-3 rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-[#F4F5F1] dark:bg-white/[0.06] hover:bg-[#E7E9E2] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white font-bold text-xs transition-all inline-flex items-center justify-center gap-1.5 shrink-0"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>Settings</span>
+            </Link>
           </div>
 
           {/* Compact Navigation Pill Strip */}

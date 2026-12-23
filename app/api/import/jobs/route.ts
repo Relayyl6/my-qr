@@ -8,6 +8,7 @@ import { checkEntitlement } from '@/lib/entitlements';
 import { validateBulkLinkRows } from '@/lib/import/registry';
 import { generateBase62Code } from '@/lib/short-url';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,7 @@ const CreateImportJobSchema = z.object({
     .max(500),
 });
 
-export async function GET() {
+export const GET = withProblemHandler('import/jobs GET', async () => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -47,9 +48,9 @@ export async function GET() {
   });
 
   return NextResponse.json({ jobs });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('import/jobs POST', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -244,4 +245,4 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ job: completed, summary }, { status: 201 });
-}
+});
