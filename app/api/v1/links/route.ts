@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
 
   const links = await prisma.qrLink.findMany({
     where: {
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
     },
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
   const maxLinks = ENTITLEMENTS[tier]?.links_total ?? 5;
   const currentCount = await prisma.qrLink.count({
     where: {
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
     },
@@ -106,6 +106,14 @@ export async function POST(req: NextRequest) {
 
   let code = '';
   if (body?.back_half?.trim()) {
+    if (!ENTITLEMENTS[tier]?.custom_back_half) {
+      return problemResponse({
+        code: 'entitlement_required',
+        title: 'Custom back-half requires Pro or higher',
+        status: 403,
+        detail: 'Upgrade to Pro, Plus, or Ultra to specify a custom short-link back-half.',
+      });
+    }
     const bh = validateCustomBackHalf(body.back_half.trim());
     if (!bh.ok) {
       return problemResponse({
@@ -150,7 +158,7 @@ export async function POST(req: NextRequest) {
       qrPayloadKind: 'root',
       destinationUrl: urlCheck.url,
       label: body?.title?.trim().slice(0, 80) || code,
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       published: true,
     },
   });

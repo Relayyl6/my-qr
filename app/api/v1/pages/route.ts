@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * GET / POST /api/v1/pages (Appendix E7)
  */
 export async function GET(req: NextRequest) {
-  const auth = await resolveV1Auth(req, 'links:read');
+  const auth = await resolveV1Auth(req, 'pages:read');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   }
 
   const pages = await prisma.page.findMany({
-    where: { createdById: auth.actor.userId },
+    where: { workspaceId: auth.actor.workspaceId },
     orderBy: { updatedAt: 'desc' },
     take: 50,
   });
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await resolveV1Auth(req, 'links:write');
+  const auth = await resolveV1Auth(req, 'pages:write');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,

@@ -9,8 +9,8 @@ import { sendEmail, buildWelcomeEmailHtml } from '@/lib/email/send';
 
 const authSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  name: z.string().optional(),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(72, 'Password must be 72 characters or fewer'),
+  name: z.string().trim().max(80).optional(),
 });
 
 export type AuthState = {
@@ -34,7 +34,7 @@ export async function signUp(prevState: AuthState, formData: FormData): Promise<
   }
 
   try {
-    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview') && !hasConfiguredAuthSecret()) {
+    if (process.env.NODE_ENV === 'production' && !hasConfiguredAuthSecret()) {
       console.error('[signUp Error]: AUTH_SECRET (min 16 chars) is missing in production environment.');
       return { message: 'Sign-up is temporarily unavailable (server session secret is not configured).' };
     }
@@ -104,7 +104,7 @@ export async function signIn(prevState: AuthState, formData: FormData): Promise<
   }
 
   try {
-    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview') && !hasConfiguredAuthSecret()) {
+    if (process.env.NODE_ENV === 'production' && !hasConfiguredAuthSecret()) {
       console.error('[signIn Error]: AUTH_SECRET (min 16 chars) is missing in production environment.');
       return { message: 'Sign-in is temporarily unavailable (server session secret is not configured).' };
     }
@@ -148,14 +148,13 @@ export async function deactivateSelfAccount(confirmationText: string): Promise<{
     return { error: 'Please type "DEACTIVATE" exactly to confirm account deactivation.' };
   }
 
-  const { getCurrentUser } = await import('@/lib/auth');
+  const { getCurrentUser, isPlatformAdminEmail } = await import('@/lib/auth');
   const user = await getCurrentUser();
   if (!user) {
     return { error: 'You must be signed in to deactivate your account.' };
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-  if (user.email.toLowerCase() === adminEmail) {
+  if (isPlatformAdminEmail(user.email)) {
     return { error: 'Super-Admin account cannot be deactivated via self-service.' };
   }
 
@@ -165,27 +164,9 @@ export async function deactivateSelfAccount(confirmationText: string): Promise<{
     await destroySession();
     revalidatePath('/');
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error('[deactivateSelfAccount Error]:', err);
-    return { error: err.message || 'Failed to deactivate account. Please try again.' };
-  }
-}
-
-export async function reactivateSelfAccount(): Promise<{ success?: boolean; error?: string }> {
-  const { getCurrentUser } = await import('@/lib/auth');
-  const user = await getCurrentUser();
-  if (!user) {
-    return { error: 'You must be signed in to reactivate your account.' };
-  }
-
-  try {
-    const { reactivateAccount } = await import('@/lib/user/deleteAccount');
-    await reactivateAccount(user.id);
-    revalidatePath('/');
-    return { success: true };
-  } catch (err: any) {
-    console.error('[reactivateSelfAccount Error]:', err);
-    return { error: err.message || 'Failed to reactivate account.' };
+    return { error: 'Failed to deactivate account. Please try again.' };
   }
 }
 
@@ -199,18 +180,16 @@ export async function reactivateAccountByCredentials(
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
     if (!user) {
-      return { error: 'Account not found with this email.' };
+      return { error: 'Invalid credentials or account is not eligible for reactivation.' };
     }
 
     const isValid = await verifyPassword(passwordInput, user.password);
-    if (!isValid) {
-      return { error: 'Incorrect password.' };
-    }
-
-    if (!user.isDeactivated) {
-      return { error: 'Account is already active.' };
+    if (!isValid || !user.isDeactivated) {
+      return { error: 'Invalid credentials or account is not eligible for reactivation.' };
     }
 
     const { reactivateAccount } = await import('@/lib/user/deleteAccount');
@@ -218,9 +197,9 @@ export async function reactivateAccountByCredentials(
     await createSession(user.id);
     revalidatePath('/');
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error('[reactivateAccountByCredentials Error]:', err);
-    return { error: err.message || 'Failed to reactivate account.' };
+    return { error: 'Failed to reactivate account. Please try again.' };
   }
 }
 
@@ -229,14 +208,13 @@ export async function deleteSelfAccount(confirmationText: string): Promise<{ suc
     return { error: 'Please type "DELETE" exactly to confirm permanent account deletion.' };
   }
 
-  const { getCurrentUser } = await import('@/lib/auth');
+  const { getCurrentUser, isPlatformAdminEmail } = await import('@/lib/auth');
   const user = await getCurrentUser();
   if (!user) {
     return { error: 'You must be signed in to delete your account.' };
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
-  if (user.email.toLowerCase() === adminEmail) {
+  if (isPlatformAdminEmail(user.email)) {
     return { error: 'Super-Admin account cannot be deleted via self-service.' };
   }
 
@@ -246,35 +224,34 @@ export async function deleteSelfAccount(confirmationText: string): Promise<{ suc
     await destroySession();
     revalidatePath('/');
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error('[deleteSelfAccount Error]:', err);
-    return { error: err.message || 'Failed to delete account. Please try again.' };
+    return { error: 'Failed to delete account. Please try again.' };
   }
 }
 
 export async function updateUserProfileAvatar(avatarUrl: string): Promise<{ success: boolean; avatarUrl?: string; error?: string }> {
   try {
     const { getCurrentUser } = await import('@/lib/auth');
+    const { isSafeAvatarUrl } = await import('@/lib/settings/validation');
     const user = await getCurrentUser();
     if (!user) return { success: false, error: 'Not authenticated' };
 
-    // Store in AiCache key-value store in Postgres (zero schema migration required)
-    await prisma.aiCache.upsert({
-      where: { key: `user_avatar_${user.id}` },
-      create: {
-        key: `user_avatar_${user.id}`,
-        value: { avatarUrl },
-        expiresAt: new Date(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000),
-      },
-      update: {
-        value: { avatarUrl },
-      },
+    const clean = String(avatarUrl || '').trim();
+    if (!isSafeAvatarUrl(clean)) {
+      return { success: false, error: 'Avatar must be a valid HTTPS image URL or small PNG/JPEG/WebP image.' };
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { avatarUrl: clean || null },
     });
 
     revalidatePath('/');
-    return { success: true, avatarUrl };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to update avatar' };
+    return { success: true, avatarUrl: clean };
+  } catch (err) {
+    console.error('[updateUserProfileAvatar]', err);
+    return { success: false, error: 'Failed to update avatar.' };
   }
 }
 
@@ -282,12 +259,7 @@ export async function getUserProfileAvatar(): Promise<string | null> {
   try {
     const { getCurrentUser } = await import('@/lib/auth');
     const user = await getCurrentUser();
-    if (!user) return null;
-
-    const record = await prisma.aiCache.findUnique({
-      where: { key: `user_avatar_${user.id}` },
-    });
-    return (record?.value as any)?.avatarUrl || null;
+    return user?.avatarUrl || null;
   } catch {
     return null;
   }
@@ -299,21 +271,24 @@ export async function saveUserNotificationPrefs(prefs: { weeklyDigest: boolean }
     const user = await getCurrentUser();
     if (!user) return { success: false, error: 'Not authenticated' };
 
-    await prisma.aiCache.upsert({
-      where: { key: `user_notif_${user.id}` },
+    const enabled = Boolean(prefs?.weeklyDigest);
+    await prisma.userPreferences.upsert({
+      where: { userId: user.id },
       create: {
-        key: `user_notif_${user.id}`,
-        value: { weeklyDigest: prefs.weeklyDigest },
-        expiresAt: new Date(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000),
+        userId: user.id,
+        timezone: 'Africa/Lagos',
+        language: 'en',
+        notifyDigest: enabled,
       },
       update: {
-        value: { weeklyDigest: prefs.weeklyDigest },
+        notifyDigest: enabled,
       },
     });
 
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to save notification preferences' };
+  } catch (err) {
+    console.error('[saveUserNotificationPrefs]', err);
+    return { success: false, error: 'Failed to save notification preferences.' };
   }
 }
 
@@ -323,11 +298,17 @@ export async function getUserNotificationPrefs(): Promise<{ weeklyDigest: boolea
     const user = await getCurrentUser();
     if (!user) return { weeklyDigest: true };
 
+    const prefs = await prisma.userPreferences.findUnique({
+      where: { userId: user.id },
+      select: { notifyDigest: true },
+    });
+    if (prefs) return { weeklyDigest: prefs.notifyDigest !== false };
+
     const record = await prisma.aiCache.findUnique({
       where: { key: `user_notif_${user.id}` },
     });
     if (!record || !record.value) return { weeklyDigest: true };
-    return { weeklyDigest: (record.value as any)?.weeklyDigest !== false };
+    return { weeklyDigest: (record.value as { weeklyDigest?: boolean })?.weeklyDigest !== false };
   } catch {
     return { weeklyDigest: true };
   }
@@ -338,6 +319,20 @@ export async function sendTestWeeklyDigestAction(): Promise<{ success: boolean; 
     const { getCurrentUser } = await import('@/lib/auth');
     const user = await getCurrentUser();
     if (!user) return { success: false, error: 'Not authenticated' };
+
+    // Simple 60-second per-user cooldown stored in aiCache to prevent spam
+    const cooldownKey = `digest_test_cd_${user.id}`;
+    const recent = await prisma.aiCache.findUnique({ where: { key: cooldownKey } }).catch(() => null);
+    if (recent && recent.expiresAt.getTime() > Date.now()) {
+      return { success: false, error: 'Please wait a minute before sending another test digest.' };
+    }
+    await prisma.aiCache
+      .upsert({
+        where: { key: cooldownKey },
+        create: { key: cooldownKey, value: { sent: true }, expiresAt: new Date(Date.now() + 60_000) },
+        update: { expiresAt: new Date(Date.now() + 60_000) },
+      })
+      .catch(() => {});
 
     const { aggregateUserScans } = await import('@/lib/analytics/aggregate');
     const { sendEmail, buildWeeklyDigestEmailHtml } = await import('@/lib/email/send');
@@ -371,7 +366,8 @@ export async function sendTestWeeklyDigestAction(): Promise<{ success: boolean; 
     } else {
       return { success: false, error: 'Email service could not dispatch email. Please check SMTP configuration.' };
     }
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to dispatch test digest' };
+  } catch (err) {
+    console.error('[sendTestWeeklyDigestAction]', err);
+    return { success: false, error: 'Failed to dispatch test digest.' };
   }
 }

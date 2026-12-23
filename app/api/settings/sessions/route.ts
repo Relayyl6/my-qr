@@ -3,7 +3,6 @@
  * Real DB-backed UserSession listing, automatic tracking of the active browser cookie,
  * and immediate revocation of other sessions.
  */
-import crypto from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -63,7 +62,7 @@ export async function GET() {
   }
 
   const sessions = await prisma.userSession.findMany({
-    where: { userId: user.id, revokedAt: null },
+    where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { lastActiveAt: 'desc' },
     take: 25,
     select: {

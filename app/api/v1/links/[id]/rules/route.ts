@@ -6,6 +6,7 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { resolveRule, type DevicePlatform, type RoutingRule as SimRule } from '@/lib/routing/resolveRule';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export async function GET(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+    where: { id, userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
     include: { routingRules: { orderBy: { priority: 'asc' } } },
   });
   if (!link) {
@@ -63,7 +64,7 @@ export async function POST(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+    where: { id, userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
     include: { routingRules: { orderBy: { priority: 'asc' } } },
   });
   if (!link) {
@@ -115,7 +116,7 @@ export async function PUT(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+    where: { id, userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
   });
   if (!link) {
     return problemResponse({ code: 'not_found', title: 'Link not found', status: 404, detail: `Link "${id}" not found.` });
@@ -134,7 +135,73 @@ export async function PUT(
     });
   }
 
+  const ent = ENTITLEMENTS[auth.actor.tier];
   const rulesInput = body.rules.slice(0, 25);
+
+  const timeSlotRules = rulesInput.filter((r) => {
+    const c = (r?.conditions || {}) as Record<string, unknown>;
+    return c.startHour !== undefined || c.endHour !== undefined || c.timeRange !== undefined || c.timeSlot !== undefined;
+  });
+  if (ent.routing_time_slots !== null && timeSlotRules.length > ent.routing_time_slots) {
+    return problemResponse({
+      code: ent.routing_time_slots === 0 ? 'entitlement_required' : 'limit_reached',
+      title: 'Time-slot routing limit exceeded',
+      status: ent.routing_time_slots === 0 ? 403 : 402,
+      detail: `Your plan allows up to ${ent.routing_time_slots} time-slot routing rule(s) per link.`,
+    });
+  }
+
+  const usesDevice = rulesInput.some((r) => {
+    const c = (r?.conditions || {}) as Record<string, unknown>;
+    return c.device !== undefined || c.os !== undefined;
+  });
+  if (usesDevice && !ent.routing_device_os) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Device / OS routing requires Plus or Ultra',
+      status: 403,
+      detail: 'Upgrade to Plus or Ultra to route scans by device or operating system.',
+    });
+  }
+
+  const usesGeo = rulesInput.some((r) => {
+    const c = (r?.conditions || {}) as Record<string, unknown>;
+    return c.country !== undefined || c.geo !== undefined || c.region !== undefined;
+  });
+  if (usesGeo && !ent.routing_geo_country) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Country / Geo routing requires Plus or Ultra',
+      status: 403,
+      detail: 'Upgrade to Plus or Ultra to route scans by visitor country.',
+    });
+  }
+
+  const usesDays = rulesInput.some((r) => {
+    const c = (r?.conditions || {}) as Record<string, unknown>;
+    return c.days !== undefined || c.dayOfWeek !== undefined || c.schedule !== undefined;
+  });
+  if (usesDays && ent.routing_day_schedule === 'none') {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Day-of-week scheduling requires Pro or higher',
+      status: 403,
+      detail: 'Upgrade to Pro, Plus, or Ultra to configure day-of-week routing schedules.',
+    });
+  }
+
+  const usesTimezone = rulesInput.some((r) => {
+    const c = (r?.conditions || {}) as Record<string, unknown>;
+    return c.timezone !== undefined || c.tz !== undefined;
+  });
+  if (usesTimezone && ent.routing_timezones === 'none') {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Custom rule timezones require Plus or Ultra',
+      status: 403,
+      detail: 'Upgrade to Plus or Ultra to specify per-rule timezones.',
+    });
+  }
   const validatedRules: Array<{
     priority: number;
     label: string;

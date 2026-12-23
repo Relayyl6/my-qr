@@ -1,17 +1,23 @@
 import crypto from 'node:crypto';
+import net from 'node:net';
 import type { NextRequest } from 'next/server';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
+import { hashClientIp } from '@/lib/auth/sessionHelpers';
 import { prisma } from '@/lib/prisma';
+import { can, scopeToWorkspacePermission, type WorkspaceRole } from '@/lib/rbac/can';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
-import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import { ENTITLEMENTS, normalizeActorTier, type ActorTier } from '@/lib/entitlements';
 
 export interface ResolvedV1Actor {
+  /** The authenticated user (caller) when known, or key/token creator */
   userId: string;
+  /** The workspace owner whose plan & billing own the workspace resources */
+  workspaceOwnerId: string;
   workspaceId: string;
   tier: ActorTier;
   authType: 'session' | 'api_key' | 'oauth';
   environment: 'live' | 'sandbox';
-  role: 'owner' | 'admin' | 'editor' | 'viewer' | 'billing_admin';
+  role: WorkspaceRole;
   apiKeyId?: string;
   oauthTokenId?: string;
   scopes: string[];
@@ -33,62 +39,76 @@ export function generateApiKey(environment: 'live' | 'sandbox' = 'live'): {
   return { plaintext, prefix, keyHash: hashApiKey(plaintext) };
 }
 
-function isWriteScope(scope?: string): boolean {
-  if (!scope) return false;
-  return scope.endsWith(':write') || scope.includes('write') || scope.includes('delete');
-}
-
 function extractClientIp(req: NextRequest): string | null {
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) return fwd.split(',')[0]?.trim() || null;
   return req.headers.get('x-real-ip')?.trim() || null;
 }
 
+function ipv4ToUint32(ip: string): number | null {
+  if (net.isIP(ip) !== 4) return null;
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return (((parts[0] << 24) >>> 0) + ((parts[1] << 16) >>> 0) + ((parts[2] << 8) >>> 0) + parts[3]) >>> 0;
+}
+
 function ipMatchesAllowlist(ip: string | null, allowlist: string[]): boolean {
   if (!allowlist || allowlist.length === 0) return true;
   if (!ip) return false;
+  const cleanIp = ip.trim().toLowerCase();
+  const ipNum = ipv4ToUint32(cleanIp);
+
   return allowlist.some((entry) => {
-    const trimmed = entry.trim();
+    const trimmed = entry.trim().toLowerCase();
     if (!trimmed) return false;
-    if (trimmed === ip) return true;
-    // Basic prefix/CIDR /24 or /32 match for IPv4
-    if (trimmed.endsWith('/32')) return trimmed.slice(0, -3) === ip;
-    if (trimmed.endsWith('/24')) {
-      const prefix = trimmed.slice(0, -3).split('.').slice(0, 3).join('.');
-      return ip.startsWith(`${prefix}.`);
+    if (trimmed === cleanIp) return true;
+    const slashIdx = trimmed.indexOf('/');
+    if (slashIdx > 0 && ipNum !== null) {
+      const baseIp = trimmed.slice(0, slashIdx);
+      const bits = Number(trimmed.slice(slashIdx + 1));
+      const baseNum = ipv4ToUint32(baseIp);
+      if (baseNum !== null && Number.isInteger(bits) && bits >= 0 && bits <= 32) {
+        const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+        return (ipNum & mask) === (baseNum & mask);
+      }
     }
     return false;
   });
 }
 
-function roleAllowsScope(
-  role: ResolvedV1Actor['role'],
-  requiredScope?: string
-): boolean {
+function roleAllowsScope(role: WorkspaceRole, requiredScope?: string): boolean {
   if (!requiredScope) return true;
-  if (role === 'owner' || role === 'admin') return true;
-  if (role === 'editor') {
-    return !requiredScope.startsWith('members:') && !requiredScope.startsWith('billing:');
+  const permission = scopeToWorkspacePermission(requiredScope);
+  if (!permission) {
+    // Deny unknown scopes by default (fail closed!)
+    return role === 'owner';
   }
-  if (role === 'billing_admin') {
-    return requiredScope.startsWith('billing:') || requiredScope.endsWith(':read');
-  }
-  // viewer: read-only
-  return !isWriteScope(requiredScope);
+  return can({ userId: '', workspaceId: '', role }, permission);
+}
+
+function resolveOwnerTier(owner?: { tier?: string | null; email?: string | null } | null): ActorTier {
+  if (owner?.email && isPlatformAdminEmail(owner.email)) return 'ultra';
+  return normalizeActorTier(owner?.tier || 'free');
 }
 
 /**
- * Workstream AF / W: Unified REST v1 & MCP authenticator supporting:
- * - `Authorization: Bearer dqr_live_...` / `dqr_test_...` API keys (with creator role ceiling, IP allowlist, plan gate)
- * - `Authorization: Bearer dqr_oat_...` OAuth access tokens (PKCE / MCP)
+ * Unified REST v1 & MCP authenticator supporting:
+ * - `Authorization: Bearer dqr_live_...` / `dqr_test_...` API keys
+ * - `Authorization: Bearer dqr_oat_...` OAuth access tokens
  * - Browser session cookies
+ * Strictly enforces RBAC via `lib/rbac/can.ts` and workspace-owner plan entitlements.
  */
 export async function resolveV1Auth(
   req: NextRequest,
   requiredScope?: string
 ): Promise<
   | { ok: true; actor: ResolvedV1Actor }
-  | { ok: false; status: 401 | 402 | 403; code: 'unauthenticated' | 'forbidden' | 'plan_required'; detail: string }
+  | {
+      ok: false;
+      status: 401 | 402 | 403;
+      code: 'unauthenticated' | 'forbidden' | 'entitlement_required' | 'ip_not_allowed';
+      detail: string;
+    }
 > {
   const authHeader = req.headers.get('authorization') || '';
   if (authHeader.toLowerCase().startsWith('bearer ')) {
@@ -100,7 +120,7 @@ export async function resolveV1Auth(
       const token = await prisma.oAuthToken.findUnique({
         where: { accessTokenHash: tokenHash },
         include: {
-          workspace: { include: { owner: { select: { id: true, tier: true } } } },
+          workspace: { include: { owner: { select: { id: true, email: true, tier: true, isDeactivated: true } } } },
         },
       });
       if (!token || token.revokedAt || token.expiresAt.getTime() <= Date.now()) {
@@ -111,6 +131,26 @@ export async function resolveV1Auth(
           detail: 'OAuth access token is invalid, revoked, or expired.',
         };
       }
+      if (token.workspace.owner?.isDeactivated) {
+        return {
+          ok: false,
+          status: 403,
+          code: 'forbidden',
+          detail: 'Workspace owner account is deactivated.',
+        };
+      }
+
+      const tier = resolveOwnerTier(token.workspace.owner);
+      const planEnt = ENTITLEMENTS[tier] ?? ENTITLEMENTS.free;
+      if (!planEnt.sandbox_keys_oauth && !planEnt.rest_api_live_keys) {
+        return {
+          ok: false,
+          status: 403,
+          code: 'entitlement_required',
+          detail: 'OAuth API access requires Plus or Ultra.',
+        };
+      }
+
       const member = await prisma.workspaceMember.findUnique({
         where: { workspaceId_userId: { workspaceId: token.workspaceId, userId: token.userId } },
       });
@@ -122,7 +162,7 @@ export async function resolveV1Auth(
           detail: 'Token owner is no longer an active member of this workspace.',
         };
       }
-      const role = (member.role as ResolvedV1Actor['role']) || 'viewer';
+      const role = (member.role as WorkspaceRole) || 'viewer';
       if (requiredScope && !token.scopes.includes(requiredScope) && !token.scopes.includes('*')) {
         return {
           ok: false,
@@ -142,9 +182,10 @@ export async function resolveV1Auth(
       return {
         ok: true,
         actor: {
-          userId: token.workspace.ownerId,
+          userId: token.userId,
+          workspaceOwnerId: token.workspace.ownerId,
           workspaceId: token.workspaceId,
-          tier: ((token.workspace.owner?.tier || 'free').toLowerCase() as ActorTier),
+          tier,
           authType: 'oauth',
           environment: 'live',
           role,
@@ -169,7 +210,7 @@ export async function resolveV1Auth(
       where: { keyHash },
       include: {
         workspace: {
-          include: { owner: { select: { id: true, tier: true } } },
+          include: { owner: { select: { id: true, email: true, tier: true, isDeactivated: true } } },
         },
       },
     });
@@ -182,33 +223,38 @@ export async function resolveV1Auth(
         detail: 'API key is invalid, revoked, or expired.',
       };
     }
+    if (key.workspace.owner?.isDeactivated) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'forbidden',
+        detail: 'Workspace owner account is deactivated.',
+      };
+    }
 
-    // Verify environment prefix matches DB environment
     const environment: 'live' | 'sandbox' =
       key.environment === 'sandbox' || rawToken.startsWith('dqr_test_') ? 'sandbox' : 'live';
 
-    // Plan entitlement gate
-    const tier = ((key.workspace.owner?.tier || 'free').toLowerCase() as ActorTier);
+    const tier = resolveOwnerTier(key.workspace.owner);
     const planEnt = ENTITLEMENTS[tier] ?? ENTITLEMENTS.free;
     if (environment === 'live' && !planEnt.rest_api_live_keys) {
       return {
         ok: false,
-        status: 402,
-        code: 'plan_required',
+        status: 403,
+        code: 'entitlement_required',
         detail: 'Live REST API keys require Ultra. Use a sandbox (dqr_test_) key on Plus or upgrade.',
       };
     }
-    if (environment === 'sandbox' && (planEnt.sandbox_access === 'none' || !planEnt.sandbox_keys_oauth)) {
+    if (environment === 'sandbox' && (planEnt.sandbox_access === 'none' || !planEnt.sandbox_keys_oauth) && !planEnt.rest_api_live_keys) {
       return {
         ok: false,
-        status: 402,
-        code: 'plan_required',
+        status: 403,
+        code: 'entitlement_required',
         detail: 'Sandbox API access requires Plus or Ultra.',
       };
     }
 
-    // Creator workspace membership & role ceiling (AF2 / AG4)
-    let creatorRole: ResolvedV1Actor['role'] = 'owner';
+    let creatorRole: WorkspaceRole = 'owner';
     if (key.createdByUserId !== key.workspace.ownerId) {
       const creatorMember = await prisma.workspaceMember.findUnique({
         where: {
@@ -226,7 +272,7 @@ export async function resolveV1Auth(
           detail: 'API key creator is no longer an active member of this workspace.',
         };
       }
-      creatorRole = (creatorMember.role as ResolvedV1Actor['role']) || 'viewer';
+      creatorRole = (creatorMember.role as WorkspaceRole) || 'viewer';
     }
 
     if (!roleAllowsScope(creatorRole, requiredScope)) {
@@ -238,13 +284,12 @@ export async function resolveV1Auth(
       };
     }
 
-    // IP allowlist enforcement when configured
     const clientIp = extractClientIp(req);
     if (!ipMatchesAllowlist(clientIp, key.ipAllowlist)) {
       return {
         ok: false,
         status: 403,
-        code: 'forbidden',
+        code: 'ip_not_allowed',
         detail: 'Request IP is not in this API key IP allowlist.',
       };
     }
@@ -258,8 +303,7 @@ export async function resolveV1Auth(
       };
     }
 
-    // Fire-and-forget usage timestamp update
-    const ipHash = clientIp ? hashApiKey(clientIp).slice(0, 16) : null;
+    const ipHash = clientIp ? hashClientIp(clientIp)?.slice(0, 16) ?? null : null;
     prisma.apiKey
       .update({
         where: { id: key.id },
@@ -270,7 +314,8 @@ export async function resolveV1Auth(
     return {
       ok: true,
       actor: {
-        userId: key.workspace.ownerId,
+        userId: key.createdByUserId,
+        workspaceOwnerId: key.workspace.ownerId,
         workspaceId: key.workspaceId,
         tier,
         authType: 'api_key',
@@ -293,7 +338,7 @@ export async function resolveV1Auth(
   }
 
   const ws = await ensureActiveWorkspace(user.id);
-  const memberRole = (ws.role as ResolvedV1Actor['role']) || 'viewer';
+  const memberRole = (ws.role as WorkspaceRole) || 'viewer';
   if (!roleAllowsScope(memberRole, requiredScope)) {
     return {
       ok: false,
@@ -302,12 +347,14 @@ export async function resolveV1Auth(
       detail: `Your workspace role "${memberRole}" cannot perform "${requiredScope}".`,
     };
   }
+
   return {
     ok: true,
     actor: {
       userId: user.id,
+      workspaceOwnerId: ws.ownerId,
       workspaceId: ws.workspaceId,
-      tier: ((user.tier || 'free').toLowerCase() as ActorTier),
+      tier: ws.ownerTier,
       authType: 'session',
       environment: 'live',
       role: memberRole,

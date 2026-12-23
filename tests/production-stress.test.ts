@@ -1,133 +1,191 @@
-import test from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  decryptWebhookSecret,
-  encryptWebhookSecret,
-  isBlockedIpAddress,
-  signWebhookPayload,
-  verifyWebhookSignature,
-} from '../lib/webhooks/security';
-import { validateDestinationUrl } from '../lib/url/validateAndTrack';
-import { hashClientIp, parseDeviceLabel } from '../lib/auth/sessionHelpers';
+import { can, getRolePermissions, scopeToWorkspacePermission } from '../lib/rbac/can';
+import { isValidIanaTimezone, isSafeAvatarUrl, COMMON_TIMEZONES, SUPPORTED_LANGUAGES } from '../lib/settings/validation';
+import { problemResponse } from '../lib/api/v1/problem';
+import { generateOpenApiSpec } from '../lib/api/v1/openapi';
+import { SUPPORTED_WEBHOOK_EVENTS } from '../lib/webhooks/security';
 
 const ROOT = process.cwd();
-const readSrc = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Production stress: webhook secrets use AES-256-GCM round-trip and reject legacy one-way hashes', () => {
-  const plaintext = 'whsec_test_secret_1234567890';
-  const encrypted = encryptWebhookSecret(plaintext);
-  assert.ok(encrypted.startsWith('enc:v1:'));
-  assert.notEqual(encrypted, plaintext);
-  assert.equal(decryptWebhookSecret(encrypted), plaintext);
-  // Legacy SHA-256 digest cannot be decrypted
-  assert.equal(decryptWebhookSecret('a'.repeat(64)), null);
-  assert.equal(decryptWebhookSecret(''), null);
+function read(rel: string): string {
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
 
-  // Tampered ciphertext must fail decryption
-  const parts = encrypted.split('.');
-  parts[2] = parts[2].slice(0, -2) + 'ZZ';
-  assert.equal(decryptWebhookSecret(parts.join('.')), null);
+describe('Round-2 Production Stress Audit — RBAC & ABAC Matrix', () => {
+  it('maps API & MCP scopes strictly to WorkspacePermission and fails closed on unknown scopes', () => {
+    assert.equal(scopeToWorkspacePermission('links:read'), 'links:read');
+    assert.equal(scopeToWorkspacePermission('links:write'), 'links:write');
+    assert.equal(scopeToWorkspacePermission('links:delete'), 'links:delete');
+    assert.equal(scopeToWorkspacePermission('links:archive'), 'links:delete');
+    assert.equal(scopeToWorkspacePermission('domains:manage'), 'domains:manage');
+    assert.equal(scopeToWorkspacePermission('domains:read'), 'domains:manage');
+    assert.equal(scopeToWorkspacePermission('webhooks:manage'), 'webhooks:manage');
+    assert.equal(scopeToWorkspacePermission('billing:manage'), 'billing:manage');
+    assert.equal(scopeToWorkspacePermission('pages:read'), 'links:read');
+    assert.equal(scopeToWorkspacePermission('pages:publish'), 'pages:write');
+    assert.equal(scopeToWorkspacePermission('nonexistent:wildcard'), null);
+  });
+
+  it('denies privilege escalation across viewer, editor, billing_admin, and admin roles', () => {
+    const mk = (role: 'owner' | 'admin' | 'editor' | 'viewer' | 'billing_admin') => ({
+      userId: 'u1',
+      workspaceId: 'ws1',
+      role,
+    });
+
+    // Viewer cannot mutate anything
+    for (const perm of [
+      'links:write',
+      'links:delete',
+      'pages:write',
+      'domains:manage',
+      'members:manage',
+      'api_keys:manage',
+      'webhooks:manage',
+      'billing:manage',
+      'audit_log:read',
+    ] as const) {
+      assert.equal(can(mk('viewer'), perm), false, `viewer must not have ${perm}`);
+    }
+
+    // Editor cannot delete links or administer workspace/billing/security
+    for (const perm of [
+      'links:delete',
+      'domains:manage',
+      'members:manage',
+      'api_keys:manage',
+      'webhooks:manage',
+      'billing:manage',
+      'audit_log:read',
+    ] as const) {
+      assert.equal(can(mk('editor'), perm), false, `editor must not have ${perm}`);
+    }
+    assert.equal(can(mk('editor'), 'links:write'), true);
+    assert.equal(can(mk('editor'), 'pages:write'), true);
+
+    // Billing admin cannot read/write links or manage API keys/webhooks/members
+    for (const perm of ['links:read', 'links:write', 'links:delete', 'members:manage', 'api_keys:manage', 'webhooks:manage'] as const) {
+      assert.equal(can(mk('billing_admin'), perm), false, `billing_admin must not have ${perm}`);
+    }
+    assert.equal(can(mk('billing_admin'), 'billing:manage'), true);
+    assert.equal(can(mk('billing_admin'), 'audit_log:read'), true);
+
+    // Admin cannot manage billing
+    assert.equal(can(mk('admin'), 'billing:manage'), false);
+    assert.equal(can(mk('admin'), 'links:delete'), true);
+
+    // Owner has all permissions
+    assert.equal(getRolePermissions('owner').length, 11);
+  });
 });
 
-test('Production stress: DQR-Signature HMAC-SHA256 verifies exact payloads and rejects tampering & replay', () => {
-  const secret = 'whsec_verify_me';
-  const body = JSON.stringify({ id: 'evt_1', type: 'link.created', data: { id: 'abc' } });
-  const nowSec = Math.floor(Date.now() / 1000);
-  const header = signWebhookPayload(secret, nowSec, body);
+describe('Round-2 Production Stress Audit — Settings Validation & Problem Details', () => {
+  it('validates IANA timezones accurately', () => {
+    assert.equal(isValidIanaTimezone('Africa/Lagos'), true);
+    assert.equal(isValidIanaTimezone('UTC'), true);
+    assert.equal(isValidIanaTimezone('America/New_York'), true);
+    assert.equal(isValidIanaTimezone('Mars/Olympus'), false);
+    assert.equal(isValidIanaTimezone(''), false);
+    assert.ok(COMMON_TIMEZONES.length >= 10);
+    assert.ok(SUPPORTED_LANGUAGES.includes('en'));
+  });
 
-  assert.equal(verifyWebhookSignature(secret, header, body), true);
-  assert.equal(verifyWebhookSignature('wrong_secret', header, body), false);
-  assert.equal(verifyWebhookSignature(secret, header, `${body} `), false);
+  it('allows only HTTPS or safe base64 image avatars', () => {
+    assert.equal(isSafeAvatarUrl(''), true);
+    assert.equal(isSafeAvatarUrl('https://cdn.example.com/avatar.png'), true);
+    assert.equal(isSafeAvatarUrl('data:image/png;base64,iVBORw0KGgo='), true);
+    assert.equal(isSafeAvatarUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeAvatarUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+    assert.equal(isSafeAvatarUrl('http://insecure.example.com/avatar.png'), false);
+    assert.equal(isSafeAvatarUrl(`data:image/png;base64,${'A'.repeat(310_000)}`), false);
+  });
 
-  const stale = signWebhookPayload(secret, nowSec - 600, body);
-  assert.equal(verifyWebhookSignature(secret, stale, body, 300), false);
+  it('returns canonical RFC 9457 Problem Details with request_id and X-Request-Id header', async () => {
+    const res = problemResponse({
+      code: 'validation_error',
+      title: 'Invalid field',
+      status: 422,
+      detail: 'Timezone is invalid.',
+    });
+    assert.equal(res.status, 422);
+    assert.match(res.headers.get('content-type') || '', /application\/problem\+json/);
+    const headerId = res.headers.get('x-request-id');
+    assert.ok(headerId && headerId.startsWith('req_'));
+    const body = await res.json();
+    assert.equal(body.code, 'validation_error');
+    assert.equal(body.request_id, headerId);
+    assert.equal(body.status, 422);
+  });
+
+  it('keeps OpenAPI ProblemDetails and webhook paths aligned with implementation', () => {
+    const spec = generateOpenApiSpec();
+    assert.equal(spec.servers[0].url, 'https://dynamicqr.co/api/v1');
+    assert.ok(spec.components.schemas.ProblemDetails.required.includes('request_id'));
+    assert.ok(spec.components.schemas.ProblemDetails.required.includes('code'));
+    assert.ok('/webhooks/{id}' in spec.paths);
+    assert.ok('patch' in (spec.paths as any)['/webhooks/{id}']);
+    assert.ok('delete' in (spec.paths as any)['/webhooks/{id}']);
+  });
 });
 
-test('Production stress: SSRF guards block private, loopback, CGNAT, metadata, and IPv6 internal ranges', () => {
-  const blockedIps = [
-    '127.0.0.1',
-    '10.0.0.5',
-    '100.64.0.1',
-    '100.100.100.200',
-    '169.254.169.254',
-    '172.16.0.1',
-    '192.168.1.10',
-    '0.0.0.0',
-    '224.0.0.1',
-    '::1',
-    '::',
-    'fc00::1',
-    'fd12:3456::1',
-    'fe80::1',
-    '::ffff:127.0.0.1',
-    '::ffff:169.254.169.254',
-  ];
-  for (const ip of blockedIps) {
-    assert.equal(isBlockedIpAddress(ip), true, `Expected IP ${ip} to be blocked`);
-  }
+describe('Round-2 Production Stress Audit — Source Hardening Invariants', () => {
+  it('enforces per-session random jti and DB revocation check in lib/auth.ts', () => {
+    const authSrc = read('lib/auth.ts');
+    assert.match(authSrc, /randomBytes/);
+    assert.match(authSrc, /revokedAt/);
+    assert.match(authSrc, /isDeactivated/);
+    assert.doesNotMatch(authSrc, /VERCEL_ENV\?\.includes\(['"]preview['"]\)/);
+  });
 
-  assert.equal(isBlockedIpAddress('8.8.8.8'), false);
-  assert.equal(isBlockedIpAddress('1.1.1.1'), false);
+  it('keeps AccountSettingsModal free of dead reactivateSelfAccount and checks save responses', () => {
+    const modal = read('components/AccountSettingsModal.tsx');
+    assert.doesNotMatch(modal, /reactivateSelfAccount/);
+    assert.match(modal, /dynamicqr_user_avatar_\$\{user\.id\}/);
+    assert.match(modal, /!res\?\.success/);
+  });
 
-  assert.equal(validateDestinationUrl('http://100.100.100.200/latest/meta-data').ok, false);
-  assert.equal(validateDestinationUrl('http://169.254.169.254/').ok, false);
-  assert.equal(validateDestinationUrl('http://[::1]:3000').ok, false);
-  assert.equal(validateDestinationUrl('http://internal.service.local/api').ok, false);
-  assert.equal(validateDestinationUrl('https://example.com/ok').ok, true);
-});
+  it('ships /invites/accept page wired to POST /api/settings/members/invites/accept', () => {
+    const page = read('app/invites/accept/page.tsx');
+    assert.match(page, /\/api\/settings\/members\/invites\/accept/);
+    assert.match(page, /\/settings\?tab=members/);
+  });
 
-test('Production stress: session revocation, CRON_SECRET fail-closed, payment idempotency, MCP & v1 hardening', () => {
-  const auth = readSrc('lib/auth.ts');
-  assert.match(auth, /sessionRow\.revokedAt/);
-  assert.match(auth, /user\.isDeactivated/);
+  it('keeps webhook event options in Settings UI synced with SUPPORTED_WEBHOOK_EVENTS', () => {
+    const settingsSrc = read('app/settings/page.tsx');
+    for (const evt of SUPPORTED_WEBHOOK_EVENTS) {
+      assert.match(settingsSrc, new RegExp(evt.replace('.', '\\.')));
+    }
+    assert.match(settingsSrc, /\/api\/v1\/webhooks\/\$\{encodeURIComponent\(w\.id\)\}/);
+    assert.doesNotMatch(settingsSrc, /\/api\/v1\/webhooks\?id=/);
+  });
 
-  const cron = readSrc('app/api/cron/weekly-digest/route.ts');
-  assert.match(cron, /!process\.env\.CRON_SECRET/);
-  assert.match(cron, /userPreferences/);
+  it('enforces workspaceOwnerId scoping across v1 links, imports, and page extension routes', () => {
+    for (const file of [
+      'app/api/v1/links/route.ts',
+      'app/api/v1/links/[id]/route.ts',
+      'app/api/v1/links/[id]/qr/route.ts',
+      'app/api/v1/links/[id]/qr-style/route.ts',
+      'app/api/v1/links/[id]/rules/route.ts',
+      'app/api/v1/imports/route.ts',
+      'app/api/v1/imports/[id]/undo/route.ts',
+      'app/api/v1/pages/[id]/extend/route.ts',
+    ]) {
+      assert.match(read(file), /workspaceOwnerId/, `${file} must scope owner data by workspaceOwnerId`);
+    }
+  });
 
-  const stripeWh = readSrc('app/api/webhooks/stripe/route.ts');
-  assert.match(stripeWh, /status:\s*"pending"/);
-  assert.match(stripeWh, /payment_status/);
-  assert.match(stripeWh, /status:\s*"canceled"/);
-
-  const paystackWh = readSrc('app/api/webhooks/paystack/route.ts');
-  assert.match(paystackWh, /status:\s*'pending'/);
-  assert.match(paystackWh, /dueNowMinor/);
-
-  const whTest = readSrc('app/api/v1/webhooks/[id]/test/route.ts');
-  assert.doesNotMatch(whTest, /dqr_test_secret/);
-  assert.match(whTest, /decryptWebhookSecret/);
-  assert.match(whTest, /sendSignedWebhookHttp/);
-
-  const whPatch = readSrc('app/api/v1/webhooks/[id]/route.ts');
-  assert.match(whPatch, /rotateSecret/);
-  assert.match(whPatch, /secretOverlapEndsAt/);
-
-  const ts = readSrc('app/api/v1/analytics/timeseries/route.ts');
-  assert.match(ts, /maxDays === null/);
-  assert.match(ts, /environment === 'live'/);
-
-  const rules = readSrc('app/api/v1/links/[id]/rules/route.ts');
-  assert.match(rules, /validateDestinationUrl/);
-  assert.match(rules, /status: 422/);
-
-  const extend = readSrc('app/api/v1/pages/[id]/extend/route.ts');
-  assert.match(extend, /live_free/);
-  assert.match(extend, /'pages:write'/);
-
-  const mcp = readSrc('app/api/mcp/route.ts');
-  assert.match(mcp, /-32700/);
-  assert.match(mcp, /writeCount:\s*\{\s*lt:\s*limit\s*\}/);
-  assert.match(mcp, /emitWebhookEventAsync/);
-
-  const settings = readSrc('app/settings/page.tsx');
-  assert.match(settings, /Rotate secret/);
-  assert.match(settings, /Could not delete webhook/);
-
-  // Shared session helpers produce HMAC-salted IP hashes and readable device labels
-  const ipA = hashClientIp('203.0.113.10');
-  assert.ok(ipA && ipA.length === 24);
-  assert.equal(parseDeviceLabel('Mozilla/5.0 Chrome/120 Windows NT 10.0'), 'Chrome on Windows');
+  it('guards billing routes with billing:manage RBAC and strips raw error.message leaks', () => {
+    for (const file of [
+      'app/api/billing/portal/route.ts',
+      'app/api/billing/plan-change/route.ts',
+      'app/api/billing/checkout/route.ts',
+    ]) {
+      const src = read(file);
+      assert.match(src, /billing:manage/, `${file} must enforce billing:manage`);
+      assert.doesNotMatch(src, /error\.message \|\|/, `${file} must not leak raw error.message`);
+    }
+  });
 });

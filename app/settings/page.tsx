@@ -31,6 +31,9 @@ import {
 import { AGENT_REGISTRY } from '@/lib/agents/proposals';
 import { Dialog } from '@/components/ui/dialog';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
+import { can, ROLE_PERMISSIONS, type WorkspacePermission, type WorkspaceRole } from '@/lib/rbac/can';
+import { COMMON_TIMEZONES, SUPPORTED_LANGUAGES } from '@/lib/settings/validation';
+import { escapeCsvCell } from '@/lib/url/validateAndTrack';
 import { PublicityConsentCard } from '@/components/consent/PublicityConsentCard';
 import { ProposalSheet, type ProposalSheetData } from '@/components/agents/ProposalSheet';
 
@@ -48,19 +51,57 @@ type SettingsSection =
   | 'webhooks'
   | 'agents';
 
-const PERMISSION_MATRIX: Array<{ permission: string; owner: boolean; admin: boolean; editor: boolean; viewer: boolean; billing_admin: boolean }> = [
-  { permission: 'links:read', owner: true, admin: true, editor: true, viewer: true, billing_admin: false },
-  { permission: 'links:write', owner: true, admin: true, editor: true, viewer: false, billing_admin: false },
-  { permission: 'links:delete', owner: true, admin: true, editor: false, viewer: false, billing_admin: false },
-  { permission: 'analytics:read', owner: true, admin: true, editor: true, viewer: true, billing_admin: true },
-  { permission: 'pages:write', owner: true, admin: true, editor: true, viewer: false, billing_admin: false },
-  { permission: 'domains:manage', owner: true, admin: true, editor: false, viewer: false, billing_admin: false },
-  { permission: 'billing:manage', owner: true, admin: false, editor: false, viewer: false, billing_admin: true },
-  { permission: 'members:manage', owner: true, admin: true, editor: false, viewer: false, billing_admin: false },
-  { permission: 'api_keys:manage', owner: true, admin: true, editor: false, viewer: false, billing_admin: false },
-  { permission: 'webhooks:manage', owner: true, admin: true, editor: false, viewer: false, billing_admin: false },
-  { permission: 'audit_log:read', owner: true, admin: true, editor: false, viewer: false, billing_admin: true },
+const MATRIX_PERMISSIONS: WorkspacePermission[] = [
+  'links:read',
+  'links:write',
+  'links:delete',
+  'analytics:read',
+  'pages:write',
+  'domains:manage',
+  'billing:manage',
+  'members:manage',
+  'api_keys:manage',
+  'webhooks:manage',
+  'audit_log:read',
 ];
+
+const API_KEY_SCOPE_OPTIONS = [
+  'links:read',
+  'links:write',
+  'links:delete',
+  'analytics:read',
+  'pages:read',
+  'pages:write',
+  'domains:manage',
+] as const;
+
+const WEBHOOK_EVENT_OPTIONS = [
+  'link.created',
+  'link.updated',
+  'link.deleted',
+  'link.scan_batch',
+  'page.published',
+  'lead.captured',
+  'domain.verified',
+] as const;
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  fr: 'Français',
+  es: 'Español',
+  pt: 'Português',
+  de: 'Deutsch',
+  ar: 'العربية',
+};
+
+const PERMISSION_MATRIX = MATRIX_PERMISSIONS.map((permission) => ({
+  permission,
+  owner: ROLE_PERMISSIONS.owner.has(permission),
+  admin: ROLE_PERMISSIONS.admin.has(permission),
+  editor: ROLE_PERMISSIONS.editor.has(permission),
+  viewer: ROLE_PERMISSIONS.viewer.has(permission),
+  billing_admin: ROLE_PERMISSIONS.billing_admin.has(permission),
+}));
 
 const NAV_GROUPS: Array<{
   label: string;
@@ -159,7 +200,8 @@ export default function SettingsPage() {
   const [section, setSection] = useState<SettingsSection>('profile');
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
-  const [role, setRole] = useState<string>('owner');
+  const [role, setRole] = useState<WorkspaceRole>('viewer');
+  const [ownerTier, setOwnerTier] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -171,6 +213,7 @@ export default function SettingsPage() {
   const [seatsUsed, setSeatsUsed] = useState(1);
   const [seatLimit, setSeatLimit] = useState(1);
   const [memberSearch, setMemberSearch] = useState('');
+  const [memberSearchDebounced, setMemberSearchDebounced] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'editor' | 'viewer' | 'billing_admin'>('editor');
@@ -185,25 +228,34 @@ export default function SettingsPage() {
   const [sessions, setSessions] = useState<SessionEntry[]>([]);
   const [freshInviteUrl, setFreshInviteUrl] = useState<string | null>(null);
 
-  // Live API keys, Webhooks, Proposals & Plan-Change preview state (Wave 6)
+  // Live API keys, Webhooks, Proposals & Usage state
   const [apiKeys, setApiKeys] = useState<Array<{ id: string; name: string; environment: string; prefix: string; scopes: string[]; revokedAt: string | null; lastUsedAt: string | null }>>([]);
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyEnv, setNewKeyEnv] = useState<'sandbox' | 'live'>('sandbox');
+  const [newKeyScopes, setNewKeyScopes] = useState<string[]>(['links:read', 'links:write', 'analytics:read']);
   const [freshKeyPlaintext, setFreshKeyPlaintext] = useState<string | null>(null);
 
   const [webhooks, setWebhooks] = useState<Array<{ id: string; url: string; events: string[]; enabled: boolean }>>([]);
   const [newWebhookUrl, setNewWebhookUrl] = useState('');
+  const [newWebhookEvents, setNewWebhookEvents] = useState<string[]>(['link.created', 'link.updated', 'lead.captured']);
   const [freshWebhookSecret, setFreshWebhookSecret] = useState<string | null>(null);
 
   const [proposals, setProposals] = useState<ProposalSheetData[]>([]);
   const [activeProposal, setActiveProposal] = useState<ProposalSheetData | null>(null);
 
+  const [usageSummary, setUsageSummary] = useState<{
+    links: number;
+    pages: number;
+    customDomains: number;
+    seats: number;
+    limits: { links: number | null; customDomains: number | null; pages: number | null; seats: number; aiBudgetUsd: number };
+  } | null>(null);
   const [planPreview, setPlanPreview] = useState<{
     fromTier: string;
     toTier: string;
     graceDays: number;
-    overLimits: { links: number; customDomains: number; pages: number };
-    usage?: { links: number; customDomains: number; pages: number };
+    overLimits: { links: number; customDomains: number; pages: number; seats?: number };
+    usage?: { links: number; customDomains: number; pages: number; seats?: number };
     limits?: { links: number | null; customDomains: number | null; pages: number | null; seats: number; aiBudgetUsd: number };
   } | null>(null);
   const [importJobs, setImportJobs] = useState<Array<{ id: string; kind: string; mode: string; status: string; totalRows: number; createdCount: number; failedCount: number; createdAt: string }>>([]);
@@ -241,6 +293,11 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    const t = setTimeout(() => setMemberSearchDebounced(memberSearch), 250);
+    return () => clearTimeout(t);
+  }, [memberSearch]);
+
+  useEffect(() => {
     let active = true;
     async function loadBase() {
       setLoading(true);
@@ -264,8 +321,12 @@ export default function SettingsPage() {
           const wData = await wRes.json();
           if (active) {
             setWorkspace(wData.workspace);
-            setRole(wData.role || 'viewer');
+            setRole((wData.role || 'viewer') as WorkspaceRole);
+            if (wData.ownerTier) setOwnerTier(wData.ownerTier);
           }
+        } else if (active && wRes.status !== 401) {
+          const wErr = await wRes.json().catch(() => ({}));
+          setError(wErr.detail || wErr.error || 'Could not load workspace details.');
         }
       } catch {
         if (active) setError('Failed to load settings. Please retry.');
@@ -280,9 +341,20 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
     if (section === 'members') {
-      fetch(`/api/settings/members?q=${encodeURIComponent(memberSearch)}`)
-        .then((r) => (r.ok ? r.json() : null))
+      fetch(`/api/settings/members?q=${encodeURIComponent(memberSearchDebounced)}`, { signal })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load workspace members.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (!d) return;
           setMembers(d.members || []);
@@ -290,9 +362,11 @@ export default function SettingsPage() {
           setSeatsUsed(d.seatsUsed ?? 1);
           setSeatLimit(d.seatLimit ?? 1);
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading members.');
+        });
     } else if (section === 'activity') {
-      fetch(`/api/settings/activity?actorType=${encodeURIComponent(activityActorFilter)}`)
+      fetch(`/api/settings/activity?actorType=${encodeURIComponent(activityActorFilter)}`, { signal })
         .then(async (r) => {
           if (!r.ok) {
             const err = await r.json().catch(() => ({}));
@@ -308,32 +382,73 @@ export default function SettingsPage() {
           setRetentionDays(d.retentionDays ?? 30);
           setCsvExportAllowed(Boolean(d.csvExportAllowed));
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading activity log.');
+        });
     } else if (section === 'sessions' || section === 'security') {
-      fetch('/api/settings/sessions')
-        .then((r) => (r.ok ? r.json() : null))
+      fetch('/api/settings/sessions', { signal })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load active sessions.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (!d) return;
           setSessions(d.sessions || []);
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading sessions.');
+        });
     } else if (section === 'api') {
-      fetch('/api/settings/api-keys')
-        .then((r) => (r.ok ? r.json() : null))
+      fetch('/api/settings/api-keys', { signal })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load API keys.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (d?.keys) setApiKeys(d.keys);
+          if (d?.ownerTier) setOwnerTier(d.ownerTier);
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading API keys.');
+        });
     } else if (section === 'webhooks') {
-      fetch('/api/v1/webhooks')
-        .then((r) => (r.ok ? r.json() : null))
+      fetch('/api/v1/webhooks', { signal })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load webhook endpoints.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (Array.isArray(d?.data)) setWebhooks(d.data);
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading webhooks.');
+        });
     } else if (section === 'agents') {
-      fetch('/api/agents/proposals')
-        .then((r) => (r.ok ? r.json() : null))
+      fetch('/api/agents/proposals', { signal })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load agent proposals.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (Array.isArray(d?.proposals)) {
             setProposals(
@@ -351,27 +466,76 @@ export default function SettingsPage() {
             );
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading agent proposals.');
+        });
     } else if (section === 'imports') {
-      fetch('/api/import/jobs')
-        .then((r) => (r.ok ? r.json() : null))
+      fetch('/api/import/jobs', { signal })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load import history.');
+            return null;
+          }
+          setTabNoticeError(null);
+          return r.json();
+        })
         .then((d) => {
           if (Array.isArray(d?.jobs)) setImportJobs(d.jobs);
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Network error while loading import history.');
+        });
     } else if (section === 'billing') {
-      fetch('/api/billing/plan-change', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetTier: 'free', confirm: false }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.preview) setPlanPreview(d);
+      const effectiveTier = normalizeActorTier(ownerTier || profile?.tier);
+      const ent = ENTITLEMENTS[effectiveTier];
+      setTabNoticeError(null);
+      fetch('/api/v1/usage', { signal })
+        .then(async (r) => {
+          if (!r.ok) return null;
+          return r.json();
         })
-        .catch(() => {});
+        .then((d) => {
+          const u = d?.data;
+          if (!u) return;
+          setUsageSummary({
+            links: u.usage?.links_total ?? u.links_used ?? 0,
+            pages: u.usage?.pages_live ?? 0,
+            customDomains: u.usage?.custom_domains ?? 0,
+            seats: u.usage?.workspace_seats ?? 1,
+            limits: {
+              links: ent.links_total,
+              customDomains: ent.custom_domains,
+              pages: ent.pages_live,
+              seats: ent.workspace_seats,
+              aiBudgetUsd: Number((ent.ai_credits_monthly_cents / 100).toFixed(2)),
+            },
+          });
+        })
+        .catch((err) => {
+          if (err?.name !== 'AbortError') setTabNoticeError('Could not load usage summary.');
+        });
+
+      const allowedBilling = can({ userId: '', workspaceId: '', role }, 'billing:manage');
+      if (allowedBilling && effectiveTier !== 'free') {
+        fetch('/api/billing/plan-change', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetTier: 'free', confirm: false }),
+          signal,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.preview) setPlanPreview(d);
+          })
+          .catch(() => {});
+      } else {
+        setPlanPreview(null);
+      }
     }
-  }, [section, memberSearch, activityActorFilter]);
+
+    return () => controller.abort();
+  }, [section, memberSearchDebounced, activityActorFilter, ownerTier, profile?.tier, role]);
 
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
@@ -424,17 +588,19 @@ export default function SettingsPage() {
         body: JSON.stringify({
           name: workspace.name,
           timezone: workspace.timezone,
-          ...(ENTITLEMENTS[normalizeActorTier(profile?.tier)].agents_workspace_instructions
+          ...(ENTITLEMENTS[tierKey].agents_workspace_instructions
             ? { agentInstructions: workspace.agentInstructions ?? null }
             : {}),
         }),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        setError(d.detail || 'Could not save workspace details.');
+        setError(d.detail || d.error || 'Could not save workspace details.');
       } else {
         showToast('Workspace updated.');
       }
+    } catch {
+      setError('Network error while saving workspace.');
     } finally {
       setSaving(false);
     }
@@ -469,24 +635,51 @@ export default function SettingsPage() {
   };
 
   const handleResendInvite = async (id: string) => {
-    const res = await fetch(`/api/settings/members/invites/${id}/resend`, { method: 'POST' });
-    if (res.ok) showToast('Invite refreshed for 7 more days.');
-  };
-
-  const handleRevokeSession = async (sessionId: string) => {
-    const res = await fetch('/api/settings/sessions', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId }),
-    });
-    if (res.ok) {
-      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      showToast('Session revoked.');
+    setError(null);
+    try {
+      const res = await fetch(`/api/settings/members/invites/${encodeURIComponent(id)}/resend`, { method: 'POST' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(d.detail || d.error || 'Could not refresh invite.');
+        return;
+      }
+      if (d.inviteUrl) setFreshInviteUrl(d.inviteUrl);
+      showToast('Invite refreshed for 7 more days.');
+    } catch {
+      setError('Network error while refreshing invite.');
     }
   };
 
-  const tierKey = normalizeActorTier(profile?.tier);
+  const handleRevokeSession = async (sessionId: string) => {
+    setError(null);
+    try {
+      const res = await fetch('/api/settings/sessions', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(d.detail || d.error || 'Could not revoke session.');
+        return;
+      }
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      showToast('Session revoked.');
+    } catch {
+      setError('Network error while revoking session.');
+    }
+  };
+
+  const tierKey = normalizeActorTier(ownerTier || profile?.tier);
   const apiLocked = !ENTITLEMENTS[tierKey].sandbox_keys_oauth;
+  const liveKeysAllowed = ENTITLEMENTS[tierKey].rest_api_live_keys;
+  const rbacActor = { userId: '', workspaceId: workspace?.id || '', role };
+  const canManageWorkspace = can(rbacActor, 'members:manage');
+  const canManageMembers = can(rbacActor, 'members:manage');
+  const canManageApiKeys = can(rbacActor, 'api_keys:manage');
+  const canManageWebhooks = can(rbacActor, 'webhooks:manage');
+  const canManageBilling = can(rbacActor, 'billing:manage');
+  const canDeleteLinks = can(rbacActor, 'links:delete');
   const seatsFull = seatsUsed >= seatLimit;
 
   return (
@@ -599,6 +792,11 @@ export default function SettingsPage() {
               </div>
             ) : (
               <>
+                {tabNoticeError && section !== 'activity' && (
+                  <div role="alert" className="rounded-lg bg-destructive/10 border border-destructive/30 px-3 py-2 text-xs text-destructive">
+                    {tabNoticeError}
+                  </div>
+                )}
                 {section === 'profile' && profile && (
                   <form onSubmit={handleSaveProfile} className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
                     <div>
@@ -636,10 +834,14 @@ export default function SettingsPage() {
                           }
                           className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                         >
-                          <option value="Africa/Lagos">Africa/Lagos (WAT, UTC+1)</option>
-                          <option value="UTC">UTC</option>
-                          <option value="Europe/London">Europe/London</option>
-                          <option value="America/New_York">America/New_York</option>
+                          {!(COMMON_TIMEZONES as readonly string[]).includes(profile.preferences.timezone) && (
+                            <option value={profile.preferences.timezone}>{profile.preferences.timezone}</option>
+                          )}
+                          {COMMON_TIMEZONES.map((tz) => (
+                            <option key={tz} value={tz}>
+                              {tz}
+                            </option>
+                          ))}
                         </select>
                       </label>
                       <label className="space-y-1 text-xs">
@@ -654,8 +856,11 @@ export default function SettingsPage() {
                           }
                           className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
                         >
-                          <option value="en">English</option>
-                          <option value="fr">Français</option>
+                          {SUPPORTED_LANGUAGES.map((lang) => (
+                            <option key={lang} value={lang}>
+                              {LANGUAGE_LABELS[lang] || lang.toUpperCase()}
+                            </option>
+                          ))}
                         </select>
                       </label>
                     </div>
@@ -692,11 +897,21 @@ export default function SettingsPage() {
                         </label>
                         <label className="space-y-1 text-xs">
                           <span className="font-medium">Default timezone</span>
-                          <input
+                          <select
                             value={workspace.timezone}
+                            disabled={!canManageWorkspace}
                             onChange={(e) => setWorkspace({ ...workspace, timezone: e.target.value })}
-                            className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
-                          />
+                            className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs disabled:opacity-60"
+                          >
+                            {!(COMMON_TIMEZONES as readonly string[]).includes(workspace.timezone) && (
+                              <option value={workspace.timezone}>{workspace.timezone}</option>
+                            )}
+                            {COMMON_TIMEZONES.map((tz) => (
+                              <option key={tz} value={tz}>
+                                {tz}
+                              </option>
+                            ))}
+                          </select>
                         </label>
                       </div>
                       <label className="block space-y-1 text-xs">
@@ -719,7 +934,7 @@ export default function SettingsPage() {
                       </label>
                       <button
                         type="submit"
-                        disabled={saving}
+                        disabled={saving || !canManageWorkspace}
                         className="h-8 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-60 cursor-pointer"
                       >
                         {saving ? 'Saving…' : 'Save workspace'}
@@ -762,6 +977,8 @@ export default function SettingsPage() {
                               }
                               showToast(`Deletion request logged for "${workspace.slug}". Check Activity Log for confirmation.`);
                               setDeleteWorkspaceConfirm('');
+                            } catch {
+                              setError('Network error while submitting deletion request.');
                             } finally {
                               setSaving(false);
                             }
@@ -863,7 +1080,7 @@ export default function SettingsPage() {
                                 {new Date(job.createdAt).toLocaleString()}
                               </p>
                             </div>
-                            {job.status === 'completed' && (
+                            {job.status === 'completed' && canDeleteLinks && (
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -906,7 +1123,11 @@ export default function SettingsPage() {
                           {seatsUsed} of {seatLimit} seats used on your {tierKey.toUpperCase()} plan.
                         </p>
                       </div>
-                      {seatsFull ? (
+                      {!canManageMembers ? (
+                        <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] font-mono uppercase text-muted-foreground">
+                          View only ({role})
+                        </span>
+                      ) : seatsFull ? (
                         <Link
                           href="/pricing"
                           className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center"
@@ -982,8 +1203,8 @@ export default function SettingsPage() {
                               <td className="py-2.5 pr-3 text-muted-foreground">{m.email}</td>
                               <td className="py-2.5 pr-3">{m.twoFactorEnabled ? 'On' : 'Off'}</td>
                               <td className="py-2.5 pr-3">
-                                {m.role === 'owner' ? (
-                                  <span className="font-mono text-[11px] uppercase text-brand font-semibold">OWNER</span>
+                                {m.role === 'owner' || !canManageMembers ? (
+                                  <span className="font-mono text-[11px] uppercase text-brand font-semibold">{m.role.toUpperCase()}</span>
                                 ) : (
                                   <select
                                     value={m.role}
@@ -1014,7 +1235,7 @@ export default function SettingsPage() {
                               </td>
                               <td className="py-2.5 pr-3 text-[11px] text-muted-foreground">{new Date(m.lastActiveAt).toLocaleDateString()}</td>
                               <td className="py-2.5 text-right">
-                                {m.role !== 'owner' && (
+                                {m.role !== 'owner' && canManageMembers && (
                                   <button
                                     type="button"
                                     onClick={async () => {
@@ -1050,6 +1271,7 @@ export default function SettingsPage() {
                         {invites.map((inv) => (
                           <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 border border-border px-3 py-2 text-xs">
                             <span>{inv.email} <span className="font-mono text-[10.5px] uppercase text-muted-foreground">({inv.role})</span></span>
+                            {canManageMembers && (
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
@@ -1061,15 +1283,23 @@ export default function SettingsPage() {
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const res = await fetch('/api/settings/members', {
-                                    method: 'DELETE',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ inviteId: inv.id }),
-                                  });
-                                  if (res.ok) {
+                                  setError(null);
+                                  try {
+                                    const res = await fetch('/api/settings/members', {
+                                      method: 'DELETE',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ inviteId: inv.id }),
+                                    });
+                                    const d = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                      setError(d.detail || d.error || 'Could not revoke invite.');
+                                      return;
+                                    }
                                     setInvites((prev) => prev.filter((x) => x.id !== inv.id));
                                     setSeatsUsed((n) => Math.max(1, n - 1));
                                     showToast(`Revoked invite for ${inv.email}.`);
+                                  } catch {
+                                    setError('Network error while revoking invite.');
                                   }
                                 }}
                                 className="h-7 px-2.5 rounded-md text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
@@ -1077,6 +1307,7 @@ export default function SettingsPage() {
                                 Revoke
                               </button>
                             </div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1137,14 +1368,22 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const res = await fetch('/api/settings/sessions', {
-                              method: 'DELETE',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ revokeAllOthers: true }),
-                            });
-                            if (res.ok) {
+                            setError(null);
+                            try {
+                              const res = await fetch('/api/settings/sessions', {
+                                method: 'DELETE',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ revokeAllOthers: true }),
+                              });
+                              const d = await res.json().catch(() => ({}));
+                              if (!res.ok) {
+                                setError(d.detail || d.error || 'Could not revoke other sessions.');
+                                return;
+                              }
                               setSessions((prev) => prev.filter((s) => s.isCurrent));
                               showToast('All other sessions revoked.');
+                            } catch {
+                              setError('Network error while revoking sessions.');
                             }
                           }}
                           className="h-8 px-3 rounded-lg bg-destructive/10 text-destructive border border-destructive/25 text-xs font-semibold cursor-pointer"
@@ -1214,7 +1453,7 @@ export default function SettingsPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setSection('sessions')}
+                        onClick={() => selectSection('sessions')}
                         className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium cursor-pointer"
                       >
                         Manage sessions
@@ -1248,13 +1487,13 @@ export default function SettingsPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const esc = (v: string) => {
-                                const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
-                                return `"${safe.replace(/"/g, '""')}"`;
-                              };
                               const csv = [
                                 'Timestamp,Actor,Action,Resource',
-                                ...activity.map((a) => [a.createdAt, a.displayActor, a.action, a.resourceType].map(esc).join(',')),
+                                ...activity.map((a) =>
+                                  [a.createdAt, a.displayActor, a.action, a.resourceType]
+                                    .map((v) => escapeCsvCell(v))
+                                    .join(',')
+                                ),
                               ].join('\r\n');
                               const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
                               const url = URL.createObjectURL(blob);
@@ -1311,32 +1550,41 @@ export default function SettingsPage() {
                       </span>
                     </div>
 
-                    {planPreview?.usage && planPreview?.limits && (
+                    {(usageSummary || (planPreview?.usage && planPreview?.limits)) && (() => {
+                      const u = usageSummary || {
+                        links: planPreview!.usage!.links,
+                        customDomains: planPreview!.usage!.customDomains,
+                        pages: planPreview!.usage!.pages,
+                        seats: planPreview!.usage!.seats ?? 1,
+                        limits: planPreview!.limits!,
+                      };
+                      return (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div className="rounded-lg bg-surface-2 border border-border p-3">
                           <p className="text-[10px] font-mono uppercase text-muted-foreground">Active Links</p>
                           <p className="text-sm font-bold mt-0.5">
-                            {planPreview.usage.links} / {planPreview.limits.links ?? 'Unlimited'}
+                            {u.links} / {u.limits.links ?? 'Unlimited'}
                           </p>
                         </div>
                         <div className="rounded-lg bg-surface-2 border border-border p-3">
                           <p className="text-[10px] font-mono uppercase text-muted-foreground">Custom Domains</p>
                           <p className="text-sm font-bold mt-0.5">
-                            {planPreview.usage.customDomains} / {planPreview.limits.customDomains ?? 'Unlimited'}
+                            {u.customDomains} / {u.limits.customDomains ?? 'Unlimited'}
                           </p>
                         </div>
                         <div className="rounded-lg bg-surface-2 border border-border p-3">
                           <p className="text-[10px] font-mono uppercase text-muted-foreground">Pages</p>
                           <p className="text-sm font-bold mt-0.5">
-                            {planPreview.usage.pages} / {planPreview.limits.pages ?? 'Unlimited'}
+                            {u.pages} / {u.limits.pages ?? 'Unlimited'}
                           </p>
                         </div>
                         <div className="rounded-lg bg-surface-2 border border-border p-3">
                           <p className="text-[10px] font-mono uppercase text-muted-foreground">Monthly AI Cap</p>
-                          <p className="text-sm font-bold mt-0.5">${planPreview.limits.aiBudgetUsd.toFixed(2)}</p>
+                          <p className="text-sm font-bold mt-0.5">${u.limits.aiBudgetUsd.toFixed(2)}</p>
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {planPreview && tierKey !== 'free' && (
                       <div className="rounded-lg bg-surface-2 border border-border p-3 text-xs space-y-1">
@@ -1356,17 +1604,20 @@ export default function SettingsPage() {
                       </Link>
                       <button
                         type="button"
-                        disabled={openingPortal}
+                        disabled={openingPortal || !canManageBilling}
                         onClick={async () => {
                           setOpeningPortal(true);
+                          setError(null);
                           try {
                             const res = await fetch('/api/billing/portal', { method: 'POST' });
                             const d = await res.json().catch(() => ({}));
                             if (res.ok && d.url) {
                               window.location.href = d.url;
                             } else {
-                              setError(d.error || 'Could not open billing portal.');
+                              setError(d.detail || d.error || 'Could not open billing portal.');
                             }
+                          } catch {
+                            setError('Network error while opening billing portal.');
                           } finally {
                             setOpeningPortal(false);
                           }
@@ -1405,11 +1656,15 @@ export default function SettingsPage() {
                           const res = await fetch('/api/settings/api-keys', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ name: newKeyName.trim(), environment: newKeyEnv }),
+                            body: JSON.stringify({
+                              name: newKeyName.trim(),
+                              environment: liveKeysAllowed ? newKeyEnv : 'sandbox',
+                              scopes: newKeyScopes,
+                            }),
                           });
                           const d = await res.json().catch(() => ({}));
                           if (!res.ok) {
-                            setError(d.error || 'Could not create API key.');
+                            setError(d.detail || d.error || 'Could not create API key.');
                           } else {
                             setFreshKeyPlaintext(d.key?.plaintext || null);
                             setNewKeyName('');
@@ -1423,30 +1678,65 @@ export default function SettingsPage() {
                           setSaving(false);
                         }
                       }}
-                      className="flex flex-col sm:flex-row gap-2"
+                      className="space-y-2.5"
                     >
-                      <input
-                        type="text"
-                        value={newKeyName}
-                        onChange={(e) => setNewKeyName(e.target.value)}
-                        placeholder="Key name (e.g. CI Deploy Bot)"
-                        className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
-                      />
-                      <select
-                        value={newKeyEnv}
-                        onChange={(e) => setNewKeyEnv(e.target.value as 'sandbox' | 'live')}
-                        className="h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
-                      >
-                        <option value="sandbox">Sandbox (dqr_test_)</option>
-                        <option value="live">Live (dqr_live_)</option>
-                      </select>
-                      <button
-                        type="submit"
-                        disabled={saving || !newKeyName.trim()}
-                        className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
-                      >
-                        Create key
-                      </button>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={newKeyName}
+                          disabled={!canManageApiKeys || apiLocked}
+                          onChange={(e) => setNewKeyName(e.target.value)}
+                          placeholder="Key name (e.g. CI Deploy Bot)"
+                          className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs disabled:opacity-50"
+                        />
+                        <select
+                          value={liveKeysAllowed ? newKeyEnv : 'sandbox'}
+                          disabled={!canManageApiKeys || apiLocked}
+                          onChange={(e) => setNewKeyEnv(e.target.value as 'sandbox' | 'live')}
+                          className="h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs disabled:opacity-50"
+                        >
+                          <option value="sandbox">Sandbox (dqr_test_)</option>
+                          <option value="live" disabled={!liveKeysAllowed}>
+                            Live (dqr_live_){!liveKeysAllowed ? ' — Ultra' : ''}
+                          </option>
+                        </select>
+                        <button
+                          type="submit"
+                          disabled={saving || !canManageApiKeys || apiLocked || !newKeyName.trim() || newKeyScopes.length === 0}
+                          className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          Create key
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10.5px] font-mono uppercase text-muted-foreground mr-1">Scopes:</span>
+                        {API_KEY_SCOPE_OPTIONS.map((scope) => {
+                          const checked = newKeyScopes.includes(scope);
+                          return (
+                            <label
+                              key={scope}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10.5px] font-mono cursor-pointer ${
+                                checked
+                                  ? 'bg-brand/10 border-brand/30 text-brand'
+                                  : 'bg-surface-2 border-border text-muted-foreground'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={!canManageApiKeys || apiLocked}
+                                onChange={(e) => {
+                                  setNewKeyScopes((prev) =>
+                                    e.target.checked ? [...prev, scope] : prev.filter((s) => s !== scope)
+                                  );
+                                }}
+                                className="sr-only"
+                              />
+                              <span>{scope}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
                     </form>
 
                     {freshKeyPlaintext && (
@@ -1494,7 +1784,7 @@ export default function SettingsPage() {
                               </p>
                               <p className="text-[11px] font-mono text-muted-foreground">{k.prefix}…</p>
                             </div>
-                            {!k.revokedAt && (
+                            {!k.revokedAt && canManageApiKeys && (
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -1550,7 +1840,10 @@ export default function SettingsPage() {
                           const res = await fetch('/api/v1/webhooks', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ url: newWebhookUrl.trim() }),
+                            body: JSON.stringify({
+                              url: newWebhookUrl.trim(),
+                              events: newWebhookEvents,
+                            }),
                           });
                           const d = await res.json().catch(() => ({}));
                           if (!res.ok) {
@@ -1568,23 +1861,55 @@ export default function SettingsPage() {
                           setSaving(false);
                         }
                       }}
-                      className="flex flex-col sm:flex-row gap-2"
+                      className="space-y-2.5"
                     >
-                      <input
-                        type="url"
-                        required
-                        value={newWebhookUrl}
-                        onChange={(e) => setNewWebhookUrl(e.target.value)}
-                        placeholder="https://your-app.com/webhooks/dynamicqr"
-                        className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs font-mono"
-                      />
-                      <button
-                        type="submit"
-                        disabled={saving || !newWebhookUrl.trim()}
-                        className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
-                      >
-                        Add endpoint
-                      </button>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="url"
+                          required
+                          disabled={!canManageWebhooks}
+                          value={newWebhookUrl}
+                          onChange={(e) => setNewWebhookUrl(e.target.value)}
+                          placeholder="https://your-app.com/webhooks/dynamicqr"
+                          className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs font-mono disabled:opacity-50"
+                        />
+                        <button
+                          type="submit"
+                          disabled={saving || !canManageWebhooks || !newWebhookUrl.trim() || newWebhookEvents.length === 0}
+                          className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          Add endpoint
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10.5px] font-mono uppercase text-muted-foreground mr-1">Events:</span>
+                        {WEBHOOK_EVENT_OPTIONS.map((evt) => {
+                          const checked = newWebhookEvents.includes(evt);
+                          return (
+                            <label
+                              key={evt}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10.5px] font-mono cursor-pointer ${
+                                checked
+                                  ? 'bg-brand/10 border-brand/30 text-brand'
+                                  : 'bg-surface-2 border-border text-muted-foreground'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={!canManageWebhooks}
+                                onChange={(e) => {
+                                  setNewWebhookEvents((prev) =>
+                                    e.target.checked ? [...prev, evt] : prev.filter((x) => x !== evt)
+                                  );
+                                }}
+                                className="sr-only"
+                              />
+                              <span>{evt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
                     </form>
 
                     {freshWebhookSecret && (
@@ -1629,9 +1954,10 @@ export default function SettingsPage() {
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                disabled={testingWebhookId === w.id}
+                                disabled={!canManageWebhooks || testingWebhookId === w.id}
                                 onClick={async () => {
                                   setTestingWebhookId(w.id);
+                                  setError(null);
                                   try {
                                     const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/test`, { method: 'POST' });
                                     const d = await res.json().catch(() => ({}));
@@ -1648,8 +1974,10 @@ export default function SettingsPage() {
                                         setWebhookDeliveries((prev) => ({ ...prev, [w.id]: logJson.data }));
                                       }
                                     } else {
-                                      setError(d.detail || 'Could not send test ping.');
+                                      setError(d.detail || d.error || 'Could not send test ping.');
                                     }
+                                  } catch {
+                                    setError('Network error while sending test ping.');
                                   } finally {
                                     setTestingWebhookId(null);
                                   }
@@ -1660,23 +1988,30 @@ export default function SettingsPage() {
                               </button>
                               <button
                                 type="button"
+                                disabled={!canManageWebhooks}
                                 onClick={async () => {
-                                  const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
-                                    method: 'PATCH',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ enabled: !w.enabled }),
-                                  });
-                                  const d = await res.json().catch(() => ({}));
-                                  if (!res.ok) {
-                                    setError(d.detail || 'Could not update webhook status.');
-                                    return;
+                                  setError(null);
+                                  try {
+                                    const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ enabled: !w.enabled }),
+                                    });
+                                    const d = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                      setError(d.detail || d.error || 'Could not update webhook status.');
+                                      return;
+                                    }
+                                    const nextEnabled = typeof d.data?.enabled === 'boolean' ? d.data.enabled : !w.enabled;
+                                    setWebhooks((prev) =>
+                                      prev.map((x) => (x.id === w.id ? { ...x, enabled: nextEnabled } : x))
+                                    );
+                                    showToast(nextEnabled ? 'Webhook enabled.' : 'Webhook paused.');
+                                  } catch {
+                                    setError('Network error while updating webhook.');
                                   }
-                                  setWebhooks((prev) =>
-                                    prev.map((x) => (x.id === w.id ? { ...x, enabled: !w.enabled } : x))
-                                  );
-                                  showToast(!w.enabled ? 'Webhook enabled.' : 'Webhook paused.');
                                 }}
-                                className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
                                   w.enabled === false
                                     ? 'bg-surface-2 border-border text-muted-foreground'
                                     : 'bg-brand/10 border-brand/30 text-brand'
@@ -1686,60 +2021,78 @@ export default function SettingsPage() {
                               </button>
                               <button
                                 type="button"
+                                disabled={!canManageWebhooks}
                                 onClick={async () => {
-                                  const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
-                                    method: 'PATCH',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ rotateSecret: true }),
-                                  });
-                                  const d = await res.json().catch(() => ({}));
-                                  if (!res.ok) {
-                                    setError(d.detail || 'Could not rotate signing secret.');
-                                    return;
-                                  }
-                                  if (d.data?.signing_secret) {
-                                    setFreshWebhookSecret(d.data.signing_secret);
-                                    showToast('Secret rotated! Old secret remains valid for 24h overlap.');
+                                  setError(null);
+                                  try {
+                                    const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ rotateSecret: true }),
+                                    });
+                                    const d = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                      setError(d.detail || d.error || 'Could not rotate signing secret.');
+                                      return;
+                                    }
+                                    if (d.data?.signing_secret) {
+                                      setFreshWebhookSecret(d.data.signing_secret);
+                                      showToast('Secret rotated! Old secret remains valid for 24h overlap.');
+                                    }
+                                  } catch {
+                                    setError('Network error while rotating signing secret.');
                                   }
                                 }}
-                                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer"
+                                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                               >
                                 Rotate secret
                               </button>
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
-                                  const d = await res.json().catch(() => ({}));
-                                  if (!res.ok) {
-                                    setError(d.detail || 'Could not load delivery logs.');
-                                    return;
-                                  }
-                                  if (Array.isArray(d.data)) {
-                                    setWebhookDeliveries((prev) => ({ ...prev, [w.id]: d.data }));
-                                    showToast(`Loaded ${d.data.length} recent delivery log(s).`);
+                                  setError(null);
+                                  try {
+                                    const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
+                                    const d = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                      setError(d.detail || d.error || 'Could not load delivery logs.');
+                                      return;
+                                    }
+                                    if (Array.isArray(d.data)) {
+                                      setWebhookDeliveries((prev) => ({ ...prev, [w.id]: d.data }));
+                                      showToast(`Loaded ${d.data.length} recent delivery log(s).`);
+                                    }
+                                  } catch {
+                                    setError('Network error while loading delivery logs.');
                                   }
                                 }}
                                 className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer"
                               >
                                 Logs
                               </button>
+                              {canManageWebhooks && (
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const res = await fetch(`/api/v1/webhooks?id=${encodeURIComponent(w.id)}`, { method: 'DELETE' });
-                                  const d = await res.json().catch(() => ({}));
-                                  if (!res.ok) {
-                                    setError(d.detail || 'Could not delete webhook.');
-                                    return;
+                                  setError(null);
+                                  try {
+                                    const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, { method: 'DELETE' });
+                                    const d = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                      setError(d.detail || d.error || 'Could not delete webhook.');
+                                      return;
+                                    }
+                                    setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
+                                    showToast('Webhook deleted.');
+                                  } catch {
+                                    setError('Network error while deleting webhook.');
                                   }
-                                  setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
-                                  showToast('Webhook deleted.');
                                 }}
                                 className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
                               >
                                 Delete
                               </button>
+                              )}
                             </div>
                             {webhookDeliveries[w.id] && (
                               <div className="w-full mt-2 rounded-lg bg-surface-2 border border-border p-2.5 text-[11px] space-y-1">
@@ -1867,7 +2220,7 @@ export default function SettingsPage() {
             body: JSON.stringify({ decision: 'apply', selectedActionIds }),
           });
           const d = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(d.error || 'Could not apply proposal.');
+          if (!res.ok) throw new Error(d.detail || d.error || 'Could not apply proposal.');
           setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: d.proposal.status } : x)));
           setActiveProposal((prev) => (prev ? { ...prev, status: d.proposal.status } : null));
           showToast('Proposal applied.');
@@ -1879,7 +2232,7 @@ export default function SettingsPage() {
             body: JSON.stringify({ decision: 'reject' }),
           });
           const d = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(d.error || 'Could not reject proposal.');
+          if (!res.ok) throw new Error(d.detail || d.error || 'Could not reject proposal.');
           setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: 'rejected' } : x)));
           setActiveProposal(null);
           showToast('Proposal rejected.');
@@ -1891,7 +2244,7 @@ export default function SettingsPage() {
             body: JSON.stringify({ decision: 'undo' }),
           });
           const d = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(d.error || 'Could not undo proposal.');
+          if (!res.ok) throw new Error(d.detail || d.error || 'Could not undo proposal.');
           setProposals((prev) => prev.map((x) => (x.id === proposalId ? { ...x, status: 'undone' } : x)));
           setActiveProposal((prev) => (prev ? { ...prev, status: 'undone' } : null));
           showToast('Proposal undone.');

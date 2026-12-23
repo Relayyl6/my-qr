@@ -16,7 +16,7 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'links:read');
+  const auth = await resolveV1Auth(req, 'pages:read');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -28,7 +28,7 @@ export async function GET(
 
   const { id } = await params;
   const page = await prisma.page.findFirst({
-    where: { id, createdById: auth.actor.userId },
+    where: { id, workspaceId: auth.actor.workspaceId },
   });
   if (!page) {
     return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });

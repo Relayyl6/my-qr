@@ -8,6 +8,7 @@ import {
   sendSignedWebhookHttp,
   signWebhookPayload,
 } from '@/lib/webhooks/security';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,15 @@ export async function POST(
       title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
       status: auth.status,
       detail: auth.detail,
+    });
+  }
+
+  if (!ENTITLEMENTS[auth.actor.tier]?.routing_webhooks) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Webhooks require Plus or Ultra',
+      status: 403,
+      detail: 'Upgrade to Plus or Ultra to test webhook endpoints.',
     });
   }
 
@@ -73,7 +83,7 @@ export async function POST(
   let errorMsg: string | null = null;
   let latencyMs = 1;
   let responseSnippet: string | null = null;
-  const signatureHeader = signWebhookPayload(
+  let signatureHeader = signWebhookPayload(
     decryptedSecret,
     Math.floor(Date.now() / 1000),
     JSON.stringify({ id: eventId, type: 'webhook.test', data: eventPayload })
@@ -97,6 +107,7 @@ export async function POST(
     latencyMs = Math.max(1, res.responseTimeMs);
     errorMsg = res.errorMessage;
     responseSnippet = res.responseBodySnippet;
+    signatureHeader = res.signatureHeader;
   }
 
   await prisma.webhookDelivery
@@ -116,7 +127,7 @@ export async function POST(
         deliveredAt: delivered ? new Date() : null,
       },
     })
-    .catch(() => {});
+    .catch((err) => console.error('[webhook test delivery log]', err));
 
   return NextResponse.json({
     data: {

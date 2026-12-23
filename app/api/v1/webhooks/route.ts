@@ -4,12 +4,9 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
-import {
-  assertSafeWebhookTarget,
-  encryptWebhookSecret,
-  SUPPORTED_WEBHOOK_EVENTS,
-} from '@/lib/webhooks/security';
+import { assertSafeWebhookTarget, encryptWebhookSecret, SUPPORTED_WEBHOOK_EVENTS } from '@/lib/webhooks/security';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { recordAuditEvent } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -138,6 +135,18 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const existingCount = await prisma.webhookEndpoint.count({
+    where: { workspaceId: auth.actor.workspaceId },
+  });
+  if (existingCount >= 20) {
+    return problemResponse({
+      code: 'limit_reached',
+      title: 'Webhook endpoint limit reached',
+      status: 402,
+      detail: 'Maximum of 20 webhook endpoints per workspace.',
+    });
+  }
+
   const created = await prisma.webhookEndpoint.create({
     data: {
       workspaceId: auth.actor.workspaceId,
@@ -148,6 +157,17 @@ export async function POST(req: NextRequest) {
       secretEncrypted,
       enabled: true,
     },
+  });
+
+  await recordAuditEvent({
+    workspaceId: auth.actor.workspaceId,
+    actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
+    actorId: auth.actor.userId,
+    actorLabel: auth.actor.authType,
+    action: 'webhook.created',
+    resourceType: 'webhook_endpoint',
+    resourceId: created.id,
+    after: { url: created.url, events: created.events },
   });
 
   return NextResponse.json(
@@ -200,6 +220,16 @@ export async function DELETE(req: NextRequest) {
       detail: `Webhook "${id}" was not found in this workspace.`,
     });
   }
+
+  await recordAuditEvent({
+    workspaceId: auth.actor.workspaceId,
+    actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
+    actorId: auth.actor.userId,
+    actorLabel: auth.actor.authType,
+    action: 'webhook.deleted',
+    resourceType: 'webhook_endpoint',
+    resourceId: id,
+  });
 
   return NextResponse.json({
     deleted: true,

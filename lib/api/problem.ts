@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 
 export type ProblemCode =
   | 'invalid_request'
+  | 'validation_error'
   | 'unauthenticated'
   | 'limit_reached'
   | 'ai_budget_exceeded'
@@ -15,6 +16,7 @@ export type ProblemCode =
   | 'ip_not_allowed'
   | 'sandbox_restricted'
   | 'not_found'
+  | 'conflict'
   | 'slug_unavailable'
   | 'idempotency_conflict'
   | 'stale_version'
@@ -26,6 +28,7 @@ export type ProblemCode =
 
 const DEFAULT_TITLES: Record<ProblemCode, string> = {
   invalid_request: 'Invalid request parameters',
+  validation_error: 'Validation failed',
   unauthenticated: 'Authentication required',
   limit_reached: 'Plan limit reached',
   ai_budget_exceeded: 'Monthly AI budget reached',
@@ -34,6 +37,7 @@ const DEFAULT_TITLES: Record<ProblemCode, string> = {
   ip_not_allowed: 'Request IP outside API key allowlist',
   sandbox_restricted: 'Sandbox keys cannot modify live resources',
   not_found: 'Resource not found',
+  conflict: 'Resource conflict',
   slug_unavailable: 'Custom back-half unavailable or reserved',
   idempotency_conflict: 'Idempotency-Key reused with a different request payload',
   stale_version: 'Resource version mismatch',
@@ -46,6 +50,7 @@ const DEFAULT_TITLES: Record<ProblemCode, string> = {
 
 const DEFAULT_STATUS: Record<ProblemCode, number> = {
   invalid_request: 400,
+  validation_error: 422,
   unauthenticated: 401,
   limit_reached: 402,
   ai_budget_exceeded: 402,
@@ -54,6 +59,7 @@ const DEFAULT_STATUS: Record<ProblemCode, number> = {
   ip_not_allowed: 403,
   sandbox_restricted: 403,
   not_found: 404,
+  conflict: 409,
   slug_unavailable: 409,
   idempotency_conflict: 409,
   stale_version: 412,

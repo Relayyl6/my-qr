@@ -10,8 +10,9 @@ import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { canRemoveOrDemoteMember, type WorkspaceRole } from '@/lib/rbac/can';
-import { checkEntitlement, ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
+import { checkEntitlement, ENTITLEMENTS } from '@/lib/entitlements';
 import { APP_URL } from '@/lib/config';
+import { sendEmail, escapeEmailHtml } from '@/lib/email/send';
 
 const InviteSchema = z.object({
   email: z.string().trim().email().max(160),
@@ -34,8 +35,7 @@ export async function GET(req: NextRequest) {
 
   const ctx = await ensureActiveWorkspace(user.id);
   const search = (req.nextUrl.searchParams.get('q') || '').trim().toLowerCase();
-  const tier = normalizeActorTier(user.tier);
-  const seatLimit = ENTITLEMENTS[tier].workspace_seats;
+  const seatLimit = ENTITLEMENTS[ctx.ownerTier].workspace_seats;
 
   const [members, invites] = await Promise.all([
     prisma.workspaceMember.findMany({
@@ -119,71 +119,102 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const [memberCount, pendingCount] = await Promise.all([
-    prisma.workspaceMember.count({ where: { workspaceId: perm.ctx.workspaceId } }),
-    prisma.workspaceInvite.count({
-      where: {
-        workspaceId: perm.ctx.workspaceId,
-        acceptedAt: null,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-    }),
-  ]);
+  const normalizedEmail = parsed.data.email.toLowerCase();
 
-  const ent = checkEntitlement(
-    { tier: normalizeActorTier(user.tier) },
-    'workspace_seats',
-    memberCount + pendingCount + 1
-  );
-  if (!ent.allowed) {
+  // Atomic check + create inside transaction to prevent seat-cap / duplicate-invite TOCTOU races
+  const txResult = await prisma.$transaction(async (tx) => {
+    const [existingMember, existingPending, memberCount, pendingCount] = await Promise.all([
+      tx.workspaceMember.findFirst({
+        where: {
+          workspaceId: perm.ctx.workspaceId,
+          user: { email: { equals: normalizedEmail, mode: 'insensitive' } },
+        },
+        select: { id: true },
+      }),
+      tx.workspaceInvite.findFirst({
+        where: {
+          workspaceId: perm.ctx.workspaceId,
+          email: { equals: normalizedEmail, mode: 'insensitive' },
+          acceptedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      }),
+      tx.workspaceMember.count({ where: { workspaceId: perm.ctx.workspaceId } }),
+      tx.workspaceInvite.count({
+        where: {
+          workspaceId: perm.ctx.workspaceId,
+          acceptedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+      }),
+    ]);
+
+    if (existingMember) {
+      return { ok: false as const, code: 'conflict' as const, detail: 'This email is already a workspace member.' };
+    }
+    if (existingPending) {
+      return {
+        ok: false as const,
+        code: 'conflict' as const,
+        detail: 'An active invite already exists for this email. Use Resend instead.',
+      };
+    }
+
+    const ent = checkEntitlement({ tier: perm.ctx.ownerTier }, 'workspace_seats', memberCount + pendingCount + 1);
+    if (!ent.allowed) {
+      return {
+        ok: false as const,
+        code: 'limit_reached' as const,
+        status: 402,
+        detail: ent.reason ?? 'Workspace seat limit reached.',
+        extra: {
+          resource: 'workspace_seats',
+          used: memberCount + pendingCount,
+          limit: ent.limit,
+          upgrade_to: ent.upgradeTo,
+        },
+      };
+    }
+
+    const rawToken = crypto.randomBytes(24).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 86_400_000);
+
+    const created = await tx.workspaceInvite.create({
+      data: {
+        workspaceId: perm.ctx.workspaceId,
+        email: normalizedEmail,
+        role: parsed.data.role,
+        tokenHash,
+        invitedByUserId: user.id,
+        expiresAt,
+      },
+      select: { id: true, email: true, role: true, expiresAt: true, createdAt: true },
+    });
+
+    return { ok: true as const, invite: created, rawToken };
+  });
+
+  if (!txResult.ok) {
     return problemResponse({
-      code: 'limit_reached',
-      status: 402,
-      detail: ent.reason ?? 'Workspace seat limit reached.',
-      extra: { resource: 'workspace_seats', used: memberCount + pendingCount, limit: ent.limit, upgrade_to: ent.upgradeTo },
+      code: txResult.code,
+      status: 'status' in txResult ? txResult.status : undefined,
+      detail: txResult.detail,
+      extra: 'extra' in txResult ? txResult.extra : undefined,
     });
   }
 
-  const normalizedEmail = parsed.data.email.toLowerCase();
-  const [existingMember, existingPending] = await Promise.all([
-    prisma.workspaceMember.findFirst({
-      where: { workspaceId: perm.ctx.workspaceId, user: { email: normalizedEmail } },
-      select: { id: true },
-    }),
-    prisma.workspaceInvite.findFirst({
-      where: {
-        workspaceId: perm.ctx.workspaceId,
-        email: normalizedEmail,
-        acceptedAt: null,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      select: { id: true },
-    }),
-  ]);
-  if (existingMember) {
-    return problemResponse({ code: 'invalid_request', status: 409, detail: 'This email is already a workspace member.' });
-  }
-  if (existingPending) {
-    return problemResponse({ code: 'invalid_request', status: 409, detail: 'An active invite already exists for this email. Use Resend instead.' });
-  }
+  const { invite, rawToken } = txResult;
+  const inviteUrl = `${APP_URL}/invites/accept?token=${encodeURIComponent(rawToken)}`;
 
-  const rawToken = crypto.randomBytes(24).toString('base64url');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  const expiresAt = new Date(Date.now() + 7 * 86_400_000); // 7 days
-
-  const invite = await prisma.workspaceInvite.create({
-    data: {
-      workspaceId: perm.ctx.workspaceId,
-      email: normalizedEmail,
-      role: parsed.data.role,
-      tokenHash,
-      invitedByUserId: user.id,
-      expiresAt,
-    },
-    select: { id: true, email: true, role: true, expiresAt: true, createdAt: true },
-  });
+  await sendEmail({
+    to: invite.email,
+    subject: `You're invited to join ${perm.ctx.workspaceName} on DynamicQR`,
+    html: `<p>Hi,</p><p><strong>${escapeEmailHtml(user.name || user.email)}</strong> invited you to join <strong>${escapeEmailHtml(perm.ctx.workspaceName)}</strong> as <strong>${escapeEmailHtml(invite.role)}</strong>.</p><p><a href="${inviteUrl}">Accept Invitation</a></p><p>This invite expires in 7 days.</p>`,
+  }).catch(() => {});
 
   await recordAuditEvent({
     workspaceId: perm.ctx.workspaceId,
@@ -197,8 +228,6 @@ export async function POST(req: NextRequest) {
     ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
     userAgent: req.headers.get('user-agent'),
   });
-
-  const inviteUrl = `${APP_URL}/#workspace?invite=${encodeURIComponent(rawToken)}`;
 
   return NextResponse.json({ invite, inviteUrl }, { status: 201 });
 }
@@ -218,30 +247,28 @@ export async function PATCH(req: NextRequest) {
     return problemResponse({ code: 'invalid_request', detail: 'memberId and valid role are required.' });
   }
 
-  const target = await prisma.workspaceMember.findFirst({
-    where: { id: parsed.data.memberId, workspaceId: perm.ctx.workspaceId },
-    include: { user: { select: { email: true } } },
+  const patchTx = await prisma.$transaction(async (tx) => {
+    const target = await tx.workspaceMember.findFirst({
+      where: { id: parsed.data.memberId, workspaceId: perm.ctx.workspaceId },
+      include: { user: { select: { email: true } } },
+    });
+    if (!target) return { ok: false as const, code: 'not_found' as const, detail: 'Member not found in this workspace.' };
+    const ownerCount = await tx.workspaceMember.count({
+      where: { workspaceId: perm.ctx.workspaceId, role: 'owner' },
+    });
+    const guard = canRemoveOrDemoteMember({
+      actorRole: perm.ctx.role,
+      targetRole: target.role as WorkspaceRole,
+      ownerCountInWorkspace: ownerCount,
+    });
+    if (!guard.allowed) return { ok: false as const, code: 'forbidden' as const, detail: guard.reason };
+    const updated = await tx.workspaceMember.update({
+      where: { id: target.id },
+      data: { role: parsed.data.role },
+    });
+    return { ok: true as const, target, updated };
   });
-  if (!target) {
-    return problemResponse({ code: 'not_found', detail: 'Member not found in this workspace.' });
-  }
-
-  const ownerCount = await prisma.workspaceMember.count({
-    where: { workspaceId: perm.ctx.workspaceId, role: 'owner' },
-  });
-  const guard = canRemoveOrDemoteMember({
-    actorRole: perm.ctx.role,
-    targetRole: target.role as WorkspaceRole,
-    ownerCountInWorkspace: ownerCount,
-  });
-  if (!guard.allowed) {
-    return problemResponse({ code: 'forbidden', detail: guard.reason });
-  }
-
-  const updated = await prisma.workspaceMember.update({
-    where: { id: target.id },
-    data: { role: parsed.data.role },
-  });
+  if (!patchTx.ok) return problemResponse({ code: patchTx.code, detail: patchTx.detail });
 
   await recordAuditEvent({
     workspaceId: perm.ctx.workspaceId,
@@ -250,12 +277,14 @@ export async function PATCH(req: NextRequest) {
     actorLabel: user.email,
     action: 'member.role_updated',
     resourceType: 'workspace_member',
-    resourceId: target.id,
-    before: { email: target.user.email, role: target.role },
-    after: { email: target.user.email, role: updated.role },
+    resourceId: patchTx.target.id,
+    before: { email: patchTx.target.user.email, role: patchTx.target.role },
+    after: { email: patchTx.target.user.email, role: patchTx.updated.role },
+    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+    userAgent: req.headers.get('user-agent'),
   });
 
-  return NextResponse.json({ ok: true, member: { id: updated.id, role: updated.role } });
+  return NextResponse.json({ ok: true, member: { id: patchTx.updated.id, role: patchTx.updated.role } });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -302,28 +331,26 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ ok: true, revokedInviteId: invite.id });
   }
 
-  const target = await prisma.workspaceMember.findFirst({
-    where: { id: parsed.data.memberId!, workspaceId: perm.ctx.workspaceId },
-    include: { user: { select: { email: true } } },
+  const delTx = await prisma.$transaction(async (tx) => {
+    const target = await tx.workspaceMember.findFirst({
+      where: { id: parsed.data.memberId!, workspaceId: perm.ctx.workspaceId },
+      include: { user: { select: { email: true } } },
+    });
+    if (!target) return { ok: false as const, code: 'not_found' as const, detail: 'Member not found in this workspace.' };
+    const ownerCount = await tx.workspaceMember.count({
+      where: { workspaceId: perm.ctx.workspaceId, role: 'owner' },
+    });
+    const guard = canRemoveOrDemoteMember({
+      actorRole: perm.ctx.role,
+      targetRole: target.role as WorkspaceRole,
+      ownerCountInWorkspace: ownerCount,
+    });
+    if (!guard.allowed) return { ok: false as const, code: 'forbidden' as const, detail: guard.reason };
+    await tx.workspaceMember.delete({ where: { id: target.id } });
+    return { ok: true as const, target };
   });
-  if (!target) {
-    return problemResponse({ code: 'not_found', detail: 'Member not found in this workspace.' });
-  }
+  if (!delTx.ok) return problemResponse({ code: delTx.code, detail: delTx.detail });
 
-  const ownerCount = await prisma.workspaceMember.count({
-    where: { workspaceId: perm.ctx.workspaceId, role: 'owner' },
-  });
-
-  const guard = canRemoveOrDemoteMember({
-    actorRole: perm.ctx.role,
-    targetRole: target.role as WorkspaceRole,
-    ownerCountInWorkspace: ownerCount,
-  });
-  if (!guard.allowed) {
-    return problemResponse({ code: 'forbidden', detail: guard.reason });
-  }
-
-  await prisma.workspaceMember.delete({ where: { id: target.id } });
   await recordAuditEvent({
     workspaceId: perm.ctx.workspaceId,
     actorType: 'user',
@@ -331,8 +358,10 @@ export async function DELETE(req: NextRequest) {
     actorLabel: user.email,
     action: 'member.removed',
     resourceType: 'workspace_member',
-    resourceId: target.id,
-    before: { email: target.user.email, role: target.role },
+    resourceId: delTx.target.id,
+    before: { email: delTx.target.user.email, role: delTx.target.role },
+    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+    userAgent: req.headers.get('user-agent'),
   });
 
   return NextResponse.json({ ok: true });

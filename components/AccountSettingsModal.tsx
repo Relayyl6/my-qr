@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import {
   deactivateSelfAccount,
-  reactivateSelfAccount,
   deleteSelfAccount,
   updateUserProfileAvatar,
   getUserProfileAvatar,
@@ -22,7 +21,6 @@ import {
   Loader2,
   CheckCircle2,
   PowerOff,
-  RotateCcw,
   Sun,
   Moon,
   Laptop,
@@ -64,19 +62,20 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
 
   const [preferences, setPreferences] = useState<UserExperienceSettings>(() => getStoredPreferences());
   const [avatarUrl, setAvatarUrl] = useState<string>('');
-  const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
+  const [avatarMsg, setAvatarMsg] = useState<{ text: string; isError?: boolean } | null>(null);
   const [sendingDigest, setSendingDigest] = useState(false);
-  const [digestStatus, setDigestStatus] = useState<string | null>(null);
+  const [digestStatus, setDigestStatus] = useState<{ text: string; isError?: boolean } | null>(null);
+  const avatarStorageKey = `dynamicqr_user_avatar_${user.id}`;
 
   useEffect(() => {
     setPreferences(getStoredPreferences());
-    const cached = typeof window !== 'undefined' ? localStorage.getItem('dynamicqr_user_avatar') : null;
+    const cached = typeof window !== 'undefined' ? localStorage.getItem(avatarStorageKey) : null;
     if (cached) setAvatarUrl(cached);
 
     getUserProfileAvatar().then((url) => {
       if (url) {
         setAvatarUrl(url);
-        if (typeof window !== 'undefined') localStorage.setItem('dynamicqr_user_avatar', url);
+        if (typeof window !== 'undefined') localStorage.setItem(avatarStorageKey, url);
       }
     });
 
@@ -85,21 +84,28 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
         setPreferences((prev) => ({ ...prev, emailDigests: dbPrefs.weeklyDigest }));
       }
     });
-  }, []);
+  }, [avatarStorageKey]);
 
   const handleAvatarChange = async (newUrl: string) => {
+    const previousUrl = avatarUrl;
     setAvatarUrl(newUrl);
     setAvatarMsg(null);
     try {
-      await updateUserProfileAvatar(newUrl);
+      const res = await updateUserProfileAvatar(newUrl);
+      if (!res?.success) {
+        setAvatarUrl(previousUrl);
+        setAvatarMsg({ text: res?.error || 'Failed to save', isError: true });
+        return;
+      }
       if (typeof window !== 'undefined') {
-        localStorage.setItem('dynamicqr_user_avatar', newUrl);
+        localStorage.setItem(avatarStorageKey, newUrl);
         window.dispatchEvent(new CustomEvent('dynamicqr-avatar-change', { detail: { avatarUrl: newUrl } }));
       }
-      setAvatarMsg('Saved');
+      setAvatarMsg({ text: 'Saved' });
       setTimeout(() => setAvatarMsg(null), 2500);
     } catch {
-      setAvatarMsg('Failed to save');
+      setAvatarUrl(previousUrl);
+      setAvatarMsg({ text: 'Failed to save', isError: true });
     }
   };
 
@@ -138,26 +144,6 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
         setTimeout(() => {
           window.location.href = '/';
         }, 1500);
-      }
-    } catch {
-      setError('An unexpected error occurred. Please try again.');
-      setLoading(false);
-    }
-  };
-
-  const handleReactivate = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await reactivateSelfAccount();
-      if (res.error) {
-        setError(res.error);
-        setLoading(false);
-      } else {
-        setSuccessMsg('Account reactivated. Restoring your workspace…');
-        setTimeout(() => {
-          window.location.reload();
-        }, 1200);
       }
     } catch {
       setError('An unexpected error occurred. Please try again.');
@@ -495,10 +481,23 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
                       <input
                         type="checkbox"
                         checked={preferences.emailDigests}
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const checked = e.target.checked;
-                          handleUpdatePref({ emailDigests: checked });
-                          saveUserNotificationPrefs({ weeklyDigest: checked });
+                          const prevChecked = preferences.emailDigests;
+                          setPreferences((prev) => ({ ...prev, emailDigests: checked }));
+                          try {
+                            const res = await saveUserNotificationPrefs({ weeklyDigest: checked });
+                            if (!res?.success) {
+                              setPreferences((prev) => ({ ...prev, emailDigests: prevChecked }));
+                              setDigestStatus({ text: res?.error || 'Could not save notification preference.', isError: true });
+                            } else {
+                              saveStoredPreferences({ emailDigests: checked });
+                              showSavedToast();
+                            }
+                          } catch {
+                            setPreferences((prev) => ({ ...prev, emailDigests: prevChecked }));
+                            setDigestStatus({ text: 'Network error while saving notification preference.', isError: true });
+                          }
                         }}
                         className="sr-only peer"
                       />
@@ -517,9 +516,9 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
                           const res = await sendTestWeeklyDigestAction();
                           setSendingDigest(false);
                           if (res.success) {
-                            setDigestStatus(res.message || 'Test weekly digest sent!');
+                            setDigestStatus({ text: res.message || 'Test weekly digest sent!' });
                           } else {
-                            setDigestStatus(res.error || 'Failed to dispatch test digest.');
+                            setDigestStatus({ text: res.error || 'Failed to dispatch test digest.', isError: true });
                           }
                           setTimeout(() => setDigestStatus(null), 4500);
                         }}
@@ -537,8 +536,14 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
                         )}
                       </button>
                       {digestStatus && (
-                        <p className="text-[10.5px] font-medium text-emerald-700 dark:text-[#34D399] animate-in fade-in">
-                          {digestStatus}
+                        <p
+                          className={`text-[10.5px] font-medium animate-in fade-in ${
+                            digestStatus.isError
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-700 dark:text-[#34D399]'
+                          }`}
+                        >
+                          {digestStatus.text}
                         </p>
                       )}
                     </div>
@@ -555,8 +560,12 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#11140F] dark:text-white">Profile Photo</span>
                   {avatarMsg && (
-                    <span className="text-[11px] text-[#34D399] font-semibold">
-                      {avatarMsg}
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        avatarMsg.isError ? 'text-rose-500' : 'text-[#34D399]'
+                      }`}
+                    >
+                      {avatarMsg.text}
                     </span>
                   )}
                 </div>
@@ -583,27 +592,6 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
                 </div>
               ) : (
                 <>
-                  {user.isDeactivated && (
-                    <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 space-y-2.5">
-                      <div className="flex items-center gap-2 font-semibold text-[13px] text-[#34D399]">
-                        <RotateCcw className="w-4 h-4 shrink-0" />
-                        <span>Account Deactivated</span>
-                      </div>
-                      <p className="text-[12px] text-[#11140F]/75 dark:text-white/75">
-                        Your links are paused. Reactivate to restore access right away.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleReactivate}
-                        disabled={loading}
-                        className="w-full py-2.5 rounded-xl bg-[#34D399] text-[#09110D] text-xs font-bold hover:opacity-90 disabled:opacity-40 cursor-pointer flex items-center justify-center gap-1.5"
-                      >
-                        {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                        <span>{loading ? 'Reactivating…' : 'Reactivate Account'}</span>
-                      </button>
-                    </div>
-                  )}
-
                   <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#F4F5F1] dark:bg-white/[0.04] rounded-2xl border border-[#11140F]/8 dark:border-white/[0.08]">
                     <button
                       type="button"

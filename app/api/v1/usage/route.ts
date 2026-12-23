@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * Returns authoritative plan limits with `null` for unlimited (never 999999) + live GraceWindow state.
  */
 export async function GET(req: NextRequest) {
-  const auth = await resolveV1Auth(req, 'links:read');
+  const auth = await resolveV1Auth(req, 'analytics:read');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -25,25 +25,37 @@ export async function GET(req: NextRequest) {
   const tier = auth.actor.tier;
   const ent = ENTITLEMENTS[tier] || ENTITLEMENTS.free;
 
-  const [linksUsed, activeGrace] = await Promise.all([
+  const [linksUsed, pagesLiveUsed, domainsUsed, seatsUsed, wsMeta, activeGrace] = await Promise.all([
     prisma.qrLink.count({
-      where: { userId: auth.actor.userId, isArchived: false },
+      where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
     }),
+    prisma.page.count({
+      where: {
+        workspaceId: auth.actor.workspaceId,
+        publicationState: { in: ['live_free', 'live_extension', 'live_paid'] },
+      },
+    }),
+    prisma.customDomain.count({ where: { userId: auth.actor.workspaceOwnerId } }),
+    prisma.workspaceMember.count({ where: { workspaceId: auth.actor.workspaceId } }),
+    prisma.workspace.findUnique({ where: { id: auth.actor.workspaceId }, select: { timezone: true } }),
     prisma.graceWindow.findFirst({
-      where: { userId: auth.actor.userId, status: 'active' },
+      where: { userId: auth.actor.workspaceOwnerId, status: 'active' },
       orderBy: { effectiveAt: 'desc' },
     }),
   ]);
 
   return NextResponse.json({
     plan: tier,
-    timezone: 'Africa/Lagos',
+    environment: auth.actor.environment,
+    timezone: wsMeta?.timezone || 'Africa/Lagos',
     limits: {
       links: { used: linksUsed, limit: ent.links_total },
       scans_monthly: { limit: ent.scans_monthly },
       aliases_per_link: { limit: ent.aliases_per_link },
       routing_time_slots: { limit: ent.routing_time_slots },
-      pages_live: { limit: ent.pages_live },
+      pages_live: { used: pagesLiveUsed, limit: ent.pages_live },
+      custom_domains: { used: domainsUsed, limit: ent.custom_domains },
+      workspace_seats: { used: seatsUsed, limit: ent.workspace_seats },
       analytics_range_days: { limit: ent.analytics_range_days },
     },
     grace: activeGrace

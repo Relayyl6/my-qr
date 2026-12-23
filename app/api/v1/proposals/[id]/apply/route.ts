@@ -3,11 +3,14 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { recordAuditEvent } from '@/lib/rbac/workspace';
+import { isAgentsKillSwitchActive } from '@/lib/ai/tool-registry';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/v1/proposals/[id]/apply (Appendix E12)
+ * POST /api/v1/proposals/[id]/apply
+ * Atomically transitions a pending, non-expired proposal while checking kill-switch & action IDs.
  */
 export async function POST(
   req: NextRequest,
@@ -20,6 +23,15 @@ export async function POST(
       title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
       status: auth.status,
       detail: auth.detail,
+    });
+  }
+
+  if (isAgentsKillSwitchActive()) {
+    return problemResponse({
+      code: 'forbidden',
+      title: 'Agents disabled',
+      status: 503,
+      detail: 'AI agents are temporarily disabled by workspace policy.',
     });
   }
 
@@ -36,7 +48,8 @@ export async function POST(
     });
   }
 
-  if (proposal.status !== 'pending' && proposal.status !== 'partially_applied') {
+  const now = new Date();
+  if (proposal.status !== 'pending') {
     return problemResponse({
       code: 'conflict',
       title: 'Proposal already finalized',
@@ -44,30 +57,72 @@ export async function POST(
       detail: `Proposal is already in status "${proposal.status}".`,
     });
   }
+  if (proposal.expiresAt.getTime() <= now.getTime()) {
+    await prisma.proposal.updateMany({ where: { id: proposal.id, status: 'pending' }, data: { status: 'expired' } });
+    return problemResponse({
+      code: 'conflict',
+      title: 'Proposal expired',
+      status: 410,
+      detail: 'This proposal has expired and can no longer be applied.',
+    });
+  }
 
   const body = (await req.json().catch(() => ({}))) as { selected_action_ids?: string[] };
-  const allActions = Array.isArray(proposal.actionsJson) ? (proposal.actionsJson as Array<{ id?: string }>) : [];
-  const selectedCount = Array.isArray(body.selected_action_ids)
-    ? body.selected_action_ids.length
-    : allActions.length;
+  const allActions = Array.isArray(proposal.actionsJson)
+    ? (proposal.actionsJson as Array<{ actionId?: string; id?: string }>)
+    : [];
+  const validIds = new Set(allActions.map((a) => a.actionId || a.id).filter(Boolean) as string[]);
+  const selectedIds =
+    Array.isArray(body.selected_action_ids) && body.selected_action_ids.length > 0
+      ? body.selected_action_ids.filter((aid) => validIds.has(aid))
+      : Array.from(validIds);
+
+  if (allActions.length > 0 && selectedIds.length === 0) {
+    return problemResponse({
+      code: 'validation_error',
+      title: 'No valid actions selected',
+      status: 422,
+      detail: 'selected_action_ids did not match any action in this proposal.',
+    });
+  }
 
   const nextStatus =
-    allActions.length > 0 && selectedCount < allActions.length ? 'partially_applied' : 'applied';
+    allActions.length > 0 && selectedIds.length < allActions.length ? 'partially_applied' : 'applied';
 
-  const updated = await prisma.proposal.update({
-    where: { id: proposal.id },
+  const transitioned = await prisma.proposal.updateMany({
+    where: { id: proposal.id, status: 'pending', expiresAt: { gt: now } },
     data: {
       status: nextStatus,
-      appliedAt: new Date(),
+      appliedAt: now,
       appliedByUserId: auth.actor.userId,
     },
+  });
+  if (transitioned.count === 0) {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Proposal already processed',
+      status: 409,
+      detail: 'Proposal was concurrently finalized or expired.',
+    });
+  }
+
+  await recordAuditEvent({
+    workspaceId: auth.actor.workspaceId,
+    actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
+    actorId: auth.actor.userId,
+    actorLabel: auth.actor.authType,
+    action: 'proposal.applied',
+    resourceType: 'proposal',
+    resourceId: proposal.id,
+    after: { status: nextStatus, selectedActionIds: selectedIds },
   });
 
   return NextResponse.json({
     data: {
-      id: updated.id,
-      status: updated.status,
-      applied_at: updated.appliedAt?.toISOString() ?? null,
+      id: proposal.id,
+      status: nextStatus,
+      applied_action_ids: selectedIds,
+      applied_at: now.toISOString(),
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });

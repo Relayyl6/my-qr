@@ -1,21 +1,46 @@
 /**
  * Real DB-backed Personal Profile & Preferences API (Workstream AG1).
- * Uses M1 `User` + `UserPreferences` models; AA2 keeps Appearance inside Account Menu.
+ * Validates IANA timezones & supported languages; returns curated response shape.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
+import { isValidIanaTimezone, SUPPORTED_LANGUAGES } from '@/lib/settings/validation';
 
 const UpdateProfileSchema = z.object({
-  name: z.string().trim().min(1).max(80).optional(),
-  timezone: z.string().trim().min(2).max(64).optional(),
-  language: z.string().trim().min(2).max(10).optional(),
+  name: z.string().trim().min(1, 'Display name cannot be empty.').max(80).optional(),
+  timezone: z
+    .string()
+    .trim()
+    .refine(isValidIanaTimezone, 'Select a valid IANA timezone.')
+    .optional(),
+  language: z.enum(SUPPORTED_LANGUAGES).optional(),
   reducedMotion: z.boolean().nullable().optional(),
   notifyDigest: z.boolean().optional(),
   agentDigestEmail: z.boolean().optional(),
 });
+
+function formatPreferences(prefs: {
+  language: string;
+  timezone: string;
+  reducedMotion: boolean | null;
+  lastCreateTool: string | null;
+  notifyDigest: boolean;
+  agentDigestEmail: boolean;
+  autoApplyClasses: string[];
+}) {
+  return {
+    language: prefs.language,
+    timezone: prefs.timezone,
+    reducedMotion: prefs.reducedMotion,
+    lastCreateTool: prefs.lastCreateTool,
+    notifyDigest: prefs.notifyDigest,
+    agentDigestEmail: prefs.agentDigestEmail,
+    autoApplyClasses: prefs.autoApplyClasses,
+  };
+}
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -37,15 +62,7 @@ export async function GET() {
     name: user.name,
     tier: user.tier,
     avatarUrl: user.avatarUrl,
-    preferences: {
-      language: prefs.language,
-      timezone: prefs.timezone,
-      reducedMotion: prefs.reducedMotion,
-      lastCreateTool: prefs.lastCreateTool,
-      notifyDigest: prefs.notifyDigest,
-      agentDigestEmail: prefs.agentDigestEmail,
-      autoApplyClasses: prefs.autoApplyClasses,
-    },
+    preferences: formatPreferences(prefs),
   });
 }
 
@@ -57,8 +74,8 @@ export async function PATCH(req: NextRequest) {
   const parsed = UpdateProfileSchema.safeParse(json);
   if (!parsed.success) {
     return problemResponse({
-      code: 'invalid_request',
-      detail: 'Please check your profile fields.',
+      code: 'validation_error',
+      detail: parsed.error.issues[0]?.message || 'Please check your profile fields.',
       extra: { errors: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })) },
     });
   }
@@ -90,6 +107,6 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     name: data.name ?? user.name,
-    preferences: prefs,
+    preferences: formatPreferences(prefs),
   });
 }

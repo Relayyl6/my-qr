@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { FREE_TRIAL_DAYS } from '@/lib/lifecycle/publication';
+import { checkEntitlement } from '@/lib/entitlements';
+import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +16,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'links:write');
+  const auth = await resolveV1Auth(req, 'pages:write');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -24,9 +26,18 @@ export async function POST(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot publish live pages',
+      status: 403,
+      detail: 'Use a live API key or session cookie to publish pages publicly.',
+    });
+  }
+
   const { id } = await params;
   const page = await prisma.page.findFirst({
-    where: { id, createdById: auth.actor.userId },
+    where: { id, workspaceId: auth.actor.workspaceId },
   });
   if (!page) {
     return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });
@@ -36,6 +47,25 @@ export async function POST(
   const now = new Date();
 
   if (isPaid) {
+    const alreadyLive = ['live_free', 'live_extension', 'live_paid'].includes(page.publicationState);
+    if (!alreadyLive) {
+      const liveCount = await prisma.page.count({
+        where: {
+          workspaceId: auth.actor.workspaceId,
+          publicationState: { in: ['live_free', 'live_extension', 'live_paid'] },
+        },
+      });
+      const ent = checkEntitlement({ tier: auth.actor.tier }, 'pages_live', liveCount + 1);
+      if (!ent.allowed) {
+        return problemResponse({
+          code: 'limit_reached',
+          title: 'Live page limit reached',
+          status: 402,
+          detail: ent.reason ?? 'Upgrade to publish more live pages.',
+        });
+      }
+    }
+
     const updated = await prisma.page.update({
       where: { id: page.id },
       data: {
@@ -46,6 +76,11 @@ export async function POST(
         docVersion: { increment: 1 },
       },
     });
+    emitWebhookEventAsync({
+      workspaceId: auth.actor.workspaceId,
+      eventType: 'page.published',
+      payload: { id: updated.id, slug: updated.slug, state: updated.publicationState },
+    });
     return NextResponse.json({
       data: { id: updated.id, slug: updated.slug, publication_state: updated.publicationState, public_url: `/p/${updated.slug}` },
       request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
@@ -53,7 +88,7 @@ export async function POST(
   }
 
   const existingLedger = await prisma.freePublishLedger.findUnique({
-    where: { userId: auth.actor.userId },
+    where: { userId: auth.actor.workspaceOwnerId },
   });
   if (existingLedger && existingLedger.trialItemId !== page.id) {
     return problemResponse({
@@ -63,13 +98,21 @@ export async function POST(
       detail: 'Upgrade to Pro to publish additional pages.',
     });
   }
+  if (existingLedger && existingLedger.freeEndsAt.getTime() <= now.getTime()) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Free trial expired',
+      status: 403,
+      detail: 'Your free page trial has expired. Upgrade to Pro to keep this page live.',
+    });
+  }
 
   const freeEndsAt = existingLedger?.freeEndsAt ?? new Date(now.getTime() + FREE_TRIAL_DAYS * 86_400_000);
   const updated = await prisma.$transaction(async (tx) => {
     if (!existingLedger) {
       await tx.freePublishLedger.create({
         data: {
-          userId: auth.actor.userId,
+          userId: auth.actor.workspaceOwnerId,
           trialItemId: page.id,
           trialItemKind: page.kind,
           firstPublishedAt: now,
@@ -88,6 +131,12 @@ export async function POST(
         docVersion: { increment: 1 },
       },
     });
+  });
+
+  emitWebhookEventAsync({
+    workspaceId: auth.actor.workspaceId,
+    eventType: 'page.published',
+    payload: { id: updated.id, slug: updated.slug, state: updated.publicationState },
   });
 
   return NextResponse.json({

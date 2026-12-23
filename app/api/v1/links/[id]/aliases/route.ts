@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { validateCustomBackHalf } from '@/lib/short-url';
+import { checkEntitlement } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,7 @@ export async function GET(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+    where: { id, userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
     include: { aliases: { orderBy: { createdAt: 'desc' } } },
   });
   if (!link) {
@@ -59,10 +60,31 @@ export async function POST(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+    where: { id, userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
   });
   if (!link) {
     return problemResponse({ code: 'not_found', title: 'Link not found', status: 404, detail: `Link "${id}" not found.` });
+  }
+
+  const customCheck = checkEntitlement({ tier: auth.actor.tier }, 'custom_back_half', 1);
+  if (!customCheck.allowed) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Custom aliases require an upgraded plan',
+      status: 403,
+      detail: customCheck.reason ?? 'Upgrade to create custom link aliases.',
+    });
+  }
+
+  const aliasCount = await prisma.linkAlias.count({ where: { qrLinkId: link.id } });
+  const countCheck = checkEntitlement({ tier: auth.actor.tier }, 'aliases_per_link', aliasCount + 1);
+  if (!countCheck.allowed) {
+    return problemResponse({
+      code: 'limit_reached',
+      title: 'Alias limit reached for this link',
+      status: 402,
+      detail: countCheck.reason ?? 'Maximum aliases reached for this link.',
+    });
   }
 
   const body = (await req.json().catch(() => ({}))) as { code?: string };
@@ -71,9 +93,18 @@ export async function POST(
     return problemResponse({ code: 'slug_unavailable', title: 'Invalid alias', status: 400, detail: check.message });
   }
 
-  const clash = await prisma.linkAlias.findUnique({ where: { slugFold: check.code.toLowerCase() } });
-  if (clash) {
-    return problemResponse({ code: 'slug_unavailable', title: 'Alias already exists', status: 409, detail: `Alias "${check.code}" is already taken.` });
+  const fold = check.code.toLowerCase();
+  const [aliasClash, linkClash] = await Promise.all([
+    prisma.linkAlias.findUnique({ where: { slugFold: fold }, select: { id: true } }),
+    prisma.qrLink.findFirst({ where: { slugFold: fold }, select: { id: true } }),
+  ]);
+  if (aliasClash || linkClash) {
+    return problemResponse({
+      code: 'slug_unavailable',
+      title: 'Alias already exists',
+      status: 409,
+      detail: `Alias "${check.code}" is already taken.`,
+    });
   }
 
   const alias = await prisma.linkAlias.create({

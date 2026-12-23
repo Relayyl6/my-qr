@@ -17,6 +17,7 @@ export const APP_ROUTE_SEGMENTS = [
   'id',
   'inactive',
   'integrations',
+  'invites',
   'join',
   'links',
   'm',

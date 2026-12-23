@@ -7,7 +7,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 import { requireWorkspacePermission } from '@/lib/rbac/workspace';
-import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -18,14 +18,12 @@ export async function GET(req: NextRequest) {
     return problemResponse({ code: 'forbidden', detail: perm.error });
   }
 
-  const wsOwner = await prisma.workspace.findUnique({
-    where: { id: perm.ctx.workspaceId },
-    select: { owner: { select: { tier: true } } },
-  });
-  const tier = normalizeActorTier(wsOwner?.owner?.tier || user.tier);
+  const tier = perm.ctx.ownerTier;
   const retentionDays = ENTITLEMENTS[tier].activity_log_days;
   const minDate = new Date(Date.now() - retentionDays * 86_400_000);
-  const actorType = (req.nextUrl.searchParams.get('actorType') || '').trim();
+  const rawActorType = (req.nextUrl.searchParams.get('actorType') || '').trim();
+  const VALID_ACTOR_TYPES = new Set(['user', 'api_key', 'oauth', 'mcp', 'agent', 'system']);
+  const actorType = VALID_ACTOR_TYPES.has(rawActorType) ? rawActorType : '';
   const rawLimit = Number(req.nextUrl.searchParams.get('limit') || 50);
   const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 50;
 
@@ -33,7 +31,7 @@ export async function GET(req: NextRequest) {
     where: {
       workspaceId: perm.ctx.workspaceId,
       createdAt: { gte: minDate },
-      ...(actorType && actorType !== 'all' ? { actorType } : {}),
+      ...(actorType ? { actorType } : {}),
     },
     orderBy: { createdAt: 'desc' },
     take: limit,

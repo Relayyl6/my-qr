@@ -14,8 +14,8 @@ const AcceptSchema = z.object({
 
 /**
  * POST /api/settings/members/invites/accept
- * Verifies a pending workspace invite token, binds the signed-in user as a
- * WorkspaceMember inside an atomic transaction, and switches activeWorkspaceId.
+ * Atomically verifies and consumes a pending workspace invite token.
+ * Never downgrades an existing owner/admin who accepts a lower-role invite.
  */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -28,63 +28,101 @@ export async function POST(req: NextRequest) {
   }
 
   const tokenHash = crypto.createHash('sha256').update(parsed.data.token).digest('hex');
-  const invite = await prisma.workspaceInvite.findFirst({
-    where: {
-      tokenHash,
-      acceptedAt: null,
-      revokedAt: null,
-    },
-    include: { workspace: { select: { id: true, name: true, slug: true } } },
-  });
 
-  if (!invite) {
-    return problemResponse({ code: 'not_found', detail: 'Invite link is invalid or already used.' });
-  }
-  if (invite.expiresAt.getTime() <= Date.now()) {
-    return problemResponse({ code: 'invalid_request', status: 410, detail: 'This invite has expired. Ask an admin to resend it.' });
-  }
-  if (invite.email.toLowerCase() !== user.email.toLowerCase()) {
-    return problemResponse({
-      code: 'forbidden',
-      detail: `This invite was sent to ${invite.email}. Sign in with that account to accept.`,
-    });
-  }
-
-  const member = await prisma.$transaction(async (tx) => {
-    const upserted = await tx.workspaceMember.upsert({
-      where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: user.id } },
-      create: {
-        workspaceId: invite.workspaceId,
-        userId: user.id,
-        role: invite.role,
+  const result = await prisma.$transaction(async (tx) => {
+    const invite = await tx.workspaceInvite.findFirst({
+      where: {
+        tokenHash,
+        acceptedAt: null,
+        revokedAt: null,
       },
-      update: { role: invite.role },
+      include: { workspace: { select: { id: true, name: true, slug: true } } },
     });
-    await tx.workspaceInvite.update({
-      where: { id: invite.id },
+
+    if (!invite) {
+      return { ok: false as const, code: 'not_found' as const, detail: 'Invite link is invalid or already used.' };
+    }
+    if (invite.expiresAt.getTime() <= Date.now()) {
+      return {
+        ok: false as const,
+        code: 'invalid_request' as const,
+        status: 410,
+        detail: 'This invite has expired. Ask an admin to resend it.',
+      };
+    }
+    if (invite.email.toLowerCase() !== user.email.toLowerCase()) {
+      return {
+        ok: false as const,
+        code: 'forbidden' as const,
+        detail: `This invite was sent to ${invite.email}. Sign in with that account to accept.`,
+      };
+    }
+
+    // Conditional claim prevents concurrent double-acceptance
+    const claimed = await tx.workspaceInvite.updateMany({
+      where: { id: invite.id, acceptedAt: null, revokedAt: null },
       data: { acceptedAt: new Date() },
     });
+    if (claimed.count === 0) {
+      return { ok: false as const, code: 'conflict' as const, detail: 'Invite has already been consumed.' };
+    }
+
+    const existingMember = await tx.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: user.id } },
+      select: { id: true, role: true },
+    });
+
+    const ROLE_RANK: Record<string, number> = { viewer: 1, billing_admin: 2, editor: 3, admin: 4, owner: 5 };
+    let finalRole = invite.role;
+    if (existingMember && (ROLE_RANK[existingMember.role] ?? 0) > (ROLE_RANK[invite.role] ?? 0)) {
+      finalRole = existingMember.role;
+    }
+
+    const member = existingMember
+      ? await tx.workspaceMember.update({
+          where: { id: existingMember.id },
+          data: { role: finalRole, frozenAt: null },
+        })
+      : await tx.workspaceMember.create({
+          data: {
+            workspaceId: invite.workspaceId,
+            userId: user.id,
+            role: invite.role,
+          },
+        });
+
     await tx.user.update({
       where: { id: user.id },
       data: { activeWorkspaceId: invite.workspaceId },
     });
-    return upserted;
+
+    return { ok: true as const, workspace: invite.workspace, member, role: finalRole };
   });
 
+  if (!result.ok) {
+    return problemResponse({
+      code: result.code,
+      status: 'status' in result ? result.status : undefined,
+      detail: result.detail,
+    });
+  }
+
   await recordAuditEvent({
-    workspaceId: invite.workspaceId,
+    workspaceId: result.workspace.id,
     actorType: 'user',
     actorId: user.id,
     actorLabel: user.email,
     action: 'member.invite_accepted',
     resourceType: 'workspace_member',
-    resourceId: member.id,
-    after: { email: user.email, role: invite.role },
+    resourceId: result.member.id,
+    after: { email: user.email, role: result.role },
+    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+    userAgent: req.headers.get('user-agent'),
   });
 
   return NextResponse.json({
     ok: true,
-    workspace: invite.workspace,
-    role: invite.role,
+    workspace: result.workspace,
+    role: result.role,
   });
 }

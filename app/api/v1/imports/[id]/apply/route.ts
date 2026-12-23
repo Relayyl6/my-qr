@@ -39,17 +39,34 @@ export async function POST(
     });
   }
 
-  const updated = await prisma.importJob.update({
-    where: { id: job.id },
+  if (job.status !== 'draft' && job.status !== 'pending' && job.status !== 'validated') {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Import job cannot be applied',
+      status: 409,
+      detail: `Import job in status "${job.status}" cannot be applied.`,
+    });
+  }
+
+  const transitioned = await prisma.importJob.updateMany({
+    where: { id: job.id, status: job.status },
     data: {
       status: 'completed',
       completedAt: job.completedAt ?? new Date(),
       revertAvailableUntil: job.revertAvailableUntil ?? new Date(Date.now() + 24 * 3_600_000),
     },
   });
+  if (transitioned.count === 0) {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Import job state changed',
+      status: 409,
+      detail: 'Import job was updated concurrently.',
+    });
+  }
 
   return NextResponse.json({
-    data: { id: updated.id, status: updated.status, created_count: updated.createdCount, failed_count: updated.failedCount },
+    data: { id: job.id, status: 'completed', created_count: job.createdCount, failed_count: job.failedCount },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
 }

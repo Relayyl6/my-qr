@@ -43,10 +43,20 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const security = body?.security || (body?.password ? 'WPA' : 'nopass');
+  const rawSecurity = body?.security || (body?.password ? 'WPA' : 'nopass');
+  if (!['WPA', 'WEP', 'nopass'].includes(rawSecurity)) {
+    return problemResponse({
+      code: 'validation_error',
+      title: 'Invalid Wi-Fi security type',
+      status: 422,
+      detail: 'Security must be one of: WPA, WEP, nopass.',
+    });
+  }
+  const security = rawSecurity as 'WPA' | 'WEP' | 'nopass';
+  const rawPassword = typeof body?.password === 'string' ? body.password.slice(0, 128) : '';
   const hidden = Boolean(body?.hidden);
-  const esc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
-  const wifiPayload = `WIFI:T:${security};S:${esc(ssid)};P:${security === 'nopass' ? '' : esc(body?.password || '')};H:${hidden ? 'true' : 'false'};;`;
+  const esc = (s: string) => s.replace(/[\r\n\0]/g, '').replace(/([\\;,:"])/g, '\\$1');
+  const wifiPayload = `WIFI:T:${security};S:${esc(ssid)};P:${security === 'nopass' ? '' : esc(rawPassword)};H:${hidden ? 'true' : 'false'};;`;
 
   const svg = await QRCode.toString(wifiPayload, {
     type: 'svg',

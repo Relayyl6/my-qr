@@ -55,7 +55,7 @@ export async function GET(
   const link = await prisma.qrLink.findFirst({
     where: {
       id,
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
     },
@@ -96,7 +96,7 @@ export async function PATCH(
   const existing = await prisma.qrLink.findFirst({
     where: {
       id,
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
     },
@@ -154,10 +154,33 @@ export async function PATCH(
     data.published = body.status === 'active';
   }
 
-  const updated = await prisma.qrLink.update({
-    where: { id: existing.id },
+  const updateRes = await prisma.qrLink.updateMany({
+    where: {
+      id: existing.id,
+      userId: auth.actor.workspaceOwnerId,
+      version: existing.version,
+    },
     data,
   });
+
+  if (updateRes.count !== 1) {
+    return problemResponse({
+      code: 'stale_version',
+      title: 'Version conflict',
+      status: 412,
+      detail: 'This link was modified concurrently. Refetch to obtain the latest ETag and retry.',
+    });
+  }
+
+  const updated = await prisma.qrLink.findUnique({ where: { id: existing.id } });
+  if (!updated) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Link not found',
+      status: 404,
+      detail: `Link "${id}" no longer exists.`,
+    });
+  }
 
   if (auth.actor.environment === 'live') {
     emitWebhookEventAsync({
@@ -186,7 +209,7 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'links:write');
+  const auth = await resolveV1Auth(req, 'links:delete');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -200,7 +223,7 @@ export async function DELETE(
   const existing = await prisma.qrLink.findFirst({
     where: {
       id,
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
     },

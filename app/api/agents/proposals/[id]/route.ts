@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
+import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
+import { isAgentsKillSwitchActive } from '@/lib/ai/tool-registry';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/agents/proposals/[id] (Workstream AE)
- * Applies (full or partial via `selectedActionIds`), rejects, or undoes a persisted Proposal.
+ * Atomically applies (validating selectedActionIds & kill switch), rejects, or undoes a Proposal.
  */
 export async function POST(
   req: NextRequest,
@@ -40,10 +41,14 @@ export async function POST(
   const now = new Date();
 
   if (decision === 'reject') {
-    const updated = await prisma.proposal.update({
-      where: { id: proposal.id },
+    const res = await prisma.proposal.updateMany({
+      where: { id: proposal.id, status: 'pending' },
       data: { status: 'rejected' },
     });
+    if (res.count === 0) {
+      return NextResponse.json({ error: `Proposal is already ${proposal.status}.` }, { status: 409 });
+    }
+    const updated = await prisma.proposal.findUnique({ where: { id: proposal.id } });
     await recordAuditEvent({
       workspaceId: ws.workspaceId,
       actorType: 'user',
@@ -57,16 +62,17 @@ export async function POST(
   }
 
   if (decision === 'undo') {
-    if (proposal.status !== 'applied' && proposal.status !== 'partially_applied') {
-      return NextResponse.json({ error: 'Only applied proposals can be undone.' }, { status: 409 });
-    }
     if (proposal.hasIrreversible) {
       return NextResponse.json({ error: 'Irreversible proposals cannot be automatically undone.' }, { status: 409 });
     }
-    const updated = await prisma.proposal.update({
-      where: { id: proposal.id },
+    const res = await prisma.proposal.updateMany({
+      where: { id: proposal.id, status: { in: ['applied', 'partially_applied'] } },
       data: { status: 'undone', undoneAt: now },
     });
+    if (res.count === 0) {
+      return NextResponse.json({ error: 'Only applied proposals can be undone.' }, { status: 409 });
+    }
+    const updated = await prisma.proposal.findUnique({ where: { id: proposal.id } });
     await recordAuditEvent({
       workspaceId: ws.workspaceId,
       actorType: 'user',
@@ -80,29 +86,44 @@ export async function POST(
   }
 
   if (decision === 'apply') {
+    if (isAgentsKillSwitchActive()) {
+      return NextResponse.json(
+        { error: 'AI agents are temporarily disabled by workspace policy.', code: 'agents_disabled' },
+        { status: 503 }
+      );
+    }
     if (proposal.status !== 'pending') {
       return NextResponse.json({ error: `Proposal is already ${proposal.status}.` }, { status: 409 });
     }
     if (proposal.expiresAt.getTime() < now.getTime()) {
-      await prisma.proposal.update({ where: { id: proposal.id }, data: { status: 'expired' } });
+      await prisma.proposal.updateMany({
+        where: { id: proposal.id, status: 'pending' },
+        data: { status: 'expired' },
+      });
       return NextResponse.json({ error: 'Proposal has expired.' }, { status: 410 });
     }
 
     const actions = Array.isArray(proposal.actionsJson)
       ? (proposal.actionsJson as Array<{ actionId: string }>)
       : [];
-    const selected = Array.isArray(body.selectedActionIds) && body.selectedActionIds.length > 0
-      ? body.selectedActionIds
-      : actions.map((a) => a.actionId);
+    const validIds = new Set(actions.map((a) => a.actionId));
+    const selected =
+      Array.isArray(body.selectedActionIds) && body.selectedActionIds.length > 0
+        ? body.selectedActionIds.filter((aid) => validIds.has(aid))
+        : Array.from(validIds);
+    if (actions.length > 0 && selected.length === 0) {
+      return NextResponse.json({ error: 'No valid action IDs selected.' }, { status: 400 });
+    }
 
     const nextStatus = selected.length < actions.length ? 'partially_applied' : 'applied';
-    const updated = await prisma.proposal.update({
-      where: { id: proposal.id },
-      data: {
-        status: nextStatus,
-        appliedAt: now,
-      },
+    const transitioned = await prisma.proposal.updateMany({
+      where: { id: proposal.id, status: 'pending', expiresAt: { gt: now } },
+      data: { status: nextStatus, appliedAt: now, appliedByUserId: user.id },
     });
+    if (transitioned.count === 0) {
+      return NextResponse.json({ error: 'Proposal was already processed or expired.' }, { status: 409 });
+    }
+    const updated = await prisma.proposal.findUnique({ where: { id: proposal.id } });
     await recordAuditEvent({
       workspaceId: ws.workspaceId,
       actorType: 'user',

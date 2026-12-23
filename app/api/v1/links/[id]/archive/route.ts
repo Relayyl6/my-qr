@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'links:write');
+  const auth = await resolveV1Auth(req, 'links:delete');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -33,8 +34,16 @@ export async function POST(
 
   const updated = await prisma.qrLink.update({
     where: { id: link.id },
-    data: { isArchived: true, version: { increment: 1 } },
+    data: { isArchived: true, published: false, version: { increment: 1 } },
   });
+
+  if (auth.actor.environment === 'live') {
+    emitWebhookEventAsync({
+      workspaceId: auth.actor.workspaceId,
+      eventType: 'link.deleted',
+      payload: { id: updated.id, short_code: link.shortCode, archived: true },
+    });
+  }
 
   return NextResponse.json({
     data: { id: updated.id, archived: updated.isArchived, version: updated.version },

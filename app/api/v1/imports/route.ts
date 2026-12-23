@@ -6,11 +6,13 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { validateBulkLinkRows } from '@/lib/import/registry';
 import { generateBase62Code } from '@/lib/short-url';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
+import { ENTITLEMENTS } from '@/lib/entitlements';
+import { recordAuditEvent } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET / POST /api/v1/imports (Appendix E10)
+ * GET / POST /api/v1/imports
  */
 export async function GET(req: NextRequest) {
   const auth = await resolveV1Auth(req, 'links:read');
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
   }
 
   const jobs = await prisma.importJob.findMany({
-    where: { userId: auth.actor.userId },
+    where: { workspaceId: auth.actor.workspaceId },
     orderBy: { createdAt: 'desc' },
     take: 25,
   });
@@ -59,15 +61,28 @@ export async function POST(req: NextRequest) {
     kind?: string;
     mode?: string;
     commit?: boolean;
+    idempotencyKey?: string;
     rows?: Array<{ rowNumber?: number; destinationUrl: string; label?: string; customBackHalf?: string }>;
   } | null;
 
-  if (!body || !Array.isArray(body.rows) || body.rows.length === 0 || body.rows.length > 500) {
+  const ent = ENTITLEMENTS[auth.actor.tier];
+  const maxRows = Math.min(500, ent.bulk_import_rows_per_job || 500);
+
+  if (!body || !Array.isArray(body.rows) || body.rows.length === 0) {
     return problemResponse({
       code: 'validation_error',
       title: 'Invalid import rows',
       status: 422,
-      detail: 'Provide between 1 and 500 rows.',
+      detail: `Provide between 1 and ${maxRows} rows.`,
+    });
+  }
+
+  if (body.rows.length > maxRows) {
+    return problemResponse({
+      code: 'limit_reached',
+      title: 'Import row limit exceeded',
+      status: 402,
+      detail: `Your plan allows up to ${maxRows} rows per bulk import job.`,
     });
   }
 
@@ -78,11 +93,38 @@ export async function POST(req: NextRequest) {
     customBackHalf: r.customBackHalf,
   }));
 
-  const existing = await prisma.qrLink.findMany({
-    where: { userId: auth.actor.userId },
-    select: { shortCode: true, slugFold: true },
-  });
-  const existingCodes = new Set(existing.flatMap((e) => [e.shortCode.toLowerCase(), (e.slugFold || e.shortCode).toLowerCase()]));
+  const requestedSlugs = Array.from(
+    new Set(
+      normalizedInput
+        .map((r) => (r.customBackHalf || '').trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+
+  const [existingGlobal, existingLinksCount] = await Promise.all([
+    requestedSlugs.length > 0
+      ? prisma.qrLink.findMany({
+          where: {
+            OR: [
+              { shortCode: { in: requestedSlugs, mode: 'insensitive' } },
+              { slugFold: { in: requestedSlugs } },
+            ],
+          },
+          select: { shortCode: true, slugFold: true },
+        })
+      : Promise.resolve([]),
+    prisma.qrLink.count({
+      where: {
+        userId: auth.actor.workspaceOwnerId,
+        environment: auth.actor.environment,
+        isArchived: false,
+      },
+    }),
+  ]);
+
+  const existingCodes = new Set(
+    existingGlobal.flatMap((e) => [e.shortCode.toLowerCase(), (e.slugFold || e.shortCode).toLowerCase()])
+  );
   const summary = validateBulkLinkRows(normalizedInput, existingCodes);
 
   if (!body.commit) {
@@ -92,16 +134,51 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const idemKey = `v1_imp_${crypto.createHash('sha256').update(`${auth.actor.userId}:${Date.now()}:${Math.random()}`).digest('hex').slice(0, 24)}`;
+  if (ent.links_total !== null && auth.actor.environment === 'live') {
+    const validRows = summary.rows.filter((r) => r.ok && r.normalizedUrl).length;
+    if (existingLinksCount + validRows > ent.links_total) {
+      return problemResponse({
+        code: 'limit_reached',
+        title: 'Plan link limit reached',
+        status: 402,
+        detail: `Importing ${validRows} link(s) exceeds your plan limit of ${ent.links_total} active links (${existingLinksCount} currently used).`,
+      });
+    }
+  }
+
+  const rawIdem =
+    req.headers.get('idempotency-key')?.trim() ||
+    (typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '');
+  const idemKey = rawIdem
+    ? `v1_imp_${crypto.createHash('sha256').update(`${auth.actor.workspaceId}:${rawIdem}`).digest('hex').slice(0, 32)}`
+    : `v1_imp_${crypto.randomBytes(16).toString('hex')}`;
+
+  if (rawIdem) {
+    const prior = await prisma.importJob.findUnique({ where: { idempotencyKey: idemKey } });
+    if (prior) {
+      return NextResponse.json({
+        data: {
+          id: prior.id,
+          status: prior.status,
+          total_rows: prior.totalRows,
+          created_count: prior.createdCount,
+          failed_count: prior.failedCount,
+          idempotent_replay: true,
+        },
+        request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+      });
+    }
+  }
+
   const job = await prisma.importJob.create({
     data: {
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       workspaceId: auth.actor.workspaceId,
       kind: body.kind || 'dynamic_link',
       mode: body.mode || 'create',
       status: 'running',
       idempotencyKey: idemKey,
-      options: { commit: true, via: 'api_v1' },
+      options: { commit: true, via: 'api_v1', environment: auth.actor.environment },
       totalRows: summary.total,
       startedAt: new Date(),
     },
@@ -110,89 +187,162 @@ export async function POST(req: NextRequest) {
   let createdCount = 0;
   let failedCount = 0;
 
-  for (const row of summary.rows) {
-    if (!row.ok || !row.normalizedUrl) {
-      failedCount += 1;
-      await prisma.importJobRow.create({
-        data: {
-          jobId: job.id,
-          rowNumber: row.rowNumber,
-          action: 'error',
-          status: 'failed',
-          normalizedData: { label: row.label },
-          errors: row.errors,
-          warnings: row.warnings,
-        },
-      });
-      continue;
-    }
+  try {
+    for (const row of summary.rows) {
+      if (!row.ok || !row.normalizedUrl) {
+        failedCount += 1;
+        await prisma.importJobRow.create({
+          data: {
+            jobId: job.id,
+            rowNumber: row.rowNumber,
+            action: 'error',
+            status: 'failed',
+            normalizedData: { label: row.label },
+            errors: row.errors,
+            warnings: row.warnings,
+          },
+        });
+        continue;
+      }
 
-    let code = row.customBackHalf || '';
-    if (!code) {
-      for (let i = 0; i < 8; i++) {
-        const cand = generateBase62Code(5);
-        if (!isReservedRootSlug(cand) && !existingCodes.has(cand.toLowerCase())) {
-          code = cand;
-          existingCodes.add(cand.toLowerCase());
-          break;
+      let code = row.customBackHalf || '';
+      if (!code) {
+        for (let i = 0; i < 8; i++) {
+          const cand = generateBase62Code(5);
+          if (!isReservedRootSlug(cand) && !existingCodes.has(cand.toLowerCase())) {
+            code = cand;
+            existingCodes.add(cand.toLowerCase());
+            break;
+          }
         }
+      }
+
+      if (!code) {
+        failedCount += 1;
+        await prisma.importJobRow.create({
+          data: {
+            jobId: job.id,
+            rowNumber: row.rowNumber,
+            action: 'error',
+            status: 'failed',
+            normalizedData: { label: row.label },
+            errors: ['Could not allocate a unique short code.'],
+            warnings: row.warnings,
+          },
+        });
+        continue;
+      }
+
+      try {
+        const link = await prisma.qrLink.create({
+          data: {
+            userId: auth.actor.workspaceOwnerId,
+            shortCode: code,
+            slugFold: code.toLowerCase(),
+            rootAllowed: true,
+            qrPayloadKind: 'root',
+            environment: auth.actor.environment,
+            destinationUrl: row.normalizedUrl,
+            label: row.label,
+            published: true,
+          },
+        });
+        existingCodes.add(code.toLowerCase());
+        createdCount += 1;
+        await prisma.importJobRow.create({
+          data: {
+            jobId: job.id,
+            rowNumber: row.rowNumber,
+            naturalKey: code.toLowerCase(),
+            action: 'create',
+            status: 'committed',
+            targetId: link.id,
+            targetTable: 'QrLink',
+            normalizedData: { label: row.label, shortCode: code, destinationUrl: row.normalizedUrl },
+            errors: [],
+            warnings: row.warnings,
+          },
+        });
+      } catch (rowErr: any) {
+        failedCount += 1;
+        const msg =
+          rowErr?.code === 'P2002'
+            ? `Short code "${code}" is already taken.`
+            : 'Failed to create link for this row.';
+        await prisma.importJobRow.create({
+          data: {
+            jobId: job.id,
+            rowNumber: row.rowNumber,
+            naturalKey: code.toLowerCase(),
+            action: 'error',
+            status: 'failed',
+            normalizedData: { label: row.label, shortCode: code, destinationUrl: row.normalizedUrl },
+            errors: [msg],
+            warnings: row.warnings,
+          },
+        });
       }
     }
 
-    const link = await prisma.qrLink.create({
+    const completed = await prisma.importJob.update({
+      where: { id: job.id },
       data: {
-        userId: auth.actor.userId,
-        shortCode: code,
-        slugFold: code.toLowerCase(),
-        rootAllowed: true,
-        qrPayloadKind: 'root',
-        environment: auth.actor.environment,
-        destinationUrl: row.normalizedUrl,
-        label: row.label,
-        published: true,
+        status: 'completed',
+        processedRows: summary.total,
+        createdCount,
+        failedCount,
+        cursorRow: summary.total,
+        completedAt: new Date(),
+        revertAvailableUntil: new Date(Date.now() + 24 * 3_600_000),
       },
     });
-    createdCount += 1;
-    await prisma.importJobRow.create({
-      data: {
-        jobId: job.id,
-        rowNumber: row.rowNumber,
-        naturalKey: code.toLowerCase(),
-        action: 'create',
-        status: 'committed',
-        targetId: link.id,
-        targetTable: 'QrLink',
-        normalizedData: { label: row.label, shortCode: code, destinationUrl: row.normalizedUrl },
-        errors: [],
-        warnings: row.warnings,
+
+    await recordAuditEvent({
+      workspaceId: auth.actor.workspaceId,
+      actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
+      actorId: auth.actor.apiKeyId || auth.actor.oauthTokenId || auth.actor.userId,
+      actorLabel: auth.actor.authType,
+      onBehalfOfUserId: auth.actor.userId,
+      action: 'import.completed',
+      resourceType: 'ImportJob',
+      resourceId: completed.id,
+      after: { totalRows: completed.totalRows, createdCount, failedCount, environment: auth.actor.environment },
+      ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+      userAgent: req.headers.get('user-agent'),
+    }).catch(() => {});
+
+    return NextResponse.json(
+      {
+        data: {
+          id: completed.id,
+          status: completed.status,
+          total_rows: completed.totalRows,
+          created_count: completed.createdCount,
+          failed_count: completed.failedCount,
+        },
+        request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
       },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error('[v1/imports POST error]:', err);
+    await prisma.importJob
+      .update({
+        where: { id: job.id },
+        data: {
+          status: 'failed',
+          processedRows: createdCount + failedCount,
+          createdCount,
+          failedCount,
+          errorSummary: 'Import stopped unexpectedly while processing rows.',
+        },
+      })
+      .catch(() => {});
+    return problemResponse({
+      code: 'internal_error',
+      title: 'Import failed',
+      status: 500,
+      detail: 'The import job encountered an unexpected error and was marked failed.',
     });
   }
-
-  const completed = await prisma.importJob.update({
-    where: { id: job.id },
-    data: {
-      status: 'completed',
-      processedRows: summary.total,
-      createdCount,
-      failedCount,
-      cursorRow: summary.total,
-      completedAt: new Date(),
-      revertAvailableUntil: new Date(Date.now() + 24 * 3_600_000),
-    },
-  });
-
-  return NextResponse.json(
-    {
-      data: {
-        id: completed.id,
-        status: completed.status,
-        total_rows: completed.totalRows,
-        created_count: completed.createdCount,
-        failed_count: completed.failedCount,
-      },
-      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
-    },
-    { status: 201 }
-  );
 }

@@ -174,14 +174,23 @@ const REAL_MCP_TOOLS = [
   'get_usage',
 ] as const;
 
-export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
+export function IntegrationsDirectoryClient({
+  mcpUrl,
+  ownerTier = 'free',
+}: {
+  mcpUrl: string;
+  ownerTier?: string;
+}) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | 'recommended' | IntegrationCategory>('all');
   const [sortBy, setSortBy] = useState<'recommended' | 'az'>('recommended');
   const [connectAssistant, setConnectAssistant] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [testingMcp, setTestingMcp] = useState(false);
   const [mcpTestResult, setMcpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const recommendedKeyPrefix = ownerTier === 'ultra' ? 'dqr_live_' : 'dqr_test_';
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -198,7 +207,7 @@ export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
         dynamicqr: {
           url: mcpUrl,
           headers: {
-            Authorization: 'Bearer dqr_live_YOUR_API_KEY',
+            Authorization: `Bearer ${recommendedKeyPrefix}YOUR_API_KEY`,
           },
         },
       },
@@ -213,10 +222,19 @@ export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
     setConnectAssistant(assistantName);
   };
 
-  const handleCopy = (key: string, value: string) => {
-    navigator.clipboard?.writeText(value);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+  const handleCopy = async (key: string, value: string) => {
+    setCopyError(null);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+    } catch {
+      setCopyError('Could not copy automatically. Please select and copy the text manually.');
+      setTimeout(() => setCopyError(null), 3500);
+    }
   };
 
   const handleTestMcp = async () => {
@@ -233,7 +251,11 @@ export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
       if (!initRes.ok || !initData?.result?.serverInfo?.name) {
         setMcpTestResult({
           ok: false,
-          message: initData?.error?.message || 'MCP endpoint did not respond to initialize.',
+          message:
+            initData?.detail ||
+            initData?.error?.message ||
+            (typeof initData?.error === 'string' ? initData.error : null) ||
+            'MCP endpoint did not respond to initialize.',
         });
         return;
       }
@@ -268,7 +290,12 @@ export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
       } else {
         setMcpTestResult({
           ok: false,
-          message: `${serverLabel} is online, but authenticated tools require a signed-in session or Bearer API key (${usageData?.error?.message || 'Unauthorized'}).`,
+          message: `${serverLabel} is online, but authenticated tools require a signed-in session or Bearer API key (${
+            usageData?.detail ||
+            usageData?.error?.message ||
+            (typeof usageData?.error === 'string' ? usageData.error : null) ||
+            'Unauthorized'
+          }).`,
         });
       }
     } catch {
@@ -402,6 +429,11 @@ export function IntegrationsDirectoryClient({ mcpUrl }: { mcpUrl: string }) {
                 </React.Fragment>
               ))}
             </p>
+            {copyError && (
+              <p role="alert" className="text-[11px] text-destructive font-medium">
+                {copyError}
+              </p>
+            )}
           </div>
         </section>
 

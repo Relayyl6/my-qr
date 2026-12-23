@@ -27,7 +27,7 @@ export async function POST(
 
   const { id } = await params;
   const page = await prisma.page.findFirst({
-    where: { id, createdById: auth.actor.userId },
+    where: { id, workspaceId: auth.actor.workspaceId },
   });
   if (!page) {
     return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });
@@ -42,26 +42,12 @@ export async function POST(
     });
   }
 
-  const existingLedger = await prisma.freePublishLedger.findUnique({
-    where: { userId: auth.actor.userId },
-    select: { extensionUsed: true },
-  });
-
-  if (page.extensionUsed || existingLedger?.extensionUsed) {
-    return problemResponse({
-      code: 'conflict',
-      title: 'Trial extension already used',
-      status: 409,
-      detail: 'The one-time 5-day extension has already been applied to this account.',
-    });
-  }
-
   const baseEnd = page.freeEndsAt ? page.freeEndsAt.getTime() : Date.now();
   const extensionEndsAt = new Date(Math.max(baseEnd, Date.now()) + EXTENSION_DAYS * 86_400_000);
 
   const updated = await prisma.$transaction(async (tx) => {
-    await tx.freePublishLedger.updateMany({
-      where: { userId: auth.actor.userId },
+    const ledgerUpdate = await tx.freePublishLedger.updateMany({
+      where: { userId: auth.actor.workspaceOwnerId, extensionUsed: false },
       data: {
         extensionUsed: true,
         extensionGrantedAt: new Date(),
@@ -69,15 +55,34 @@ export async function POST(
         extensionEndsAt,
       },
     });
-    return tx.page.update({
-      where: { id: page.id },
+    if (ledgerUpdate.count !== 1) {
+      return null;
+    }
+    const pageUpdate = await tx.page.updateMany({
+      where: { id: page.id, workspaceId: auth.actor.workspaceId, extensionUsed: false, publicationState: 'live_free' },
       data: {
         publicationState: 'live_extension',
         extensionUsed: true,
         extensionEndsAt,
       },
     });
+    if (pageUpdate.count !== 1) {
+      throw new Error('PAGE_EXTENSION_RACE');
+    }
+    return tx.page.findUnique({ where: { id: page.id } });
+  }).catch((err: Error) => {
+    if (err.message === 'PAGE_EXTENSION_RACE') return null;
+    throw err;
   });
+
+  if (!updated) {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Trial extension already used',
+      status: 409,
+      detail: 'The one-time 5-day extension has already been applied to this workspace.',
+    });
+  }
 
   return NextResponse.json({
     data: {

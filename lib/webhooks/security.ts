@@ -25,7 +25,7 @@ function getEncryptionKey(): Buffer {
   ).trim();
 
   if (raw.length < 16) {
-    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview')) {
+    if (process.env.NODE_ENV === 'production') {
       throw new Error('WEBHOOK_ENCRYPTION_KEY or AUTH_SECRET (min 16 chars) is required for webhook signing.');
     }
     return crypto.createHash('sha256').update('dynamic-qr-dev-webhook-key-only').digest();
@@ -211,18 +211,8 @@ export async function sendSignedWebhookHttp(options: {
   responseTimeMs: number;
   errorMessage: string | null;
   responseBodySnippet: string | null;
+  signatureHeader: string;
 }> {
-  const safeCheck = await assertSafeWebhookTarget(options.url);
-  if (!safeCheck.ok) {
-    return {
-      ok: false,
-      httpStatus: null,
-      responseTimeMs: 0,
-      errorMessage: safeCheck.error,
-      responseBodySnippet: null,
-    };
-  }
-
   const timestampSec = Math.floor(Date.now() / 1000);
   const bodyString = JSON.stringify({
     id: options.eventId,
@@ -235,6 +225,18 @@ export async function sendSignedWebhookHttp(options: {
   const sigHeader = options.previousSecret
     ? `${primarySig},v1=${crypto.createHmac('sha256', options.previousSecret).update(`${timestampSec}.${bodyString}`).digest('hex')}`
     : primarySig;
+
+  const safeCheck = await assertSafeWebhookTarget(options.url);
+  if (!safeCheck.ok) {
+    return {
+      ok: false,
+      httpStatus: null,
+      responseTimeMs: 0,
+      errorMessage: safeCheck.error,
+      responseBodySnippet: null,
+      signatureHeader: sigHeader,
+    };
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
@@ -271,6 +273,7 @@ export async function sendSignedWebhookHttp(options: {
         responseTimeMs: elapsed,
         errorMessage: `Webhook endpoint returned redirect (${res.status}). Redirects are not followed for security.`,
         responseBodySnippet: snippet,
+        signatureHeader: sigHeader,
       };
     }
 
@@ -280,6 +283,7 @@ export async function sendSignedWebhookHttp(options: {
       responseTimeMs: elapsed,
       errorMessage: res.ok ? null : `HTTP ${res.status}`,
       responseBodySnippet: snippet,
+      signatureHeader: sigHeader,
     };
   } catch (err) {
     const elapsed = Date.now() - startedAt;
@@ -295,6 +299,7 @@ export async function sendSignedWebhookHttp(options: {
       responseTimeMs: elapsed,
       errorMessage: message,
       responseBodySnippet: null,
+      signatureHeader: sigHeader,
     };
   } finally {
     clearTimeout(timeout);

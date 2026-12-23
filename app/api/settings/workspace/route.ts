@@ -8,11 +8,12 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
-import { checkEntitlement, normalizeActorTier } from '@/lib/entitlements';
+import { checkEntitlement } from '@/lib/entitlements';
+import { isValidIanaTimezone } from '@/lib/settings/validation';
 
 const UpdateWorkspaceSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
-  timezone: z.string().trim().min(2).max(64).optional(),
+  timezone: z.string().trim().refine(isValidIanaTimezone, 'Select a valid IANA timezone.').optional(),
   defaultDomainId: z.string().trim().nullable().optional(),
   agentInstructions: z.string().trim().max(2000).nullable().optional(),
 });
@@ -40,6 +41,7 @@ export async function GET() {
   return NextResponse.json({
     workspace,
     role: ctx.role,
+    ownerTier: ctx.ownerTier,
   });
 }
 
@@ -74,10 +76,9 @@ export async function PATCH(req: NextRequest) {
     },
   });
 
-  // Ultra-only workspace agent instructions gate (Workstream AE6 / X)
+  // Ultra-only workspace agent instructions gate using authoritative workspace owner tier
   if (parsed.data.agentInstructions !== undefined && parsed.data.agentInstructions !== null) {
-    const effectiveTier = normalizeActorTier(wsMeta?.owner?.tier || user.tier);
-    const ent = checkEntitlement({ tier: effectiveTier }, 'agents_workspace_instructions', 1);
+    const ent = checkEntitlement({ tier: perm.ctx.ownerTier }, 'agents_workspace_instructions', 1);
     if (!ent.allowed) {
       return problemResponse({
         code: 'entitlement_required',
@@ -182,6 +183,29 @@ export async function DELETE(req: NextRequest) {
     });
   }
 
+  // Atomically revoke API keys, OAuth tokens, and pending invites so deletion request is real
+  const [revokedKeys, revokedTokens, revokedInvites] = await prisma.$transaction([
+    prisma.apiKey.updateMany({
+      where: { workspaceId: workspace.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+    prisma.oAuthToken.updateMany({
+      where: { workspaceId: workspace.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+    prisma.workspaceInvite.updateMany({
+      where: { workspaceId: workspace.id, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+
+  await prisma.webhookEndpoint
+    .updateMany({
+      where: { workspaceId: workspace.id, enabled: true },
+      data: { enabled: false, disabledReason: 'Workspace scheduled for deletion by owner.' },
+    })
+    .catch(() => {});
+
   await recordAuditEvent({
     workspaceId: workspace.id,
     actorType: 'user',
@@ -191,7 +215,13 @@ export async function DELETE(req: NextRequest) {
     resourceType: 'workspace',
     resourceId: workspace.id,
     before: { name: workspace.name, slug: workspace.slug },
-    after: { status: 'deletion_requested', requestedAt: new Date().toISOString() },
+    after: {
+      status: 'deletion_requested',
+      requestedAt: new Date().toISOString(),
+      revokedApiKeys: revokedKeys.count,
+      revokedOAuthTokens: revokedTokens.count,
+      revokedInvites: revokedInvites.count,
+    },
     ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
     userAgent: req.headers.get('user-agent'),
   });
@@ -200,5 +230,8 @@ export async function DELETE(req: NextRequest) {
     ok: true,
     status: 'deletion_requested',
     workspaceSlug: workspace.slug,
+    revokedApiKeys: revokedKeys.count,
+    revokedOAuthTokens: revokedTokens.count,
+    revokedInvites: revokedInvites.count,
   });
 }

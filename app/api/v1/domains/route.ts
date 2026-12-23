@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
  * GET /api/v1/domains (Workstream AF1 — read-only custom domain list)
  */
 export async function GET(req: NextRequest) {
-  const auth = await resolveV1Auth(req, 'links:read');
+  const auth = await resolveV1Auth(req, 'domains:manage');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -20,11 +20,14 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const domains = await prisma.customDomain.findMany({
-    where: { userId: auth.actor.userId },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-  });
+  const domains =
+    auth.actor.environment === 'live'
+      ? await prisma.customDomain.findMany({
+          where: { userId: auth.actor.workspaceOwnerId },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+        })
+      : [];
 
   return NextResponse.json({
     data: domains.map((d) => ({

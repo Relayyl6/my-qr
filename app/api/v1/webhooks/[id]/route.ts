@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { encryptWebhookSecret, SUPPORTED_WEBHOOK_EVENTS } from '@/lib/webhooks/security';
+import { ENTITLEMENTS } from '@/lib/entitlements';
+import { recordAuditEvent } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +52,14 @@ export async function PATCH(
   const updateData: Record<string, unknown> = {};
 
   if (typeof body.enabled === 'boolean') {
+    if (body.enabled && !ENTITLEMENTS[auth.actor.tier]?.routing_webhooks) {
+      return problemResponse({
+        code: 'entitlement_required',
+        title: 'Webhooks require Plus or Ultra',
+        status: 403,
+        detail: 'Upgrade to Plus or Ultra to enable webhook endpoints.',
+      });
+    }
     updateData.enabled = body.enabled;
     if (body.enabled) {
       updateData.consecutiveFailures = 0;
@@ -75,8 +85,17 @@ export async function PATCH(
   }
   if (body.rotateSecret) {
     newSecretPlaintext = `whsec_${crypto.randomBytes(24).toString('base64url')}`;
+    try {
+      updateData.secretEncrypted = encryptWebhookSecret(newSecretPlaintext);
+    } catch {
+      return problemResponse({
+        code: 'internal_error',
+        title: 'Webhook signing key unavailable',
+        status: 500,
+        detail: 'Server webhook encryption key is not configured.',
+      });
+    }
     updateData.previousSecretEncrypted = existing.secretEncrypted;
-    updateData.secretEncrypted = encryptWebhookSecret(newSecretPlaintext);
     updateData.secretOverlapEndsAt = new Date(Date.now() + 24 * 60 * 60_000);
   }
 
@@ -93,6 +112,17 @@ export async function PATCH(
       disabledReason: true,
       secretOverlapEndsAt: true,
     },
+  });
+
+  await recordAuditEvent({
+    workspaceId: auth.actor.workspaceId,
+    actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
+    actorId: auth.actor.userId,
+    actorLabel: auth.actor.authType,
+    action: body.rotateSecret ? 'webhook.secret_rotated' : 'webhook.updated',
+    resourceType: 'webhook_endpoint',
+    resourceId: updated.id,
+    after: { enabled: updated.enabled, events: updated.events, rotated: Boolean(body.rotateSecret) },
   });
 
   return NextResponse.json({

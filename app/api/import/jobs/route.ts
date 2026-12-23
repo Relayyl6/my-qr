@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
+import { requireWorkspacePermission } from '@/lib/rbac/workspace';
+import { checkEntitlement } from '@/lib/entitlements';
 import { validateBulkLinkRows } from '@/lib/import/registry';
 import { generateBase62Code } from '@/lib/short-url';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
@@ -35,9 +36,12 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const ws = await ensureActiveWorkspace(user.id);
+  const perm = await requireWorkspacePermission(user.id, 'links:read');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: 403 });
+  }
   const jobs = await prisma.importJob.findMany({
-    where: { OR: [{ workspaceId: ws.workspaceId }, { userId: user.id }] },
+    where: { workspaceId: perm.ctx.workspaceId },
     orderBy: { createdAt: 'desc' },
     take: 25,
   });
@@ -60,9 +64,23 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ws = await ensureActiveWorkspace(user.id);
+  const perm = await requireWorkspacePermission(user.id, 'links:write');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: 403 });
+  }
+  const ws = perm.ctx;
+
+  // Enforce plan-tier bulk row limit before validating/committing
+  const rowCap = checkEntitlement({ tier: ws.ownerTier }, 'bulk_import_rows_per_job', parsed.data.rows.length);
+  if (!rowCap.allowed) {
+    return NextResponse.json(
+      { error: rowCap.reason ?? 'Bulk import row limit exceeded for your plan.', code: 'limit_reached' },
+      { status: 402 }
+    );
+  }
+
   const existingLinks = await prisma.qrLink.findMany({
-    where: { userId: user.id },
+    where: { userId: ws.ownerId },
     select: { shortCode: true, slugFold: true },
   });
   const existingCodes = new Set(
@@ -75,11 +93,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ dryRun: true, summary });
   }
 
-  const idemKey =
-    parsed.data.idempotencyKey ||
-    `imp_${crypto.createHash('sha256').update(`${user.id}:${JSON.stringify(parsed.data.rows)}`).digest('hex').slice(0, 24)}`;
+  // Enforce total active links cap
+  const activeCount = await prisma.qrLink.count({ where: { userId: ws.ownerId, isArchived: false } });
+  const totalCheck = checkEntitlement({ tier: ws.ownerTier }, 'links_total', activeCount + summary.validCount);
+  if (!totalCheck.allowed) {
+    return NextResponse.json(
+      { error: totalCheck.reason ?? 'Importing these rows would exceed your plan link limit.', code: 'limit_reached' },
+      { status: 402 }
+    );
+  }
 
-  const existingJob = await prisma.importJob.findUnique({ where: { idempotencyKey: idemKey } });
+  const idemKey =
+    parsed.data.idempotencyKey
+      ? `${ws.workspaceId}:${parsed.data.idempotencyKey}`
+      : `imp_${crypto.createHash('sha256').update(`${ws.workspaceId}:${JSON.stringify(parsed.data.rows)}`).digest('hex').slice(0, 24)}`;
+
+  const existingJob = await prisma.importJob.findFirst({
+    where: { idempotencyKey: idemKey, workspaceId: ws.workspaceId },
+  });
   if (existingJob) {
     return NextResponse.json({ job: existingJob, deduplicated: true });
   }

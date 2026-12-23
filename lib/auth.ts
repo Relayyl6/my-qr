@@ -17,7 +17,7 @@ function getAuthSecret(): string {
   if (envSecret.length >= 16) {
     return envSecret;
   }
-  if (process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV?.includes('preview')) {
+  if (process.env.NODE_ENV === 'production') {
     throw new Error('AUTH_SECRET (min 16 chars) is required in production.');
   }
   return DEV_FALLBACK_SECRET;
@@ -43,14 +43,19 @@ function sign(value: string): string {
 }
 
 function verify(signedValue: string): string | null {
-  const [value, signature] = signedValue.split('.');
+  const lastDot = signedValue.lastIndexOf('.');
+  if (lastDot <= 0) return null;
+  const value = signedValue.slice(0, lastDot);
+  const signature = signedValue.slice(lastDot + 1);
   if (!value || !signature) return null;
   const expected = crypto.createHmac('sha256', getAuthSecret()).update(value).digest('base64url');
   const sigBuf = Buffer.from(signature);
   const expBuf = Buffer.from(expected);
   if (sigBuf.length !== expBuf.length) return null;
   if (crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return value;
+    // Support both new `${userId}.${jti}` and legacy `${userId}` payloads
+    const userId = value.includes('.') ? value.split('.')[0] : value;
+    return userId || null;
   }
   return null;
 }
@@ -72,7 +77,9 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 
 export async function createSession(userId: string): Promise<void> {
   const cookieStore = cookies();
-  const token = sign(userId);
+  // Unique random jti per login so multi-device sessions & revocation work independently
+  const jti = crypto.randomBytes(16).toString('base64url');
+  const token = sign(`${userId}.${jti}`);
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: shouldUseSecureCookie(),
@@ -130,7 +137,22 @@ export async function getSessionUserId(): Promise<string | null> {
     const cookieStore = cookies();
     const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
-    return verify(token);
+    const userId = verify(token);
+    if (!userId) return null;
+    const sessionRow = await prisma.userSession
+      .findUnique({
+        where: { tokenHash: hashSessionToken(token) },
+        select: { revokedAt: true, expiresAt: true },
+      })
+      .catch(() => null);
+    if (sessionRow && (sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now())) {
+      return null;
+    }
+    const user = await prisma.user
+      .findUnique({ where: { id: userId }, select: { isDeactivated: true } })
+      .catch(() => null);
+    if (!user || user.isDeactivated) return null;
+    return userId;
   } catch {
     return null;
   }

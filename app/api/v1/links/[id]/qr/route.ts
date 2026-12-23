@@ -32,7 +32,7 @@ export async function GET(
   const link = await prisma.qrLink.findFirst({
     where: {
       id,
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
     },
@@ -48,16 +48,34 @@ export async function GET(
 
   const format = (req.nextUrl.searchParams.get('format') || 'svg').toLowerCase();
   const payload = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
-  const style = (link.qrStyle as { fgColor?: string; bgColor?: string } | null) || {};
+  const style = (link.qrStyle as {
+    fgColor?: string;
+    bgColor?: string;
+    ecc?: 'L' | 'M' | 'Q' | 'H';
+    marginModules?: number;
+    logoSizePct?: number;
+  } | null) || {};
   const fgHex = style.fgColor || '#11140F';
   const bgHex = style.bgColor || '#FFFFFF';
+  const ecc: 'L' | 'M' | 'Q' | 'H' =
+    style.ecc === 'L' || style.ecc === 'M' || style.ecc === 'Q' || style.ecc === 'H'
+      ? style.ecc
+      : 'M';
+  const marginModules =
+    typeof style.marginModules === 'number' && Number.isFinite(style.marginModules)
+      ? Math.max(0, Math.min(12, Math.floor(style.marginModules)))
+      : 4;
+  const logoCoveragePct =
+    typeof style.logoSizePct === 'number' && Number.isFinite(style.logoSizePct)
+      ? Math.max(0, Math.min(40, Math.floor(style.logoSizePct)))
+      : 0;
 
   const scanCheck = evaluateQrScannability({
     fgHex,
     bgHex,
-    quietZoneModules: 4,
-    logoCoveragePct: 0,
-    errorCorrection: 'M',
+    quietZoneModules: marginModules,
+    logoCoveragePct,
+    errorCorrection: ecc,
   });
 
   if (format === 'json') {
@@ -65,6 +83,13 @@ export async function GET(
       data: {
         link_id: link.id,
         payload,
+        qr_style: {
+          fg: fgHex,
+          bg: bgHex,
+          ecc,
+          margin_modules: marginModules,
+          logo_size_pct: logoCoveragePct,
+        },
         scan_check: {
           decodes: scanCheck.grade !== 'risky',
           score: scanCheck.score,
@@ -77,8 +102,8 @@ export async function GET(
 
   const svg = await QRCode.toString(payload, {
     type: 'svg',
-    errorCorrectionLevel: 'M',
-    margin: 4,
+    errorCorrectionLevel: ecc,
+    margin: marginModules,
     color: { dark: fgHex, light: bgHex },
   });
 

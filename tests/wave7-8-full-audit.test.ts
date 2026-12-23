@@ -303,7 +303,8 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     const membersRoute = readSrc('app/api/settings/members/route.ts');
     assert.ok(membersRoute.includes('export async function PATCH'));
     const planChange = readSrc('app/api/billing/plan-change/route.ts');
-    assert.ok(planChange.includes('normalizeActorTier'));
+    assert.ok(planChange.includes('perm.ctx.ownerTier'));
+    assert.ok(planChange.includes('billing:manage'));
 
     // 2. Pages & Templates
     const pagesHub = readSrc('components/pages/PagesHubClient.tsx');

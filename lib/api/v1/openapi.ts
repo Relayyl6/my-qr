@@ -1,6 +1,6 @@
-// lib/api/v1/openapi.ts — Generated OpenAPI 3.1.0 specification (Workstream AF / Appendix E)
+// lib/api/v1/openapi.ts — Generated OpenAPI 3.1.0 specification
 
-export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') {
+export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
   return {
     openapi: '3.1.0',
     info: {
@@ -21,13 +21,25 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
       schemas: {
         ProblemDetails: {
           type: 'object',
-          required: ['type', 'title', 'status', 'detail'],
+          required: ['type', 'title', 'status', 'detail', 'code', 'request_id'],
           properties: {
             type: { type: 'string', format: 'uri' },
             title: { type: 'string' },
             status: { type: 'integer' },
             detail: { type: 'string' },
+            code: { type: 'string' },
+            request_id: { type: 'string' },
             instance: { type: 'string' },
+            errors: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  field: { type: 'string' },
+                  message: { type: 'string' },
+                },
+              },
+            },
           },
         },
         Link: {
@@ -134,7 +146,11 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
       '/webhooks': {
         get: { summary: 'List signed webhook endpoints', operationId: 'listWebhooks', responses: { '200': { description: 'Webhook endpoints' } } },
         post: { summary: 'Create webhook endpoint (DQR-Signature)', operationId: 'createWebhook', responses: { '201': { description: 'Created endpoint with one-time secret' } } },
-        delete: { summary: 'Delete webhook endpoint', operationId: 'deleteWebhook', responses: { '200': { description: 'Deleted' } } },
+        delete: { summary: 'Delete webhook endpoint by query or body id', operationId: 'deleteWebhook', responses: { '200': { description: 'Deleted' } } },
+      },
+      '/webhooks/{id}': {
+        patch: { summary: 'Update webhook URL, events, enabled state, or rotate signing secret', operationId: 'updateWebhookById', responses: { '200': { description: 'Updated endpoint' } } },
+        delete: { summary: 'Delete webhook endpoint by id', operationId: 'deleteWebhookById', responses: { '200': { description: 'Deleted' } } },
       },
       '/webhooks/{id}/test': {
         post: { summary: 'Send a signed DQR-Signature test webhook ping', operationId: 'testWebhook', responses: { '200': { description: 'Test delivery result' } } },
