@@ -136,20 +136,24 @@ export default async function CanonicalPublicPage({
                 </Link>
               ) : (
                 <>
-                  <Link
-                    href={`/pricing?plan=pro&returnTo=${encodeURIComponent(`/p/${page.slug}`)}`}
-                    className="w-full h-9 px-4 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center justify-center hover:opacity-90"
-                  >
-                    Upgrade to Pro
-                  </Link>
                   {canExtend && (
                     <Link
                       href="/pages"
-                      className="w-full h-9 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-foreground inline-flex items-center justify-center"
+                      className="w-full h-9 px-4 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center justify-center hover:opacity-90"
                     >
-                      Extend by 5 days in Pages
+                      Extend Profile visibility?
                     </Link>
                   )}
+                  <Link
+                    href={`/pricing?plan=pro&returnTo=${encodeURIComponent(`/p/${page.slug}`)}`}
+                    className={`w-full h-9 px-4 rounded-lg text-xs font-semibold inline-flex items-center justify-center ${
+                      canExtend
+                        ? 'bg-surface-2 hover:bg-surface-3 border border-border text-foreground'
+                        : 'bg-brand text-brand-foreground hover:opacity-90'
+                    }`}
+                  >
+                    Upgrade to Pro
+                  </Link>
                 </>
               )}
               <a

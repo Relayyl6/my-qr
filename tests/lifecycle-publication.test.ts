@@ -115,4 +115,8 @@ test('Lifecycle emails cover Day 20/25/28 reminders, Day 30 extension, Day 35 su
   assert.match(expiredView, /bg-surface-1/);
   assert.match(expiredView, /border-border/);
   assert.doesNotMatch(expiredView, /bg-gradient-/);
+
+  const ownerActions = fs.readFileSync(path.join(process.cwd(), 'components/ExpiredOwnerActions.tsx'), 'utf8');
+  assert.match(ownerActions, /Extend Profile visibility\?/);
+  assert.match(ownerActions, /Upgrade to Pro/);
 });

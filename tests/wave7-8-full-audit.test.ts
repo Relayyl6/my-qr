@@ -47,7 +47,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     const pageSrc = readSrc('app/p/[slug]/page.tsx');
     assert.ok(pageSrc.includes('ExpiredFallbackView'));
     assert.ok(pageSrc.includes('Upgrade to Pro'));
-    assert.ok(pageSrc.includes('Extend by 5 days'));
+    assert.ok(pageSrc.includes('Extend Profile visibility?'));
     assert.ok(pageSrc.includes('Download my page data'));
   });
 

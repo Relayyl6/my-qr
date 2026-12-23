@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Clock } from 'lucide-react';
+import { ExpiredOwnerActions } from '@/components/ExpiredOwnerActions';
 
 export type ExpiredResourceKind = 'link' | 'profile' | 'vcard' | 'page';
 
@@ -26,16 +27,27 @@ const COPY_BY_KIND: Record<ExpiredResourceKind, { eyebrow: string; title: string
   },
 };
 
+export interface ExpiredOwnerContext {
+  canExtend: boolean;
+  extendEndpoint?: string | null;
+  sectionHref: string;
+  liveHref?: string | null;
+  upgradeHref?: string;
+}
+
 /**
  * Clean, minimal, token-aligned fallback view for expired links, business profiles, vCards, and pages.
- * Strictly adheres to existing design tokens (no gradients, no glow orbs, no oversized AI-style cards).
+ * - Visitors see a neutral expired notice asking them to contact the business owner.
+ * - Logged-in owners see "Extend Profile visibility?" (primary) and "Upgrade to Pro" (secondary).
  */
 export function ExpiredFallbackView({
   kind = 'link',
   showOwnerHint = false,
+  ownerContext = null,
 }: {
   kind?: ExpiredResourceKind;
   showOwnerHint?: boolean;
+  ownerContext?: ExpiredOwnerContext | null;
 }) {
   const copy = COPY_BY_KIND[kind] || COPY_BY_KIND.link;
 
@@ -55,24 +67,38 @@ export function ExpiredFallbackView({
             {copy.title}
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            {copy.body}
+            {ownerContext
+              ? 'Your data is safely stored in your account. Extend visibility once by 5 days or upgrade to keep it online.'
+              : copy.body}
           </p>
         </div>
 
         <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
-          <Link
-            href="/"
-            className="h-9 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-foreground inline-flex items-center justify-center transition-colors"
-          >
-            Go home
-          </Link>
-          {showOwnerHint && (
-            <Link
-              href="/?auth=signin&next=%2F%23workspace"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Are you the owner? Sign in
-            </Link>
+          {ownerContext ? (
+            <ExpiredOwnerActions
+              canExtend={ownerContext.canExtend}
+              extendEndpoint={ownerContext.extendEndpoint}
+              sectionHref={ownerContext.sectionHref}
+              liveHref={ownerContext.liveHref}
+              upgradeHref={ownerContext.upgradeHref}
+            />
+          ) : (
+            <>
+              <Link
+                href="/"
+                className="h-9 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-foreground inline-flex items-center justify-center transition-colors"
+              >
+                Go home
+              </Link>
+              {showOwnerHint && (
+                <Link
+                  href="/?auth=signin&next=%2Fexpired"
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Are you the owner? Sign in
+                </Link>
+              )}
+            </>
           )}
         </div>
       </div>
