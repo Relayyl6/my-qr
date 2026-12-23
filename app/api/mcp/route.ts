@@ -200,7 +200,7 @@ export async function POST(req: NextRequest) {
       const rawLimit = Number(args.limit ?? 20);
       const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 20;
       const links = await prisma.qrLink.findMany({
-        where: { userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+        where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
         orderBy: { createdAt: 'desc' },
         take: limit,
         select: { id: true, label: true, shortCode: true, destinationUrl: true, scanCount: true },
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
 
     if (name === 'get_link') {
       const link = await prisma.qrLink.findFirst({
-        where: { id: String(args.id || ''), userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+        where: { id: typeof args.id === 'string' ? args.id : '', userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
         select: {
           id: true,
           label: true,
@@ -272,7 +272,7 @@ export async function POST(req: NextRequest) {
 
     if (name === 'get_usage') {
       const linksCount = await prisma.qrLink.count({
-        where: { userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+        where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
       });
       return NextResponse.json({
         jsonrpc: '2.0',
@@ -295,14 +295,14 @@ export async function POST(req: NextRequest) {
     }
 
     if (name === 'create_link') {
-      const check = validateDestinationUrl(String(args.destination || ''));
+      const check = validateDestinationUrl(typeof args.destination === 'string' ? args.destination : '');
       if (!check.ok) {
         return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: check.message } }, { status: 400 });
       }
       const maxLinks = ENTITLEMENTS[auth.actor.tier]?.links_total;
-      if (maxLinks !== null && maxLinks !== undefined) {
+      if (maxLinks !== null && maxLinks !== undefined && auth.actor.environment === 'live') {
         const currentCount = await prisma.qrLink.count({
-          where: { userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+          where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
         });
         if (currentCount >= maxLinks) {
           return NextResponse.json(
@@ -311,6 +311,20 @@ export async function POST(req: NextRequest) {
           );
         }
       }
+      let code = '';
+      for (let i = 0; i < 8; i++) {
+        const candidate = generateBase62Code(5);
+        if (isReservedRootSlug(candidate)) continue;
+        const [clash, aliasClash] = await Promise.all([
+          prisma.qrLink.findFirst({ where: { slugFold: candidate.toLowerCase() }, select: { id: true } }),
+          prisma.linkAlias.findUnique({ where: { slugFold: candidate.toLowerCase() }, select: { id: true } }),
+        ]);
+        if (!clash && !aliasClash) {
+          code = candidate;
+          break;
+        }
+      }
+      if (!code) code = generateBase62Code(7);
       const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
       if (!quota.allowed) {
         return NextResponse.json(
@@ -318,17 +332,7 @@ export async function POST(req: NextRequest) {
           { status: 429 }
         );
       }
-      let code = '';
-      for (let i = 0; i < 8; i++) {
-        const candidate = generateBase62Code(5);
-        if (isReservedRootSlug(candidate)) continue;
-        const clash = await prisma.qrLink.findUnique({ where: { shortCode: candidate }, select: { id: true } });
-        if (!clash) {
-          code = candidate;
-          break;
-        }
-      }
-      if (!code) code = generateBase62Code(7);
+      const cleanTitle = typeof args.title === 'string' && args.title.trim() ? args.title.trim().slice(0, 80) : code;
       const created = await prisma.qrLink.create({
         data: {
           shortCode: code,
@@ -337,8 +341,8 @@ export async function POST(req: NextRequest) {
           rootAllowed: true,
           qrPayloadKind: 'root',
           destinationUrl: check.url,
-          label: String(args.title || code).slice(0, 80),
-          userId: auth.actor.userId,
+          label: cleanTitle,
+          userId: auth.actor.workspaceOwnerId,
           published: true,
         },
       });
@@ -369,12 +373,12 @@ export async function POST(req: NextRequest) {
 
     if (name === 'update_link') {
       const existing = await prisma.qrLink.findFirst({
-        where: { id: String(args.id || ''), userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+        where: { id: typeof args.id === 'string' ? args.id : '', userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
       });
       if (!existing) {
         return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32004, message: 'Link not found' } }, { status: 404 });
       }
-      const data: { destinationUrl?: string; label?: string; version: number } = { version: existing.version + 1 };
+      const data: { destinationUrl?: string; label?: string; version?: { increment: number } } = {};
       if (typeof args.destination === 'string') {
         const check = validateDestinationUrl(args.destination);
         if (!check.ok) {
@@ -382,7 +386,13 @@ export async function POST(req: NextRequest) {
         }
         data.destinationUrl = check.url;
       }
-      if (typeof args.title === 'string') data.label = args.title.slice(0, 80);
+      if (typeof args.title === 'string' && args.title.trim()) {
+        data.label = args.title.trim().slice(0, 80);
+      }
+      if (Object.keys(data).length === 0) {
+        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: 'Provide destination or title to update.' } }, { status: 400 });
+      }
+      data.version = { increment: 1 };
       const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
       if (!quota.allowed) {
         return NextResponse.json(

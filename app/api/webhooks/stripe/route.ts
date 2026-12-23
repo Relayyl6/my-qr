@@ -16,10 +16,10 @@ export async function POST(req: NextRequest) {
   try {
     if (webhookSecret && sig) {
       event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
-    } else if (process.env.NODE_ENV !== "production") {
+    } else if (process.env.NODE_ENV !== "production" && process.env.ALLOW_UNSIGNED_STRIPE_TEST === "1") {
       event = JSON.parse(body) as Stripe.Event;
     } else {
-      return NextResponse.json({ error: "Stripe webhook secret required" }, { status: 401 });
+      return NextResponse.json({ error: "Stripe webhook signature verification required" }, { status: 401 });
     }
   } catch (err: any) {
     console.error(`[Stripe Webhook Signature Error]:`, err.message);
@@ -44,10 +44,13 @@ export async function POST(req: NextRequest) {
       const existing = await prisma.paymentWebhookEvent
         .findUnique({
           where: { provider_eventKey: { provider: "stripe", eventKey: event.id } },
-          select: { id: true, status: true },
+          select: { id: true, status: true, processedAt: true },
         })
         .catch(() => null);
-      if (existing?.status === "processed") {
+      if (
+        existing?.status === "processed" ||
+        (existing?.status === "pending" && Date.now() - existing.processedAt.getTime() < 60_000)
+      ) {
         return NextResponse.json({ received: true, duplicate: true });
       }
       webhookEventId = existing?.id ?? null;
@@ -64,7 +67,11 @@ export async function POST(req: NextRequest) {
           break;
         }
         const userId = session.metadata?.userId;
-        const tier = (session.metadata?.tier || "pro").toLowerCase();
+        const rawTier = String(session.metadata?.tier || "").toLowerCase();
+        if (!["pro", "plus", "ultra"].includes(rawTier)) {
+          break;
+        }
+        const tier = rawTier;
         const subscriptionId = session.subscription as string;
         const isYearly = session.metadata?.interval === "year";
         const periodDays = isYearly ? 365 : 30;
@@ -134,6 +141,10 @@ export async function POST(req: NextRequest) {
             });
             await tx.customerMailList.updateMany({
               where: { userId, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
+            await tx.workspaceMember.updateMany({
+              where: { workspace: { ownerId: userId }, frozenAt: { not: null } },
               data: { frozenAt: null },
             });
           });

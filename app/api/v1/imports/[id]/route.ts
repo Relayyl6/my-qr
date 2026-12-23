@@ -25,7 +25,7 @@ export async function GET(
 
   const { id } = await params;
   const job = await prisma.importJob.findFirst({
-    where: { id, userId: auth.actor.userId },
+    where: { id, workspaceId: auth.actor.workspaceId },
     include: { rows: { orderBy: { rowNumber: 'asc' }, take: 200 } },
   });
   if (!job) {

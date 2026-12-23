@@ -86,6 +86,14 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
     });
   }, [avatarStorageKey]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loading, onClose]);
+
   const handleAvatarChange = async (newUrl: string) => {
     const previousUrl = avatarUrl;
     setAvatarUrl(newUrl);
@@ -98,7 +106,11 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
         return;
       }
       if (typeof window !== 'undefined') {
-        localStorage.setItem(avatarStorageKey, newUrl);
+        try {
+          localStorage.setItem(avatarStorageKey, newUrl);
+        } catch {
+          // Ignore QuotaExceededError — avatar is already persisted in DB
+        }
         window.dispatchEvent(new CustomEvent('dynamicqr-avatar-change', { detail: { avatarUrl: newUrl } }));
       }
       setAvatarMsg({ text: 'Saved' });
@@ -513,12 +525,17 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
                         onClick={async () => {
                           setSendingDigest(true);
                           setDigestStatus(null);
-                          const res = await sendTestWeeklyDigestAction();
-                          setSendingDigest(false);
-                          if (res.success) {
-                            setDigestStatus({ text: res.message || 'Test weekly digest sent!' });
-                          } else {
-                            setDigestStatus({ text: res.error || 'Failed to dispatch test digest.', isError: true });
+                          try {
+                            const res = await sendTestWeeklyDigestAction();
+                            if (res.success) {
+                              setDigestStatus({ text: res.message || 'Test weekly digest sent!' });
+                            } else {
+                              setDigestStatus({ text: res.error || 'Failed to dispatch test digest.', isError: true });
+                            }
+                          } catch {
+                            setDigestStatus({ text: 'Network error while dispatching test digest.', isError: true });
+                          } finally {
+                            setSendingDigest(false);
                           }
                           setTimeout(() => setDigestStatus(null), 4500);
                         }}

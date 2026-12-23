@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { can, type RbacActor, type WorkspacePermission, type WorkspaceRole } from '@/lib/rbac/can';
 import { isPlatformAdminEmail } from '@/lib/auth';
+import { hashClientIp } from '@/lib/auth/sessionHelpers';
 import { normalizeActorTier, type ActorTier } from '@/lib/entitlements';
 
 export interface ActiveWorkspaceContext {
@@ -71,12 +72,12 @@ export async function ensureActiveWorkspace(userId: string): Promise<ActiveWorks
             name: true,
             slug: true,
             ownerId: true,
-            owner: { select: { tier: true, email: true } },
+            owner: { select: { tier: true, email: true, isDeactivated: true } },
           },
         },
       },
     });
-    if (member?.workspace) {
+    if (member?.workspace && !member.frozenAt && !member.workspace.owner?.isDeactivated) {
       const role = asRole(member.role);
       return {
         workspaceId: member.workspace.id,
@@ -90,9 +91,9 @@ export async function ensureActiveWorkspace(userId: string): Promise<ActiveWorks
     }
   }
 
-  // Fallback to earliest membership or create personal workspace
+  // Fallback to earliest active membership or create personal workspace
   const existingMember = await prisma.workspaceMember.findFirst({
-    where: { userId },
+    where: { userId, frozenAt: null, workspace: { owner: { isDeactivated: false } } },
     orderBy: { joinedAt: 'asc' },
     include: {
       workspace: {
@@ -101,7 +102,7 @@ export async function ensureActiveWorkspace(userId: string): Promise<ActiveWorks
           name: true,
           slug: true,
           ownerId: true,
-          owner: { select: { tier: true, email: true } },
+          owner: { select: { tier: true, email: true, isDeactivated: true } },
         },
       },
     },
@@ -195,7 +196,7 @@ export function scrubAuditPayload(value: unknown): unknown {
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (REDACTED_KEYS.has(k) || /password|secret|token|api[_-]?key|authcode|keyhash|privatekey|credential/i.test(k)) {
+      if (REDACTED_KEYS.has(k) || /password|secret|token|api[_-]?key|authcode|keyhash|privatekey|credential|authorization/i.test(k)) {
         out[k] = '[REDACTED]';
       } else {
         out[k] = scrubAuditPayload(v);
@@ -220,9 +221,7 @@ export async function recordAuditEvent(params: {
   ip?: string | null;
   userAgent?: string | null;
 }): Promise<void> {
-  const ipHash = params.ip
-    ? crypto.createHash('sha256').update(params.ip).digest('hex').slice(0, 16)
-    : null;
+  const ipHash = params.ip ? hashClientIp(params.ip)?.slice(0, 16) ?? null : null;
   await prisma.auditLog.create({
     data: {
       workspaceId: params.workspaceId,

@@ -303,21 +303,18 @@ export async function DELETE(req: NextRequest) {
   }
 
   if (parsed.data.inviteId) {
-    const invite = await prisma.workspaceInvite.findFirst({
+    const revoked = await prisma.workspaceInvite.updateMany({
       where: {
         id: parsed.data.inviteId,
         workspaceId: perm.ctx.workspaceId,
         acceptedAt: null,
         revokedAt: null,
       },
-    });
-    if (!invite) {
-      return problemResponse({ code: 'not_found', detail: 'Pending invite not found.' });
-    }
-    await prisma.workspaceInvite.update({
-      where: { id: invite.id },
       data: { revokedAt: new Date() },
     });
+    if (revoked.count === 0) {
+      return problemResponse({ code: 'not_found', detail: 'Pending invite not found or already processed.' });
+    }
     await recordAuditEvent({
       workspaceId: perm.ctx.workspaceId,
       actorType: 'user',
@@ -325,10 +322,11 @@ export async function DELETE(req: NextRequest) {
       actorLabel: user.email,
       action: 'member.invite_revoked',
       resourceType: 'workspace_invite',
-      resourceId: invite.id,
-      before: { email: invite.email, role: invite.role },
+      resourceId: parsed.data.inviteId,
+      ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+      userAgent: req.headers.get('user-agent'),
     });
-    return NextResponse.json({ ok: true, revokedInviteId: invite.id });
+    return NextResponse.json({ ok: true, revokedInviteId: parsed.data.inviteId });
   }
 
   const delTx = await prisma.$transaction(async (tx) => {
@@ -347,6 +345,15 @@ export async function DELETE(req: NextRequest) {
     });
     if (!guard.allowed) return { ok: false as const, code: 'forbidden' as const, detail: guard.reason };
     await tx.workspaceMember.delete({ where: { id: target.id } });
+    // Permanently revoke API keys & OAuth tokens issued by the removed member
+    await tx.apiKey.updateMany({
+      where: { workspaceId: perm.ctx.workspaceId, createdByUserId: target.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await tx.oAuthToken.updateMany({
+      where: { workspaceId: perm.ctx.workspaceId, userId: target.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     return { ok: true as const, target };
   });
   if (!delTx.ok) return problemResponse({ code: delTx.code, detail: delTx.detail });

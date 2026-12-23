@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle2, Loader2, ShieldAlert, Users, ArrowRight, LogIn } from 'lucide-react';
@@ -20,6 +20,13 @@ function AcceptInviteContent() {
   );
   const [workspaceName, setWorkspaceName] = useState<string | null>(null);
   const [assignedRole, setAssignedRole] = useState<string | null>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   const acceptInvite = async () => {
     if (!token) return;
@@ -46,7 +53,7 @@ function AcceptInviteContent() {
       setAssignedRole(data.role || null);
       setState('accepted');
       setMessage('You have joined the workspace.');
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         router.push('/settings?tab=members');
       }, 1800);
     } catch {
@@ -62,7 +69,7 @@ function AcceptInviteContent() {
     }
   }, [token]);
 
-  const signInHref = `/?auth=signin&next=${encodeURIComponent(`/invites/accept?token=${token}`)}`;
+  const signInHref = `/?auth=signin&next=${encodeURIComponent(`/invites/accept?token=${encodeURIComponent(token)}`)}`;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">

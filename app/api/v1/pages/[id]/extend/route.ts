@@ -25,6 +25,15 @@ export async function POST(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot extend live page trials',
+      status: 403,
+      detail: 'Use a live API key or session cookie to extend a free-trial page.',
+    });
+  }
+
   const { id } = await params;
   const page = await prisma.page.findFirst({
     where: { id, workspaceId: auth.actor.workspaceId },
@@ -42,12 +51,21 @@ export async function POST(
     });
   }
 
+  if (page.freeEndsAt && page.freeEndsAt.getTime() < Date.now()) {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Free trial already expired',
+      status: 409,
+      detail: 'This page free trial has already ended. Upgrade to republish immediately.',
+    });
+  }
+
   const baseEnd = page.freeEndsAt ? page.freeEndsAt.getTime() : Date.now();
   const extensionEndsAt = new Date(Math.max(baseEnd, Date.now()) + EXTENSION_DAYS * 86_400_000);
 
   const updated = await prisma.$transaction(async (tx) => {
     const ledgerUpdate = await tx.freePublishLedger.updateMany({
-      where: { userId: auth.actor.workspaceOwnerId, extensionUsed: false },
+      where: { userId: auth.actor.workspaceOwnerId, trialItemId: page.id, extensionUsed: false },
       data: {
         extensionUsed: true,
         extensionGrantedAt: new Date(),

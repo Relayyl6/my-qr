@@ -93,7 +93,7 @@ export async function GET(request: Request) {
   } catch (error: any) {
     console.error("Weekly digest cron failed:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Weekly digest cron failed." },
       { status: 500 }
     );
   }

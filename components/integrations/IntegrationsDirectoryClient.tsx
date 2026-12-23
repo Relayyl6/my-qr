@@ -190,6 +190,7 @@ export function IntegrationsDirectoryClient({
   const [testingMcp, setTestingMcp] = useState(false);
   const [mcpTestResult, setMcpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
+  const apiKeysUnlocked = ownerTier === 'plus' || ownerTier === 'ultra';
   const recommendedKeyPrefix = ownerTier === 'ultra' ? 'dqr_live_' : 'dqr_test_';
 
   useEffect(() => {
@@ -667,11 +668,25 @@ export function IntegrationsDirectoryClient({
           <div className="rounded-xl bg-surface-2 border border-border p-3.5 space-y-1.5">
             <span className="font-bold text-foreground block">3. Authorize with an API key</span>
             <p className="text-muted-foreground leading-relaxed">
-              Generate a key (<code className="font-mono">dqr_live_</code> or <code className="font-mono">dqr_test_</code>) in{' '}
-              <Link href="/settings?tab=api" className="text-brand underline font-medium">
-                Settings → API &amp; OAuth Apps
-              </Link>{' '}
-              and paste it into the <code className="font-mono">Authorization</code> header. Required scopes: <code className="font-mono">links:read</code>, <code className="font-mono">links:write</code>.
+              {apiKeysUnlocked ? (
+                <>
+                  Generate a key (<code className="font-mono">{recommendedKeyPrefix}</code>) in{' '}
+                  <Link href="/settings?tab=api" className="text-brand underline font-medium">
+                    Settings → API &amp; OAuth Apps
+                  </Link>{' '}
+                  and paste it into the <code className="font-mono">Authorization</code> header. Recommended scopes:{' '}
+                  <code className="font-mono">links:read</code>, <code className="font-mono">links:write</code>,{' '}
+                  <code className="font-mono">analytics:read</code>.
+                </>
+              ) : (
+                <>
+                  API keys (<code className="font-mono">dqr_test_</code> on Plus, <code className="font-mono">dqr_live_</code> on Ultra) unlock on{' '}
+                  <Link href="/pricing" className="text-brand underline font-medium">
+                    Plus &amp; Ultra plans
+                  </Link>
+                  .
+                </>
+              )}
             </p>
           </div>
 

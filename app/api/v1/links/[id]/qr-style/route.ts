@@ -75,12 +75,15 @@ export async function PUT(
     typeof body.logo_size_pct === 'number' && Number.isFinite(body.logo_size_pct)
       ? Math.max(0, Math.min(40, Math.floor(body.logo_size_pct)))
       : 0;
-  if ((dotShape !== 'square' || eyeFrame !== 'square' || logoCoveragePct > 0) && !checkEntitlement({ tier: auth.actor.tier }, 'qr_logo_shapes_frames', 1).allowed) {
+  if (
+    (dotShape !== 'square' || eyeFrame !== 'square' || eyeBall !== 'square' || logoCoveragePct > 0) &&
+    !checkEntitlement({ tier: auth.actor.tier }, 'qr_logo_shapes_frames', 1).allowed
+  ) {
     return problemResponse({
       code: 'entitlement_required',
-      title: 'Custom QR shapes and logos require Plus or Ultra',
+      title: 'Custom QR shapes and logos require an upgraded plan',
       status: 403,
-      detail: 'Upgrade to Plus or Ultra to use custom QR shapes, frames, or logos.',
+      detail: 'Upgrade your plan to use custom QR shapes, frames, eye balls, or logos.',
     });
   }
   const ecc: 'L' | 'M' | 'Q' | 'H' = logoCoveragePct > 0 ? 'H' : body.ecc && ALLOWED_ECC.has(body.ecc) ? body.ecc : 'M';

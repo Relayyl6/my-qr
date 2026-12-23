@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,13 +21,15 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const maxDays = ENTITLEMENTS[auth.actor.tier]?.analytics_range_days ?? 30;
   const rawDays = Number(req.nextUrl.searchParams.get('days') || '30');
-  const days = Number.isFinite(rawDays) ? Math.min(365, Math.max(1, Math.floor(rawDays))) : 30;
+  const requestedDays = Number.isFinite(rawDays) ? Math.min(365, Math.max(1, Math.floor(rawDays))) : 30;
+  const days = maxDays === null ? requestedDays : Math.min(requestedDays, maxDays);
   const sinceDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
   const [links, rollups] = await Promise.all([
     prisma.qrLink.findMany({
-      where: { userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+      where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
       select: { id: true, scanCount: true },
     }),
     auth.actor.environment === 'live'

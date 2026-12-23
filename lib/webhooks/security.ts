@@ -85,24 +85,29 @@ export function verifyWebhookSignature(
   payloadJson: string,
   toleranceSec = 300
 ): boolean {
-  const parts = Object.fromEntries(
-    header.split(',').map((p) => {
-      const [k, ...v] = p.trim().split('=');
-      return [k, v.join('=')];
-    })
-  );
-  const t = Number(parts.t);
-  const v1 = parts.v1;
-  if (!Number.isFinite(t) || !v1) return false;
+  if (!secret || !header) return false;
+  let timestampStr = '';
+  const v1Sigs: string[] = [];
+  for (const part of header.split(',')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const k = part.slice(0, eqIdx).trim();
+    const v = part.slice(eqIdx + 1).trim();
+    if (k === 't') timestampStr = v;
+    else if (k === 'v1' && v) v1Sigs.push(v);
+  }
+  const t = Number(timestampStr);
+  if (!Number.isFinite(t) || v1Sigs.length === 0) return false;
   if (Math.abs(Math.floor(Date.now() / 1000) - t) > toleranceSec) return false;
   const expected = crypto
     .createHmac('sha256', secret)
     .update(`${t}.${payloadJson}`)
     .digest('hex');
-  const a = Buffer.from(v1);
   const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  return v1Sigs.some((sig) => {
+    const a = Buffer.from(sig);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  });
 }
 
 function isBlockedIpv4(ip: string): boolean {
@@ -110,16 +115,19 @@ function isBlockedIpv4(ip: string): boolean {
   if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
     return true;
   }
-  const [a, b] = octets;
+  const [a, b, c] = octets;
   if (a === 0) return true; // 0.0.0.0/8
   if (a === 10) return true; // 10.0.0.0/8
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT / cloud metadata)
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
   if (a === 127) return true; // 127.0.0.0/8 loopback
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / AWS metadata
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / metadata
   if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // 192.0.0.0/24, TEST-NET-1
   if (a === 192 && b === 168) return true; // 192.168.0.0/16
   if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 benchmarking
-  if (a >= 224) return true; // multicast & reserved (224.0.0.0/4, 240.0.0.0/4)
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // multicast & reserved
   return false;
 }
 
@@ -134,6 +142,10 @@ export function isBlockedIpAddress(ip: string): boolean {
       return true; // fe80::/10 link-local
     }
     if (clean.startsWith('ff')) return true; // multicast
+    if (clean.startsWith('64:ff9b:')) return true; // NAT64 well-known prefix
+    if (clean.startsWith('100:')) return true; // discard-only 100::/64
+    if (clean.startsWith('2002:')) return true; // 6to4
+    if (clean.startsWith('2001:0:') || clean.startsWith('2001:0000:')) return true; // Teredo
     if (clean.startsWith('::ffff:')) {
       const mapped = clean.slice('::ffff:'.length);
       if (net.isIP(mapped) === 4) return isBlockedIpv4(mapped);
@@ -163,7 +175,7 @@ export async function assertSafeWebhookTarget(rawUrl: string): Promise<
     return { ok: false, error: 'Webhook URL must use HTTPS.' };
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (
     !host ||
     host === 'localhost' ||
@@ -261,7 +273,21 @@ export async function sendSignedWebhookHttp(options: {
     const isRedirect = res.status >= 300 && res.status < 400;
     let snippet: string | null = null;
     try {
-      snippet = (await res.text()).slice(0, 500);
+      const reader = res.body?.getReader();
+      if (reader) {
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        while (total < 8192) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          chunks.push(value);
+          total += value.byteLength;
+        }
+        await reader.cancel().catch(() => {});
+        snippet = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8').slice(0, 500);
+      } else {
+        snippet = (await res.text()).slice(0, 500);
+      }
     } catch {
       snippet = null;
     }

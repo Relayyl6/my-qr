@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CheckCircle2, AlertCircle, ArrowRight, Sparkles } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { TIER_CONFIGS } from "@/lib/ai/flags";
+import { ensureActiveWorkspace } from "@/lib/rbac/workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +12,12 @@ export default async function BillingSuccessPage({
   searchParams: { tier?: string; session_id?: string; ref?: string; returnTo?: string };
 }) {
   const user = await getCurrentUser();
-  const tierParam = (searchParams.tier || "").toLowerCase();
-  const requestedTier = ["pro", "plus", "ultra"].includes(tierParam) ? tierParam : "pro";
-  const ref = searchParams.ref || searchParams.session_id || "";
+  const ref = (searchParams.ref || searchParams.session_id || "").trim();
   const rawReturnTo = searchParams.returnTo || "";
   const safeReturnTo =
-    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/#workspace";
+    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") && !rawReturnTo.includes("\\")
+      ? rawReturnTo
+      : "/#workspace";
 
   let verified = false;
   let verifiedTier = user?.tier || "free";
@@ -25,54 +25,63 @@ export default async function BillingSuccessPage({
   const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
 
   if (user && ref && paystackSecret && !paystackSecret.includes("placeholder")) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
+      const ws = await ensureActiveWorkspace(user.id).catch(() => null);
+      const allowedOwnerIds = new Set([user.id, ...(ws?.ownerId ? [ws.ownerId] : [])]);
+
       const verifyRes = await fetch(
         `https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
         {
           headers: { Authorization: `Bearer ${paystackSecret}` },
           cache: "no-store",
+          signal: controller.signal,
         }
       );
-      const verifyData = await verifyRes.json();
-      const meta = verifyData.data?.metadata || {};
-      const txTier = String(meta.planId || requestedTier).toLowerCase();
+      const verifyData = await verifyRes.json().catch(() => ({}));
+      const meta = verifyData?.data?.metadata || {};
+      const txTier = String(meta.planId || "").toLowerCase();
+      const quoteId = typeof meta.quoteId === "string" ? meta.quoteId.trim() : "";
 
       if (
-        verifyData.status &&
-        verifyData.data?.status === "success" &&
-        verifyData.data?.reference === ref &&
-        (!meta.userId || meta.userId === user.id) &&
+        verifyRes.ok &&
+        verifyData?.status &&
+        verifyData?.data?.status === "success" &&
+        verifyData?.data?.reference === ref &&
+        typeof meta.userId === "string" &&
+        allowedOwnerIds.has(meta.userId) &&
+        quoteId &&
         ["pro", "plus", "ultra"].includes(txTier)
       ) {
-        verified = true;
-        verifiedTier = txTier;
+        const quote = await prisma.priceQuote
+          .findUnique({
+            where: { id: quoteId },
+            select: { userId: true, planId: true, dueNowMinor: true, currency: true, fxRateNgnPerUsd: true },
+          })
+          .catch(() => null);
 
-        if (user.tier !== txTier) {
-          await prisma.user
-            .update({
-              where: { id: user.id },
-              data: { tier: txTier },
-            })
-            .catch(() => {});
+        if (quote && quote.userId === meta.userId && quote.planId.toLowerCase() === txTier) {
+          const paidAmountMinor = Number(verifyData.data.amount ?? 0);
+          const paidCurrency = String(verifyData.data.currency || "NGN").toUpperCase();
+          const expectedKobo =
+            quote.currency.toUpperCase() === "NGN"
+              ? quote.dueNowMinor
+              : quote.dueNowMinor <= 0
+              ? 0
+              : Math.ceil(((quote.dueNowMinor / 100) * Number(quote.fxRateNgnPerUsd || 1400)) / 100) * 100 * 100;
 
-          const tierConfig = TIER_CONFIGS[txTier] || TIER_CONFIGS.pro;
-          await prisma.aiCredit
-            .upsert({
-              where: { userId: user.id },
-              create: {
-                userId: user.id,
-                monthlyLimitUsd: tierConfig.monthlyLimitUsd,
-                usedThisMonth: 0,
-              },
-              update: {
-                monthlyLimitUsd: tierConfig.monthlyLimitUsd,
-              },
-            })
-            .catch(() => {});
+          if (paidCurrency === "NGN" && paidAmountMinor >= expectedKobo) {
+            // Do NOT mutate tier in a GET page render — the signed Paystack webhook is authoritative.
+            verified = true;
+            verifiedTier = txTier;
+          }
         }
       }
     } catch (err) {
       console.error("[Billing Success] Payment verification failed:", err);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

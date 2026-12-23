@@ -139,18 +139,14 @@ export async function getSessionUserId(): Promise<string | null> {
     if (!token) return null;
     const userId = verify(token);
     if (!userId) return null;
-    const sessionRow = await prisma.userSession
-      .findUnique({
-        where: { tokenHash: hashSessionToken(token) },
-        select: { revokedAt: true, expiresAt: true },
-      })
-      .catch(() => null);
+    const sessionRow = await prisma.userSession.findUnique({
+      where: { tokenHash: hashSessionToken(token) },
+      select: { revokedAt: true, expiresAt: true },
+    });
     if (sessionRow && (sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now())) {
       return null;
     }
-    const user = await prisma.user
-      .findUnique({ where: { id: userId }, select: { isDeactivated: true } })
-      .catch(() => null);
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { isDeactivated: true } });
     if (!user || user.isDeactivated) return null;
     return userId;
   } catch {
@@ -172,13 +168,11 @@ export async function getCurrentUser() {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      // Enforce DB-backed session revocation when a UserSession row exists
-      const sessionRow = await prisma.userSession
-        .findUnique({
-          where: { tokenHash },
-          select: { revokedAt: true, expiresAt: true },
-        })
-        .catch(() => null);
+      // Enforce DB-backed session revocation (fail closed on DB errors — never swallow!)
+      const sessionRow = await prisma.userSession.findUnique({
+        where: { tokenHash },
+        select: { revokedAt: true, expiresAt: true },
+      });
       if (sessionRow) {
         if (sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now()) {
           return null;

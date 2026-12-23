@@ -26,6 +26,15 @@ export async function POST(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot apply live agent proposals',
+      status: 403,
+      detail: 'Use a live API key or session cookie to apply workspace proposals.',
+    });
+  }
+
   if (isAgentsKillSwitchActive()) {
     return problemResponse({
       code: 'forbidden',
@@ -109,10 +118,12 @@ export async function POST(
   await recordAuditEvent({
     workspaceId: auth.actor.workspaceId,
     actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
-    actorId: auth.actor.userId,
-    actorLabel: auth.actor.authType,
+    actorId: auth.actor.apiKeyId || auth.actor.oauthTokenId || auth.actor.userId,
+    actorLabel: auth.actor.apiKeyId ? `api_key:${auth.actor.apiKeyId.slice(-6)}` : auth.actor.userId,
     action: 'proposal.applied',
     resourceType: 'proposal',
+    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+    userAgent: req.headers.get('user-agent'),
     resourceId: proposal.id,
     after: { status: nextStatus, selectedActionIds: selectedIds },
   });

@@ -48,9 +48,14 @@ export async function POST(req: NextRequest) {
   const TIER_RANK: Record<ActorTier, number> = { anonymous: 0, free: 1, pro: 2, plus: 3, ultra: 4 };
 
   const [linksCount, domainsCount, pagesCount, seatsCount] = await Promise.all([
-    prisma.qrLink.count({ where: { userId: owner.id, isArchived: false } }),
+    prisma.qrLink.count({ where: { userId: owner.id, environment: 'live', isArchived: false } }),
     prisma.customDomain.count({ where: { userId: owner.id } }),
-    prisma.page.count({ where: { workspaceId: perm.ctx.workspaceId } }),
+    prisma.page.count({
+      where: {
+        workspaceId: perm.ctx.workspaceId,
+        publicationState: { in: ['live_free', 'live_extension', 'live_paid'] },
+      },
+    }),
     prisma.workspaceMember.count({ where: { workspaceId: perm.ctx.workspaceId } }),
   ]);
 

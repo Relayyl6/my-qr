@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
     const links = await prisma.qrLink.findMany({
       where: {
-        userId: auth.actor.userId,
+        userId: auth.actor.workspaceOwnerId,
         environment: auth.actor.environment,
         ...(linkId ? { id: linkId } : {}),
       },

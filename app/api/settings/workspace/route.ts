@@ -183,8 +183,8 @@ export async function DELETE(req: NextRequest) {
     });
   }
 
-  // Atomically revoke API keys, OAuth tokens, and pending invites so deletion request is real
-  const [revokedKeys, revokedTokens, revokedInvites] = await prisma.$transaction([
+  // Atomically revoke API keys, OAuth tokens, pending invites, and disable webhooks
+  const [revokedKeys, revokedTokens, revokedInvites, disabledWebhooks] = await prisma.$transaction([
     prisma.apiKey.updateMany({
       where: { workspaceId: workspace.id, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -197,14 +197,11 @@ export async function DELETE(req: NextRequest) {
       where: { workspaceId: workspace.id, acceptedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },
     }),
-  ]);
-
-  await prisma.webhookEndpoint
-    .updateMany({
+    prisma.webhookEndpoint.updateMany({
       where: { workspaceId: workspace.id, enabled: true },
       data: { enabled: false, disabledReason: 'Workspace scheduled for deletion by owner.' },
-    })
-    .catch(() => {});
+    }),
+  ]);
 
   await recordAuditEvent({
     workspaceId: workspace.id,
@@ -221,6 +218,7 @@ export async function DELETE(req: NextRequest) {
       revokedApiKeys: revokedKeys.count,
       revokedOAuthTokens: revokedTokens.count,
       revokedInvites: revokedInvites.count,
+      disabledWebhooks: disabledWebhooks.count,
     },
     ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
     userAgent: req.headers.get('user-agent'),

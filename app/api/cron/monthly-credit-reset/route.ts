@@ -5,11 +5,9 @@ import { sendEmail, buildMonthlyResetEmailHtml } from "@/lib/email/send";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization");
-  if (
-    process.env.CRON_SECRET &&
-    authHeader !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -61,6 +59,6 @@ export async function GET(request: Request) {
   } catch (error: any) {
     console.error("[Monthly Credit Reset Failed]:", error);
 
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Monthly credit reset failed." }, { status: 500 });
   }
 }

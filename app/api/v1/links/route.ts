@@ -123,8 +123,12 @@ export async function POST(req: NextRequest) {
         detail: bh.message,
       });
     }
-    const existing = await prisma.qrLink.findUnique({ where: { shortCode: bh.code } });
-    if (existing) {
+    const fold = bh.code.toLowerCase();
+    const [existing, aliasClash] = await Promise.all([
+      prisma.qrLink.findFirst({ where: { slugFold: fold }, select: { id: true } }),
+      prisma.linkAlias.findUnique({ where: { slugFold: fold }, select: { id: true } }),
+    ]);
+    if (existing || aliasClash) {
       return problemResponse({
         code: 'slug_unavailable',
         title: 'Custom back-half already taken',
@@ -137,8 +141,12 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < 8; i++) {
       const candidate = generateBase62Code(5);
       if (isReservedRootSlug(candidate)) continue;
-      const clash = await prisma.qrLink.findUnique({ where: { shortCode: candidate } });
-      if (!clash) {
+      const fold = candidate.toLowerCase();
+      const [clash, aliasClash] = await Promise.all([
+        prisma.qrLink.findFirst({ where: { slugFold: fold }, select: { id: true } }),
+        prisma.linkAlias.findUnique({ where: { slugFold: fold }, select: { id: true } }),
+      ]);
+      if (!clash && !aliasClash) {
         code = candidate;
         break;
       }

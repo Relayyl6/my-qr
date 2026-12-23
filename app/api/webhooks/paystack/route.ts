@@ -53,10 +53,13 @@ export async function POST(req: Request) {
         const existingEvt = await prisma.paymentWebhookEvent
           .findUnique({
             where: { provider_eventKey: { provider: 'paystack', eventKey } },
-            select: { id: true, status: true },
+            select: { id: true, status: true, processedAt: true },
           })
           .catch(() => null);
-        if (existingEvt?.status === 'processed') {
+        if (
+          existingEvt?.status === 'processed' ||
+          (existingEvt?.status === 'pending' && Date.now() - existingEvt.processedAt.getTime() < 60_000)
+        ) {
           return NextResponse.json({ received: true, duplicate: true });
         }
         webhookEventId = existingEvt?.id ?? null;
@@ -140,21 +143,42 @@ export async function POST(req: Request) {
 
       if (userId && ['pro', 'plus', 'ultra'].includes(planId)) {
         try {
-          // Verify paid amount against PriceQuote when quoteId is attached
+          // Verify paid amount & currency against server PriceQuote (converting USD cents -> NGN kobo!)
           const paidAmountMinor = Number(event.data?.amount ?? 0);
           const paidCurrency = String(event.data?.currency || 'NGN').toUpperCase();
           if (meta.quoteId) {
             const quote = await prisma.priceQuote
               .findUnique({
                 where: { id: String(meta.quoteId) },
-                select: { dueNowMinor: true, currency: true },
+                select: { dueNowMinor: true, currency: true, fxRateNgnPerUsd: true, status: true, userId: true, planId: true },
               })
               .catch(() => null);
-            if (quote && quote.currency.toUpperCase() === paidCurrency && paidAmountMinor < quote.dueNowMinor) {
+            if (!quote) {
+              return NextResponse.json({ error: 'Referenced PriceQuote not found.' }, { status: 400 });
+            }
+            if (quote.status === 'paid') {
+              if (webhookEventId) {
+                await prisma.paymentWebhookEvent
+                  .update({ where: { id: webhookEventId }, data: { status: 'processed' } })
+                  .catch(() => {});
+              }
+              return NextResponse.json({ received: true, duplicate: true });
+            }
+            if (quote.userId !== userId || quote.planId.toLowerCase() !== planId) {
+              return NextResponse.json({ error: 'Quote does not match subscription metadata.' }, { status: 400 });
+            }
+            const expectedKobo =
+              quote.currency.toUpperCase() === 'NGN'
+                ? quote.dueNowMinor
+                : quote.dueNowMinor <= 0
+                ? 0
+                : Math.ceil(((quote.dueNowMinor / 100) * Number(quote.fxRateNgnPerUsd || 1400)) / 100) * 100 * 100;
+            if (paidCurrency !== 'NGN' || paidAmountMinor < expectedKobo) {
               console.error('[Paystack Webhook] Amount mismatch against PriceQuote', {
                 quoteId: meta.quoteId,
-                expected: quote.dueNowMinor,
-                paid: paidAmountMinor,
+                expectedKobo,
+                paidCurrency,
+                paidAmountMinor,
               });
               if (webhookEventId) {
                 await prisma.paymentWebhookEvent
@@ -257,6 +281,10 @@ export async function POST(req: Request) {
               where: { userId, frozenAt: { not: null } },
               data: { frozenAt: null },
             });
+            await tx.workspaceMember.updateMany({
+              where: { workspace: { ownerId: userId }, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
           });
         } catch (subErr: any) {
           console.error('[Paystack Webhook] Subscription upgrade error:', subErr);
@@ -277,8 +305,17 @@ export async function POST(req: Request) {
       const user = sub
         ? await prisma.user.findUnique({ where: { id: sub.userId } })
         : customerEmail
-        ? await prisma.user.findUnique({ where: { email: customerEmail } })
+        ? await prisma.user.findFirst({ where: { email: { equals: customerEmail, mode: 'insensitive' } } })
         : null;
+
+      if (sub) {
+        await prisma.subscription
+          .update({
+            where: { id: sub.id },
+            data: { status: eventType === 'invoice.payment_failed' ? 'past_due' : 'canceled', cancelAtPeriodEnd: false },
+          })
+          .catch(() => {});
+      }
 
       if (user && user.tier && user.tier !== 'free') {
         const now = new Date();

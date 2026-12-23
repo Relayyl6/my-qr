@@ -73,6 +73,7 @@ const API_KEY_SCOPE_OPTIONS = [
   'pages:read',
   'pages:write',
   'domains:manage',
+  'webhooks:manage',
 ] as const;
 
 const WEBHOOK_EVENT_OPTIONS = [
@@ -261,6 +262,7 @@ export default function SettingsPage() {
   const [importJobs, setImportJobs] = useState<Array<{ id: string; kind: string; mode: string; status: string; totalRows: number; createdCount: number; failedCount: number; createdAt: string }>>([]);
   const [deleteWorkspaceConfirm, setDeleteWorkspaceConfirm] = useState('');
   const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
+  const [busyWebhookId, setBusyWebhookId] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [webhookDeliveries, setWebhookDeliveries] = useState<Record<string, Array<{ id: string; event_type?: string; eventType?: string; status: string; last_status_code?: number | null; httpStatus?: number | null; created_at?: string; createdAt?: string }>>>({});
 
@@ -492,22 +494,26 @@ export default function SettingsPage() {
       setTabNoticeError(null);
       fetch('/api/v1/usage', { signal })
         .then(async (r) => {
-          if (!r.ok) return null;
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            setTabNoticeError(err.detail || err.error || 'Could not load usage summary.');
+            return null;
+          }
           return r.json();
         })
         .then((d) => {
-          const u = d?.data;
-          if (!u) return;
+          const lim = d?.limits;
+          if (!lim) return;
           setUsageSummary({
-            links: u.usage?.links_total ?? u.links_used ?? 0,
-            pages: u.usage?.pages_live ?? 0,
-            customDomains: u.usage?.custom_domains ?? 0,
-            seats: u.usage?.workspace_seats ?? 1,
+            links: lim.links?.used ?? 0,
+            pages: lim.pages_live?.used ?? 0,
+            customDomains: lim.custom_domains?.used ?? 0,
+            seats: lim.workspace_seats?.used ?? 1,
             limits: {
-              links: ent.links_total,
-              customDomains: ent.custom_domains,
-              pages: ent.pages_live,
-              seats: ent.workspace_seats,
+              links: lim.links?.limit ?? ent.links_total,
+              customDomains: lim.custom_domains?.limit ?? ent.custom_domains,
+              pages: lim.pages_live?.limit ?? ent.pages_live,
+              seats: lim.workspace_seats?.limit ?? ent.workspace_seats,
               aiBudgetUsd: Number((ent.ai_credits_monthly_cents / 100).toFixed(2)),
             },
           });
@@ -667,6 +673,16 @@ export default function SettingsPage() {
       showToast('Session revoked.');
     } catch {
       setError('Network error while revoking session.');
+    }
+  };
+
+  const copySecretText = async (text: string, successLabel: string) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(text);
+      showToast(successLabel);
+    } catch {
+      setError('Could not copy automatically. Please select and copy the text manually.');
     }
   };
 
@@ -891,8 +907,9 @@ export default function SettingsPage() {
                           <span className="font-medium">Workspace name</span>
                           <input
                             value={workspace.name}
+                            disabled={!canManageWorkspace}
                             onChange={(e) => setWorkspace({ ...workspace, name: e.target.value })}
-                            className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs"
+                            className="w-full h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs disabled:opacity-60"
                           />
                         </label>
                         <label className="space-y-1 text-xs">
@@ -925,7 +942,7 @@ export default function SettingsPage() {
                         </span>
                         <textarea
                           rows={2}
-                          disabled={!ENTITLEMENTS[tierKey].agents_workspace_instructions}
+                          disabled={!canManageWorkspace || !ENTITLEMENTS[tierKey].agents_workspace_instructions}
                           value={workspace.agentInstructions || ''}
                           onChange={(e) => setWorkspace({ ...workspace, agentInstructions: e.target.value })}
                           placeholder="e.g. Always keep Nigerian Naira pricing, avoid altering printed campaign slugs…"
@@ -1095,7 +1112,7 @@ export default function SettingsPage() {
                                       );
                                       showToast('Import reverted cleanly.');
                                     } else {
-                                      setError(d.error || 'Could not revert this import.');
+                                      setError(d.detail || d.error || 'Could not revert this import.');
                                     }
                                   } catch {
                                     setError('Network error while reverting import.');
@@ -1154,10 +1171,7 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(freshInviteUrl);
-                              showToast('Invite link copied.');
-                            }}
+                            onClick={() => void copySecretText(freshInviteUrl, 'Invite link copied.')}
                             className="h-7 px-2.5 rounded-md bg-brand text-brand-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Copy className="w-3 h-3" /> Copy
@@ -1746,10 +1760,7 @@ export default function SettingsPage() {
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(freshKeyPlaintext);
-                                showToast('API key copied to clipboard.');
-                              }}
+                              onClick={() => void copySecretText(freshKeyPlaintext, 'API key copied to clipboard.')}
                               className="h-7 px-2.5 rounded-md bg-brand text-brand-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Copy className="w-3 h-3" /> Copy
@@ -1792,7 +1803,7 @@ export default function SettingsPage() {
                                     const res = await fetch(`/api/settings/api-keys?id=${encodeURIComponent(k.id)}`, { method: 'DELETE' });
                                     if (!res.ok) {
                                       const d = await res.json().catch(() => ({}));
-                                      setError(d.error || 'Could not revoke API key.');
+                                      setError(d.detail || d.error || 'Could not revoke API key.');
                                       return;
                                     }
                                     setApiKeys((prev) => prev.map((x) => (x.id === k.id ? { ...x, revokedAt: new Date().toISOString() } : x)));
@@ -1919,10 +1930,7 @@ export default function SettingsPage() {
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(freshWebhookSecret);
-                                showToast('Signing secret copied.');
-                              }}
+                              onClick={() => void copySecretText(freshWebhookSecret, 'Signing secret copied.')}
                               className="h-7 px-2.5 rounded-md bg-brand text-brand-foreground text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Copy className="w-3 h-3" /> Copy
@@ -1966,7 +1974,7 @@ export default function SettingsPage() {
                                       showToast(
                                         payload.delivered
                                           ? `Test ping delivered (HTTP ${payload.http_status}).`
-                                          : `Test ping failed (${payload.error || `HTTP ${payload.http_status}`}).`
+                                          : `Test ping failed (${payload.error || (payload.http_status ? `HTTP ${payload.http_status}` : 'no response')}).`
                                       );
                                       const logRes = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
                                       const logJson = await logRes.json().catch(() => ({}));
@@ -2021,8 +2029,9 @@ export default function SettingsPage() {
                               </button>
                               <button
                                 type="button"
-                                disabled={!canManageWebhooks}
+                                disabled={!canManageWebhooks || busyWebhookId === w.id}
                                 onClick={async () => {
+                                  setBusyWebhookId(w.id);
                                   setError(null);
                                   try {
                                     const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
@@ -2041,11 +2050,13 @@ export default function SettingsPage() {
                                     }
                                   } catch {
                                     setError('Network error while rotating signing secret.');
+                                  } finally {
+                                    setBusyWebhookId(null);
                                   }
                                 }}
                                 className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                               >
-                                Rotate secret
+                                {busyWebhookId === w.id ? 'Rotating…' : 'Rotate secret'}
                               </button>
                               <button
                                 type="button"

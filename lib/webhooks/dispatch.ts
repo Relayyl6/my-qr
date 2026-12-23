@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { decryptWebhookSecret, sendSignedWebhookHttp } from '@/lib/webhooks/security';
+import { resolveWorkspaceOwnerTier } from '@/lib/rbac/workspace';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 const MAX_CONSECUTIVE_FAILURES = 10;
 
@@ -14,6 +16,11 @@ export async function dispatchWebhookEvent(options: {
 }): Promise<{ dispatched: number; succeeded: number; failed: number }> {
   const { workspaceId, eventType, payload } = options;
   if (!workspaceId || !eventType) {
+    return { dispatched: 0, succeeded: 0, failed: 0 };
+  }
+
+  const ownerMeta = await resolveWorkspaceOwnerTier(workspaceId).catch(() => null);
+  if (!ownerMeta || !ENTITLEMENTS[ownerMeta.ownerTier]?.routing_webhooks) {
     return { dispatched: 0, succeeded: 0, failed: 0 };
   }
 
@@ -134,21 +141,24 @@ export async function dispatchWebhookEvent(options: {
           .catch(() => {});
       } else {
         failed += 1;
-        const nextFailures = (ep.consecutiveFailures || 0) + 1;
-        await prisma.webhookEndpoint
+        const inc = await prisma.webhookEndpoint
           .update({
             where: { id: ep.id },
-            data: {
-              consecutiveFailures: nextFailures,
-              ...(nextFailures >= MAX_CONSECUTIVE_FAILURES
-                ? {
-                    enabled: false,
-                    disabledReason: `Auto-disabled after ${nextFailures} consecutive failed deliveries (${delivery.errorMessage || 'unknown error'}).`,
-                  }
-                : {}),
-            },
+            data: { consecutiveFailures: { increment: 1 } },
+            select: { consecutiveFailures: true },
           })
-          .catch(() => {});
+          .catch(() => null);
+        if (inc && inc.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          await prisma.webhookEndpoint
+            .update({
+              where: { id: ep.id },
+              data: {
+                enabled: false,
+                disabledReason: `Auto-disabled after ${inc.consecutiveFailures} consecutive failed deliveries (${delivery.errorMessage || 'unknown error'}).`,
+              },
+            })
+            .catch(() => {});
+        }
       }
     })
   );

@@ -55,12 +55,18 @@ function ipv4ToUint32(ip: string): number | null {
 function ipMatchesAllowlist(ip: string | null, allowlist: string[]): boolean {
   if (!allowlist || allowlist.length === 0) return true;
   if (!ip) return false;
-  const cleanIp = ip.trim().toLowerCase();
+  let cleanIp = ip.trim().toLowerCase();
+  if (cleanIp.startsWith('::ffff:') && net.isIP(cleanIp.slice(7)) === 4) {
+    cleanIp = cleanIp.slice(7);
+  }
   const ipNum = ipv4ToUint32(cleanIp);
 
   return allowlist.some((entry) => {
-    const trimmed = entry.trim().toLowerCase();
+    let trimmed = entry.trim().toLowerCase();
     if (!trimmed) return false;
+    if (trimmed.startsWith('::ffff:') && net.isIP(trimmed.slice(7)) === 4) {
+      trimmed = trimmed.slice(7);
+    }
     if (trimmed === cleanIp) return true;
     const slashIdx = trimmed.indexOf('/');
     if (slashIdx > 0 && ipNum !== null) {
@@ -80,8 +86,8 @@ function roleAllowsScope(role: WorkspaceRole, requiredScope?: string): boolean {
   if (!requiredScope) return true;
   const permission = scopeToWorkspacePermission(requiredScope);
   if (!permission) {
-    // Deny unknown scopes by default (fail closed!)
-    return role === 'owner';
+    // Deny unknown scopes unconditionally (fail closed!)
+    return false;
   }
   return can({ userId: '', workspaceId: '', role }, permission);
 }
@@ -142,19 +148,29 @@ export async function resolveV1Auth(
 
       const tier = resolveOwnerTier(token.workspace.owner);
       const planEnt = ENTITLEMENTS[tier] ?? ENTITLEMENTS.free;
-      if (!planEnt.sandbox_keys_oauth && !planEnt.rest_api_live_keys) {
+      const oauthEnv: 'live' | 'sandbox' = token.environment === 'sandbox' ? 'sandbox' : 'live';
+      if (oauthEnv === 'live' && !planEnt.rest_api_live_keys) {
         return {
           ok: false,
           status: 403,
           code: 'entitlement_required',
-          detail: 'OAuth API access requires Plus or Ultra.',
+          detail: 'Live OAuth API access requires Ultra. Use a sandbox token on Plus.',
+        };
+      }
+      if (oauthEnv === 'sandbox' && (!planEnt.sandbox_keys_oauth || planEnt.sandbox_access === 'none')) {
+        return {
+          ok: false,
+          status: 403,
+          code: 'entitlement_required',
+          detail: 'Sandbox OAuth API access requires Plus or Ultra.',
         };
       }
 
       const member = await prisma.workspaceMember.findUnique({
         where: { workspaceId_userId: { workspaceId: token.workspaceId, userId: token.userId } },
+        include: { user: { select: { isDeactivated: true } } },
       });
-      if (!member || member.frozenAt) {
+      if (!member || member.frozenAt || member.user?.isDeactivated) {
         return {
           ok: false,
           status: 403,
@@ -187,7 +203,7 @@ export async function resolveV1Auth(
           workspaceId: token.workspaceId,
           tier,
           authType: 'oauth',
-          environment: 'live',
+          environment: oauthEnv,
           role,
           oauthTokenId: token.id,
           scopes: token.scopes,
@@ -263,8 +279,9 @@ export async function resolveV1Auth(
             userId: key.createdByUserId,
           },
         },
+        include: { user: { select: { isDeactivated: true } } },
       });
-      if (!creatorMember || creatorMember.frozenAt) {
+      if (!creatorMember || creatorMember.frozenAt || creatorMember.user?.isDeactivated) {
         return {
           ok: false,
           status: 403,
@@ -338,6 +355,18 @@ export async function resolveV1Auth(
   }
 
   const ws = await ensureActiveWorkspace(user.id);
+  const wsStatus = await prisma.workspace.findUnique({
+    where: { id: ws.workspaceId },
+    select: { owner: { select: { isDeactivated: true } } },
+  });
+  if (wsStatus?.owner?.isDeactivated) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'forbidden',
+      detail: 'Workspace owner account is deactivated.',
+    };
+  }
   const memberRole = (ws.role as WorkspaceRole) || 'viewer';
   if (!roleAllowsScope(memberRole, requiredScope)) {
     return {

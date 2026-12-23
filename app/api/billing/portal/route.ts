@@ -23,7 +23,7 @@ export async function POST(_req: NextRequest) {
         : await prisma.user.findUnique({ where: { id: perm.ctx.ownerId } });
     const customerId = owner?.stripeCustomerId || null;
 
-    if (!customerId || !process.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY === "sk_test_placeholder_key") {
+    if (!customerId || !process.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY.includes("placeholder")) {
       return NextResponse.json({
         url: `${APP_URL}/pricing?notice=manage_subscription`,
       });

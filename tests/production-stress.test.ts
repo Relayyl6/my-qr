@@ -6,7 +6,7 @@ import { can, getRolePermissions, scopeToWorkspacePermission } from '../lib/rbac
 import { isValidIanaTimezone, isSafeAvatarUrl, COMMON_TIMEZONES, SUPPORTED_LANGUAGES } from '../lib/settings/validation';
 import { problemResponse } from '../lib/api/v1/problem';
 import { generateOpenApiSpec } from '../lib/api/v1/openapi';
-import { SUPPORTED_WEBHOOK_EVENTS } from '../lib/webhooks/security';
+import { SUPPORTED_WEBHOOK_EVENTS, verifyWebhookSignature, isBlockedIpAddress } from '../lib/webhooks/security';
 
 const ROOT = process.cwd();
 
@@ -187,5 +187,96 @@ describe('Round-2 Production Stress Audit — Source Hardening Invariants', () =
       assert.match(src, /billing:manage/, `${file} must enforce billing:manage`);
       assert.doesNotMatch(src, /error\.message \|\|/, `${file} must not leak raw error.message`);
     }
+  });
+});
+
+describe('Round-3 Production Stress Audit — Rotation, SSRF, Crons, Billing & Scoping', () => {
+  it('verifies BOTH new and previous webhook signatures during 24h rotation overlap', async () => {
+    const crypto = await import('node:crypto');
+    const ts = Math.floor(Date.now() / 1000);
+    const payload = JSON.stringify({ id: 'evt_1', type: 'link.created', data: { ok: true } });
+    const newSecret = 'whsec_new_secret_123';
+    const oldSecret = 'whsec_old_secret_456';
+    const sigNew = crypto.createHmac('sha256', newSecret).update(`${ts}.${payload}`).digest('hex');
+    const sigOld = crypto.createHmac('sha256', oldSecret).update(`${ts}.${payload}`).digest('hex');
+    const dualHeader = `t=${ts},v1=${sigNew},v1=${sigOld}`;
+
+    assert.equal(verifyWebhookSignature(newSecret, dualHeader, payload), true);
+    assert.equal(verifyWebhookSignature(oldSecret, dualHeader, payload), true);
+    assert.equal(verifyWebhookSignature('whsec_wrong', dualHeader, payload), false);
+  });
+
+  it('blocks expanded reserved IPv4/IPv6 ranges against SSRF', () => {
+    for (const ip of ['127.0.0.1', '10.0.0.1', '169.254.169.254', '192.0.2.1', '198.51.100.1', '203.0.113.1', '::1', '::ffff:127.0.0.1', '64:ff9b::1', '2002::1', '2001:0::1', '100::1']) {
+      assert.equal(isBlockedIpAddress(ip), true, `${ip} must be blocked`);
+    }
+    assert.equal(isBlockedIpAddress('1.1.1.1'), false);
+    assert.equal(isBlockedIpAddress('8.8.8.8'), false);
+  });
+
+  it('fails closed on missing CRON_SECRET across all cron endpoints', () => {
+    for (const file of [
+      'app/api/cron/grace-lifecycle/route.ts',
+      'app/api/cron/monthly-credit-reset/route.ts',
+      'app/api/cron/publication-lifecycle/route.ts',
+      'app/api/cron/weekly-digest/route.ts',
+    ]) {
+      const src = read(file);
+      assert.match(src, /!(cronSecret|process\.env\.CRON_SECRET)/, `${file} must fail closed when CRON_SECRET is unset`);
+    }
+  });
+
+  it('removes hardcoded fallback admin email from Wrapped admin routes', () => {
+    for (const file of [
+      'app/admin/wrapped/page.tsx',
+      'app/api/wrapped/documents/route.ts',
+      'app/api/wrapped/documents/[id]/route.ts',
+      'app/api/wrapped/generate/route.ts',
+    ]) {
+      assert.doesNotMatch(read(file), /oseghaleleonard39@gmail\.com/, `${file} must not hardcode admin email`);
+    }
+  });
+
+  it('hardens billing success, Paystack webhook, Stripe webhook, and OAuth env isolation', () => {
+    const success = read('app/billing/success/page.tsx');
+    assert.doesNotMatch(success, /prisma\.user\s*\.update/);
+    assert.doesNotMatch(success, /requestedTier/);
+    assert.match(success, /expectedKobo/);
+
+    const paystack = read('app/api/webhooks/paystack/route.ts');
+    assert.match(paystack, /expectedKobo/);
+    assert.match(paystack, /fxRateNgnPerUsd/);
+
+    const stripe = read('app/api/webhooks/stripe/route.ts');
+    assert.match(stripe, /ALLOW_UNSIGNED_STRIPE_TEST/);
+    assert.match(stripe, /\["pro", "plus", "ultra"\]\.includes\(rawTier\)/);
+
+    const v1Auth = read('lib/api/v1/auth.ts');
+    assert.match(v1Auth, /token\.environment === 'sandbox'/);
+    assert.match(v1Auth, /isDeactivated/);
+  });
+
+  it('scopes MCP, import jobs, archive, analytics, and Wi-Fi to workspaceOwnerId / workspaceId', () => {
+    assert.match(read('app/api/mcp/route.ts'), /workspaceOwnerId/);
+    assert.doesNotMatch(read('app/api/mcp/route.ts'), /userId: auth\.actor\.userId/);
+    assert.match(read('app/api/import/jobs/route.ts'), /userId: ws\.ownerId/);
+    assert.match(read('app/api/v1/imports/[id]/route.ts'), /workspaceId: auth\.actor\.workspaceId/);
+    assert.match(read('app/api/v1/imports/[id]/apply/route.ts'), /workspaceId: auth\.actor\.workspaceId/);
+    assert.match(read('app/api/v1/links/[id]/archive/route.ts'), /workspaceOwnerId/);
+    assert.match(read('app/api/v1/analytics/query/route.ts'), /workspaceOwnerId/);
+    assert.match(read('app/api/v1/analytics/summary/route.ts'), /workspaceOwnerId/);
+    assert.match(read('app/api/v1/wifi/route.ts'), /workspaceOwnerId/);
+  });
+
+  it('sets global security headers in next.config.mjs and fixes Settings usage meter parsing', () => {
+    const nextCfg = read('next.config.mjs');
+    assert.match(nextCfg, /poweredByHeader: false/);
+    assert.match(nextCfg, /X-Content-Type-Options/);
+    assert.match(nextCfg, /Strict-Transport-Security/);
+    assert.match(nextCfg, /no-referrer/);
+
+    const settings = read('app/settings/page.tsx');
+    assert.match(settings, /d\?\.limits/);
+    assert.match(settings, /busyWebhookId/);
   });
 });

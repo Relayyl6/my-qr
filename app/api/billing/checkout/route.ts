@@ -67,6 +67,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Workspace owner not found." }, { status: 404 });
     }
 
+    const TIER_RANK: Record<string, number> = { anonymous: 0, free: 1, pro: 2, plus: 3, ultra: 4 };
+    if ((TIER_RANK[planId] ?? 0) < (TIER_RANK[perm.ctx.ownerTier] ?? 1)) {
+      return NextResponse.json(
+        { error: "Cannot downgrade via checkout. Use Billing settings to switch to a lower plan." },
+        { status: 409 }
+      );
+    }
+
     const origin = getAppUrl(req);
     const now = new Date();
 

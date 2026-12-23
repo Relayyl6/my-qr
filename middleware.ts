@@ -13,41 +13,72 @@ export const config = {
   ],
 };
 
-const DEFAULT_HOSTS = [
+const DEFAULT_HOSTS = new Set([
   'localhost',
   '127.0.0.1',
+  '::1',
   'my-qr-sandy.vercel.app',
+  'dynamicqr.co',
+  'www.dynamicqr.co',
+  ...(process.env.VERCEL_URL ? [process.env.VERCEL_URL.toLowerCase().replace(/^https?:\/\//, '').split(':')[0]] : []),
+]);
+
+const RESERVED_CUSTOM_DOMAIN_PREFIXES = [
+  '/id/',
+  '/page/',
+  '/admin',
+  '/pricing',
+  '/billing',
+  '/settings',
+  '/links',
+  '/pages',
+  '/docs',
+  '/analytics',
+  '/integrations',
+  '/invites',
+  '/inactive',
+  '/expired',
+  '/privacy',
+  '/terms',
+  '/refund',
+  '/icon.svg',
+  '/robots.txt',
+  '/sitemap.xml',
 ];
+
+function extractHostname(hostHeader: string): string {
+  const trimmed = hostHeader.trim().toLowerCase();
+  if (trimmed.startsWith('[')) {
+    const end = trimmed.indexOf(']');
+    return end > 0 ? trimmed.slice(1, end) : trimmed;
+  }
+  return trimmed.split(':')[0];
+}
 
 export async function middleware(req: NextRequest) {
   const host = req.headers.get('host') || '';
   const url = req.nextUrl;
-  const hostname = host.split(':')[0].toLowerCase();
+  const hostname = extractHostname(host);
 
-  // If host is the primary app domain or local dev, standard routing applies
-  const isDefaultHost = DEFAULT_HOSTS.some(
-    (dh) => hostname === dh || hostname.endsWith('.vercel.app')
-  );
+  const isDefaultHost = DEFAULT_HOSTS.has(hostname);
 
-  if (!isDefaultHost) {
-    // This request comes from a custom branded domain
+  if (hostname && !isDefaultHost) {
     const pathname = url.pathname;
 
-    // If visiting root of the custom domain
     if (pathname === '/') {
       return NextResponse.rewrite(new URL(`/bio/${encodeURIComponent(hostname)}`, req.url));
     }
 
-    // If pathname is a direct short code (e.g., qr.acme.com/promo-2024)
-    if (
-      !pathname.startsWith('/id/') &&
-      !pathname.startsWith('/page/') &&
-      !pathname.startsWith('/admin') &&
-      !pathname.startsWith('/pricing') &&
-      !pathname.startsWith('/billing')
-    ) {
-      const shortCode = pathname.replace(/^\//, '');
-      return NextResponse.rewrite(new URL(`/id/${shortCode}`, req.url));
+    if (!RESERVED_CUSTOM_DOMAIN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+      const safePath = pathname
+        .replace(/^\/+/, '')
+        .split('/')
+        .filter(Boolean)
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      if (safePath) {
+        return NextResponse.rewrite(new URL(`/id/${safePath}`, req.url));
+      }
     }
   }
 

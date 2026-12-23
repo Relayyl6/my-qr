@@ -28,6 +28,15 @@ export async function PATCH(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot modify live webhook endpoints',
+      status: 403,
+      detail: 'Use a live API key or session cookie to manage webhook endpoints.',
+    });
+  }
+
   const { id } = await params;
   const existing = await prisma.webhookEndpoint.findFirst({
     where: { id, workspaceId: auth.actor.workspaceId },
@@ -155,6 +164,15 @@ export async function DELETE(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot modify live webhook endpoints',
+      status: 403,
+      detail: 'Use a live API key or session cookie to manage webhook endpoints.',
+    });
+  }
+
   const { id } = await params;
   const deleted = await prisma.webhookEndpoint.deleteMany({
     where: { id, workspaceId: auth.actor.workspaceId },
@@ -168,6 +186,18 @@ export async function DELETE(
       detail: `Webhook "${id}" not found.`,
     });
   }
+
+  await recordAuditEvent({
+    workspaceId: auth.actor.workspaceId,
+    actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
+    actorId: auth.actor.apiKeyId || auth.actor.oauthTokenId || auth.actor.userId,
+    actorLabel: auth.actor.apiKeyId ? `api_key:${auth.actor.apiKeyId.slice(-6)}` : auth.actor.userId,
+    action: 'webhook.deleted',
+    resourceType: 'webhook_endpoint',
+    resourceId: id,
+    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+    userAgent: req.headers.get('user-agent'),
+  }).catch(() => {});
 
   return NextResponse.json({
     deleted: true,

@@ -19,10 +19,7 @@ export const dynamic = 'force-dynamic';
 const PRIVACY_FLOOR_MIN_SCANS = 5;
 
 function isAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  if (isPlatformAdminEmail(email)) return true;
-  const fallback = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').trim().toLowerCase();
-  return email.trim().toLowerCase() === fallback;
+  return Boolean(email && isPlatformAdminEmail(email));
 }
 
 function sanitizeSlug(raw: string): string {

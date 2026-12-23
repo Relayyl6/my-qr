@@ -26,7 +26,7 @@ export async function POST(
 
   const { id } = await params;
   const link = await prisma.qrLink.findFirst({
-    where: { id, userId: auth.actor.userId, environment: auth.actor.environment },
+    where: { id, userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
   });
   if (!link) {
     return problemResponse({ code: 'not_found', title: 'Link not found', status: 404, detail: `Link "${id}" not found.` });

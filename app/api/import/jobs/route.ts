@@ -79,10 +79,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const existingLinks = await prisma.qrLink.findMany({
-    where: { userId: ws.ownerId },
-    select: { shortCode: true, slugFold: true },
-  });
+  const requestedSlugs = Array.from(
+    new Set(
+      parsed.data.rows
+        .map((r) => (r.customBackHalf || '').trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+  const existingLinks =
+    requestedSlugs.length > 0
+      ? await prisma.qrLink.findMany({
+          where: {
+            OR: [
+              { shortCode: { in: requestedSlugs, mode: 'insensitive' } },
+              { slugFold: { in: requestedSlugs } },
+            ],
+          },
+          select: { shortCode: true, slugFold: true },
+        })
+      : [];
   const existingCodes = new Set(
     existingLinks.flatMap((l) => [l.shortCode.toLowerCase(), (l.slugFold || l.shortCode).toLowerCase()])
   );
@@ -118,7 +133,7 @@ export async function POST(req: NextRequest) {
   const now = new Date();
   const job = await prisma.importJob.create({
     data: {
-      userId: user.id,
+      userId: ws.ownerId,
       workspaceId: ws.workspaceId,
       kind: parsed.data.kind,
       mode: parsed.data.mode,
@@ -162,39 +177,57 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+    if (!code) code = generateBase62Code(7);
 
-    const createdLink = await prisma.qrLink.create({
-      data: {
-        userId: user.id,
-        shortCode: code,
-        slugFold: code.toLowerCase(),
-        rootAllowed: true,
-        qrPayloadKind: 'root',
-        destinationUrl: row.normalizedUrl,
-        label: row.label,
-        published: true,
-      },
-    });
-
-    createdCount += 1;
-    await prisma.importJobRow.create({
-      data: {
-        jobId: job.id,
-        rowNumber: row.rowNumber,
-        naturalKey: code.toLowerCase(),
-        action: 'create',
-        status: 'committed',
-        targetId: createdLink.id,
-        targetTable: 'QrLink',
-        normalizedData: {
-          label: row.label,
+    try {
+      const createdLink = await prisma.qrLink.create({
+        data: {
+          userId: ws.ownerId,
           shortCode: code,
+          slugFold: code.toLowerCase(),
+          rootAllowed: true,
+          qrPayloadKind: 'root',
           destinationUrl: row.normalizedUrl,
+          label: row.label,
+          published: true,
         },
-        errors: [],
-        warnings: row.warnings,
-      },
-    });
+      });
+      existingCodes.add(code.toLowerCase());
+
+      createdCount += 1;
+      await prisma.importJobRow.create({
+        data: {
+          jobId: job.id,
+          rowNumber: row.rowNumber,
+          naturalKey: code.toLowerCase(),
+          action: 'create',
+          status: 'committed',
+          targetId: createdLink.id,
+          targetTable: 'QrLink',
+          normalizedData: {
+            label: row.label,
+            shortCode: code,
+            destinationUrl: row.normalizedUrl,
+          },
+          errors: [],
+          warnings: row.warnings,
+        },
+      });
+    } catch (rowErr: any) {
+      failedCount += 1;
+      await prisma.importJobRow.create({
+        data: {
+          jobId: job.id,
+          rowNumber: row.rowNumber,
+          naturalKey: code.toLowerCase(),
+          action: 'error',
+          status: 'failed',
+          normalizedData: { label: row.label, shortCode: code, destinationUrl: row.normalizedUrl },
+          errors: [rowErr?.code === 'P2002' ? `Short code "${code}" is already taken.` : 'Failed to create link row.'],
+          warnings: row.warnings,
+        },
+      });
+    }
   }
 
   const completed = await prisma.importJob.update({

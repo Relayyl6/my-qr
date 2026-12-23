@@ -71,6 +71,15 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot create live webhook endpoints',
+      status: 403,
+      detail: 'Use a live API key or session cookie to create webhook endpoints.',
+    });
+  }
+
   if (!ENTITLEMENTS[auth.actor.tier]?.routing_webhooks) {
     return problemResponse({
       code: 'entitlement_required',
@@ -105,21 +114,19 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const requestedEvents =
-    Array.isArray(body.events) && body.events.length > 0
-      ? body.events
-          .map((e) => String(e).trim())
-          .filter((e) => e === '*' || (SUPPORTED_WEBHOOK_EVENTS as readonly string[]).includes(e))
-      : ['link.created', 'link.updated', 'link.deleted', 'link.scan_batch'];
-
-  if (requestedEvents.length === 0) {
+  const rawEvents = Array.isArray(body.events) && body.events.length > 0
+    ? body.events.map((e) => String(e).trim()).filter(Boolean)
+    : ['link.created', 'link.updated', 'link.deleted', 'link.scan_batch'];
+  const invalidEvents = rawEvents.filter((e) => e !== '*' && !(SUPPORTED_WEBHOOK_EVENTS as readonly string[]).includes(e));
+  if (invalidEvents.length > 0) {
     return problemResponse({
       code: 'invalid_request',
-      title: 'Invalid event subscriptions',
+      title: 'Unsupported webhook event(s)',
       status: 400,
-      detail: `Supported events: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`,
+      detail: `Unsupported event(s): ${invalidEvents.join(', ')}. Supported: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`,
     });
   }
+  const requestedEvents = Array.from(new Set(rawEvents));
 
   let secretEncrypted: string;
   const secretPlaintext = `whsec_${crypto.randomBytes(24).toString('base64url')}`;

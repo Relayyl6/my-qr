@@ -26,7 +26,7 @@ export async function POST(
 
   const { id } = await params;
   const job = await prisma.importJob.findFirst({
-    where: { id, userId: auth.actor.userId },
+    where: { id, workspaceId: auth.actor.workspaceId },
   });
   if (!job) {
     return problemResponse({ code: 'not_found', title: 'Import job not found', status: 404, detail: `Import "${id}" not found.` });

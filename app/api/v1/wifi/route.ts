@@ -6,6 +6,7 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { generateBase62Code } from '@/lib/short-url';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
+import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,10 +73,34 @@ export async function POST(req: NextRequest) {
     errorCorrection: 'M',
   });
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot create live Wi-Fi QR items',
+      status: 403,
+      detail: 'Use a live API key or session cookie to create persistent Wi-Fi QR codes.',
+    });
+  }
+
+  const maxLinks = ENTITLEMENTS[auth.actor.tier]?.links_total;
+  if (maxLinks !== null && maxLinks !== undefined) {
+    const existingCount = await prisma.microSaasItem.count({
+      where: { userId: auth.actor.workspaceOwnerId, type: 'wifi' },
+    });
+    if (existingCount >= maxLinks) {
+      return problemResponse({
+        code: 'limit_reached',
+        title: 'Wi-Fi QR limit reached',
+        status: 402,
+        detail: `Your ${auth.actor.tier} plan allows up to ${maxLinks} Wi-Fi QR items.`,
+      });
+    }
+  }
+
   const slug = `wifi-${generateBase62Code(6).toLowerCase()}`;
   const item = await prisma.microSaasItem.create({
     data: {
-      userId: auth.actor.userId,
+      userId: auth.actor.workspaceOwnerId,
       type: 'wifi',
       title: (body?.title || `${ssid} Guest Wi-Fi`).slice(0, 80),
       slug,
