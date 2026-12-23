@@ -21,6 +21,7 @@ export async function GET(request: Request) {
   try {
     const usersWithLinks = await prisma.user.findMany({
       where: {
+        isDeactivated: false,
         links: {
           some: { isArchived: false },
         },

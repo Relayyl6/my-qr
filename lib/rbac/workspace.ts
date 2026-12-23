@@ -26,13 +26,24 @@ function resolveEffectiveOwnerTier(owner?: { tier?: string | null; email?: strin
   return normalizeActorTier(owner?.tier || 'free');
 }
 
-export async function resolveWorkspaceOwnerTier(workspaceId: string): Promise<{ ownerId: string; ownerTier: ActorTier } | null> {
+export async function resolveWorkspaceOwnerTier(
+  workspaceId: string
+): Promise<{ ownerId: string; ownerTier: ActorTier; isDeactivated: boolean; deletionRequestedAt: Date | null } | null> {
   const ws = await prisma.workspace.findUnique({
     where: { id: workspaceId },
-    select: { ownerId: true, owner: { select: { tier: true, email: true } } },
+    select: {
+      ownerId: true,
+      deletionRequestedAt: true,
+      owner: { select: { tier: true, email: true, isDeactivated: true } },
+    },
   });
   if (!ws) return null;
-  return { ownerId: ws.ownerId, ownerTier: resolveEffectiveOwnerTier(ws.owner) };
+  return {
+    ownerId: ws.ownerId,
+    ownerTier: resolveEffectiveOwnerTier(ws.owner),
+    isDeactivated: Boolean(ws.owner?.isDeactivated),
+    deletionRequestedAt: ws.deletionRequestedAt ?? null,
+  };
 }
 
 const VALID_ROLES = new Set<WorkspaceRole>(['owner', 'admin', 'editor', 'viewer', 'billing_admin']);

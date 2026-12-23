@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminAnalyticsPage() {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   // Strict Super-Admin Guard
   if (!user || user.email.toLowerCase() !== adminEmail) {

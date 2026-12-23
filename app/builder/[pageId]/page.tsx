@@ -94,7 +94,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
   }
 
   const currentUser = await getCurrentUser().catch(() => null);
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = Boolean(currentUser?.email && currentUser.email.toLowerCase() === adminEmail);
 
   const handleSave = async (doc: any, publish: boolean = true) => {

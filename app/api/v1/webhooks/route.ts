@@ -204,6 +204,14 @@ export async function DELETE(req: NextRequest) {
       detail: auth.detail,
     });
   }
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot delete live webhook endpoints',
+      status: 403,
+      detail: 'Use a live API key or session cookie to delete webhook endpoints.',
+    });
+  }
 
   const id = req.nextUrl.searchParams.get('id');
   if (!id) {

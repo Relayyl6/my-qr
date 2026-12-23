@@ -31,11 +31,13 @@ export async function GET(req: NextRequest) {
     prisma.qrLink.findMany({
       where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
       select: { id: true, scanCount: true },
+      take: 2000,
     }),
     auth.actor.environment === 'live'
       ? prisma.dailyScanRollup.findMany({
           where: { workspaceId: auth.actor.workspaceId, lagosDate: { gte: sinceDate } },
           select: { totalScans: true, uniqueVisitors: true, leadsCaptured: true, ordersSubmitted: true },
+          take: 2000,
         })
       : Promise.resolve([]),
   ]);

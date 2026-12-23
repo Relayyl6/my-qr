@@ -1,16 +1,13 @@
 import { prisma } from '@/lib/prisma';
-import Stripe from 'stripe';
+import { stripe } from '@/lib/stripe';
 import { TIER_CONFIGS } from '@/lib/ai/flags';
 
 /**
  * Helper to cancel Stripe subscription if user has an active billing relationship
  */
 async function cancelStripeSubscriptions(stripeCustomerId?: string | null) {
-  if (stripeCustomerId && process.env.STRIPE_SECRET_KEY) {
+  if (stripeCustomerId && process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes('placeholder')) {
     try {
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-        apiVersion: '2024-06-20' as any,
-      });
       const subscriptions = await stripe.subscriptions.list({
         customer: stripeCustomerId,
         status: 'active',
@@ -78,6 +75,18 @@ export async function deactivateAccountPreservingMetrics(userId: string): Promis
     where: { userId },
     data: { userId: null },
   });
+
+  // Revoke sessions, API keys, OAuth tokens, and disable owned webhooks on deactivation
+  const now = new Date();
+  await Promise.all([
+    prisma.userSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }).catch(() => {}),
+    prisma.apiKey.updateMany({ where: { createdByUserId: userId, revokedAt: null }, data: { revokedAt: now } }).catch(() => {}),
+    prisma.oAuthToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }).catch(() => {}),
+    prisma.webhookEndpoint.updateMany({
+      where: { workspace: { ownerId: userId }, enabled: true },
+      data: { enabled: false, disabledReason: 'Workspace owner account deactivated.' },
+    }).catch(() => {}),
+  ]);
 
   // Mark user as deactivated (retains user account for self-service or admin reactivation)
   await prisma.user.update({

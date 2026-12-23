@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { isPlatformAdminEmail } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,13 +24,14 @@ export async function GET(req: NextRequest) {
         { extensionUsed: true, extensionEndsAt: { lte: now } },
       ],
     },
-    include: { user: { select: { id: true, tier: true } } },
+    include: { user: { select: { id: true, email: true, tier: true } } },
     take: 200,
   });
 
   let pausedCount = 0;
   for (const ledger of expiredLedgers) {
     if (!ledger.trialItemId) continue;
+    if (isPlatformAdminEmail(ledger.user.email)) continue;
     const tier = (ledger.user.tier || 'free').toLowerCase();
     if (tier !== 'free') continue; // Paid users stay live
 

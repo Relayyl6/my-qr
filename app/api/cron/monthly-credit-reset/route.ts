@@ -30,6 +30,7 @@ export async function GET(request: Request) {
     // Notify active users that their monthly scan and AI limits have reset
     const activeUsers = await prisma.user.findMany({
       where: {
+        isDeactivated: false,
         links: {
           some: { isArchived: false },
         },

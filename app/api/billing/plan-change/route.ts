@@ -124,8 +124,8 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
   const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
   const newAiLimitUsd = Number((targetEnt.ai_credits_monthly_cents / 100).toFixed(2));
 
-  // Cancel active Stripe / Paystack recurring subscriptions when downgrading to Free
-  const gatewayWarnings: string[] = [];
+  // Cancel active Stripe / Paystack recurring subscriptions when downgrading to Free.
+  // If cancellation fails, abort and return 502 so we NEVER wipe subscription handles while still billing!
   if (targetTier === 'free') {
     const activeSub = await prisma.subscription
       .findUnique({ where: { userId: owner.id } })
@@ -143,7 +143,10 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
         await stripe.subscriptions.cancel(stripeSubId);
       } catch (err) {
         console.error('[plan-change] Stripe subscription cancel failed:', err);
-        gatewayWarnings.push('Could not automatically cancel your Stripe subscription. Please verify in Billing Portal.');
+        return NextResponse.json(
+          { error: 'Could not cancel your active Stripe subscription right now. Please try again or use Billing Portal.' },
+          { status: 502 }
+        );
       }
     }
 
@@ -170,10 +173,16 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
           signal: controller.signal,
         });
         if (!res.ok) {
-          gatewayWarnings.push('Could not automatically disable Paystack renewal. Please check your billing email or contact support.');
+          return NextResponse.json(
+            { error: 'Could not cancel your active Paystack subscription right now. Please try again or contact support.' },
+            { status: 502 }
+          );
         }
       } catch {
-        gatewayWarnings.push('Paystack renewal cancellation timed out. Please verify in Billing Portal.');
+        return NextResponse.json(
+          { error: 'Paystack subscription cancellation timed out. Please retry.' },
+          { status: 502 }
+        );
       } finally {
         clearTimeout(timer);
       }
@@ -248,6 +257,5 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
     toTier: targetTier,
     graceEndsAt: graceEndsAt.toISOString(),
     printedQrProtected: true,
-    ...(gatewayWarnings.length > 0 ? { warnings: gatewayWarnings } : {}),
   });
 });

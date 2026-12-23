@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     const microSaasId = typeof body.microSaasId === 'string' ? body.microSaasId : undefined;
     const customDomain = typeof body.customDomain === 'string' ? body.customDomain : undefined;
 
-    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
     const origin = getAppUrl(req);
 

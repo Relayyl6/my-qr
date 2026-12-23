@@ -50,11 +50,14 @@ export async function GET(
     'END:VCARD',
   ].filter(Boolean);
 
+  const safeFilename = page.slug.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 64) || 'contact';
   return new NextResponse(lines.join('\r\n') + '\r\n', {
     status: 200,
     headers: {
       'Content-Type': 'text/vcard; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${page.slug}.vcf"`,
+      'Content-Disposition': `attachment; filename="${safeFilename}.vcf"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
     },
   });
 }

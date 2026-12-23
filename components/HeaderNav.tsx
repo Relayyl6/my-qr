@@ -190,7 +190,7 @@ export default function HeaderNav({
   }, [user?.id, user?.avatarUrl]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || user) return;
+    if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const authParam = (params.get('auth') || '').toLowerCase();
     const rawNext = params.get('next') || '';
@@ -198,11 +198,15 @@ export default function HeaderNav({
       rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\')
         ? rawNext
         : null;
-    if (authParam === 'signin' || authParam === 'login') {
+    if (user && safeNext && (authParam === 'signin' || authParam === 'login' || authParam === 'signup' || authParam === 'register')) {
+      window.location.href = safeNext;
+      return;
+    }
+    if (!user && (authParam === 'signin' || authParam === 'login')) {
       setPostAuthNext(safeNext);
       setAuthTab('login');
       setAuthOpen(true);
-    } else if (authParam === 'signup' || authParam === 'register') {
+    } else if (!user && (authParam === 'signup' || authParam === 'register')) {
       setPostAuthNext(safeNext);
       setAuthTab('signup');
       setAuthOpen(true);
@@ -573,7 +577,10 @@ export default function HeaderNav({
 
       <AuthModal
         isOpen={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => {
+          setAuthOpen(false);
+          setPostAuthNext(null);
+        }}
         defaultTab={authTab}
         nextUrl={postAuthNext}
       />

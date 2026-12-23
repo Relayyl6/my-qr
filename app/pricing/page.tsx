@@ -69,7 +69,7 @@ export default async function PricingPage({
   const rawReturnTo = typeof resolvedParams.returnTo === 'string' ? resolvedParams.returnTo : '';
   const backHref = rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : '/';
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = !!(user && user.email.toLowerCase() === adminEmail);
 
   let isMaintenanceActive = false;

@@ -88,7 +88,7 @@ export async function applyOrchestratedCampaignAction(
   // Enforce tier link limits via canonical ENTITLEMENTS (null = unlimited)
   const tier = ((user.tier || "free").toLowerCase() as ActorTier);
   const maxAllowed = (ENTITLEMENTS[tier] ?? ENTITLEMENTS.free).links_total;
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = user.email.toLowerCase() === adminEmail;
 
   if (!isAdmin && maxAllowed !== null) {

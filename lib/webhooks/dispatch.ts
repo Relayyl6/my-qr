@@ -20,7 +20,12 @@ export async function dispatchWebhookEvent(options: {
   }
 
   const ownerMeta = await resolveWorkspaceOwnerTier(workspaceId).catch(() => null);
-  if (!ownerMeta || !ENTITLEMENTS[ownerMeta.ownerTier]?.routing_webhooks) {
+  if (
+    !ownerMeta ||
+    ownerMeta.isDeactivated ||
+    ownerMeta.deletionRequestedAt ||
+    !ENTITLEMENTS[ownerMeta.ownerTier]?.routing_webhooks
+  ) {
     return { dispatched: 0, succeeded: 0, failed: 0 };
   }
 
@@ -231,10 +236,15 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
     if (claim.count !== 1) continue;
 
     const ownerMeta = await resolveWorkspaceOwnerTier(row.workspaceId).catch(() => null);
-    if (!ownerMeta || !ENTITLEMENTS[ownerMeta.ownerTier]?.routing_webhooks) {
+    if (
+      !ownerMeta ||
+      ownerMeta.isDeactivated ||
+      ownerMeta.deletionRequestedAt ||
+      !ENTITLEMENTS[ownerMeta.ownerTier]?.routing_webhooks
+    ) {
       await prisma.webhookDelivery.update({
         where: { id: row.id },
-        data: { status: 'dead_letter', nextRetryAt: null, lastError: 'Workspace plan no longer includes webhooks.' },
+        data: { status: 'dead_letter', nextRetryAt: null, lastError: 'Workspace no longer eligible for webhooks.' },
       });
       deadLettered += 1;
       continue;
@@ -277,7 +287,7 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
       eventType: row.eventType,
       eventId: row.eventId,
       payload: innerPayload,
-      timeoutMs: 8000,
+      timeoutMs: 5000,
     });
 
     const nextAttempt = (row.attemptCount || 1) + 1;

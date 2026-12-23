@@ -2,6 +2,7 @@
 // and SSRF-safe DNS-verified HTTP delivery (no redirect-following, full private range block).
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
+import https from 'node:https';
 import net from 'node:net';
 
 const ENC_PREFIX = 'enc:v1:';
@@ -131,37 +132,83 @@ function isBlockedIpv4(ip: string): boolean {
   return false;
 }
 
+function expandIpv6ToBigInt(ip: string): bigint | null {
+  let addr = ip.trim().toLowerCase();
+  const zoneIdx = addr.indexOf('%');
+  if (zoneIdx >= 0) addr = addr.slice(0, zoneIdx);
+
+  // Convert trailing dotted-quad IPv4 (e.g. ::ffff:127.0.0.1 or 0:0:0:0:0:ffff:127.0.0.1)
+  const lastColon = addr.lastIndexOf(':');
+  if (lastColon >= 0 && addr.slice(lastColon + 1).includes('.')) {
+    const v4 = addr.slice(lastColon + 1);
+    if (net.isIP(v4) !== 4) return null;
+    const [a, b, c, d] = v4.split('.').map(Number);
+    const hi = ((a << 8) | b).toString(16);
+    const lo = ((c << 8) | d).toString(16);
+    addr = `${addr.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const halves = addr.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = 8 - (left.length + right.length);
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 0)) return null;
+  const groups = [...left, ...Array(missing).fill('0'), ...right];
+  if (groups.length !== 8) return null;
+
+  let value = BigInt(0);
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+    value = (value << BigInt(16)) | BigInt(parseInt(g, 16));
+  }
+  return value;
+}
+
+const BLOCKED_IPV6_CIDRS: Array<[bigint, number]> = [
+  [BigInt(0), 96], // ::/96 (covers ::, ::1, deprecated IPv4-compatible ::127.0.0.1)
+  [BigInt('0x00000000000000000000ffff00000000'), 96], // ::ffff:0:0/96 (IPv4-mapped)
+  [BigInt('0x0000000000000000ffff000000000000'), 96], // ::ffff:0:0:0/96 (IPv4-translated)
+  [BigInt('0x0064ff9b000000000000000000000000'), 96], // 64:ff9b::/96 (NAT64)
+  [BigInt('0x0064ff9b000100000000000000000000'), 48], // 64:ff9b:1::/48 (Local-use NAT64)
+  [BigInt('0x01000000000000000000000000000000'), 64], // 100::/64 (discard-only)
+  [BigInt('0x20010000000000000000000000000000'), 32], // 2001::/32 (Teredo)
+  [BigInt('0x20010db8000000000000000000000000'), 32], // 2001:db8::/32 (documentation)
+  [BigInt('0x20020000000000000000000000000000'), 16], // 2002::/16 (6to4)
+  [BigInt('0xfc000000000000000000000000000000'), 7], // fc00::/7 (ULA)
+  [BigInt('0xfe800000000000000000000000000000'), 10], // fe80::/10 (link-local)
+  [BigInt('0xff000000000000000000000000000000'), 8], // ff00::/8 (multicast)
+];
+
+function ipv6InCidr(val: bigint, base: bigint, prefixLen: number): boolean {
+  const shift = BigInt(128 - prefixLen);
+  return (val >> shift) === (base >> shift);
+}
+
 export function isBlockedIpAddress(ip: string): boolean {
   const clean = ip.trim().toLowerCase();
   const family = net.isIP(clean);
   if (family === 4) return isBlockedIpv4(clean);
   if (family === 6) {
-    if (clean === '::' || clean === '::1') return true;
-    if (clean.startsWith('fc') || clean.startsWith('fd')) return true; // fc00::/7 ULA
-    if (clean.startsWith('fe8') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb')) {
-      return true; // fe80::/10 link-local
+    const val = expandIpv6ToBigInt(clean);
+    if (val === null) return true;
+    // Check embedded IPv4-mapped ranges explicitly against IPv4 blocklist
+    if (ipv6InCidr(val, BigInt('0x00000000000000000000ffff00000000'), 96)) {
+      const v4 = `${(val >> BigInt(24)) & BigInt(255)}.${(val >> BigInt(16)) & BigInt(255)}.${(val >> BigInt(8)) & BigInt(255)}.${val & BigInt(255)}`;
+      return isBlockedIpv4(v4);
     }
-    if (clean.startsWith('ff')) return true; // multicast
-    if (clean.startsWith('64:ff9b:')) return true; // NAT64 well-known prefix
-    if (clean.startsWith('100:')) return true; // discard-only 100::/64
-    if (clean.startsWith('2002:')) return true; // 6to4
-    if (clean.startsWith('2001:0:') || clean.startsWith('2001:0000:')) return true; // Teredo
-    if (clean.startsWith('::ffff:')) {
-      const mapped = clean.slice('::ffff:'.length);
-      if (net.isIP(mapped) === 4) return isBlockedIpv4(mapped);
-      return true;
-    }
-    return false;
+    return BLOCKED_IPV6_CIDRS.some(([base, len]) => ipv6InCidr(val, base, len));
   }
   return true;
 }
 
 /**
  * Validates that a webhook destination URL uses HTTPS and resolves strictly
- * to public, globally-routable IP addresses (blocks DNS rebinding to internal IPs).
+ * to public, globally-routable IP addresses. Returns the pinned IP + family
+ * so outbound sockets never re-resolve DNS (eliminates DNS-rebinding TOCTOU).
  */
 export async function assertSafeWebhookTarget(rawUrl: string): Promise<
-  | { ok: true; url: URL }
+  | { ok: true; url: URL; pinnedIp: string; pinnedFamily: 4 | 6 }
   | { ok: false; error: string }
 > {
   let parsed: URL;
@@ -186,11 +233,12 @@ export async function assertSafeWebhookTarget(rawUrl: string): Promise<
     return { ok: false, error: 'Webhook host cannot target localhost or internal domains.' };
   }
 
-  if (net.isIP(host)) {
+  const ipFam = net.isIP(host);
+  if (ipFam === 4 || ipFam === 6) {
     if (isBlockedIpAddress(host)) {
       return { ok: false, error: 'Webhook IP address is in a blocked private/reserved range.' };
     }
-    return { ok: true, url: parsed };
+    return { ok: true, url: parsed, pinnedIp: host, pinnedFamily: ipFam };
   }
 
   try {
@@ -203,7 +251,13 @@ export async function assertSafeWebhookTarget(rawUrl: string): Promise<
         return { ok: false, error: 'Webhook hostname resolves to a blocked private/reserved IP.' };
       }
     }
-    return { ok: true, url: parsed };
+    const chosen = records[0];
+    return {
+      ok: true,
+      url: parsed,
+      pinnedIp: chosen.address,
+      pinnedFamily: chosen.family === 6 ? 6 : 4,
+    };
   } catch {
     return { ok: false, error: 'DNS lookup failed for webhook hostname.' };
   }
@@ -250,72 +304,98 @@ export async function sendSignedWebhookHttp(options: {
     };
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
+  const timeoutMs = options.timeoutMs ?? 8000;
   const startedAt = Date.now();
+  const sniHost = safeCheck.url.hostname.replace(/^\[|\]$/g, '');
 
   try {
-    const res = await fetch(safeCheck.url.toString(), {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'DynamicQR-Webhooks/1.0',
-        'DQR-Event': options.eventType,
-        'DQR-Delivery-Id': options.eventId,
-        'DQR-Signature': sigHeader,
-      },
-      body: bodyString,
-      signal: controller.signal,
+    const response = await new Promise<{ status: number; snippet: string }>((resolve, reject) => {
+      const req = https.request(
+        {
+          protocol: 'https:',
+          hostname: sniHost,
+          port: safeCheck.url.port ? Number(safeCheck.url.port) : 443,
+          path: `${safeCheck.url.pathname}${safeCheck.url.search}`,
+          method: 'POST',
+          servername: net.isIP(sniHost) ? undefined : sniHost,
+          timeout: timeoutMs,
+          lookup: (_hostname, _opts, cb) => {
+            cb(null, safeCheck.pinnedIp, safeCheck.pinnedFamily);
+          },
+          headers: {
+            Host: safeCheck.url.host,
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(bodyString),
+            'User-Agent': 'DynamicQR-Webhooks/1.0',
+            'DQR-Event': options.eventType,
+            'DQR-Delivery-Id': options.eventId,
+            'DQR-Signature': sigHeader,
+          },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          let total = 0;
+          res.on('data', (chunk: Buffer) => {
+            if (total < 8192) {
+              chunks.push(chunk);
+              total += chunk.length;
+            } else {
+              res.destroy();
+            }
+          });
+          res.on('end', () => {
+            resolve({
+              status: res.statusCode ?? 0,
+              snippet: Buffer.concat(chunks).toString('utf8').slice(0, 500),
+            });
+          });
+          res.on('close', () => {
+            if (total >= 8192) {
+              resolve({
+                status: res.statusCode ?? 0,
+                snippet: Buffer.concat(chunks).toString('utf8').slice(0, 500),
+              });
+            }
+          });
+          res.on('error', reject);
+        }
+      );
+
+      req.on('timeout', () => {
+        req.destroy(new Error('Request timed out'));
+      });
+      req.on('error', reject);
+      req.write(bodyString);
+      req.end();
     });
 
     const elapsed = Date.now() - startedAt;
-    const isRedirect = res.status >= 300 && res.status < 400;
-    let snippet: string | null = null;
-    try {
-      const reader = res.body?.getReader();
-      if (reader) {
-        const chunks: Uint8Array[] = [];
-        let total = 0;
-        while (total < 8192) {
-          const { done, value } = await reader.read();
-          if (done || !value) break;
-          chunks.push(value);
-          total += value.byteLength;
-        }
-        await reader.cancel().catch(() => {});
-        snippet = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8').slice(0, 500);
-      } else {
-        snippet = (await res.text()).slice(0, 500);
-      }
-    } catch {
-      snippet = null;
-    }
-
+    const isRedirect = response.status >= 300 && response.status < 400;
     if (isRedirect) {
       return {
         ok: false,
-        httpStatus: res.status,
+        httpStatus: response.status,
         responseTimeMs: elapsed,
-        errorMessage: `Webhook endpoint returned redirect (${res.status}). Redirects are not followed for security.`,
-        responseBodySnippet: snippet,
+        errorMessage: `Webhook endpoint returned redirect (${response.status}). Redirects are not followed for security.`,
+        responseBodySnippet: response.snippet,
         signatureHeader: sigHeader,
       };
     }
 
+    const ok = response.status >= 200 && response.status < 300;
     return {
-      ok: res.ok,
-      httpStatus: res.status,
+      ok,
+      httpStatus: response.status,
       responseTimeMs: elapsed,
-      errorMessage: res.ok ? null : `HTTP ${res.status}`,
-      responseBodySnippet: snippet,
+      errorMessage: ok ? null : `HTTP ${response.status}`,
+      responseBodySnippet: response.snippet,
       signatureHeader: sigHeader,
     };
   } catch (err) {
     const elapsed = Date.now() - startedAt;
     const message =
       err instanceof Error
-        ? err.name === 'AbortError'
+        ? err.message === 'Request timed out'
           ? 'Request timed out'
           : err.message.slice(0, 240)
         : 'Delivery error';
@@ -327,7 +407,5 @@ export async function sendSignedWebhookHttp(options: {
       responseBodySnippet: null,
       signatureHeader: sigHeader,
     };
-  } finally {
-    clearTimeout(timeout);
   }
 }

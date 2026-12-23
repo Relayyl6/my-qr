@@ -343,4 +343,42 @@ describe('Round-4 Architectural Follow-Ups', () => {
       assert.match(read(file), /withProblemHandler/, `${file} must use withProblemHandler`);
     }
   });
+
+  it('blocks non-compressed & deprecated IPv6 SSRF forms and enforces per-action proposal RBAC', () => {
+    for (const ip of [
+      '0:0:0:0:0:0:0:1',
+      '0:0:0:0:0:0:0:0',
+      '0:0:0:0:0:ffff:127.0.0.1',
+      '::127.0.0.1',
+      '0064:ff9b::127.0.0.1',
+      '64:ff9b:1::',
+      '2001:db8::1',
+    ]) {
+      assert.equal(isBlockedIpAddress(ip), true, `${ip} must be blocked`);
+    }
+    const runner = read('lib/agents/executeProposal.ts');
+    assert.match(runner, /getRequiredPermissionForAction/);
+    assert.match(runner, /links:delete/);
+    assert.match(runner, /members:manage/);
+    assert.match(runner, /agents_workspace_instructions/);
+
+    const sec = read('lib/webhooks/security.ts');
+    assert.match(sec, /https\.request/);
+    assert.match(sec, /pinnedIp/);
+
+    const undo = read('app/api/v1/imports/[id]/undo/route.ts');
+    assert.match(undo, /jobEnv !== auth\.actor\.environment/);
+    assert.match(undo, /environment: jobEnv/);
+
+    const auth = read('lib/api/v1/auth.ts');
+    assert.match(auth, /deletionRequestedAt/);
+
+    const planChange = read('app/api/billing/plan-change/route.ts');
+    assert.match(planChange, /status: 502/);
+
+    const vercel = read('vercel.json');
+    assert.match(vercel, /\/api\/cron\/grace-lifecycle/);
+    assert.match(vercel, /\/api\/cron\/publication-lifecycle/);
+    assert.doesNotMatch(vercel, /\*\/10/);
+  });
 });

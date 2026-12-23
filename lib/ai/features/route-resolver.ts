@@ -97,7 +97,7 @@ export async function saveRoutingRulesAction(
     throw new Error("Link not found or access denied.");
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = user.email.toLowerCase() === adminEmail;
   const saveMode = options?.saveMode;
   // Save-to-draft is always allowed; enforce limits when publishing or editing an active published link

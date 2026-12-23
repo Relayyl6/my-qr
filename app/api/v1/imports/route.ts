@@ -25,11 +25,14 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const jobs = await prisma.importJob.findMany({
+  const allJobs = await prisma.importJob.findMany({
     where: { workspaceId: auth.actor.workspaceId },
     orderBy: { createdAt: 'desc' },
-    take: 25,
+    take: 50,
   });
+  const jobs = allJobs
+    .filter((j) => (((j.options as { environment?: string } | null)?.environment || 'live') === auth.actor.environment))
+    .slice(0, 25);
 
   return NextResponse.json({
     data: jobs.map((j) => ({

@@ -180,7 +180,7 @@ export async function DELETE(
     const item = await prisma.microSaasItem.findUnique({
       where: { type_slug: { type: "vcard", slug } },
     });
-    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
 
     if (!item || (item.userId !== user.id && !isAdmin)) {

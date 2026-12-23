@@ -26,9 +26,13 @@ const CreateProposalSchema = z.object({
     .array(
       z.object({
         actionId: z.string().min(1),
-        toolName: z.string().min(1),
+        type: z.string().min(1).optional(),
+        toolName: z.string().min(1).optional(),
+        targetId: z.string().min(1).optional(),
         targetResource: z.string().min(1),
         summary: z.string().min(1),
+        params: z.record(z.string(), z.unknown()).optional(),
+        after: z.record(z.string(), z.unknown()).optional(),
         irreversible: z.boolean().optional(),
       })
     )
@@ -102,7 +106,7 @@ export async function POST(req: NextRequest) {
       title: parsed.data.title,
       summary: parsed.data.summary,
       status: 'pending',
-      actionsJson: parsed.data.actions,
+      actionsJson: parsed.data.actions as any,
       evidenceJson: parsed.data.evidence,
       hasIrreversible,
       appliedAuditLogIds: [],

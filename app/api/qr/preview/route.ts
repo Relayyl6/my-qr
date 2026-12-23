@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const origin = getAppUrl(req);
     const placeholderUrl = `${origin}/preview-required`;
 
-    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = Boolean(user && user.email.toLowerCase() === adminEmail);
 
     const usedFeatures: GatedFeatureKey[] = Array.isArray(body.featuresUsed)

@@ -145,6 +145,14 @@ export async function resolveV1Auth(
           detail: 'Workspace owner account is deactivated.',
         };
       }
+      if (token.workspace.deletionRequestedAt && req.method !== 'GET' && req.method !== 'HEAD') {
+        return {
+          ok: false,
+          status: 403,
+          code: 'forbidden',
+          detail: 'Workspace is scheduled for deletion and is read-only.',
+        };
+      }
 
       const tier = resolveOwnerTier(token.workspace.owner);
       const planEnt = ENTITLEMENTS[tier] ?? ENTITLEMENTS.free;
@@ -245,6 +253,14 @@ export async function resolveV1Auth(
         status: 403,
         code: 'forbidden',
         detail: 'Workspace owner account is deactivated.',
+      };
+    }
+    if (key.workspace.deletionRequestedAt && req.method !== 'GET' && req.method !== 'HEAD') {
+      return {
+        ok: false,
+        status: 403,
+        code: 'forbidden',
+        detail: 'Workspace is scheduled for deletion and is read-only.',
       };
     }
 
@@ -357,7 +373,7 @@ export async function resolveV1Auth(
   const ws = await ensureActiveWorkspace(user.id);
   const wsStatus = await prisma.workspace.findUnique({
     where: { id: ws.workspaceId },
-    select: { owner: { select: { isDeactivated: true } } },
+    select: { deletionRequestedAt: true, owner: { select: { isDeactivated: true } } },
   });
   if (wsStatus?.owner?.isDeactivated) {
     return {
@@ -365,6 +381,14 @@ export async function resolveV1Auth(
       status: 403,
       code: 'forbidden',
       detail: 'Workspace owner account is deactivated.',
+    };
+  }
+  if (wsStatus?.deletionRequestedAt && req.method !== 'GET' && req.method !== 'HEAD') {
+    return {
+      ok: false,
+      status: 403,
+      code: 'forbidden',
+      detail: 'Workspace is scheduled for deletion and is read-only.',
     };
   }
   const memberRole = (ws.role as WorkspaceRole) || 'viewer';

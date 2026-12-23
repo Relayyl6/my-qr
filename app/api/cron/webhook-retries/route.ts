@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { retryPendingWebhookDeliveries } from '@/lib/webhooks/dispatch';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 /**
  * GET /api/cron/webhook-retries
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const result = await retryPendingWebhookDeliveries(50);
+    const result = await retryPendingWebhookDeliveries(15);
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     console.error('[cron/webhook-retries] error:', err);

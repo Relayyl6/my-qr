@@ -104,7 +104,7 @@ export async function confirmOrderPayment(paystackRef: string) {
     return { success: false, isNotFound: true, isPending: true, message: 'Checkout session ended or replaced by a new session.' };
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = user && user.email.toLowerCase() === adminEmail;
   if (
     user &&
@@ -289,7 +289,7 @@ export async function cancelPendingDomainOrder(orderId: string) {
 
 export async function adminDeleteDomainOrder(orderId: string) {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!user || user.email.toLowerCase() !== adminEmail) {
     return { success: false, message: 'Super admin authorization required.' };
   }
@@ -306,7 +306,7 @@ export async function adminDeleteDomainOrder(orderId: string) {
 
 export async function adminRetryDomainProvision(orderId: string) {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!user || user.email.toLowerCase() !== adminEmail) {
     return { success: false, message: 'Super admin authorization required.' };
   }
@@ -356,7 +356,7 @@ export async function adminRetryDomainProvision(orderId: string) {
 
 export async function adminGetPricingConfig(): Promise<DomainPricingConfig> {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!user || user.email.toLowerCase() !== adminEmail) {
     throw new Error('Unauthorized');
   }
@@ -365,7 +365,7 @@ export async function adminGetPricingConfig(): Promise<DomainPricingConfig> {
 
 export async function adminSavePricingConfig(updates: Partial<DomainPricingConfig>) {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!user || user.email.toLowerCase() !== adminEmail) {
     return { success: false, message: 'Super admin authorization required.' };
   }
@@ -378,7 +378,7 @@ export async function adminSavePricingConfig(updates: Partial<DomainPricingConfi
 
 export async function adminRefreshLiveFx() {
   const user = await getCurrentUser();
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!user || user.email.toLowerCase() !== adminEmail) {
     return { success: false, message: 'Unauthorized' };
   }
@@ -418,7 +418,7 @@ export async function updateDomainFleetSettings(
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   if (!isOwner && !isAdmin) {
     return { success: false, message: 'Unauthorized' };
@@ -450,7 +450,7 @@ export async function setDomainWebForwarding(
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
@@ -485,7 +485,7 @@ export async function addDomainEmailAlias(
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
@@ -543,7 +543,7 @@ export async function removeDomainEmailAlias(orderId: string, aliasHandle: strin
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
@@ -568,7 +568,7 @@ export async function requestDomainEppCode(orderId: string) {
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
@@ -607,7 +607,7 @@ export async function updateDomainCustomNameservers(orderId: string, nameservers
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
@@ -645,7 +645,7 @@ export async function toggleDomainCatchAll(
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
   const userTier = (user?.tier || 'free').toLowerCase();
@@ -688,7 +688,7 @@ export async function activateDomainDeliverabilityShield(orderId: string) {
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
   const userTier = (user?.tier || 'free').toLowerCase();
@@ -723,7 +723,7 @@ export async function toggleDomainBioPage(orderId: string, enabled: boolean) {
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
   const userTier = (user?.tier || 'free').toLowerCase();
@@ -766,7 +766,7 @@ export async function saveDomainBioConfig(
   if (!order) return { success: false, message: 'Order not found' };
 
   const isOwner = user && (user.id === order.userId || user.email.toLowerCase() === order.userEmail.toLowerCase());
-  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const isAdmin = user && user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   if (!isOwner && !isAdmin) return { success: false, message: 'Unauthorized' };
 
   const userTier = (user?.tier || 'free').toLowerCase();
@@ -928,7 +928,7 @@ export async function renewCustomDomainOrder(orderId: string, years: number = 1)
   const order = await prisma.domainOrder.findUnique({ where: { id: orderId } });
   if (!order) return { success: false, message: 'Domain order not found.' };
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = user && user.email.toLowerCase() === adminEmail;
   if (!isAdmin && order.userId && order.userId !== user.id && order.userEmail.toLowerCase() !== user.email.toLowerCase()) {
     return { success: false, message: 'Unauthorized to renew this domain.' };

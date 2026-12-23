@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import { isPlatformAdminEmail } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/cron/grace-lifecycle (Workstream Z)
- * Ends expired 30-day GraceWindows and freezes over-limit secondary resources
- * while guaranteeing printed QR links ALWAYS keep redirecting (never frozen/deleted).
+ * GET /api/cron/grace-lifecycle
+ * Ends expired 30-day GraceWindows, downgrades non-admin users to target plan,
+ * syncs AI budgets, and freezes over-limit secondary resources while guaranteeing
+ * printed QR links ALWAYS keep redirecting (never frozen/deleted).
  */
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -19,18 +21,32 @@ export async function GET(req: NextRequest) {
   const now = new Date();
   const expiredWindows = await prisma.graceWindow.findMany({
     where: { status: 'active', graceEndsAt: { lte: now } },
+    include: { user: { select: { id: true, email: true } } },
     take: 100,
   });
 
   let endedCount = 0;
   for (const gw of expiredWindows) {
-    const targetEnt = ENTITLEMENTS[(gw.toPlan as ActorTier) || 'free'] ?? ENTITLEMENTS.free;
+    const toTier = ((gw.toPlan as ActorTier) || 'free');
+    const targetEnt = ENTITLEMENTS[toTier] ?? ENTITLEMENTS.free;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.graceWindow.update({
-        where: { id: gw.id },
+    const ended = await prisma.$transaction(async (tx) => {
+      const claim = await tx.graceWindow.updateMany({
+        where: { id: gw.id, status: 'active' },
         data: { status: 'ended', freezeAppliedAt: now },
       });
+      if (claim.count !== 1) return false;
+
+      if (!isPlatformAdminEmail(gw.user?.email)) {
+        await tx.user.update({
+          where: { id: gw.userId },
+          data: { tier: toTier },
+        });
+        await tx.aiCredit.updateMany({
+          where: { userId: gw.userId },
+          data: { monthlyLimitUsd: Number((targetEnt.ai_credits_monthly_cents / 100).toFixed(2)) },
+        });
+      }
 
       // Freeze excess custom domains beyond target plan limit (keep earliest)
       if (targetEnt.custom_domains !== null) {
@@ -47,9 +63,32 @@ export async function GET(req: NextRequest) {
           });
         }
       }
-      // INVARIANT (Workstream Z): QrLink redirects are NEVER paused or deleted here.
+
+      // Freeze excess non-owner workspace members beyond target seat cap
+      const ownedWorkspaces = await tx.workspace.findMany({
+        where: { ownerId: gw.userId },
+        select: { id: true },
+      });
+      for (const ws of ownedWorkspaces) {
+        const activeMembers = await tx.workspaceMember.findMany({
+          where: { workspaceId: ws.id, frozenAt: null, role: { not: 'owner' } },
+          orderBy: { joinedAt: 'asc' },
+          select: { id: true },
+        });
+        const allowedNonOwners = Math.max(0, targetEnt.workspace_seats - 1);
+        const excessMembers = activeMembers.slice(allowedNonOwners).map((m) => m.id);
+        if (excessMembers.length > 0) {
+          await tx.workspaceMember.updateMany({
+            where: { id: { in: excessMembers } },
+            data: { frozenAt: now },
+          });
+        }
+      }
+
+      // INVARIANT: QrLink redirects are NEVER paused or deleted here.
+      return true;
     });
-    endedCount += 1;
+    if (ended) endedCount += 1;
   }
 
   return NextResponse.json({ ok: true, endedCount });

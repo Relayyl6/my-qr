@@ -70,26 +70,41 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     if (proposal.hasIrreversible) {
       return NextResponse.json({ error: 'Irreversible proposals cannot be automatically undone.' }, { status: 409 });
     }
+    // Atomically claim the proposal BEFORE rolling back live records (prevents concurrent double-undo)
+    const claimed = await prisma.proposal.updateMany({
+      where: { id: proposal.id, workspaceId: ws.workspaceId, status: { in: ['applied', 'partially_applied'] } },
+      data: { status: 'undoing' },
+    });
+    if (claimed.count === 0) {
+      return NextResponse.json({ error: 'Only applied proposals can be undone.' }, { status: 409 });
+    }
     const existingActions = Array.isArray(proposal.actionsJson)
       ? (proposal.actionsJson as ProposalActionRecord[])
       : [];
-    const rollbackRes = await rollbackProposalActions({
-      workspaceId: ws.workspaceId,
-      workspaceOwnerId: ws.ownerId,
-      actions: existingActions,
-    });
-    const res = await prisma.proposal.updateMany({
-      where: { id: proposal.id, workspaceId: ws.workspaceId, status: { in: ['applied', 'partially_applied'] } },
+    let rollbackRes: { updatedActions: ProposalActionRecord[]; revertedCount: number };
+    try {
+      rollbackRes = await rollbackProposalActions({
+        workspaceId: ws.workspaceId,
+        workspaceOwnerId: ws.ownerId,
+        actorRole: ws.role,
+        actions: existingActions,
+      });
+    } catch (err) {
+      // Restore prior status so the user can retry undo safely
+      await prisma.proposal.updateMany({
+        where: { id: proposal.id, workspaceId: ws.workspaceId, status: 'undoing' },
+        data: { status: proposal.status },
+      });
+      throw err;
+    }
+    const updated = await prisma.proposal.update({
+      where: { id: proposal.id },
       data: {
         status: 'undone',
         undoneAt: now,
         actionsJson: rollbackRes.updatedActions as any,
       },
     });
-    if (res.count === 0) {
-      return NextResponse.json({ error: 'Only applied proposals can be undone.' }, { status: 409 });
-    }
-    const updated = await prisma.proposal.findUnique({ where: { id: proposal.id } });
     await recordAuditEvent({
       workspaceId: ws.workspaceId,
       actorType: 'user',
@@ -144,6 +159,8 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     const execRes = await executeProposalActions({
       workspaceId: ws.workspaceId,
       workspaceOwnerId: ws.ownerId,
+      actorRole: ws.role,
+      ownerTier: ws.ownerTier,
       actions,
       selectedIds: new Set(selected),
     });

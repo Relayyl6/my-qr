@@ -27,10 +27,19 @@ export async function POST(
   const { id } = await params;
   const job = await prisma.importJob.findFirst({
     where: { id, workspaceId: auth.actor.workspaceId },
-    include: { rows: { where: { targetId: { not: null } }, select: { targetId: true } } },
+    include: {
+      rows: {
+        where: { targetId: { not: null }, targetTable: 'QrLink' },
+        select: { targetId: true },
+      },
+    },
   });
   if (!job) {
     return problemResponse({ code: 'not_found', title: 'Import job not found', status: 404, detail: `Import "${id}" not found.` });
+  }
+  const jobEnv = ((job.options as { environment?: string } | null)?.environment || 'live') as 'live' | 'sandbox';
+  if (jobEnv !== auth.actor.environment) {
+    return problemResponse({ code: 'not_found', title: 'Import job not found', status: 404, detail: `Import "${id}" not found in ${auth.actor.environment}.` });
   }
   if (job.status === 'reverted') {
     return NextResponse.json({
@@ -64,7 +73,7 @@ export async function POST(
     if (transitioned.count !== 1) return false;
     if (targetIds.length > 0) {
       await tx.qrLink.updateMany({
-        where: { id: { in: targetIds }, userId: auth.actor.workspaceOwnerId },
+        where: { id: { in: targetIds }, userId: auth.actor.workspaceOwnerId, environment: jobEnv },
         data: { isArchived: true, published: false },
       });
     }

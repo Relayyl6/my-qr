@@ -119,6 +119,9 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
   const execRes = await executeProposalActions({
     workspaceId: auth.actor.workspaceId,
     workspaceOwnerId: auth.actor.workspaceOwnerId,
+    actorRole: auth.actor.role,
+    ownerTier: auth.actor.tier,
+    actorScopes: auth.actor.scopes,
     actions: allActions as ProposalActionRecord[],
     selectedIds: new Set(selectedIds),
   });

@@ -85,7 +85,16 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
 
       clearStoredAnonDevice();
       setPendingClaimLinks([]);
+      const safeNext =
+        nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') && !nextUrl.includes('\\')
+          ? nextUrl
+          : null;
       onClose();
+
+      if (safeNext && typeof window !== 'undefined') {
+        window.location.href = safeNext;
+        return;
+      }
 
       if (keep && data.claimedCount > 0 && typeof window !== 'undefined') {
         try {

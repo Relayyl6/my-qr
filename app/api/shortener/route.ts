@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
 
     const body = await req.json();
@@ -207,7 +207,7 @@ export async function PUT(req: NextRequest) {
       password: password || undefined,
     };
 
-    const adminEmail = (process.env.ADMIN_EMAIL || "oseghaleleonard39@gmail.com").toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
     const nextActive =
       body.saveMode === "publish"

@@ -10,7 +10,15 @@
     },
     {
       "path": "/api/cron/webhook-retries",
-      "schedule": "*/10 * * * *"
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/grace-lifecycle",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/publication-lifecycle",
+      "schedule": "0 5 * * *"
     }
   ]
 }

@@ -3,6 +3,7 @@ import { CheckCircle2, AlertCircle, ArrowRight, Sparkles } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ensureActiveWorkspace } from "@/lib/rbac/workspace";
+import { stripe } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
@@ -24,64 +25,103 @@ export default async function BillingSuccessPage({
 
   const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
 
-  if (user && ref && paystackSecret && !paystackSecret.includes("placeholder")) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-      const ws = await ensureActiveWorkspace(user.id).catch(() => null);
-      const allowedOwnerIds = new Set([user.id, ...(ws?.ownerId ? [ws.ownerId] : [])]);
+  if (user && ref) {
+    const ws = await ensureActiveWorkspace(user.id).catch(() => null);
+    const allowedOwnerIds = new Set([user.id, ...(ws?.ownerId ? [ws.ownerId] : [])]);
 
-      const verifyRes = await fetch(
-        `https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
-        {
-          headers: { Authorization: `Bearer ${paystackSecret}` },
-          cache: "no-store",
-          signal: controller.signal,
+    // 1. Check accepted 100%-off promo PriceQuote matching this checkout reference
+    const zeroQuote = await prisma.priceQuote
+      .findFirst({
+        where: {
+          checkoutRef: ref,
+          status: "accepted",
+          dueNowMinor: 0,
+        },
+        select: { userId: true, planId: true },
+      })
+      .catch(() => null);
+    if (zeroQuote && allowedOwnerIds.has(zeroQuote.userId) && ["pro", "plus", "ultra"].includes(zeroQuote.planId.toLowerCase())) {
+      verified = true;
+      verifiedTier = zeroQuote.planId.toLowerCase();
+    }
+
+    // 2. Check Stripe Checkout Session when ref starts with cs_
+    if (!verified && ref.startsWith("cs_") && process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes("placeholder")) {
+      try {
+        const session = await stripe.checkout.sessions.retrieve(ref);
+        const sTier = String(session.metadata?.tier || session.metadata?.planId || "").toLowerCase();
+        const sUser = String(session.metadata?.userId || "");
+        if (
+          (session.payment_status === "paid" || session.payment_status === "no_payment_required") &&
+          sUser &&
+          allowedOwnerIds.has(sUser) &&
+          ["pro", "plus", "ultra"].includes(sTier)
+        ) {
+          verified = true;
+          verifiedTier = sTier;
         }
-      );
-      const verifyData = await verifyRes.json().catch(() => ({}));
-      const meta = verifyData?.data?.metadata || {};
-      const txTier = String(meta.planId || "").toLowerCase();
-      const quoteId = typeof meta.quoteId === "string" ? meta.quoteId.trim() : "";
+      } catch (err) {
+        console.error("[Billing Success] Stripe verification failed:", err);
+      }
+    }
 
-      if (
-        verifyRes.ok &&
-        verifyData?.status &&
-        verifyData?.data?.status === "success" &&
-        verifyData?.data?.reference === ref &&
-        typeof meta.userId === "string" &&
-        allowedOwnerIds.has(meta.userId) &&
-        quoteId &&
-        ["pro", "plus", "ultra"].includes(txTier)
-      ) {
-        const quote = await prisma.priceQuote
-          .findUnique({
-            where: { id: quoteId },
-            select: { userId: true, planId: true, dueNowMinor: true, currency: true, fxRateNgnPerUsd: true },
-          })
-          .catch(() => null);
+    // 3. Check Paystack transaction against server PriceQuote
+    if (!verified && paystackSecret && !paystackSecret.includes("placeholder")) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const verifyRes = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
+          {
+            headers: { Authorization: `Bearer ${paystackSecret}` },
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+        const verifyData = await verifyRes.json().catch(() => ({}));
+        const meta = verifyData?.data?.metadata || {};
+        const txTier = String(meta.planId || "").toLowerCase();
+        const quoteId = typeof meta.quoteId === "string" ? meta.quoteId.trim() : "";
 
-        if (quote && quote.userId === meta.userId && quote.planId.toLowerCase() === txTier) {
-          const paidAmountMinor = Number(verifyData.data.amount ?? 0);
-          const paidCurrency = String(verifyData.data.currency || "NGN").toUpperCase();
-          const expectedKobo =
-            quote.currency.toUpperCase() === "NGN"
-              ? quote.dueNowMinor
-              : quote.dueNowMinor <= 0
-              ? 0
-              : Math.ceil(((quote.dueNowMinor / 100) * Number(quote.fxRateNgnPerUsd || 1400)) / 100) * 100 * 100;
+        if (
+          verifyRes.ok &&
+          verifyData?.status &&
+          verifyData?.data?.status === "success" &&
+          verifyData?.data?.reference === ref &&
+          typeof meta.userId === "string" &&
+          allowedOwnerIds.has(meta.userId) &&
+          quoteId &&
+          ["pro", "plus", "ultra"].includes(txTier)
+        ) {
+          const quote = await prisma.priceQuote
+            .findUnique({
+              where: { id: quoteId },
+              select: { userId: true, planId: true, dueNowMinor: true, currency: true, fxRateNgnPerUsd: true },
+            })
+            .catch(() => null);
 
-          if (paidCurrency === "NGN" && paidAmountMinor >= expectedKobo) {
-            // Do NOT mutate tier in a GET page render — the signed Paystack webhook is authoritative.
-            verified = true;
-            verifiedTier = txTier;
+          if (quote && quote.userId === meta.userId && quote.planId.toLowerCase() === txTier) {
+            const paidAmountMinor = Number(verifyData.data.amount ?? 0);
+            const paidCurrency = String(verifyData.data.currency || "NGN").toUpperCase();
+            const expectedKobo =
+              quote.currency.toUpperCase() === "NGN"
+                ? quote.dueNowMinor
+                : quote.dueNowMinor <= 0
+                ? 0
+                : Math.ceil(((quote.dueNowMinor / 100) * Number(quote.fxRateNgnPerUsd || 1400)) / 100) * 100 * 100;
+
+            if (paidCurrency === "NGN" && paidAmountMinor >= expectedKobo) {
+              // Do NOT mutate tier in a GET page render — the signed Paystack webhook is authoritative.
+              verified = true;
+              verifiedTier = txTier;
+            }
           }
         }
+      } catch (err) {
+        console.error("[Billing Success] Payment verification failed:", err);
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (err) {
-      console.error("[Billing Success] Payment verification failed:", err);
-    } finally {
-      clearTimeout(timer);
     }
   }
 

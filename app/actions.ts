@@ -60,7 +60,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
 
   try {
     const normalizedUrl = normalizeUrl(destinationUrl);
-    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
     const entitlements = getPlanEntitlements(user.tier);
 
@@ -201,7 +201,7 @@ export async function updateLink(id: string, formData: FormData): Promise<Action
       return { message: 'Link not found or access denied.' };
     }
 
-    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
     const rawSaveMode = formData.get('saveMode') as string | null;
     const nextPublished =
@@ -267,7 +267,7 @@ export async function publishQrLink(id: string): Promise<ActionState> {
       return { message: 'Link not found or access denied.' };
     }
 
-    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
 
     const featuresUsed: GatedFeatureKey[] = [...getRoutingFeatureKeys(link.routingRules)];

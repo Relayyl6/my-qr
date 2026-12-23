@@ -128,7 +128,7 @@ export async function saveLandingPageAction(
 
   // Draft saves are always allowed; enforce limits when publishing
   if (published) {
-    const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
     const evalResult = evaluatePublishRequirements({
       userTier: user.tier,

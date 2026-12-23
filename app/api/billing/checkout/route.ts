@@ -8,6 +8,7 @@ import { getDomainPricingConfig } from "@/lib/domains/fxEngine";
 import { getAppUrl } from "@/lib/config";
 import { quote, type PromoCodeSpec } from "@/lib/promos/quote";
 import { recordAuditEvent, requireWorkspacePermission } from "@/lib/rbac/workspace";
+import { TIER_CONFIGS } from "@/lib/ai/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     const promoCodeStr = parsed.data.promoCode.toUpperCase();
     const returnTo = sanitizeReturnTo(parsed.data.returnTo);
 
-    const plan = PLANS[planId];
+    const plan = Object.hasOwn(PLANS, planId) ? PLANS[planId] : null;
     if (!plan) {
       return NextResponse.json({ error: "Invalid plan selected" }, { status: 400 });
     }
@@ -259,9 +260,60 @@ export async function POST(req: NextRequest) {
       }
 
       if (amountKobo === 0) {
+        const tierConfig = TIER_CONFIGS[planId] || TIER_CONFIGS.pro;
+        const periodEnd = new Date(q.nextChargeAt);
         await tx.user.update({
           where: { id: billingOwnerId },
           data: { tier: planId },
+        });
+        await tx.aiCredit.upsert({
+          where: { userId: billingOwnerId },
+          create: {
+            userId: billingOwnerId,
+            monthlyLimitUsd: tierConfig.monthlyLimitUsd,
+            usedThisMonth: 0,
+          },
+          update: { monthlyLimitUsd: tierConfig.monthlyLimitUsd },
+        });
+        await tx.subscription.upsert({
+          where: { userId: billingOwnerId },
+          create: {
+            userId: billingOwnerId,
+            provider: "promo",
+            planId,
+            interval: interval === "year" ? "yearly" : "monthly",
+            currency: "USD",
+            status: "active",
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+            nextChargeMinor: q.nextChargeMinor,
+          },
+          update: {
+            planId,
+            interval: interval === "year" ? "yearly" : "monthly",
+            status: "active",
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+            nextChargeMinor: q.nextChargeMinor,
+            cancelAtPeriodEnd: false,
+            scheduledDowngradePlan: null,
+          },
+        });
+        await tx.graceWindow.updateMany({
+          where: { userId: billingOwnerId, status: "active" },
+          data: { status: "cancelled_by_upgrade", restoredAt: now },
+        });
+        await tx.customDomain.updateMany({
+          where: { userId: billingOwnerId, frozenAt: { not: null } },
+          data: { frozenAt: null },
+        });
+        await tx.customerMailList.updateMany({
+          where: { userId: billingOwnerId, frozenAt: { not: null } },
+          data: { frozenAt: null },
+        });
+        await tx.workspaceMember.updateMany({
+          where: { workspace: { ownerId: billingOwnerId }, frozenAt: { not: null } },
+          data: { frozenAt: null },
         });
       }
 

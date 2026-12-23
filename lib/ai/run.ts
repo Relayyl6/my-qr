@@ -89,7 +89,7 @@ export async function runAI<T>(opts: {
         where: { id: opts.userId },
         select: { email: true },
       });
-      const adminEmail = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').toLowerCase();
+      const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
       const isAdmin = userRecord && userRecord.email.toLowerCase() === adminEmail;
 
       if (!isAdmin) {

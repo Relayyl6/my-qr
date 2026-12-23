@@ -36,7 +36,7 @@ function deriveShortenerTitle(destinationUrl: string, label?: string | null): st
 function isEffectiveAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   if (isPlatformAdminEmail(email)) return true;
-  const fallbackAdmin = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com')
+  const fallbackAdmin = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__')
     .trim()
     .toLowerCase();
   return email.trim().toLowerCase() === fallbackAdmin;

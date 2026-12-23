@@ -31,6 +31,10 @@ export async function GET(
   if (!job) {
     return problemResponse({ code: 'not_found', title: 'Import job not found', status: 404, detail: `Import "${id}" not found.` });
   }
+  const jobEnv = ((job.options as { environment?: string } | null)?.environment || 'live') as 'live' | 'sandbox';
+  if (jobEnv !== auth.actor.environment) {
+    return problemResponse({ code: 'not_found', title: 'Import job not found', status: 404, detail: `Import "${id}" not found in ${auth.actor.environment}.` });
+  }
 
   return NextResponse.json({
     data: {
