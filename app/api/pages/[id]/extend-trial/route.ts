@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { EXTENSION_DAYS } from '@/lib/lifecycle/publication';
+import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,18 @@ export async function POST(
   }
 
   const { id } = await params;
-  const ledger = await prisma.freePublishLedger.findUnique({ where: { userId: user.id } });
+  const ws = await ensureActiveWorkspace(user.id);
+  const page = await prisma.page.findFirst({
+    where: {
+      id,
+      OR: [{ createdById: user.id }, { workspaceId: ws.workspaceId }],
+    },
+    select: { id: true, createdById: true },
+  });
+  if (!page) {
+    return NextResponse.json({ error: 'Page not found.' }, { status: 404 });
+  }
+  const ledger = await prisma.freePublishLedger.findUnique({ where: { userId: page.createdById } });
   if (!ledger || ledger.trialItemId !== id) {
     return NextResponse.json({ error: 'No eligible free trial found for this page.' }, { status: 404 });
   }
@@ -42,7 +54,7 @@ export async function POST(
       },
     }),
     prisma.page.updateMany({
-      where: { id, createdById: user.id },
+      where: { id, createdById: page.createdById },
       data: {
         publicationState: 'live_extension',
         pausedAt: null,

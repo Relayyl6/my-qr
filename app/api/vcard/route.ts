@@ -10,6 +10,7 @@ import {
   isPrismaUniqueViolation,
   resolveUniqueMicroSaasSlug,
 } from "@/lib/microsaas/slug";
+import { startMicroSaasLifecycle } from "@/lib/lifecycle/publication";
 
 export const dynamic = "force-dynamic";
 
@@ -158,6 +159,9 @@ export async function POST(req: NextRequest) {
       logoUrl: body.logoUrl || null,
       bannerUrl: body.bannerUrl || null,
       showBranding: body.showBranding === false ? false : entitlements.branded_footer,
+      ...((user.tier || "free").toLowerCase() === "free" && !isAdmin && shouldPublish
+        ? { lifecycle: startMicroSaasLifecycle(new Date()) }
+        : {}),
     };
 
     const created = await prisma.microSaasItem.create({
@@ -167,7 +171,7 @@ export async function POST(req: NextRequest) {
         slug: finalSlug,
         title: `${firstName} ${lastName || ""}`.trim(),
         active: shouldPublish,
-        spec: specPayload,
+        spec: specPayload as any,
       },
     });
 

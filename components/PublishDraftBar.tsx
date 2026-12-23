@@ -30,6 +30,9 @@ interface PublishDraftBarProps {
   evaluation: PublishRequirementEvaluation;
   onSaveDraft: () => void | Promise<void>;
   onPublish: () => void | Promise<void>;
+  onExtend?: () => void | Promise<void>;
+  canExtend?: boolean;
+  isExtending?: boolean;
   onBeforeUpgrade?: () => void;
   isSavingDraft?: boolean;
   isPublishing?: boolean;
@@ -45,6 +48,9 @@ export function PublishDraftBar({
   evaluation,
   onSaveDraft,
   onPublish,
+  onExtend,
+  canExtend = false,
+  isExtending = false,
   onBeforeUpgrade,
   isSavingDraft = false,
   isPublishing = false,
@@ -121,18 +127,18 @@ export function PublishDraftBar({
 
         <button
           type="button"
-          onClick={onSaveDraft}
-          disabled={disabled || isSavingDraft}
+          onClick={canExtend && onExtend ? onExtend : onSaveDraft}
+          disabled={disabled || isSavingDraft || isExtending}
           className={`${
             fullWidthOnMobile ? 'w-full sm:w-auto' : 'w-auto'
           } inline-flex items-center justify-center gap-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] px-4 py-2.5 min-h-[44px] text-[13px] font-medium text-[#11140F] dark:text-white hover:bg-[#11140F]/[0.04] dark:hover:bg-white/[0.1] transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50`}
         >
-          {isSavingDraft ? (
+          {isSavingDraft || isExtending ? (
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
           ) : (
             <Save className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span>{draftLabel}</span>
+          <span>{canExtend && onExtend ? 'Extend by 5 days' : draftLabel}</span>
         </button>
       </div>
 

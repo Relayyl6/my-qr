@@ -6,6 +6,7 @@ import {
   evaluatePublishRequirements,
   type GatedFeatureKey,
 } from "@/lib/plans";
+import { startMicroSaasLifecycle, type MicroSaasLifecycle } from "@/lib/lifecycle/publication";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,9 @@ export async function PATCH(
           : Array.isArray(incoming.orders)
           ? incoming.orders
           : [],
+        ...(existingSpec.lifecycle && !incoming.lifecycle
+          ? { lifecycle: existingSpec.lifecycle }
+          : {}),
       };
     } else if (body.scansCount === 0) {
       nextSpec = { ...existingSpec, scanEvents: [] };
@@ -108,12 +112,43 @@ export async function PATCH(
         : item.active;
 
     // Enforce plan entitlements when publishing or updating an active published item
+    let updatedSpecForLifecycle = nextSpec;
     if (nextActive && item.userId) {
       const owner = await prisma.user.findUnique({
         where: { id: item.userId },
         select: { tier: true, email: true },
       });
-      const effectiveTier = owner?.tier || user.tier;
+      const effectiveTier = (owner?.tier || user.tier || "free").toLowerCase();
+      const ownerIsAdmin = owner?.email
+        ? owner.email.toLowerCase() === adminEmail
+        : isAdmin;
+
+      // Start or enforce 30-day lifecycle window for Free Business Profiles & vCards
+      if (effectiveTier === "free" && !ownerIsAdmin && (item.type === "menu" || item.type === "vcard")) {
+        const merged = updatedSpecForLifecycle ?? existingSpec;
+        const lc = (merged?.lifecycle as Partial<MicroSaasLifecycle>) || null;
+        const now = new Date();
+        if (lc && lc.freeEndsAt) {
+          const effEndMs = lc.extensionUsed && lc.extensionEndsAt
+            ? Date.parse(lc.extensionEndsAt)
+            : Date.parse(lc.freeEndsAt);
+          if (Number.isFinite(effEndMs) && effEndMs <= now.getTime()) {
+            return NextResponse.json(
+              {
+                error: lc.extensionUsed
+                  ? "Your active window and 5-day extension have ended. Upgrade to Pro to bring this back online."
+                  : "Your active window has ended. Extend by 5 days or upgrade to Pro.",
+                code: "trial_expired",
+                canExtend: !lc.extensionUsed,
+                requiredPlan: "pro",
+              },
+              { status: 402 }
+            );
+          }
+        } else if (body.saveMode === "publish" && !item.active) {
+          updatedSpecForLifecycle = { ...merged, lifecycle: startMicroSaasLifecycle(now) };
+        }
+      }
       const otherActiveCount = await prisma.microSaasItem.count({
         where: {
           userId: item.userId,
@@ -188,7 +223,7 @@ export async function PATCH(
             ? Boolean(body.active)
             : undefined,
         title: body.title ? String(body.title).trim() : undefined,
-        spec: nextSpec,
+        spec: updatedSpecForLifecycle,
         scansCount: typeof body.scansCount === 'number' ? Math.max(0, Math.floor(body.scansCount)) : undefined,
       },
     });

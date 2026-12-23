@@ -1,10 +1,11 @@
 import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import { APP_URL } from '@/lib/config';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
+import { isMicroSaasExpiredForVisitor, type MicroSaasLifecycle } from '@/lib/lifecycle/publication';
 import VCardInteractiveView from '@/components/VCardInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 
@@ -130,9 +131,28 @@ export default async function VCardPublicPage({
 
   const currentUser = await getCurrentUser().catch(() => null);
   const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
+  const spec = (item.spec as any) || {};
+  const lc = (spec.lifecycle as Partial<MicroSaasLifecycle>) || null;
 
-  if (!item.active && !isOwner) {
-    redirect('/preview-required');
+  if (!isOwner) {
+    if (!item.active) {
+      if (lc?.state === 'paused_paywall' || lc?.state === 'archived') {
+        redirect('/expired?kind=vcard');
+      }
+      redirect('/preview-required');
+    }
+    const owner = item.userId
+      ? await prisma.user.findUnique({ where: { id: item.userId }, select: { tier: true, email: true } }).catch(() => null)
+      : null;
+    if (
+      isMicroSaasExpiredForVisitor({
+        lifecycle: lc,
+        ownerTier: owner?.tier,
+        isOwnerAdmin: Boolean(owner?.email && isPlatformAdminEmail(owner.email)),
+      })
+    ) {
+      redirect('/expired?kind=vcard');
+    }
   }
 
   // Record scan telemetry (device, geo, referrer, timestamp)
@@ -143,7 +163,6 @@ export default async function VCardPublicPage({
     } catch {}
   }
 
-  const spec = (item.spec as any) || {};
   const rawImage = spec.avatarUrl || spec.logoUrl || spec.bannerUrl;
 
   const jsonLd = {

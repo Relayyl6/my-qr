@@ -165,6 +165,7 @@ export default function MicroSaasHub({
   const [showQuickQrShapes, setShowQuickQrShapes] = useState(false);
   const [quickQrShape, setQuickQrShape] = useQrShapePreference(quickQrItem?.slug);
   const [publishingItemId, setPublishingItemId] = useState<string | null>(null);
+  const [extendingItemId, setExtendingItemId] = useState<string | null>(null);
   const [cardUpgradePrompt, setCardUpgradePrompt] = useState<{
     item: MicroItem;
     neededTotal: number;
@@ -808,6 +809,27 @@ export default function MicroSaasHub({
     const wDraft = loadPendingDraft<typeof wifiForm>('wifi');
     if (wDraft?.payload) setWifiForm((p) => ({ ...p, ...wDraft.payload }));
   }, []);
+
+  const extendExistingItem = async (item: MicroItem) => {
+    setExtendingItemId(item.id);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/microsaas/${item.id}/extend-trial`, {
+        method: 'POST',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not extend this item.');
+      }
+      setSuccessMsg(`Extended "${item.title || 'Item'}" by 5 days.`);
+      setTimeout(() => setSuccessMsg(null), 3500);
+      fetchItems();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not extend this item.');
+    } finally {
+      setExtendingItemId(null);
+    }
+  };
 
   const publishExistingItem = async (item: MicroItem) => {
     setPublishingItemId(item.id);
@@ -1532,16 +1554,43 @@ export default function MicroSaasHub({
                         </button>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        {!card.active && (
-                          <button
-                            type="button"
-                            disabled={publishingItemId === card.id}
-                            onClick={() => publishExistingItem(card)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
-                          >
-                            {publishingItemId === card.id ? 'Publishing…' : 'Publish'}
-                          </button>
-                        )}
+                        {!card.active && (() => {
+                          const lc = spec.lifecycle;
+                          const isExpired = lc?.state === 'paused_paywall' || lc?.state === 'archived';
+                          const canExtend = lc?.state === 'paused_paywall' && !lc?.extensionUsed;
+                          if (isExpired) {
+                            return (
+                              <>
+                                <a
+                                  href="/pricing?plan=pro"
+                                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold inline-flex items-center whitespace-nowrap"
+                                >
+                                  Upgrade to Pro
+                                </a>
+                                {canExtend && (
+                                  <button
+                                    type="button"
+                                    disabled={extendingItemId === card.id}
+                                    onClick={() => extendExistingItem(card)}
+                                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] border border-[#11140F]/12 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                                  >
+                                    {extendingItemId === card.id ? 'Extending…' : 'Extend by 5 days'}
+                                  </button>
+                                )}
+                              </>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              disabled={publishingItemId === card.id}
+                              onClick={() => publishExistingItem(card)}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              {publishingItemId === card.id ? 'Publishing…' : 'Publish'}
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() => setAnalyticsItem(card)}
@@ -1953,9 +2002,22 @@ export default function MicroSaasHub({
                             <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{menu.title}</h4>
                             {!menu.active && (
                               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
-                                Draft
+                                {spec.lifecycle?.state === 'paused_paywall'
+                                  ? 'Expired'
+                                  : spec.lifecycle?.state === 'archived'
+                                  ? 'Taken down'
+                                  : 'Draft'}
                               </span>
                             )}
+                            {menu.active && spec.lifecycle?.freeEndsAt && !spec.lifecycle?.extensionUsed && (() => {
+                              const daysLeft = Math.max(0, Math.ceil((Date.parse(spec.lifecycle.freeEndsAt) - Date.now()) / 86_400_000));
+                              if (daysLeft > 10) return null;
+                              return (
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                                  {daysLeft}d left
+                                </span>
+                              );
+                            })()}
                           </div>
                           <p className="text-[12px] text-[#2F6B4F] dark:text-[#34D399] font-medium truncate">
                             {sectionsCount} {spec.catalogMode && spec.catalogMode !== 'restaurant' ? 'Collections' : 'Categories'} · {spec.currency || '$'}
@@ -2021,16 +2083,43 @@ export default function MicroSaasHub({
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        {!menu.active && (
-                          <button
-                            type="button"
-                            disabled={publishingItemId === menu.id}
-                            onClick={() => publishExistingItem(menu)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
-                          >
-                            {publishingItemId === menu.id ? 'Publishing…' : 'Publish'}
-                          </button>
-                        )}
+                        {!menu.active && (() => {
+                          const lc = spec.lifecycle;
+                          const isExpired = lc?.state === 'paused_paywall' || lc?.state === 'archived';
+                          const canExtend = lc?.state === 'paused_paywall' && !lc?.extensionUsed;
+                          if (isExpired) {
+                            return (
+                              <>
+                                <a
+                                  href="/pricing?plan=pro"
+                                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold inline-flex items-center whitespace-nowrap"
+                                >
+                                  Upgrade to Pro
+                                </a>
+                                {canExtend && (
+                                  <button
+                                    type="button"
+                                    disabled={extendingItemId === menu.id}
+                                    onClick={() => extendExistingItem(menu)}
+                                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] border border-[#11140F]/12 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                                  >
+                                    {extendingItemId === menu.id ? 'Extending…' : 'Extend by 5 days'}
+                                  </button>
+                                )}
+                              </>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              disabled={publishingItemId === menu.id}
+                              onClick={() => publishExistingItem(menu)}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              {publishingItemId === menu.id ? 'Publishing…' : 'Publish'}
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() => setAnalyticsItem(menu)}

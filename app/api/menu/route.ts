@@ -19,6 +19,7 @@ import {
   isPrismaUniqueViolation,
   resolveUniqueMicroSaasSlug,
 } from "@/lib/microsaas/slug";
+import { startMicroSaasLifecycle } from "@/lib/lifecycle/publication";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,32 @@ export async function POST(req: NextRequest) {
     const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
     const wantsWhiteLabel = body.showBranding === false;
 
+    const isFreeTier = (user.tier || "free").toLowerCase() === "free" && !isAdmin;
+    const now = new Date();
+    let existingLedger = isFreeTier
+      ? await prisma.freePublishLedger.findUnique({ where: { userId: user.id } })
+      : null;
+
     if (shouldPublish) {
+      if (isFreeTier && existingLedger && existingLedger.trialItemId) {
+        const effEndMs = existingLedger.extensionEndsAt
+          ? existingLedger.extensionEndsAt.getTime()
+          : existingLedger.freeEndsAt.getTime();
+        if (effEndMs <= now.getTime()) {
+          return NextResponse.json(
+            {
+              error: existingLedger.extensionUsed
+                ? "Your active window has ended. Upgrade to Pro to publish."
+                : "Your active window has ended. Extend by 5 days or upgrade to Pro.",
+              code: "trial_expired",
+              canExtend: !existingLedger.extensionUsed,
+              requiredPlan: "pro",
+            },
+            { status: 402 }
+          );
+        }
+      }
+
       const existingActiveCount = await prisma.microSaasItem.count({
         where: { userId: user.id, type: "menu", active: true },
       });
@@ -155,17 +181,32 @@ export async function POST(req: NextRequest) {
       featuredShowcase: body.featuredShowcase || buildSampleFeaturedShowcase(catalogMode, title),
       sections: sections.length > 0 ? sections : buildSampleSectionsForMode(catalogMode),
       showBranding: body.showBranding === false ? false : entitlements.branded_footer,
+      ...(isFreeTier && shouldPublish ? { lifecycle: startMicroSaasLifecycle(now) } : {}),
     };
 
-    const created = await prisma.microSaasItem.create({
-      data: {
-        userId: user.id,
-        type: "menu",
-        slug: finalSlug,
-        title,
-        active: shouldPublish,
-        spec: specPayload,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const item = await tx.microSaasItem.create({
+        data: {
+          userId: user.id,
+          type: "menu",
+          slug: finalSlug,
+          title,
+          active: shouldPublish,
+          spec: specPayload as any,
+        },
+      });
+      if (isFreeTier && shouldPublish && !existingLedger) {
+        existingLedger = await tx.freePublishLedger.create({
+          data: {
+            userId: user.id,
+            trialItemId: item.id,
+            trialItemKind: "menu",
+            firstPublishedAt: now,
+            freeEndsAt: new Date(now.getTime() + 30 * 86_400_000),
+          },
+        });
+      }
+      return item;
     });
 
     return NextResponse.json({ success: true, menu: created });

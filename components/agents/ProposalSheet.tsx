@@ -6,11 +6,14 @@ import { Sheet } from '@/components/ui/sheet';
 
 export interface ProposalActionItem {
   actionId: string;
-  toolName: string;
+  type?: string;
+  toolName?: string;
   targetResource: string;
   summary: string;
   irreversible?: boolean;
   estimatedCostUsd?: number;
+  executionStatus?: 'applied' | 'skipped' | 'undone';
+  executionNote?: string;
 }
 
 export interface ProposalEvidenceItem {
@@ -102,7 +105,7 @@ export function ProposalSheet({
       side="right"
       size="md"
       title={proposal.title}
-      description={`Proposed by ${proposal.agentId.replace(/_/g, ' ')}`}
+      description={`Proposed by ${proposal.agentId.replace(/_/g, ' ')} · Status: ${proposal.status.replace(/_/g, ' ')}`}
     >
       <div className="space-y-5">
         <div className="rounded-xl bg-surface-2 border border-border p-4 space-y-2">
@@ -136,19 +139,39 @@ export function ProposalSheet({
                           className="h-4 w-4 accent-[hsl(var(--brand))] shrink-0"
                         />
                       )}
-                      <span className="text-xs font-mono text-brand truncate">{action.toolName}</span>
+                      <span className="text-xs font-mono text-brand truncate">{action.toolName || action.type || 'action'}</span>
                     </label>
-                    {action.irreversible && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning/15 text-warning text-[10px] font-semibold">
-                        <AlertTriangle className="w-3 h-3" />
-                        Irreversible
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {action.executionStatus && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono uppercase font-semibold ${
+                            action.executionStatus === 'applied'
+                              ? 'bg-brand/15 text-brand'
+                              : action.executionStatus === 'undone'
+                                ? 'bg-surface-2 text-muted-foreground border border-border'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {action.executionStatus === 'skipped' ? 'Advisory only' : action.executionStatus}
+                        </span>
+                      )}
+                      {action.irreversible && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning/15 text-warning text-[10px] font-semibold">
+                          <AlertTriangle className="w-3 h-3" />
+                          Irreversible
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <p className="text-sm font-medium text-foreground">{action.summary}</p>
                   <p className="text-xs font-mono text-muted-foreground truncate">
                     Target: {action.targetResource}
                   </p>
+                  {action.executionNote && (
+                    <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/60">
+                      {action.executionNote}
+                    </p>
+                  )}
                 </li>
               );
             })}

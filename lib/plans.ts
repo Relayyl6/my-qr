@@ -91,7 +91,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
       shortener: 1,
       vcard: 1,
       wifi: 1,
-      menu: 0,
+      menu: 1,
       form: 0,
       review: 0,
       ticket: 0,

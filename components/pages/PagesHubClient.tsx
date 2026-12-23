@@ -238,15 +238,16 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
       return 'Extended';
     }
     if (p.publicationState === 'live_free') {
+      // Quietly avoid upfront expiry badges until Day 20 (last 10 days)
       if (p.freeEndsAt) {
         const days = Math.max(0, Math.ceil((new Date(p.freeEndsAt).getTime() - Date.now()) / 86_400_000));
-        return `Live free · ${days}d left`;
+        if (days <= 10) return `Live · ${days}d left`;
       }
-      return 'Live free';
+      return 'Live';
     }
-    if (p.publicationState === 'paused_paywall') return 'Paused';
+    if (p.publicationState === 'paused_paywall') return 'Expired';
     if (p.publicationState === 'draft') return 'Draft';
-    if (p.publicationState === 'archived') return 'Archived';
+    if (p.publicationState === 'archived') return 'Taken down';
     return p.publicationState.replace(/_/g, ' ');
   };
 
@@ -645,28 +646,53 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-1">
-                        {canPublish && (
-                          <button
-                            type="button"
-                            disabled={publishingId === p.id}
-                            onClick={() => handleQuickPublish(p)}
-                            className="h-8 px-2.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                          >
-                            <Send className="w-3 h-3" />
-                            <span>{publishingId === p.id ? 'Publishing…' : 'Publish'}</span>
-                          </button>
-                        )}
-                        {canExtend && (
-                          <button
-                            type="button"
-                            disabled={extendingId === p.id}
-                            onClick={() => handleExtendTrial(p)}
-                            title="Add 5 extra free trial days"
-                            className="h-8 px-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                          >
-                            <Clock className="w-3 h-3 text-brand" />
-                            <span>{extendingId === p.id ? '…' : '+5d'}</span>
-                          </button>
+                        {p.publicationState === 'paused_paywall' ? (
+                          <>
+                            <Link
+                              href="/pricing?plan=pro"
+                              className="h-8 px-2.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1"
+                            >
+                              <span>Upgrade to Pro</span>
+                            </Link>
+                            {canExtend && (
+                              <button
+                                type="button"
+                                disabled={extendingId === p.id}
+                                onClick={() => handleExtendTrial(p)}
+                                title="One-time 5-day extension"
+                                className="h-8 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Clock className="w-3 h-3 text-brand" />
+                                <span>{extendingId === p.id ? 'Extending…' : 'Extend by 5 days'}</span>
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {canPublish && (
+                              <button
+                                type="button"
+                                disabled={publishingId === p.id}
+                                onClick={() => handleQuickPublish(p)}
+                                className="h-8 px-2.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>{publishingId === p.id ? 'Publishing…' : 'Publish'}</span>
+                              </button>
+                            )}
+                            {canExtend && (
+                              <button
+                                type="button"
+                                disabled={extendingId === p.id}
+                                onClick={() => handleExtendTrial(p)}
+                                title="One-time 5-day extension"
+                                className="h-8 px-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Clock className="w-3 h-3 text-brand" />
+                                <span>{extendingId === p.id ? '…' : 'Extend by 5 days'}</span>
+                              </button>
+                            )}
+                          </>
                         )}
                         <button
                           type="button"

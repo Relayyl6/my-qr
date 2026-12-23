@@ -7,6 +7,7 @@ import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { extractPageCustomContent } from '@/lib/pages/templateContent';
 import { PublishedPageView } from '@/components/pages/PublishedPageView';
+import { ExpiredFallbackView } from '@/components/ExpiredFallbackView';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,7 @@ export async function generateMetadata({
     : `${page.title} on DynamicQR`;
 
   return {
-    title: isLive ? page.title : 'This page is taking a break',
+    title: isLive ? page.title : 'Page Expired | DynamicQR',
     description: isLive ? description : undefined,
     openGraph: isLive
       ? {
@@ -80,6 +81,7 @@ export default async function CanonicalPublicPage({
   if (!isLive) {
     if (isOwner) {
       const isDraft = page.publicationState === 'draft';
+      const canExtend = page.publicationState === 'paused_paywall' && !page.extensionUsed;
       const exportPayload = encodeURIComponent(
         JSON.stringify(
           {
@@ -98,25 +100,28 @@ export default async function CanonicalPublicPage({
 
       return (
         <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-2xl bg-surface-1 border border-border p-6 space-y-4 shadow-xs">
+          <div className="max-w-md w-full rounded-xl bg-surface-1 border border-border p-6 space-y-4">
             <div className="space-y-1.5 text-center">
-              <span className="inline-flex rounded-full bg-surface-2 border border-border px-2.5 py-0.5 text-[10.5px] font-mono uppercase text-muted-foreground">
-                Owner View &middot; {page.publicationState.replace(/_/g, ' ')}
+              <span className="inline-flex rounded-md bg-surface-2 border border-border px-2.5 py-0.5 text-[10px] font-mono uppercase text-muted-foreground">
+                Owner View &middot; {page.publicationState === 'paused_paywall' ? 'expired' : page.publicationState.replace(/_/g, ' ')}
               </span>
               <h1 className="text-lg font-bold tracking-tight">
                 {isDraft
                   ? 'This page is saved as a draft'
-                  : 'Your page is paused, and your content is safe'}
+                  : 'Your page has expired, and your content is safe'}
               </h1>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {isDraft ? (
                   <>
                     Visitors cannot see <span className="font-mono text-foreground">/p/{page.slug}</span> until you publish it from your Pages hub.
                   </>
+                ) : canExtend ? (
+                  <>
+                    Visitors currently see an expired notice. You can still extend <span className="font-mono text-foreground">/p/{page.slug}</span> once by 5 days from Pages, or upgrade to Pro.
+                  </>
                 ) : (
                   <>
-                    Visitors currently see a neutral &ldquo;This page is taking a break&rdquo; notice. Upgrade anytime to bring{' '}
-                    <span className="font-mono text-foreground">/p/{page.slug}</span> back live immediately, or export your data.
+                    Visitors currently see an expired notice. Upgrade anytime to bring <span className="font-mono text-foreground">/p/{page.slug}</span> back online, or export your data.
                   </>
                 )}
               </p>
@@ -130,12 +135,22 @@ export default async function CanonicalPublicPage({
                   Open Pages to publish
                 </Link>
               ) : (
-                <Link
-                  href={`/pricing?plan=pro&returnTo=${encodeURIComponent(`/p/${page.slug}`)}`}
-                  className="w-full h-9 px-4 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center justify-center hover:opacity-90"
-                >
-                  Upgrade to Pro to bring it back
-                </Link>
+                <>
+                  <Link
+                    href={`/pricing?plan=pro&returnTo=${encodeURIComponent(`/p/${page.slug}`)}`}
+                    className="w-full h-9 px-4 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center justify-center hover:opacity-90"
+                  >
+                    Upgrade to Pro
+                  </Link>
+                  {canExtend && (
+                    <Link
+                      href="/pages"
+                      className="w-full h-9 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-foreground inline-flex items-center justify-center"
+                    >
+                      Extend by 5 days in Pages
+                    </Link>
+                  )}
+                </>
               )}
               <a
                 href={`data:application/json;charset=utf-8,${exportPayload}`}
@@ -148,7 +163,7 @@ export default async function CanonicalPublicPage({
                 href="/pages"
                 className="w-full h-8 px-4 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center justify-center"
               >
-                Keep as draft in workspace
+                Open Pages hub
               </Link>
             </div>
           </div>
@@ -156,16 +171,7 @@ export default async function CanonicalPublicPage({
       );
     }
 
-    return (
-      <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl bg-surface-1 border border-border p-6 text-center space-y-2">
-          <h1 className="text-lg font-bold tracking-tight">This page is taking a break</h1>
-          <p className="text-xs text-muted-foreground">
-            Check back soon or reach out to the page owner directly.
-          </p>
-        </div>
-      </main>
-    );
+    return <ExpiredFallbackView kind="page" showOwnerHint />;
   }
 
   // Record page view asynchronously (non-blocking)

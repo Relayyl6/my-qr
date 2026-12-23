@@ -7,6 +7,8 @@ import { getOptimizedStorageUrl } from '@/lib/media';
 import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
 import { CATALOG_MODE_PRESETS, type CatalogMode } from '@/lib/catalog/presets';
 import { normalizeStoreOrders, type StoreOrderRecord } from '@/lib/catalog/orders';
+import { isPlatformAdminEmail } from '@/lib/auth';
+import { isMicroSaasExpiredForVisitor, type MicroSaasLifecycle } from '@/lib/lifecycle/publication';
 
 export async function buildMenuPageMetadata(slug: string, orderRef?: string) {
   const item = await prisma.microSaasItem.findUnique({
@@ -92,9 +94,28 @@ export async function loadMenuPageData(slug: string, options?: { skipScan?: bool
 
   const currentUser = await getCurrentUser().catch(() => null);
   const isOwner = Boolean(currentUser?.id && currentUser.id === item.userId);
+  const spec = (item.spec as any) || {};
+  const lc = (spec.lifecycle as Partial<MicroSaasLifecycle>) || null;
 
-  if (!item.active && !isOwner) {
-    redirect('/preview-required');
+  if (!isOwner) {
+    if (!item.active) {
+      if (lc?.state === 'paused_paywall' || lc?.state === 'archived') {
+        redirect('/expired?kind=profile');
+      }
+      redirect('/preview-required');
+    }
+    const owner = item.userId
+      ? await prisma.user.findUnique({ where: { id: item.userId }, select: { tier: true, email: true } }).catch(() => null)
+      : null;
+    if (
+      isMicroSaasExpiredForVisitor({
+        lifecycle: lc,
+        ownerTier: owner?.tier,
+        isOwnerAdmin: Boolean(owner?.email && isPlatformAdminEmail(owner.email)),
+      })
+    ) {
+      redirect('/expired?kind=profile');
+    }
   }
 
   let ssrHitStatus: ScanRecordStatus = 'ignored';
@@ -104,7 +125,6 @@ export async function loadMenuPageData(slug: string, options?: { skipScan?: bool
     } catch {}
   }
 
-  const spec = (item.spec as any) || {};
   const rawImage = spec.featuredShowcase?.imageUrl || spec.bannerUrl || spec.coverUrl || spec.logoUrl;
   const safeSections = Array.isArray(spec.sections) ? spec.sections : [];
 
