@@ -34,14 +34,21 @@ const PRIVATE_HOST_PATTERNS = [
   /^localhost$/i,
   /\.localhost$/i,
   /\.local$/i,
+  /\.internal$/i,
+  /^0\./,
   /^127\./,
   /^10\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // 100.64.0.0/10 CGNAT / metadata
   /^192\.168\./,
   /^169\.254\./,
-  /^0\.0\.0\.0$/,
   /^172\.(1[6-9]|2\d|3[0-1])\./,
-  /^\[::1\]$/,
-  /^::1$/,
+  /^198\.(18|19)\./, // 198.18.0.0/15 benchmarking
+  /^(22[4-9]|23\d|24\d|25[0-5])\./, // multicast & reserved
+  /^\[?::\]?$/,
+  /^\[?::1\]?$/,
+  /^\[?f[cd][0-9a-f]{2}:/i, // IPv6 ULA fc00::/7
+  /^\[?fe[89ab][0-9a-f]:/i, // IPv6 link-local fe80::/10
+  /^\[?::ffff:/i, // IPv4-mapped IPv6
 ];
 
 const SAFE_UTM_VALUE_REGEX = /^[a-zA-Z0-9_.+~-]+$/;

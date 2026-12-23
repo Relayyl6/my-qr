@@ -2,6 +2,7 @@ import { cookies, headers } from 'next/headers';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
+import { hashClientIp, hashSessionToken, parseDeviceLabel } from './auth/sessionHelpers';
 
 const COOKIE_NAME = 'qr_session';
 const DEV_FALLBACK_SECRET = 'dynamic-qr-dev-only-session-secret-not-for-prod-32c';
@@ -91,33 +92,13 @@ export async function createSession(userId: string): Promise<void> {
     const hdrs = headers();
     const ua = (hdrs.get('user-agent') || '').slice(0, 240);
     const ip = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip') || '';
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24) : null;
-    const browser = /Edg\//.test(ua)
-      ? 'Edge'
-      : /Chrome\//.test(ua)
-        ? 'Chrome'
-        : /Firefox\//.test(ua)
-          ? 'Firefox'
-          : /Safari\//.test(ua)
-            ? 'Safari'
-            : 'Browser';
-    const os = /Windows/.test(ua)
-      ? 'Windows'
-      : /Mac OS X/.test(ua)
-        ? 'macOS'
-        : /Android/.test(ua)
-          ? 'Android'
-          : /iPhone|iPad/.test(ua)
-            ? 'iOS'
-            : /Linux/.test(ua)
-              ? 'Linux'
-              : 'Web';
+    const tokenHash = hashSessionToken(token);
+    const ipHash = hashClientIp(ip);
     await prisma.userSession.create({
       data: {
         userId,
         tokenHash,
-        deviceLabel: `${browser} on ${os}`,
+        deviceLabel: parseDeviceLabel(ua),
         ipHash,
         userAgent: ua || null,
         expiresAt: new Date(Date.now() + 60 * 60 * 24 * 30 * 1000),
@@ -130,6 +111,17 @@ export async function createSession(userId: string): Promise<void> {
 
 export async function destroySession(): Promise<void> {
   const cookieStore = cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+  if (token) {
+    try {
+      await prisma.userSession.updateMany({
+        where: { tokenHash: hashSessionToken(token), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    } catch {
+      // Non-fatal if session row does not exist
+    }
+  }
   cookieStore.delete(COOKIE_NAME);
 }
 
@@ -145,10 +137,32 @@ export async function getSessionUserId(): Promise<string | null> {
 }
 
 export async function getCurrentUser() {
-  const userId = await getSessionUserId();
+  let rawToken: string | undefined;
+  try {
+    rawToken = cookies().get(COOKIE_NAME)?.value;
+  } catch {
+    return null;
+  }
+  if (!rawToken) return null;
+  const userId = verify(rawToken);
   if (!userId) return null;
+  const tokenHash = hashSessionToken(rawToken);
+
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      // Enforce DB-backed session revocation when a UserSession row exists
+      const sessionRow = await prisma.userSession
+        .findUnique({
+          where: { tokenHash },
+          select: { revokedAt: true, expiresAt: true },
+        })
+        .catch(() => null);
+      if (sessionRow) {
+        if (sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now()) {
+          return null;
+        }
+      }
+
       const user = await prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -163,6 +177,9 @@ export async function getCurrentUser() {
         },
       });
       if (user) {
+        if (user.isDeactivated) {
+          return null;
+        }
         if (isPlatformAdminEmail(user.email)) {
           user.tier = 'ultra';
         }

@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
+import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
+import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { resolveRule, type DevicePlatform, type RoutingRule as SimRule } from '@/lib/routing/resolveRule';
 
 export const dynamic = 'force-dynamic';
@@ -133,22 +135,54 @@ export async function PUT(
   }
 
   const rulesInput = body.rules.slice(0, 25);
+  const validatedRules: Array<{
+    priority: number;
+    label: string;
+    conditions: Record<string, unknown>;
+    destination: string;
+  }> = [];
+
+  for (let i = 0; i < rulesInput.length; i++) {
+    const r = rulesInput[i];
+    const check = validateDestinationUrl(String(r?.destination || ''));
+    if (!check.ok) {
+      return problemResponse({
+        code: 'validation_error',
+        title: `Invalid rule destination at index ${i}`,
+        status: 422,
+        detail: check.message,
+      });
+    }
+    validatedRules.push({
+      priority: typeof r.priority === 'number' && Number.isFinite(r.priority) ? Math.floor(r.priority) : i + 1,
+      label: (r.label || `Rule ${i + 1}`).slice(0, 80),
+      conditions: (r.conditions || {}) as Record<string, unknown>,
+      destination: check.url,
+    });
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.routingRule.deleteMany({ where: { qrLinkId: link.id } });
-    for (let i = 0; i < rulesInput.length; i++) {
-      const r = rulesInput[i];
-      if (!r.destination || !/^https?:\/\//i.test(r.destination)) continue;
+    for (const r of validatedRules) {
       await tx.routingRule.create({
         data: {
           qrLinkId: link.id,
-          priority: typeof r.priority === 'number' ? r.priority : i + 1,
-          label: (r.label || `Rule ${i + 1}`).slice(0, 80),
-          conditions: (r.conditions || {}) as any,
-          destination: r.destination.trim(),
+          priority: r.priority,
+          label: r.label,
+          conditions: r.conditions as any,
+          destination: r.destination,
         },
       });
     }
   });
+
+  if (auth.actor.environment === 'live') {
+    emitWebhookEventAsync({
+      workspaceId: auth.actor.workspaceId,
+      eventType: 'link.updated',
+      payload: { id: link.id, short_code: link.shortCode, rule_count: validatedRules.length },
+    });
+  }
 
   const saved = await prisma.routingRule.findMany({
     where: { qrLinkId: link.id },

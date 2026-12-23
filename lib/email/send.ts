@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
 import { PLANS, PlanTier } from "@/lib/plans";
 import { APP_URL } from "@/lib/config";
+import { compileRichEmailBody, interpolateMergeTags } from "@/lib/email/format";
 
 export interface EmailPayload {
   to: string;
@@ -520,13 +521,26 @@ export async function broadcastNewsletterCampaign({
   let sentCount = 0;
   const recipientLogs: { email: string; status: 'sent' | 'failed'; error?: string; sentAt: string }[] = [];
 
+  const compiledTemplateHtml = compileRichEmailBody(bodyHtml);
+  const nowDateStr = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const currentYear = String(new Date().getUTCFullYear());
+
   for (const subscriber of subscribers) {
     const unsubUrl = `${siteUrl}/api/newsletter/unsubscribe?token=${subscriber.token}`;
-    const safeFirstName = escapeEmailHtml(subscriber.firstName || "there");
-    const personalizedBody = bodyHtml
-      .replace(/{{first_name}}/g, safeFirstName)
-      .replace(/{{unsubscribe_url}}/g, unsubUrl)
-      .replace(/{{site_url}}/g, siteUrl);
+    const mergeVars = {
+      first_name: subscriber.firstName || "there",
+      email: subscriber.email,
+      unsubscribe_url: unsubUrl,
+      site_url: siteUrl,
+      date: nowDateStr,
+      year: currentYear,
+    };
+    const personalizedSubject = interpolateMergeTags(subject, mergeVars, { escapeHtml: false });
+    const personalizedBody = interpolateMergeTags(compiledTemplateHtml, mergeVars, { escapeHtml: true });
 
     const fullHtml = buildBroadcastEmailHtml({
       body: personalizedBody,
@@ -538,7 +552,7 @@ export async function broadcastNewsletterCampaign({
 
     const res = await sendEmail({
       to: subscriber.email,
-      subject,
+      subject: personalizedSubject,
       html: fullHtml,
       replyTo: process.env.EMAIL_REPLY_TO || "hello@dynamicqr.co",
       headers: {
@@ -673,15 +687,27 @@ export async function broadcastCustomerMailCampaign({
   let sentCount = 0;
   const recipientLogs: { email: string; status: 'sent' | 'failed'; error?: string; sentAt: string }[] = [];
 
+  const compiledCustomerHtml = compileRichEmailBody(bodyHtml);
+  const custDateStr = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const custYear = String(new Date().getUTCFullYear());
+
   for (const contact of list.contacts) {
     const unsubUrl = `${siteUrl}/api/mailing-lists/${listId}/unsubscribe?token=${contact.token}`;
-    const safeFirstName = escapeEmailHtml(contact.firstName || "there");
-    const safeListName = escapeEmailHtml(list.name);
-    const personalizedBody = bodyHtml
-      .replace(/{{first_name}}/g, safeFirstName)
-      .replace(/{{unsubscribe_url}}/g, unsubUrl)
-      .replace(/{{list_name}}/g, safeListName)
-      .replace(/{{site_url}}/g, siteUrl);
+    const mergeVars = {
+      first_name: contact.firstName || "there",
+      email: contact.email,
+      unsubscribe_url: unsubUrl,
+      list_name: list.name,
+      site_url: siteUrl,
+      date: custDateStr,
+      year: custYear,
+    };
+    const personalizedSubject = interpolateMergeTags(subject, mergeVars, { escapeHtml: false });
+    const personalizedBody = interpolateMergeTags(compiledCustomerHtml, mergeVars, { escapeHtml: true });
 
     const fullHtml = buildBroadcastEmailHtml({
       body: personalizedBody,
@@ -693,7 +719,7 @@ export async function broadcastCustomerMailCampaign({
 
     const res = await sendEmail({
       to: contact.email,
-      subject,
+      subject: personalizedSubject,
       html: fullHtml,
       replyTo: user.email || process.env.EMAIL_REPLY_TO || "hello@dynamicqr.co",
       headers: {
@@ -712,10 +738,17 @@ export async function broadcastCustomerMailCampaign({
 
   // 6. Finalize campaign record with recipient logs + immutable BroadcastSnapshot (Workstream G)
   const sampleHtml = buildBroadcastEmailHtml({
-    body: bodyHtml
-      .replace(/{{first_name}}/g, "there")
-      .replace(/{{list_name}}/g, escapeEmailHtml(list.name))
-      .replace(/{{site_url}}/g, siteUrl),
+    body: interpolateMergeTags(
+      compiledCustomerHtml,
+      {
+        first_name: "there",
+        list_name: list.name,
+        site_url: siteUrl,
+        date: custDateStr,
+        year: custYear,
+      },
+      { escapeHtml: true }
+    ),
     unsubscribeUrl: `${siteUrl}/api/mailing-lists/${listId}/unsubscribe?token=preview`,
     siteUrl,
     businessName: list.name,

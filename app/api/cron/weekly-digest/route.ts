@@ -9,10 +9,10 @@ import { sendEmail, buildWeeklyDigestEmailHtml } from "@/lib/email/send";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  // Authorization check for cron invocation (e.g. CRON_SECRET)
+  // Authorization check for cron invocation (FAIL CLOSED when CRON_SECRET is missing!)
   const authHeader = request.headers.get("authorization");
   if (
-    process.env.CRON_SECRET &&
+    !process.env.CRON_SECRET ||
     authHeader !== `Bearer ${process.env.CRON_SECRET}`
   ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -31,13 +31,24 @@ export async function GET(request: Request) {
     const summaries = [];
 
     for (const user of usersWithLinks) {
-      // Check user's notification preference (default: opted in)
-      const notifRecord = await prisma.aiCache.findUnique({
-        where: { key: `user_notif_${user.id}` },
-      });
-      const weeklyDigestEnabled = notifRecord
-        ? (notifRecord.value as any)?.weeklyDigest !== false
-        : true;
+      // Unified preference read: UserPreferences.notifyDigest takes priority over legacy aiCache
+      const prefs = await prisma.userPreferences
+        .findUnique({
+          where: { userId: user.id },
+          select: { notifyDigest: true },
+        })
+        .catch(() => null);
+      let weeklyDigestEnabled = true;
+      if (prefs) {
+        weeklyDigestEnabled = prefs.notifyDigest !== false;
+      } else {
+        const notifRecord = await prisma.aiCache.findUnique({
+          where: { key: `user_notif_${user.id}` },
+        });
+        weeklyDigestEnabled = notifRecord
+          ? (notifRecord.value as any)?.weeklyDigest !== false
+          : true;
+      }
       if (!weeklyDigestEnabled) continue;
 
       const stats = await aggregateUserScans(user.id, 7);

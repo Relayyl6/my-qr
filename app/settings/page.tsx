@@ -1661,9 +1661,61 @@ export default function SettingsPage() {
                               <button
                                 type="button"
                                 onClick={async () => {
+                                  const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ enabled: !w.enabled }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (!res.ok) {
+                                    setError(d.detail || 'Could not update webhook status.');
+                                    return;
+                                  }
+                                  setWebhooks((prev) =>
+                                    prev.map((x) => (x.id === w.id ? { ...x, enabled: !w.enabled } : x))
+                                  );
+                                  showToast(!w.enabled ? 'Webhook enabled.' : 'Webhook paused.');
+                                }}
+                                className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                  w.enabled === false
+                                    ? 'bg-surface-2 border-border text-muted-foreground'
+                                    : 'bg-brand/10 border-brand/30 text-brand'
+                                }`}
+                              >
+                                {w.enabled === false ? 'Paused' : 'Active'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}`, {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ rotateSecret: true }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (!res.ok) {
+                                    setError(d.detail || 'Could not rotate signing secret.');
+                                    return;
+                                  }
+                                  if (d.data?.signing_secret) {
+                                    setFreshWebhookSecret(d.data.signing_secret);
+                                    showToast('Secret rotated! Old secret remains valid for 24h overlap.');
+                                  }
+                                }}
+                                className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer"
+                              >
+                                Rotate secret
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
                                   const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
                                   const d = await res.json().catch(() => ({}));
-                                  if (res.ok && Array.isArray(d.data)) {
+                                  if (!res.ok) {
+                                    setError(d.detail || 'Could not load delivery logs.');
+                                    return;
+                                  }
+                                  if (Array.isArray(d.data)) {
                                     setWebhookDeliveries((prev) => ({ ...prev, [w.id]: d.data }));
                                     showToast(`Loaded ${d.data.length} recent delivery log(s).`);
                                   }
@@ -1675,7 +1727,12 @@ export default function SettingsPage() {
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  await fetch(`/api/v1/webhooks?id=${encodeURIComponent(w.id)}`, { method: 'DELETE' });
+                                  const res = await fetch(`/api/v1/webhooks?id=${encodeURIComponent(w.id)}`, { method: 'DELETE' });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (!res.ok) {
+                                    setError(d.detail || 'Could not delete webhook.');
+                                    return;
+                                  }
                                   setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
                                   showToast('Webhook deleted.');
                                 }}

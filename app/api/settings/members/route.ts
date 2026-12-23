@@ -11,6 +11,7 @@ import { problemResponse } from '@/lib/api/problem';
 import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { canRemoveOrDemoteMember, type WorkspaceRole } from '@/lib/rbac/can';
 import { checkEntitlement, ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
+import { APP_URL } from '@/lib/config';
 
 const InviteSchema = z.object({
   email: z.string().trim().email().max(160),
@@ -144,6 +145,30 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const normalizedEmail = parsed.data.email.toLowerCase();
+  const [existingMember, existingPending] = await Promise.all([
+    prisma.workspaceMember.findFirst({
+      where: { workspaceId: perm.ctx.workspaceId, user: { email: normalizedEmail } },
+      select: { id: true },
+    }),
+    prisma.workspaceInvite.findFirst({
+      where: {
+        workspaceId: perm.ctx.workspaceId,
+        email: normalizedEmail,
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: { id: true },
+    }),
+  ]);
+  if (existingMember) {
+    return problemResponse({ code: 'invalid_request', status: 409, detail: 'This email is already a workspace member.' });
+  }
+  if (existingPending) {
+    return problemResponse({ code: 'invalid_request', status: 409, detail: 'An active invite already exists for this email. Use Resend instead.' });
+  }
+
   const rawToken = crypto.randomBytes(24).toString('base64url');
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
   const expiresAt = new Date(Date.now() + 7 * 86_400_000); // 7 days
@@ -151,7 +176,7 @@ export async function POST(req: NextRequest) {
   const invite = await prisma.workspaceInvite.create({
     data: {
       workspaceId: perm.ctx.workspaceId,
-      email: parsed.data.email.toLowerCase(),
+      email: normalizedEmail,
       role: parsed.data.role,
       tokenHash,
       invitedByUserId: user.id,
@@ -173,8 +198,7 @@ export async function POST(req: NextRequest) {
     userAgent: req.headers.get('user-agent'),
   });
 
-  const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || '';
-  const inviteUrl = `${origin}/#workspace?invite=${encodeURIComponent(rawToken)}`;
+  const inviteUrl = `${APP_URL}/#workspace?invite=${encodeURIComponent(rawToken)}`;
 
   return NextResponse.json({ invite, inviteUrl }, { status: 201 });
 }

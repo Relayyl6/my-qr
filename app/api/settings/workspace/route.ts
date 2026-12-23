@@ -61,9 +61,23 @@ export async function PATCH(req: NextRequest) {
     });
   }
 
+  // Resolve workspace owner tier so invited admins inherit workspace entitlements
+  const wsMeta = await prisma.workspace.findUnique({
+    where: { id: perm.ctx.workspaceId },
+    select: {
+      name: true,
+      timezone: true,
+      defaultDomainId: true,
+      agentInstructions: true,
+      ownerId: true,
+      owner: { select: { tier: true } },
+    },
+  });
+
   // Ultra-only workspace agent instructions gate (Workstream AE6 / X)
   if (parsed.data.agentInstructions !== undefined && parsed.data.agentInstructions !== null) {
-    const ent = checkEntitlement({ tier: normalizeActorTier(user.tier) }, 'agents_workspace_instructions', 1);
+    const effectiveTier = normalizeActorTier(wsMeta?.owner?.tier || user.tier);
+    const ent = checkEntitlement({ tier: effectiveTier }, 'agents_workspace_instructions', 1);
     if (!ent.allowed) {
       return problemResponse({
         code: 'entitlement_required',
@@ -73,10 +87,28 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  const before = await prisma.workspace.findUnique({
-    where: { id: perm.ctx.workspaceId },
-    select: { name: true, timezone: true, defaultDomainId: true, agentInstructions: true },
-  });
+  // Validate defaultDomainId belongs to this workspace owner (prevent cross-tenant ID reference)
+  if (parsed.data.defaultDomainId) {
+    const ownedDomain = await prisma.customDomain.findFirst({
+      where: { id: parsed.data.defaultDomainId, userId: wsMeta?.ownerId || user.id },
+      select: { id: true },
+    });
+    if (!ownedDomain) {
+      return problemResponse({
+        code: 'not_found',
+        detail: 'Selected default domain does not belong to this workspace.',
+      });
+    }
+  }
+
+  const before = wsMeta
+    ? {
+        name: wsMeta.name,
+        timezone: wsMeta.timezone,
+        defaultDomainId: wsMeta.defaultDomainId,
+        agentInstructions: wsMeta.agentInstructions,
+      }
+    : null;
 
   const updated = await prisma.workspace.update({
     where: { id: perm.ctx.workspaceId },

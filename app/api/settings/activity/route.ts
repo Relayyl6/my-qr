@@ -18,11 +18,16 @@ export async function GET(req: NextRequest) {
     return problemResponse({ code: 'forbidden', detail: perm.error });
   }
 
-  const tier = normalizeActorTier(user.tier);
+  const wsOwner = await prisma.workspace.findUnique({
+    where: { id: perm.ctx.workspaceId },
+    select: { owner: { select: { tier: true } } },
+  });
+  const tier = normalizeActorTier(wsOwner?.owner?.tier || user.tier);
   const retentionDays = ENTITLEMENTS[tier].activity_log_days;
   const minDate = new Date(Date.now() - retentionDays * 86_400_000);
   const actorType = (req.nextUrl.searchParams.get('actorType') || '').trim();
-  const limit = Math.min(100, Math.max(1, Number(req.nextUrl.searchParams.get('limit') || 50)));
+  const rawLimit = Number(req.nextUrl.searchParams.get('limit') || 50);
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 50;
 
   const logs = await prisma.auditLog.findMany({
     where: {

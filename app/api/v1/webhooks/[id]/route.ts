@@ -1,0 +1,147 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { prisma } from '@/lib/prisma';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
+import { problemResponse } from '@/lib/api/v1/problem';
+import { encryptWebhookSecret, SUPPORTED_WEBHOOK_EVENTS } from '@/lib/webhooks/security';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * PATCH / DELETE /api/v1/webhooks/[id]
+ * Supports enabling/disabling an endpoint, updating subscribed events, and
+ * rotating the signing secret with a 24-hour dual-signature overlap window.
+ */
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'webhooks:manage');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const existing = await prisma.webhookEndpoint.findFirst({
+    where: { id, workspaceId: auth.actor.workspaceId },
+  });
+  if (!existing) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Webhook endpoint not found',
+      status: 404,
+      detail: `Webhook "${id}" not found.`,
+    });
+  }
+
+  const body = (await req.json().catch(() => ({}))) as {
+    enabled?: boolean;
+    events?: string[];
+    description?: string | null;
+    rotateSecret?: boolean;
+  };
+
+  let newSecretPlaintext: string | undefined;
+  const updateData: Record<string, unknown> = {};
+
+  if (typeof body.enabled === 'boolean') {
+    updateData.enabled = body.enabled;
+    if (body.enabled) {
+      updateData.consecutiveFailures = 0;
+      updateData.disabledReason = null;
+    }
+  }
+  if (body.description !== undefined) {
+    updateData.description = body.description ? String(body.description).trim().slice(0, 140) : null;
+  }
+  if (Array.isArray(body.events)) {
+    const clean = body.events
+      .map((e) => String(e).trim())
+      .filter((e) => e === '*' || (SUPPORTED_WEBHOOK_EVENTS as readonly string[]).includes(e));
+    if (clean.length === 0) {
+      return problemResponse({
+        code: 'invalid_request',
+        title: 'Invalid event list',
+        status: 400,
+        detail: `Select at least one supported event: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`,
+      });
+    }
+    updateData.events = clean;
+  }
+  if (body.rotateSecret) {
+    newSecretPlaintext = `whsec_${crypto.randomBytes(24).toString('base64url')}`;
+    updateData.previousSecretEncrypted = existing.secretEncrypted;
+    updateData.secretEncrypted = encryptWebhookSecret(newSecretPlaintext);
+    updateData.secretOverlapEndsAt = new Date(Date.now() + 24 * 60 * 60_000);
+  }
+
+  const updated = await prisma.webhookEndpoint.update({
+    where: { id: existing.id },
+    data: updateData,
+    select: {
+      id: true,
+      url: true,
+      description: true,
+      events: true,
+      enabled: true,
+      consecutiveFailures: true,
+      disabledReason: true,
+      secretOverlapEndsAt: true,
+    },
+  });
+
+  return NextResponse.json({
+    data: {
+      id: updated.id,
+      url: updated.url,
+      description: updated.description,
+      events: updated.events,
+      enabled: updated.enabled,
+      consecutive_failures: updated.consecutiveFailures,
+      disabled_reason: updated.disabledReason,
+      secret_overlap_ends_at: updated.secretOverlapEndsAt?.toISOString() ?? null,
+      ...(newSecretPlaintext ? { signing_secret: newSecretPlaintext } : {}),
+    },
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  });
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await resolveV1Auth(req, 'webhooks:manage');
+  if (!auth.ok) {
+    return problemResponse({
+      code: auth.code,
+      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+      status: auth.status,
+      detail: auth.detail,
+    });
+  }
+
+  const { id } = await params;
+  const deleted = await prisma.webhookEndpoint.deleteMany({
+    where: { id, workspaceId: auth.actor.workspaceId },
+  });
+
+  if (deleted.count === 0) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Webhook endpoint not found',
+      status: 404,
+      detail: `Webhook "${id}" not found.`,
+    });
+  }
+
+  return NextResponse.json({
+    deleted: true,
+    id,
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  });
+}

@@ -6,6 +6,7 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { formatShortUrl } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
+import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -158,6 +159,20 @@ export async function PATCH(
     data,
   });
 
+  if (auth.actor.environment === 'live') {
+    emitWebhookEventAsync({
+      workspaceId: auth.actor.workspaceId,
+      eventType: 'link.updated',
+      payload: {
+        id: updated.id,
+        short_code: updated.shortCode,
+        destination: updated.destinationUrl,
+        status: updated.published ? 'active' : 'paused',
+        version: updated.version,
+      },
+    });
+  }
+
   return NextResponse.json(
     {
       data: serializeLink(updated),
@@ -203,6 +218,14 @@ export async function DELETE(
     where: { id: existing.id },
     data: { isArchived: true, published: false, version: existing.version + 1 },
   });
+
+  if (auth.actor.environment === 'live') {
+    emitWebhookEventAsync({
+      workspaceId: auth.actor.workspaceId,
+      eventType: 'link.deleted',
+      payload: { id: existing.id, short_code: existing.shortCode },
+    });
+  }
 
   return NextResponse.json({
     deleted: true,

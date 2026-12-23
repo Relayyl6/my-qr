@@ -27,7 +27,20 @@ import {
   AlertCircle,
   History,
   Users,
+  ListOrdered,
+  Heading2,
+  Quote,
+  Minus,
+  Replace,
+  AlertTriangle,
 } from 'lucide-react';
+import {
+  applyEmailFindReplace,
+  compileRichEmailBody,
+  handleEmailComposerKeyDown,
+  interpolateMergeTags,
+  validateEmailTemplate,
+} from '@/lib/email/format';
 import {
   adminAddPlatformSubscriber,
   adminUpdatePlatformSubscriber,
@@ -69,15 +82,9 @@ interface Props {
   adminEmail?: string;
 }
 
-// Convert plain newlines into clean HTML paragraphs if not already wrapped
+// Convert plain text, markdown-lite lists/headings/inline formatting, or raw HTML safely
 function formatBodyHtml(raw: string): string {
-  if (/<(p|div|br|h1|h2|h3|ul|ol|table)/i.test(raw)) {
-    return raw;
-  }
-  return raw
-    .split(/\n\s*\n/)
-    .map((para) => `<p style="margin:0 0 16px 0;line-height:1.6;">${para.replace(/\n/g, '<br/>')}</p>`)
-    .join('');
+  return compileRichEmailBody(raw);
 }
 
 export default function AdminPlatformMailingList({
@@ -117,7 +124,34 @@ export default function AdminPlatformMailingList({
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [showPreview, setShowPreview] = useState(false);
   const [confirmBroadcastOpen, setConfirmBroadcastOpen] = useState(false);
+  const [showFindReplace, setShowFindReplace] = useState(false);
+  const [findPattern, setFindPattern] = useState('');
+  const [replaceValue, setReplaceValue] = useState('');
+  const [findUseRegex, setFindUseRegex] = useState(true);
+  const [findCaseSensitive, setFindCaseSensitive] = useState(false);
+  const [findStatus, setFindStatus] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const templateValidation = useMemo(
+    () => validateEmailTemplate(broadcastSubject, broadcastBody),
+    [broadcastSubject, broadcastBody]
+  );
+
+  const handleRunFindReplace = () => {
+    const out = applyEmailFindReplace({
+      source: broadcastBody,
+      find: findPattern,
+      replace: replaceValue,
+      useRegex: findUseRegex,
+      caseSensitive: findCaseSensitive,
+    });
+    if (out.error) {
+      setFindStatus(`Regex error: ${out.error}`);
+      return;
+    }
+    setBroadcastBody(out.result);
+    setFindStatus(`Replaced ${out.matchCount} match${out.matchCount === 1 ? '' : 'es'}.`);
+  };
 
   // Broadcast Inspection & Deletion
   const [inspectingBroadcast, setInspectingBroadcast] = useState<PlatformBroadcastItem | null>(null);
@@ -894,72 +928,173 @@ export default function AdminPlatformMailingList({
                 <div className="rounded-t-xl bg-[#F7F8F5] dark:bg-white/[0.04] border border-b-0 border-[#11140F]/15 dark:border-white/12 p-1.5 flex flex-wrap items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => insertFormat('<b>', '</b>', 'bold text')}
-                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs font-bold"
-                    title="Bold"
+                    onClick={() => insertFormat('**', '**', 'bold text')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs font-bold cursor-pointer"
+                    title="Bold (Ctrl/Cmd+B)"
                   >
                     <Bold className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => insertFormat('<i>', '</i>', 'italic text')}
-                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs italic"
-                    title="Italic"
+                    onClick={() => insertFormat('*', '*', 'italic text')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs italic cursor-pointer"
+                    title="Italic (Ctrl/Cmd+I)"
                   >
                     <Italic className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      insertFormat(
-                        '<a href="https://example.com" style="color:#2F6B4F;font-weight:700;">',
-                        '</a>',
-                        'link text'
-                      )
-                    }
-                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs"
+                    onClick={() => insertFormat('## ', '\n', 'Section Heading')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs cursor-pointer"
+                    title="Heading"
+                  >
+                    <Heading2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('[', '](https://dynamicqr.co)', 'link text')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs cursor-pointer"
                     title="Hyperlink"
                   >
                     <Link2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => insertFormat('• ', '\n', 'List item')}
-                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs"
-                    title="Bullet List"
+                    onClick={() => insertFormat('• ', '', 'List item')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs cursor-pointer"
+                    title="Bullet List (Enter continues list)"
                   >
                     <List className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('1. ', '', 'First item')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs cursor-pointer"
+                    title="Numbered List (Enter auto-increments)"
+                  >
+                    <ListOrdered className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('> ', '', 'Highlighted quote')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs cursor-pointer"
+                    title="Quote / Callout"
+                  >
+                    <Quote className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('\n---\n')}
+                    className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75 hover:text-[#11140F] dark:hover:text-white text-xs cursor-pointer"
+                    title="Divider"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFindReplace((v) => !v)}
+                    className={`p-1.5 rounded text-xs cursor-pointer ${showFindReplace ? 'bg-[#2F6B4F] text-white' : 'hover:bg-white dark:hover:bg-white/10 text-[#11140F]/70 dark:text-white/75'}`}
+                    title="Regex Find & Replace"
+                  >
+                    <Replace className="w-3.5 h-3.5" />
                   </button>
 
                   <div className="h-4 w-px bg-[#11140F]/15 dark:bg-white/15 mx-1" />
 
                   <button
                     type="button"
-                    onClick={() => insertFormat('{{first_name}}')}
-                    className="px-2 py-1 rounded bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 border border-[#11140F]/10 dark:border-white/12 text-[10.5px] font-mono text-[#11140F]/80 dark:text-white/85"
-                    title="Insert recipient first name"
+                    onClick={() => insertFormat('{{first_name|there}}')}
+                    className="px-2 py-1 rounded bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 border border-[#11140F]/10 dark:border-white/12 text-[10.5px] font-mono text-[#11140F]/80 dark:text-white/85 cursor-pointer"
+                    title="Insert recipient first name with fallback"
                   >
-                    {'{{first_name}}'}
+                    {'{{first_name|there}}'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('{{email}}')}
+                    className="px-2 py-1 rounded bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 border border-[#11140F]/10 dark:border-white/12 text-[10.5px] font-mono text-[#11140F]/80 dark:text-white/85 cursor-pointer"
+                    title="Insert recipient email"
+                  >
+                    {'{{email}}'}
                   </button>
                   <button
                     type="button"
                     onClick={() => insertFormat('{{site_url}}')}
-                    className="px-2 py-1 rounded bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 border border-[#11140F]/10 dark:border-white/12 text-[10.5px] font-mono text-[#11140F]/80 dark:text-white/85"
+                    className="px-2 py-1 rounded bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 border border-[#11140F]/10 dark:border-white/12 text-[10.5px] font-mono text-[#11140F]/80 dark:text-white/85 cursor-pointer"
                     title="Insert platform root URL"
                   >
                     {'{{site_url}}'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('{{date}}')}
+                    className="px-2 py-1 rounded bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 border border-[#11140F]/10 dark:border-white/12 text-[10.5px] font-mono text-[#11140F]/80 dark:text-white/85 cursor-pointer"
+                    title="Insert today's date"
+                  >
+                    {'{{date}}'}
+                  </button>
                 </div>
+
+                {showFindReplace && (
+                  <div className="bg-[#F7F8F5] dark:bg-white/[0.03] border-x border-[#11140F]/15 dark:border-white/12 p-2 flex flex-wrap items-center gap-2 text-[11px]">
+                    <input
+                      type="text"
+                      value={findPattern}
+                      onChange={(e) => setFindPattern(e.target.value)}
+                      placeholder={findUseRegex ? 'Regex pattern (e.g. \\b2025\\b)' : 'Find text'}
+                      className="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-black/40 font-mono text-[11px]"
+                    />
+                    <input
+                      type="text"
+                      value={replaceValue}
+                      onChange={(e) => setReplaceValue(e.target.value)}
+                      placeholder="Replace with"
+                      className="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-black/40 font-mono text-[11px]"
+                    />
+                    <label className="inline-flex items-center gap-1 cursor-pointer font-mono">
+                      <input type="checkbox" checked={findUseRegex} onChange={(e) => setFindUseRegex(e.target.checked)} className="accent-[#2F6B4F]" />
+                      <span>/.*</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 cursor-pointer font-mono">
+                      <input type="checkbox" checked={findCaseSensitive} onChange={(e) => setFindCaseSensitive(e.target.checked)} className="accent-[#2F6B4F]" />
+                      <span>Aa</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleRunFindReplace}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#2F6B4F] text-white font-semibold cursor-pointer"
+                    >
+                      Replace All
+                    </button>
+                    {findStatus && (
+                      <span className="w-full text-[10.5px] font-mono text-[#2F6B4F] dark:text-[#34D399]">
+                        {findStatus}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <textarea
                   ref={textareaRef}
                   rows={8}
                   value={broadcastBody}
                   onChange={(e) => setBroadcastBody(e.target.value)}
-                  placeholder="Hello {{first_name}},&#10;&#10;Write your platform announcement or newsletter here..."
+                  onKeyDown={(e) => handleEmailComposerKeyDown(e, broadcastBody, setBroadcastBody)}
+                  placeholder="Hello {{first_name|there}},&#10;&#10;• Press Enter to continue bullets&#10;• Use **bold**, *italic*, ## headings, or [link](https://...)&#10;• Click /.* above for Regex Find & Replace"
                   required
                   className="w-full px-3 py-2.5 rounded-b-xl border border-[#11140F]/15 dark:border-white/12 bg-white dark:bg-black/40 text-xs font-mono text-[#11140F] dark:text-white placeholder:text-[#11140F]/35 dark:placeholder:text-white/30 focus:outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399]"
                 />
+
+                {!templateValidation.valid && (
+                  <div className="mt-1.5 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 space-y-0.5">
+                    {templateValidation.warnings.map((w, i) => (
+                      <div key={i} className="flex items-start gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{w}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Live Preview Panel */}
@@ -998,19 +1133,36 @@ export default function AdminPlatformMailingList({
                   >
                     <div className="font-bold text-sm text-[#11140F] pb-3 border-b border-gray-100">
                       {broadcastSubject
-                        ? broadcastSubject.replace('{{first_name}}', 'Alex')
+                        ? interpolateMergeTags(
+                            broadcastSubject,
+                            {
+                              first_name: 'Alex',
+                              email: 'alex@example.com',
+                              date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                              year: String(new Date().getUTCFullYear()),
+                            },
+                            { escapeHtml: false }
+                          )
                         : 'Subject line preview...'}
                     </div>
                     <iframe
                       sandbox=""
                       referrerPolicy="no-referrer"
                       title="Sandboxed broadcast preview"
-                      srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#1f2937;}</style></head><body>${
+                      srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#1f2937;}ul,ol{margin:0 0 12px;padding-left:20px;}a{color:#2F6B4F;}</style></head><body>${
                         broadcastBody
                           ? formatBodyHtml(
-                              broadcastBody
-                                .replace(/{{first_name}}/g, 'Alex')
-                                .replace(/{{site_url}}/g, '#')
+                              interpolateMergeTags(
+                                broadcastBody,
+                                {
+                                  first_name: 'Alex',
+                                  email: 'alex@example.com',
+                                  site_url: '#',
+                                  date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                                  year: String(new Date().getUTCFullYear()),
+                                },
+                                { escapeHtml: true }
+                              )
                             )
                           : '<p style="color:#9ca3af;font-style:italic">Body preview will appear here as you type...</p>'
                       }</body></html>`}

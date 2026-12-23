@@ -6,13 +6,34 @@ import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { prisma } from '@/lib/prisma';
 import {
   composeWrappedStory,
+  resolveWrappedTheme,
+  WRAPPED_ARCHETYPES,
   type DailyScanRollup,
+  type WrappedArchetypeId,
   type WrappedSlide,
+  type WrappedThemeConfig,
 } from '@/lib/wrapped/compose';
 
 export const dynamic = 'force-dynamic';
 
 const PRIVACY_FLOOR_MIN_SCANS = 5;
+
+function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  if (isPlatformAdminEmail(email)) return true;
+  const fallback = (process.env.ADMIN_EMAIL || 'oseghaleleonard39@gmail.com').trim().toLowerCase();
+  return email.trim().toLowerCase() === fallback;
+}
+
+function sanitizeSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 64);
+}
 
 function pickTopDevice(devices: Map<string, number>): 'ios' | 'android' | 'desktop' | undefined {
   const best = Array.from(devices.entries())
@@ -26,39 +47,79 @@ function pickPeakHour(hours: Map<number, number>): number | undefined {
   return best ? best[0] : undefined;
 }
 
+function isIsoDate(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (!isPlatformAdminEmail(user.email)) {
+    if (!isAdminEmail(user.email)) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
     const body = (await req.json().catch(() => ({}))) as {
       scope?: 'platform' | 'workspace';
-      periodKind?: 'year' | 'month';
+      periodKind?: 'year' | 'quarter' | 'month' | 'custom';
       year?: number;
+      quarter?: number;
       month?: number;
+      customStart?: string;
+      customEnd?: string;
+      timezone?: string;
+      customSlug?: string;
       enableShare?: boolean;
+      showLocationsPublic?: boolean;
+      hideLabelsPublic?: boolean;
       includeCustomSlide?: boolean;
       customHeadline?: string;
       customBody?: string;
+      theme?: Partial<WrappedThemeConfig>;
+      sourceWatermark?: string;
+      slidesOverride?: WrappedSlide[];
+      archetypeOverride?: WrappedArchetypeId | 'auto';
+      previewOnly?: boolean;
     };
 
     const scope: 'platform' | 'workspace' = body.scope === 'workspace' ? 'workspace' : 'platform';
-    const periodKind: 'year' | 'month' = body.periodKind === 'month' ? 'month' : 'year';
+    const periodKind: 'year' | 'quarter' | 'month' | 'custom' =
+      body.periodKind && ['year', 'quarter', 'month', 'custom'].includes(body.periodKind)
+        ? body.periodKind
+        : 'year';
     const year = Math.min(2035, Math.max(2024, Math.floor(Number(body.year) || new Date().getUTCFullYear())));
+    const quarter = Math.min(4, Math.max(1, Math.floor(Number(body.quarter) || 4)));
     const month = Math.min(12, Math.max(1, Math.floor(Number(body.month) || 12)));
+    const timezone = (body.timezone || 'Africa/Lagos').trim().slice(0, 64) || 'Africa/Lagos';
 
-    const padMonth = String(month).padStart(2, '0');
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const periodStartLagos = periodKind === 'month' ? `${year}-${padMonth}-01` : `${year}-01-01`;
-    const periodEndLagos =
-      periodKind === 'month' ? `${year}-${padMonth}-${String(lastDay).padStart(2, '0')}` : `${year}-12-31`;
-    const periodKey = periodKind === 'month' ? `${year}-${padMonth}` : `${year}`;
-    const periodLabel = periodKind === 'month' ? `${year}-${padMonth}` : `${year}`;
+    let periodStartLagos = `${year}-01-01`;
+    let periodEndLagos = `${year}-12-31`;
+    let periodKey = `${year}`;
+    let periodLabel = `${year}`;
+
+    if (periodKind === 'month') {
+      const padMonth = String(month).padStart(2, '0');
+      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      periodStartLagos = `${year}-${padMonth}-01`;
+      periodEndLagos = `${year}-${padMonth}-${String(lastDay).padStart(2, '0')}`;
+      periodKey = `${year}-${padMonth}`;
+      periodLabel = `${year}-${padMonth}`;
+    } else if (periodKind === 'quarter') {
+      const startMonth = (quarter - 1) * 3 + 1;
+      const endMonth = startMonth + 2;
+      const lastDay = new Date(Date.UTC(year, endMonth, 0)).getUTCDate();
+      periodStartLagos = `${year}-${String(startMonth).padStart(2, '0')}-01`;
+      periodEndLagos = `${year}-${String(endMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      periodKey = `${year}-q${quarter}`;
+      periodLabel = `Q${quarter} ${year}`;
+    } else if (periodKind === 'custom' && isIsoDate(body.customStart) && isIsoDate(body.customEnd)) {
+      periodStartLagos = body.customStart <= body.customEnd ? body.customStart : body.customEnd;
+      periodEndLagos = body.customStart <= body.customEnd ? body.customEnd : body.customStart;
+      periodKey = `${periodStartLagos}-to-${periodEndLagos}`;
+      periodLabel = `${periodStartLagos} → ${periodEndLagos}`;
+    }
 
     const workspaceId =
       scope === 'workspace'
@@ -128,15 +189,15 @@ export async function POST(req: NextRequest) {
 
     // Fallback to raw Scan rows when rollups are empty
     if (dayBuckets.size === 0) {
-      const linkIds =
+      const userLinks =
         scope === 'workspace'
-          ? (
-              await prisma.qrLink.findMany({
-                where: { userId: user.id },
-                select: { id: true },
-              })
-            ).map((l) => l.id)
+          ? await prisma.qrLink.findMany({
+              where: { userId: user.id },
+              select: { id: true, label: true, shortCode: true },
+            })
           : null;
+      const linkIds = userLinks ? userLinks.map((l) => l.id) : null;
+      const labelById = userLinks ? new Map(userLinks.map((l) => [l.id, l.label || l.shortCode])) : null;
 
       if (linkIds === null || linkIds.length > 0) {
         const scans = await prisma.scan
@@ -149,7 +210,7 @@ export async function POST(req: NextRequest) {
               },
               OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
             },
-            select: { scannedAt: true, country: true, device: true },
+            select: { qrLinkId: true, scannedAt: true, country: true, device: true },
             orderBy: { scannedAt: 'desc' },
             take: 25_000,
           })
@@ -181,6 +242,10 @@ export async function POST(req: NextRequest) {
           }
           const hour = (s.scannedAt.getUTCHours() + 1) % 24;
           bucket.hours.set(hour, (bucket.hours.get(hour) || 0) + 1);
+          const lbl = labelById?.get(s.qrLinkId);
+          if (lbl) {
+            bucket.labels.set(lbl, (bucket.labels.get(lbl) || 0) + 1);
+          }
         }
       }
     }
@@ -211,36 +276,113 @@ export async function POST(req: NextRequest) {
       });
 
     const story = composeWrappedStory(periodLabel, rollups);
-    const slides: WrappedSlide[] = [...story.slides];
-    const customHeadline = String(body.customHeadline || '').trim();
-    const customBody = String(body.customBody || '').trim();
-    if (body.includeCustomSlide && customHeadline) {
-      const editorialSlide: WrappedSlide = {
-        id: 'custom_editorial',
-        kind: 'intro',
-        eyebrow: 'Note from DynamicQR',
-        headline: customHeadline.slice(0, 120),
-        subcopy: customBody.slice(0, 280),
-      };
-      if (slides.length > 1) {
-        slides.splice(slides.length - 1, 0, editorialSlide);
-      } else {
-        slides.push(editorialSlide);
+    const { config: resolvedTheme } = resolveWrappedTheme(body.theme);
+
+    let effectiveArchetypeId: WrappedArchetypeId | null = story.archetype?.id ?? null;
+    if (body.archetypeOverride && body.archetypeOverride !== 'auto' && body.archetypeOverride in WRAPPED_ARCHETYPES) {
+      effectiveArchetypeId = body.archetypeOverride;
+    }
+
+    let slides: WrappedSlide[];
+    if (Array.isArray(body.slidesOverride) && body.slidesOverride.length > 0 && !body.previewOnly) {
+      slides = body.slidesOverride.slice(0, 24).map((s, idx) => ({
+        id: String(s.id || `slide_${idx + 1}`).slice(0, 64),
+        kind: s.kind || 'custom',
+        eyebrow: String(s.eyebrow || '').slice(0, 80),
+        headline: String(s.headline || '').slice(0, 140),
+        metric: s.metric ? String(s.metric).slice(0, 48) : undefined,
+        subcopy: String(s.subcopy || '').slice(0, 320),
+        badge: s.badge ? String(s.badge).slice(0, 48) : undefined,
+        hidden: Boolean(s.hidden),
+        ctaLabel: s.ctaLabel ? String(s.ctaLabel).slice(0, 48) : undefined,
+        ctaUrl: s.ctaUrl ? String(s.ctaUrl).slice(0, 240) : undefined,
+        evidence: Array.isArray(s.evidence)
+          ? s.evidence.slice(0, 5).map((e) => String(e).slice(0, 160))
+          : undefined,
+        chartBars: Array.isArray(s.chartBars)
+          ? s.chartBars.slice(0, 6).map((b) => ({
+              label: String(b.label || '').slice(0, 48),
+              value: Number(b.value || 0),
+              displayValue: b.displayValue ? String(b.displayValue).slice(0, 24) : undefined,
+            }))
+          : undefined,
+      }));
+    } else {
+      slides = [...story.slides];
+      if (effectiveArchetypeId && effectiveArchetypeId !== story.archetype?.id) {
+        const overridden = WRAPPED_ARCHETYPES[effectiveArchetypeId];
+        slides = slides.map((s) =>
+          s.kind === 'archetype'
+            ? { ...s, headline: overridden.title, subcopy: overridden.tagline }
+            : s
+        );
+      }
+      const customHeadline = String(body.customHeadline || '').trim();
+      const customBody = String(body.customBody || '').trim();
+      if (body.includeCustomSlide && customHeadline) {
+        const editorialSlide: WrappedSlide = {
+          id: 'custom_editorial',
+          kind: 'custom',
+          eyebrow: `Note from ${resolvedTheme.brandName}`,
+          headline: customHeadline.slice(0, 120),
+          subcopy: customBody.slice(0, 280),
+        };
+        if (slides.length > 1) {
+          slides.splice(slides.length - 1, 0, editorialSlide);
+        } else {
+          slides.push(editorialSlide);
+        }
       }
     }
 
     const totalUnique = rollups.reduce((sum, r) => sum + r.uniqueVisitors, 0);
+
+    // Preview-only mode pulls live DB metrics & composed slides without persisting
+    if (body.previewOnly) {
+      return NextResponse.json({
+        previewOnly: true,
+        document: {
+          periodLabel,
+          periodStartLagos,
+          periodEndLagos,
+          totalScans: story.totalScans,
+          uniqueVisitors: totalUnique,
+          daysActive: rollups.length,
+          archetypeKey: effectiveArchetypeId,
+          slides,
+          theme: resolvedTheme,
+        },
+      });
+    }
+
     const hash = crypto
       .createHash('sha256')
-      .update(JSON.stringify({ scope, workspaceId, periodKey, totalScans: story.totalScans, slides }))
+      .update(
+        JSON.stringify({
+          scope,
+          workspaceId,
+          periodKey,
+          totalScans: story.totalScans,
+          slides,
+          theme: resolvedTheme,
+        })
+      )
       .digest('hex');
 
-    const slug =
+    const defaultSlug =
       scope === 'platform'
         ? `platform-${periodKey}`
         : `ws-${(workspaceId || user.id).slice(-6)}-${periodKey}`;
 
+    const requestedSlug = typeof body.customSlug === 'string' ? sanitizeSlug(body.customSlug) : '';
+    const slug = requestedSlug.length >= 3 ? requestedSlug : defaultSlug;
+
     const publish = body.enableShare !== false;
+    const showLocationsPublic =
+      typeof body.showLocationsPublic === 'boolean' ? body.showLocationsPublic : scope === 'platform';
+    const hideLabelsPublic =
+      typeof body.hideLabelsPublic === 'boolean' ? body.hideLabelsPublic : scope === 'platform';
+    const sourceWatermark = (body.sourceWatermark || resolvedTheme.brandName || 'DynamicQR').trim().slice(0, 64);
 
     const existing = await prisma.wrappedDocument.findUnique({ where: { slug } }).catch(() => null);
 
@@ -251,17 +393,24 @@ export async function POST(req: NextRequest) {
             periodLabel,
             periodStartLagos,
             periodEndLagos,
+            version: existing.version + 1,
             status: publish ? 'published' : 'draft',
             publicShareEnabled: publish,
+            showLocationsPublic,
+            hideLabelsPublic,
             revokedAt: null,
             totalScans: story.totalScans,
             uniqueVisitors: totalUnique,
-            archetypeKey: story.archetype?.id ?? null,
+            archetypeKey: effectiveArchetypeId,
             slidesJson: slides as unknown as Prisma.InputJsonValue,
+            themeJson: resolvedTheme as unknown as Prisma.InputJsonValue,
+            timezone,
+            sourceWatermark,
             metricsSnapshotJson: {
               daysActive: rollups.length,
               totalScans: story.totalScans,
               uniqueVisitors: totalUnique,
+              countriesReached: countryTotals.size,
             } as Prisma.InputJsonValue,
             sourceRollupHash: hash,
             publishedAt: publish ? new Date() : existing.publishedAt,
@@ -279,16 +428,20 @@ export async function POST(req: NextRequest) {
             slug,
             status: publish ? 'published' : 'draft',
             publicShareEnabled: publish,
-            showLocationsPublic: scope === 'platform',
-            hideLabelsPublic: scope === 'platform',
+            showLocationsPublic,
+            hideLabelsPublic,
             totalScans: story.totalScans,
             uniqueVisitors: totalUnique,
-            archetypeKey: story.archetype?.id ?? null,
+            archetypeKey: effectiveArchetypeId,
             slidesJson: slides as unknown as Prisma.InputJsonValue,
+            themeJson: resolvedTheme as unknown as Prisma.InputJsonValue,
+            timezone,
+            sourceWatermark,
             metricsSnapshotJson: {
               daysActive: rollups.length,
               totalScans: story.totalScans,
               uniqueVisitors: totalUnique,
+              countriesReached: countryTotals.size,
             } as Prisma.InputJsonValue,
             sourceRollupHash: hash,
             createdById: user.id,
@@ -301,9 +454,19 @@ export async function POST(req: NextRequest) {
       document: {
         id: saved.id,
         slug: saved.slug,
+        scope: saved.scope,
         periodLabel: saved.periodLabel,
+        status: saved.status,
+        publicShareEnabled: saved.publicShareEnabled,
+        showLocationsPublic: saved.showLocationsPublic,
+        hideLabelsPublic: saved.hideLabelsPublic,
         totalScans: saved.totalScans,
+        uniqueVisitors: saved.uniqueVisitors,
+        archetypeKey: saved.archetypeKey,
+        timezone: saved.timezone,
+        sourceWatermark: saved.sourceWatermark,
         slides,
+        theme: resolvedTheme,
       },
     });
   } catch (err) {

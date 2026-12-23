@@ -56,6 +56,12 @@ import PrintTemplateModal from './PrintTemplateModal';
 import ConfirmModal from './ConfirmModal';
 import ImageUploadField from './ImageUploadField';
 import { APP_URL } from '@/lib/config';
+import {
+  compileRichEmailBody,
+  handleEmailComposerKeyDown,
+  interpolateMergeTags,
+  validateEmailTemplate,
+} from '@/lib/email/format';
 
 interface MailingList {
   id: string;
@@ -2086,10 +2092,22 @@ export default function CustomerMailingListManager({
                   rows={8}
                   value={broadcastBody}
                   onChange={(e) => setBroadcastBody(e.target.value)}
-                  placeholder="Hello {{first_name}},\n\nWrite your announcement or promo here..."
+                  onKeyDown={(e) => handleEmailComposerKeyDown(e, broadcastBody, setBroadcastBody)}
+                  placeholder="Hello {{first_name|there}},&#10;&#10;• Enter continues bullets automatically&#10;• Supports **bold**, *italic*, ## headings, and [links](https://...)"
                   required
                   className="w-full px-3 py-2.5 rounded-b-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 text-xs font-mono text-[#11140F] dark:text-white placeholder:text-[#11140F]/40 dark:placeholder:text-white/35 focus:outline-none focus:border-[#34D399]"
                 />
+                {(() => {
+                  const validation = validateEmailTemplate(broadcastSubject, broadcastBody);
+                  if (validation.valid) return null;
+                  return (
+                    <div className="mt-1.5 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 space-y-0.5">
+                      {validation.warnings.map((w, i) => (
+                        <div key={i}>⚠ {w}</div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Branding notification */}
@@ -2141,18 +2159,34 @@ export default function CustomerMailingListManager({
 
                 <div className={`mx-auto bg-white rounded-xl border border-gray-200 shadow-xs p-4 overflow-hidden text-xs leading-relaxed ${previewDevice === 'mobile' ? 'max-w-xs' : 'w-full'}`}>
                   <div className="font-bold text-sm text-[#11140F] pb-2 border-b border-gray-100">
-                    {broadcastSubject ? broadcastSubject.replace('{{first_name}}', 'Alex').replace('{{list_name}}', selectedList.name) : 'Subject line preview...'}
+                    {broadcastSubject
+                      ? interpolateMergeTags(
+                          broadcastSubject,
+                          { first_name: 'Alex', list_name: selectedList.name, email: 'alex@example.com' },
+                          { escapeHtml: false }
+                        )
+                      : 'Subject line preview...'}
                   </div>
                   <iframe
                     sandbox=""
                     referrerPolicy="no-referrer"
                     title="Sandboxed customer broadcast preview"
-                    srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#1f2937;}</style></head><body>${
+                    srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px 0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.5;color:#1f2937;}ul,ol{margin:0 0 12px;padding-left:20px;}a{color:#2F6B4F;}</style></head><body>${
                       broadcastBody
-                        ? broadcastBody
-                            .replace(/{{first_name}}/g, 'Alex')
-                            .replace(/{{list_name}}/g, selectedList.name)
-                            .replace(/{{site_url}}/g, '#')
+                        ? compileRichEmailBody(
+                            interpolateMergeTags(
+                              broadcastBody,
+                              {
+                                first_name: 'Alex',
+                                list_name: selectedList.name,
+                                email: 'alex@example.com',
+                                site_url: '#',
+                                date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                                year: String(new Date().getUTCFullYear()),
+                              },
+                              { escapeHtml: true }
+                            )
+                          )
                         : '<p style="color:#9ca3af;font-style:italic">Body preview will appear here...</p>'
                     }</body></html>`}
                     className="w-full h-56 border-0 bg-white"

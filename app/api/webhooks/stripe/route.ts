@@ -26,31 +26,48 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
   }
 
-  // Idempotency via PaymentWebhookEvent
+  // Idempotency via PaymentWebhookEvent: record as 'pending' first so failures can retry!
+  let webhookEventId: string | null = null;
   try {
-    await prisma.paymentWebhookEvent.create({
+    const createdEvt = await prisma.paymentWebhookEvent.create({
       data: {
         provider: "stripe",
         eventKey: event.id,
         eventType: event.type,
         payloadHash: crypto.createHash("sha256").update(body).digest("hex"),
-        status: "processed",
+        status: "pending",
       },
     });
+    webhookEventId = createdEvt.id;
   } catch (dupErr: any) {
     if (dupErr?.code === "P2002") {
-      return NextResponse.json({ received: true, duplicate: true });
+      const existing = await prisma.paymentWebhookEvent
+        .findUnique({
+          where: { provider_eventKey: { provider: "stripe", eventKey: event.id } },
+          select: { id: true, status: true },
+        })
+        .catch(() => null);
+      if (existing?.status === "processed") {
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+      webhookEventId = existing?.id ?? null;
+    } else {
+      throw dupErr;
     }
-    throw dupErr;
   }
 
   try {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+        if (session.payment_status && session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
+          break;
+        }
         const userId = session.metadata?.userId;
         const tier = (session.metadata?.tier || "pro").toLowerCase();
         const subscriptionId = session.subscription as string;
+        const isYearly = session.metadata?.interval === "year";
+        const periodDays = isYearly ? 365 : 30;
 
         if (userId) {
           const now = new Date();
@@ -84,20 +101,23 @@ export async function POST(req: NextRequest) {
                 userId,
                 provider: "stripe",
                 planId: tier,
-                interval: session.metadata?.interval === "year" ? "yearly" : "monthly",
+                interval: isYearly ? "yearly" : "monthly",
                 currency: "USD",
                 status: "active",
                 providerCustomerCode: (session.customer as string) || null,
                 providerSubscriptionCode: subscriptionId || null,
                 currentPeriodStart: now,
-                currentPeriodEnd: new Date(now.getTime() + 30 * 86_400_000),
+                currentPeriodEnd: new Date(now.getTime() + periodDays * 86_400_000),
                 nextChargeMinor: session.amount_total || 0,
               },
               update: {
                 provider: "stripe",
                 planId: tier,
+                interval: isYearly ? "yearly" : "monthly",
                 status: "active",
                 providerSubscriptionCode: subscriptionId || undefined,
+                currentPeriodStart: now,
+                currentPeriodEnd: new Date(now.getTime() + periodDays * 86_400_000),
                 cancelAtPeriodEnd: false,
                 scheduledDowngradePlan: null,
               },
@@ -149,6 +169,14 @@ export async function POST(req: NextRequest) {
               },
             });
 
+            await tx.subscription.updateMany({
+              where: { userId: user.id },
+              data: {
+                status: "canceled",
+                cancelAtPeriodEnd: false,
+              },
+            });
+
             // Workstream Z: Open 30-day GraceWindow — printed QR codes keep redirecting
             const existingGrace = await tx.graceWindow.findFirst({
               where: { userId: user.id, status: "active" },
@@ -176,8 +204,19 @@ export async function POST(req: NextRequest) {
         break;
     }
 
+    if (webhookEventId) {
+      await prisma.paymentWebhookEvent
+        .update({ where: { id: webhookEventId }, data: { status: "processed" } })
+        .catch(() => {});
+    }
+
     return NextResponse.json({ received: true });
   } catch (error: any) {
+    if (webhookEventId) {
+      await prisma.paymentWebhookEvent
+        .update({ where: { id: webhookEventId }, data: { status: "failed" } })
+        .catch(() => {});
+    }
     console.error("[Stripe Webhook Processing Error]:", error);
     return NextResponse.json({ error: "Webhook handler failed" }, { status: 500 });
   }

@@ -8,6 +8,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
+import { APP_URL } from '@/lib/config';
 
 export async function POST(
   _req: NextRequest,
@@ -54,5 +55,7 @@ export async function POST(
     after: { email: updated.email, expiresAt: updated.expiresAt },
   });
 
-  return NextResponse.json({ invite: updated });
+  const inviteUrl = `${APP_URL}/#workspace?invite=${newToken}`;
+
+  return NextResponse.json({ invite: updated, inviteUrl });
 }

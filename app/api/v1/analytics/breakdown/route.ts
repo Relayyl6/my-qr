@@ -30,22 +30,26 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const days = Math.min(365, Math.max(1, Number(req.nextUrl.searchParams.get('days') || '30')));
+  const rawDays = Number(req.nextUrl.searchParams.get('days') || '30');
+  const days = Number.isFinite(rawDays) ? Math.min(365, Math.max(1, Math.floor(rawDays))) : 30;
   const sinceDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
-  const rollups = await prisma.dailyScanRollup.findMany({
-    where: {
-      workspaceId: auth.actor.workspaceId,
-      lagosDate: { gte: sinceDate },
-    },
-    select: {
-      byDevice: true,
-      byCountry: true,
-      byReferrer: true,
-      byHour: true,
-      byRuleFired: true,
-    },
-  });
+  const rollups =
+    auth.actor.environment === 'live'
+      ? await prisma.dailyScanRollup.findMany({
+          where: {
+            workspaceId: auth.actor.workspaceId,
+            lagosDate: { gte: sinceDate },
+          },
+          select: {
+            byDevice: true,
+            byCountry: true,
+            byReferrer: true,
+            byHour: true,
+            byRuleFired: true,
+          },
+        })
+      : [];
 
   const counts = new Map<string, number>();
   for (const r of rollups) {

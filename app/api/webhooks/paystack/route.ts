@@ -35,22 +35,34 @@ export async function POST(req: Request) {
     const eventKey = `${eventType}:${String(event.data?.id || reference || crypto.createHash('sha256').update(rawBody).digest('hex').slice(0, 16))}`;
     const payloadHash = crypto.createHash('sha256').update(rawBody).digest('hex');
 
-    // Idempotency guard via PaymentWebhookEvent (Workstream C)
+    // Idempotency guard via PaymentWebhookEvent: mark 'pending' first so failures retry cleanly
+    let webhookEventId: string | null = null;
     try {
-      await prisma.paymentWebhookEvent.create({
+      const createdEvt = await prisma.paymentWebhookEvent.create({
         data: {
           provider: 'paystack',
           eventKey,
           eventType,
           payloadHash,
-          status: 'processed',
+          status: 'pending',
         },
       });
+      webhookEventId = createdEvt.id;
     } catch (dupErr: any) {
       if (dupErr?.code === 'P2002') {
-        return NextResponse.json({ received: true, duplicate: true });
+        const existingEvt = await prisma.paymentWebhookEvent
+          .findUnique({
+            where: { provider_eventKey: { provider: 'paystack', eventKey } },
+            select: { id: true, status: true },
+          })
+          .catch(() => null);
+        if (existingEvt?.status === 'processed') {
+          return NextResponse.json({ received: true, duplicate: true });
+        }
+        webhookEventId = existingEvt?.id ?? null;
+      } else {
+        throw dupErr;
       }
-      throw dupErr;
     }
 
     if (eventType === 'charge.success') {
@@ -128,6 +140,31 @@ export async function POST(req: Request) {
 
       if (userId && ['pro', 'plus', 'ultra'].includes(planId)) {
         try {
+          // Verify paid amount against PriceQuote when quoteId is attached
+          const paidAmountMinor = Number(event.data?.amount ?? 0);
+          const paidCurrency = String(event.data?.currency || 'NGN').toUpperCase();
+          if (meta.quoteId) {
+            const quote = await prisma.priceQuote
+              .findUnique({
+                where: { id: String(meta.quoteId) },
+                select: { dueNowMinor: true, currency: true },
+              })
+              .catch(() => null);
+            if (quote && quote.currency.toUpperCase() === paidCurrency && paidAmountMinor < quote.dueNowMinor) {
+              console.error('[Paystack Webhook] Amount mismatch against PriceQuote', {
+                quoteId: meta.quoteId,
+                expected: quote.dueNowMinor,
+                paid: paidAmountMinor,
+              });
+              if (webhookEventId) {
+                await prisma.paymentWebhookEvent
+                  .update({ where: { id: webhookEventId }, data: { status: 'failed' } })
+                  .catch(() => {});
+              }
+              return NextResponse.json({ error: 'Payment amount below quoted total.' }, { status: 400 });
+            }
+          }
+
           const now = new Date();
           const interval = meta.interval === 'year' ? 'yearly' : 'monthly';
           const periodEnd = meta.nextChargeAt
@@ -223,6 +260,12 @@ export async function POST(req: Request) {
           });
         } catch (subErr: any) {
           console.error('[Paystack Webhook] Subscription upgrade error:', subErr);
+          if (webhookEventId) {
+            await prisma.paymentWebhookEvent
+              .update({ where: { id: webhookEventId }, data: { status: 'failed' } })
+              .catch(() => {});
+          }
+          return NextResponse.json({ error: 'Subscription upgrade failed, retry requested.' }, { status: 500 });
         }
       }
     } else if (eventType === 'subscription.disable' || eventType === 'invoice.payment_failed') {
@@ -261,9 +304,15 @@ export async function POST(req: Request) {
       }
     }
 
+    if (webhookEventId) {
+      await prisma.paymentWebhookEvent
+        .update({ where: { id: webhookEventId }, data: { status: 'processed' } })
+        .catch(() => {});
+    }
+
     return NextResponse.json({ received: true });
   } catch (err: any) {
     console.error('Paystack webhook error:', err);
-    return NextResponse.json({ error: err.message || 'Webhook error' }, { status: 500 });
+    return NextResponse.json({ error: 'Webhook error' }, { status: 500 });
   }
 }

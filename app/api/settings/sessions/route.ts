@@ -8,6 +8,7 @@ import { cookies, headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
+import { hashClientIp, hashSessionToken, parseDeviceLabel } from '@/lib/auth/sessionHelpers';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 
@@ -18,35 +19,11 @@ const RevokeSchema = z.object({
   revokeAllOthers: z.boolean().optional(),
 });
 
-function parseDeviceLabel(ua: string): string {
-  const browser = /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Browser';
-  const os = /Windows/.test(ua)
-    ? 'Windows'
-    : /Mac OS X/.test(ua)
-      ? 'macOS'
-      : /Android/.test(ua)
-        ? 'Android'
-        : /iPhone|iPad/.test(ua)
-          ? 'iOS'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : 'Web';
-  return `${browser} on ${os}`;
-}
-
 function getCurrentTokenHash(): string | null {
   try {
     const token = cookies().get(COOKIE_NAME)?.value;
     if (!token) return null;
-    return crypto.createHash('sha256').update(token).digest('hex');
+    return hashSessionToken(token);
   } catch {
     return null;
   }
@@ -64,7 +41,7 @@ export async function GET() {
       const hdrs = headers();
       const ua = (hdrs.get('user-agent') || '').slice(0, 240);
       const ip = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip') || '';
-      const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24) : null;
+      const ipHash = hashClientIp(ip);
       await prisma.userSession.upsert({
         where: { tokenHash: currentTokenHash },
         update: {

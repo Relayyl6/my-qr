@@ -23,7 +23,169 @@ export type WrappedSlideKind =
   | 'busiest_month'
   | 'growth'
   | 'archetype'
+  | 'custom'
   | 'outro';
+
+export type WrappedThemeId =
+  | 'emerald_pulse'
+  | 'spotify_acid'
+  | 'sunset_heat'
+  | 'cyber_cobalt'
+  | 'editorial_ivory'
+  | 'monochrome_gold';
+
+export type WrappedPattern = 'aurora' | 'grid' | 'waves' | 'orbs' | 'minimal';
+export type WrappedTypography = 'bold' | 'editorial' | 'mono';
+
+export interface WrappedThemePreset {
+  id: WrappedThemeId;
+  name: string;
+  tagline: string;
+  bgGradient: [string, string, string];
+  accent: string;
+  accentSecondary: string;
+  textPrimary: string;
+  textMuted: string;
+  cardSurface: string;
+  isLight?: boolean;
+}
+
+export const WRAPPED_THEMES: Record<WrappedThemeId, WrappedThemePreset> = {
+  emerald_pulse: {
+    id: 'emerald_pulse',
+    name: 'Emerald Pulse',
+    tagline: 'Deep obsidian with kinetic emerald glow',
+    bgGradient: ['#06110B', '#0D261A', '#050806'],
+    accent: '#34D399',
+    accentSecondary: '#10B981',
+    textPrimary: '#FFFFFF',
+    textMuted: 'rgba(255,255,255,0.72)',
+    cardSurface: 'rgba(255,255,255,0.06)',
+  },
+  spotify_acid: {
+    id: 'spotify_acid',
+    name: 'Kinetic Acid',
+    tagline: 'Electric lime & neon magenta festival contrast',
+    bgGradient: ['#0B0B0F', '#1A0F2E', '#081C15'],
+    accent: '#C7FF00',
+    accentSecondary: '#FF4FD8',
+    textPrimary: '#FFFFFF',
+    textMuted: 'rgba(255,255,255,0.78)',
+    cardSurface: 'rgba(199,255,0,0.08)',
+  },
+  sunset_heat: {
+    id: 'sunset_heat',
+    name: 'Lagos Sunset',
+    tagline: 'Warm coral flame into midnight velvet',
+    bgGradient: ['#1E0B10', '#5E1824', '#160B18'],
+    accent: '#FB923C',
+    accentSecondary: '#F43F5E',
+    textPrimary: '#FFFFFF',
+    textMuted: 'rgba(255,255,255,0.78)',
+    cardSurface: 'rgba(251,146,60,0.09)',
+  },
+  cyber_cobalt: {
+    id: 'cyber_cobalt',
+    name: 'Cobalt Neon',
+    tagline: 'Midnight indigo with electric cyan & violet',
+    bgGradient: ['#070B1E', '#132056', '#0A091C'],
+    accent: '#38BDF8',
+    accentSecondary: '#A78BFA',
+    textPrimary: '#FFFFFF',
+    textMuted: 'rgba(255,255,255,0.76)',
+    cardSurface: 'rgba(56,189,248,0.09)',
+  },
+  editorial_ivory: {
+    id: 'editorial_ivory',
+    name: 'Editorial Paper',
+    tagline: 'Warm magazine stock with crisp obsidian ink',
+    bgGradient: ['#F8F5EE', '#EFECE2', '#F4F1E8'],
+    accent: '#1F6A4A',
+    accentSecondary: '#D97706',
+    textPrimary: '#11140F',
+    textMuted: 'rgba(17,20,15,0.68)',
+    cardSurface: 'rgba(17,20,15,0.05)',
+    isLight: true,
+  },
+  monochrome_gold: {
+    id: 'monochrome_gold',
+    name: 'Noir Gold',
+    tagline: 'Pitch black showcase with champagne gold',
+    bgGradient: ['#090909', '#1A160E', '#070707'],
+    accent: '#F5C451',
+    accentSecondary: '#E5E7EB',
+    textPrimary: '#FFFFFF',
+    textMuted: 'rgba(255,255,255,0.72)',
+    cardSurface: 'rgba(245,196,81,0.08)',
+  },
+};
+
+export interface WrappedThemeConfig {
+  themeId: WrappedThemeId;
+  pattern: WrappedPattern;
+  typography: WrappedTypography;
+  customAccent?: string;
+  slideDurationMs: number;
+  brandName: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  showPercentileBadge: boolean;
+  showQrWatermark: boolean;
+}
+
+export const DEFAULT_WRAPPED_THEME: WrappedThemeConfig = {
+  themeId: 'emerald_pulse',
+  pattern: 'aurora',
+  typography: 'bold',
+  slideDurationMs: 5500,
+  brandName: 'DynamicQR',
+  ctaLabel: 'Open Analytics',
+  ctaUrl: '/analytics',
+  showPercentileBadge: true,
+  showQrWatermark: true,
+};
+
+export function resolveWrappedTheme(input?: Partial<WrappedThemeConfig> | null): {
+  config: WrappedThemeConfig;
+  preset: WrappedThemePreset;
+} {
+  const themeId: WrappedThemeId =
+    input?.themeId && input.themeId in WRAPPED_THEMES
+      ? input.themeId
+      : DEFAULT_WRAPPED_THEME.themeId;
+  const basePreset = WRAPPED_THEMES[themeId];
+  const customAccent =
+    typeof input?.customAccent === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.customAccent.trim())
+      ? input.customAccent.trim()
+      : undefined;
+
+  const config: WrappedThemeConfig = {
+    themeId,
+    pattern:
+      input?.pattern && ['aurora', 'grid', 'waves', 'orbs', 'minimal'].includes(input.pattern)
+        ? input.pattern
+        : DEFAULT_WRAPPED_THEME.pattern,
+    typography:
+      input?.typography && ['bold', 'editorial', 'mono'].includes(input.typography)
+        ? input.typography
+        : DEFAULT_WRAPPED_THEME.typography,
+    customAccent,
+    slideDurationMs:
+      typeof input?.slideDurationMs === 'number' && input.slideDurationMs >= 2500 && input.slideDurationMs <= 12000
+        ? input.slideDurationMs
+        : DEFAULT_WRAPPED_THEME.slideDurationMs,
+    brandName: (input?.brandName || DEFAULT_WRAPPED_THEME.brandName).trim().slice(0, 48) || 'DynamicQR',
+    ctaLabel: typeof input?.ctaLabel === 'string' ? input.ctaLabel.trim().slice(0, 48) : DEFAULT_WRAPPED_THEME.ctaLabel,
+    ctaUrl: typeof input?.ctaUrl === 'string' ? input.ctaUrl.trim().slice(0, 240) : DEFAULT_WRAPPED_THEME.ctaUrl,
+    showPercentileBadge: input?.showPercentileBadge !== false,
+    showQrWatermark: input?.showQrWatermark !== false,
+  };
+
+  return {
+    config,
+    preset: customAccent ? { ...basePreset, accent: customAccent } : basePreset,
+  };
+}
 
 export type WrappedArchetypeId =
   | 'night_owl'
@@ -41,6 +203,12 @@ export interface WrappedArchetype {
   evidence: string[];
 }
 
+export interface WrappedChartBar {
+  label: string;
+  value: number;
+  displayValue?: string;
+}
+
 export interface WrappedSlide {
   id: string;
   kind: WrappedSlideKind;
@@ -49,12 +217,20 @@ export interface WrappedSlide {
   metric?: string;
   subcopy: string;
   evidence?: string[];
+  badge?: string;
+  hidden?: boolean;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  chartBars?: WrappedChartBar[];
 }
 
 export interface WrappedStory {
   periodLabel: string;
   totalScans: number;
+  uniqueVisitors?: number;
   archetype?: WrappedArchetype;
+  theme?: Partial<WrappedThemeConfig>;
+  shareSlug?: string;
   slides: WrappedSlide[];
 }
 
@@ -240,15 +416,22 @@ export function composeWrappedStory(
       labelTotals.set(r.topLinkLabel, (labelTotals.get(r.topLinkLabel) || 0) + r.scans);
     }
   }
-  const topLinkEntry = Array.from(labelTotals.entries()).sort((a, b) => b[1] - a[1])[0];
+  const sortedLinks = Array.from(labelTotals.entries()).sort((a, b) => b[1] - a[1]);
+  const topLinkEntry = sortedLinks[0];
   if (topLinkEntry) {
     slides.push({
       id: 'top_link',
       kind: 'top_link',
       eyebrow: 'Most Scanned',
+      badge: 'TOP PERFORMER',
       headline: topLinkEntry[0],
       metric: `${topLinkEntry[1].toLocaleString('en-US')}`,
       subcopy: 'Your top-performing QR destination this period.',
+      chartBars: sortedLinks.slice(0, 4).map(([label, value]) => ({
+        label,
+        value,
+        displayValue: `${value.toLocaleString('en-US')}`,
+      })),
     });
   }
 
@@ -259,15 +442,22 @@ export function composeWrappedStory(
       countryTotals.set(r.topCountry, (countryTotals.get(r.topCountry) || 0) + r.scans);
     }
   }
-  const topCountryEntry = Array.from(countryTotals.entries()).sort((a, b) => b[1] - a[1])[0];
+  const sortedCountries = Array.from(countryTotals.entries()).sort((a, b) => b[1] - a[1]);
+  const topCountryEntry = sortedCountries[0];
   if (topCountryEntry) {
     slides.push({
       id: 'top_country',
       kind: 'top_country',
       eyebrow: 'Top Region',
+      badge: sortedCountries.length > 1 ? `${sortedCountries.length} COUNTRIES REACHED` : 'HOME MARKET',
       headline: `${topCountryEntry[0]} led your audience`,
       metric: `${Math.round((topCountryEntry[1] / totalScans) * 100)}%`,
       subcopy: 'Share of attributed scans from your leading country.',
+      chartBars: sortedCountries.slice(0, 4).map(([label, value]) => ({
+        label,
+        value,
+        displayValue: `${Math.round((value / totalScans) * 100)}%`,
+      })),
     });
   }
 
@@ -278,7 +468,8 @@ export function composeWrappedStory(
       deviceTotals.set(r.topDevice, (deviceTotals.get(r.topDevice) || 0) + r.scans);
     }
   }
-  const topDeviceEntry = Array.from(deviceTotals.entries()).sort((a, b) => b[1] - a[1])[0];
+  const sortedDevices = Array.from(deviceTotals.entries()).sort((a, b) => b[1] - a[1]);
+  const topDeviceEntry = sortedDevices[0];
   if (topDeviceEntry) {
     slides.push({
       id: 'device_split',
@@ -287,6 +478,11 @@ export function composeWrappedStory(
       headline: `${topDeviceEntry[0].toUpperCase()} led your camera scans`,
       metric: `${Math.round((topDeviceEntry[1] / totalScans) * 100)}%`,
       subcopy: 'Leading scanner platform across your active codes.',
+      chartBars: sortedDevices.slice(0, 3).map(([label, value]) => ({
+        label: label.toUpperCase(),
+        value,
+        displayValue: `${Math.round((value / totalScans) * 100)}%`,
+      })),
     });
   }
 
@@ -323,14 +519,24 @@ export function composeWrappedStory(
     monthTotals.set(ym, (monthTotals.get(ym) || 0) + r.scans);
   }
   if (monthTotals.size >= 2) {
-    const topMonth = Array.from(monthTotals.entries()).sort((a, b) => b[1] - a[1])[0];
+    const sortedMonths = Array.from(monthTotals.entries()).sort((a, b) => b[1] - a[1]);
+    const topMonth = sortedMonths[0];
     slides.push({
       id: 'busiest_month',
       kind: 'busiest_month',
       eyebrow: 'Busiest Month',
+      badge: 'PEAK MOMENTUM',
       headline: `${topMonth[0]} was your peak month`,
       metric: `${topMonth[1].toLocaleString('en-US')}`,
       subcopy: 'Total scans recorded in your strongest calendar month.',
+      chartBars: Array.from(monthTotals.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .slice(-5)
+        .map(([label, value]) => ({
+          label,
+          value,
+          displayValue: `${value.toLocaleString('en-US')}`,
+        })),
     });
   }
 
@@ -358,6 +564,7 @@ export function composeWrappedStory(
     id: 'archetype',
     kind: 'archetype',
     eyebrow: 'Your Creator Archetype',
+    badge: 'PERSONALITY UNLOCKED',
     headline: archetype.title,
     subcopy: archetype.tagline,
     evidence: archetype.evidence,
@@ -371,5 +578,5 @@ export function composeWrappedStory(
     subcopy: 'Export a crisp share card or jump into full analytics.',
   });
 
-  return { periodLabel, totalScans, archetype, slides };
+  return { periodLabel, totalScans, uniqueVisitors: totalUnique, archetype, slides };
 }

@@ -9,6 +9,7 @@ import { isReservedRootSlug } from '@/lib/short-url-reserved';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
+import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,6 +137,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (!code) {
+    code = generateBase62Code(7);
+  }
+
   const created = await prisma.qrLink.create({
     data: {
       shortCode: code,
@@ -149,6 +154,19 @@ export async function POST(req: NextRequest) {
       published: true,
     },
   });
+
+  if (auth.actor.environment === 'live') {
+    emitWebhookEventAsync({
+      workspaceId: auth.actor.workspaceId,
+      eventType: 'link.created',
+      payload: {
+        id: created.id,
+        short_code: created.shortCode,
+        destination: created.destinationUrl,
+        source: 'api_v1',
+      },
+    });
+  }
 
   const shortUrl = formatShortUrl({ code: created.shortCode }, { domain: APP_URL });
   const scanCheck = evaluateQrScannability({

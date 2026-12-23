@@ -40,8 +40,8 @@ test('Wave 4: Email send escapes first_name/list_name and persists BroadcastSnap
   const revertRoute = readSrc('app/api/import/jobs/[id]/revert/route.ts');
   const adminSnap = readSrc('app/api/broadcasts/admin/[id]/snapshot/route.ts');
 
-  assert.match(emailSend, /escapeEmailHtml\(subscriber\.firstName/);
-  assert.match(emailSend, /escapeEmailHtml\(contact\.firstName/);
+  assert.match(emailSend, /interpolateMergeTags\(compiledTemplateHtml, mergeVars, \{ escapeHtml: true \}\)/);
+  assert.match(emailSend, /interpolateMergeTags\(compiledCustomerHtml, mergeVars, \{ escapeHtml: true \}\)/);
   assert.match(emailSend, /prisma\.broadcastSnapshot/);
   assert.match(revertRoute, /status:\s*'reverted'/);
   assert.match(adminSnap, /sha256/);

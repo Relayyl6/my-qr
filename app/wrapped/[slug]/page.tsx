@@ -5,8 +5,11 @@ import { getCurrentUser } from '@/lib/auth';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import {
   composeWrappedStory,
+  WRAPPED_ARCHETYPES,
   type DailyScanRollup,
+  type WrappedArchetypeId,
   type WrappedStory,
+  type WrappedThemeConfig,
 } from '@/lib/wrapped/compose';
 import WrappedStoryPlayer from '@/components/WrappedStoryPlayer';
 
@@ -77,6 +80,7 @@ export default async function WrappedStoryPage({
       const redactLabels = Boolean(doc.hideLabelsPublic && !isOwner);
       const rawSlides = doc.slidesJson as unknown as WrappedStory['slides'];
       const slides = rawSlides
+        .filter((slide) => !slide.hidden)
         .filter((slide) => !(redactLocations && slide.kind === 'top_country'))
         .map((slide) => {
           if (!redactLabels) return slide;
@@ -89,9 +93,34 @@ export default async function WrappedStoryPage({
           return { ...slide, headline: nextHeadline, subcopy: nextSubcopy };
         });
 
+      const docTheme =
+        doc.themeJson && typeof doc.themeJson === 'object'
+          ? (doc.themeJson as Partial<WrappedThemeConfig>)
+          : undefined;
+      const archKey =
+        doc.archetypeKey && doc.archetypeKey in WRAPPED_ARCHETYPES
+          ? (doc.archetypeKey as WrappedArchetypeId)
+          : null;
+
       const story: WrappedStory = {
         periodLabel: doc.periodLabel || periodLabel,
         totalScans: doc.totalScans,
+        uniqueVisitors: doc.uniqueVisitors,
+        shareSlug: doc.slug,
+        theme: {
+          ...docTheme,
+          ...(doc.sourceWatermark ? { brandName: doc.sourceWatermark } : {}),
+        },
+        ...(archKey
+          ? {
+              archetype: {
+                id: archKey,
+                title: WRAPPED_ARCHETYPES[archKey].title,
+                tagline: WRAPPED_ARCHETYPES[archKey].tagline,
+                evidence: slides.find((s) => s.kind === 'archetype')?.evidence || [],
+              },
+            }
+          : {}),
         slides,
       };
 

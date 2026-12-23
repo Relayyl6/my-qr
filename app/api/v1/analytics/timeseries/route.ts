@@ -21,19 +21,27 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const maxDays = ENTITLEMENTS[auth.actor.tier]?.analytics_range_days ?? 30;
-  const reqDays = Number(req.nextUrl.searchParams.get('days') || 30);
-  const days = Math.max(1, Math.min(reqDays, maxDays));
+  const maxDays = ENTITLEMENTS[auth.actor.tier]?.analytics_range_days;
+  const rawDays = Number(req.nextUrl.searchParams.get('days') || 30);
+  const safeReqDays = Number.isFinite(rawDays) ? Math.floor(rawDays) : 30;
+  const days =
+    maxDays === null || maxDays === undefined
+      ? Math.max(1, Math.min(safeReqDays, 3650))
+      : Math.max(1, Math.min(safeReqDays, maxDays));
   const sinceDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
-  const rollups = await prisma.dailyScanRollup.findMany({
-    where: {
-      workspaceId: auth.actor.workspaceId,
-      lagosDate: { gte: sinceDate },
-    },
-    orderBy: { lagosDate: 'asc' },
-    take: 1000,
-  });
+  // Enforce strict sandbox isolation: never leak live rollups to dqr_test_ keys
+  const rollups =
+    auth.actor.environment === 'live'
+      ? await prisma.dailyScanRollup.findMany({
+          where: {
+            workspaceId: auth.actor.workspaceId,
+            lagosDate: { gte: sinceDate },
+          },
+          orderBy: { lagosDate: 'asc' },
+          take: 1000,
+        })
+      : [];
 
   const byDate = new Map<string, { scans: number; unique_visitors: number }>();
   for (const r of rollups) {

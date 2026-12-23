@@ -9,6 +9,7 @@ import { formatShortUrl, generateBase62Code } from '@/lib/short-url';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { APP_URL } from '@/lib/config';
+import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,26 +93,42 @@ async function consumeMcpWriteQuota(workspaceId: string, tier: keyof typeof ENTI
   const limit = ENTITLEMENTS[tier]?.mcp_writes_per_day ?? 5;
   const dayKey = new Date().toISOString().slice(0, 10);
 
-  const counter = await prisma.mcpDailyWriteCounter.upsert({
+  await prisma.mcpDailyWriteCounter.upsert({
     where: { workspaceId_dayKey: { workspaceId, dayKey } },
     create: { workspaceId, dayKey, writeCount: 0 },
     update: {},
   });
 
-  if (counter.writeCount >= limit) {
-    return { allowed: false, limit, used: counter.writeCount };
-  }
-
-  await prisma.mcpDailyWriteCounter.update({
-    where: { id: counter.id },
+  // Atomic conditional increment so concurrent calls cannot bypass daily cap
+  const inc = await prisma.mcpDailyWriteCounter.updateMany({
+    where: { workspaceId, dayKey, writeCount: { lt: limit } },
     data: { writeCount: { increment: 1 } },
   });
 
-  return { allowed: true, limit, used: counter.writeCount + 1 };
+  const current = await prisma.mcpDailyWriteCounter.findUnique({
+    where: { workspaceId_dayKey: { workspaceId, dayKey } },
+    select: { writeCount: true },
+  });
+  const used = current?.writeCount ?? limit;
+
+  if (inc.count === 0) {
+    return { allowed: false, limit, used };
+  }
+
+  return { allowed: true, limit, used };
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as JsonRpcRequest | null;
+  let body: JsonRpcRequest | null = null;
+  try {
+    const rawText = await req.text();
+    body = JSON.parse(rawText) as JsonRpcRequest;
+  } catch {
+    return NextResponse.json(
+      { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } },
+      { status: 400 }
+    );
+  }
   const id = body?.id ?? null;
 
   if (!body || body.jsonrpc !== '2.0' || !body.method) {
@@ -120,6 +137,7 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+  try {
 
   if (body.method === 'initialize') {
     return NextResponse.json({
@@ -179,11 +197,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (name === 'list_links') {
-      const limit = Math.min(50, Math.max(1, Number(args.limit || 20)));
+      const rawLimit = Number(args.limit ?? 20);
+      const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 20;
       const links = await prisma.qrLink.findMany({
         where: { userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
         orderBy: { createdAt: 'desc' },
         take: limit,
+        select: { id: true, label: true, shortCode: true, destinationUrl: true, scanCount: true },
       });
       return NextResponse.json({
         jsonrpc: '2.0',
@@ -210,6 +230,17 @@ export async function POST(req: NextRequest) {
     if (name === 'get_link') {
       const link = await prisma.qrLink.findFirst({
         where: { id: String(args.id || ''), userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+        select: {
+          id: true,
+          label: true,
+          shortCode: true,
+          destinationUrl: true,
+          scanCount: true,
+          published: true,
+          version: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       });
       if (!link) {
         return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32004, message: 'Link not found' } }, { status: 404 });
@@ -217,7 +248,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
-        result: { content: [{ type: 'text', text: JSON.stringify(link) }] },
+        result: {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                id: link.id,
+                title: link.label,
+                code: link.shortCode,
+                short_url: formatShortUrl({ code: link.shortCode }, { domain: APP_URL }),
+                destination: link.destinationUrl,
+                scans: link.scanCount,
+                status: link.published ? 'active' : 'paused',
+                version: link.version,
+                created_at: link.createdAt.toISOString(),
+                updated_at: link.updatedAt.toISOString(),
+              }),
+            },
+          ],
+        },
       });
     }
 
@@ -246,6 +295,22 @@ export async function POST(req: NextRequest) {
     }
 
     if (name === 'create_link') {
+      const check = validateDestinationUrl(String(args.destination || ''));
+      if (!check.ok) {
+        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: check.message } }, { status: 400 });
+      }
+      const maxLinks = ENTITLEMENTS[auth.actor.tier]?.links_total;
+      if (maxLinks !== null && maxLinks !== undefined) {
+        const currentCount = await prisma.qrLink.count({
+          where: { userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
+        });
+        if (currentCount >= maxLinks) {
+          return NextResponse.json(
+            { jsonrpc: '2.0', id, error: { code: -32003, message: `Plan link limit reached (${currentCount}/${maxLinks}). Upgrade to create more links.` } },
+            { status: 403 }
+          );
+        }
+      }
       const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
       if (!quota.allowed) {
         return NextResponse.json(
@@ -253,12 +318,17 @@ export async function POST(req: NextRequest) {
           { status: 429 }
         );
       }
-      const check = validateDestinationUrl(String(args.destination || ''));
-      if (!check.ok) {
-        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: check.message } }, { status: 400 });
+      let code = '';
+      for (let i = 0; i < 8; i++) {
+        const candidate = generateBase62Code(5);
+        if (isReservedRootSlug(candidate)) continue;
+        const clash = await prisma.qrLink.findUnique({ where: { shortCode: candidate }, select: { id: true } });
+        if (!clash) {
+          code = candidate;
+          break;
+        }
       }
-      let code = generateBase62Code(5);
-      while (isReservedRootSlug(code)) code = generateBase62Code(5);
+      if (!code) code = generateBase62Code(7);
       const created = await prisma.qrLink.create({
         data: {
           shortCode: code,
@@ -272,6 +342,13 @@ export async function POST(req: NextRequest) {
           published: true,
         },
       });
+      if (auth.actor.environment === 'live') {
+        emitWebhookEventAsync({
+          workspaceId: auth.actor.workspaceId,
+          eventType: 'link.created',
+          payload: { id: created.id, short_code: created.shortCode, destination: created.destinationUrl, source: 'mcp' },
+        });
+      }
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
@@ -291,13 +368,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (name === 'update_link') {
-      const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
-      if (!quota.allowed) {
-        return NextResponse.json(
-          { jsonrpc: '2.0', id, error: { code: -32029, message: `Daily MCP write cap reached (${quota.used}/${quota.limit}).` } },
-          { status: 429 }
-        );
-      }
       const existing = await prisma.qrLink.findFirst({
         where: { id: String(args.id || ''), userId: auth.actor.userId, environment: auth.actor.environment, isArchived: false },
       });
@@ -313,7 +383,21 @@ export async function POST(req: NextRequest) {
         data.destinationUrl = check.url;
       }
       if (typeof args.title === 'string') data.label = args.title.slice(0, 80);
+      const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
+      if (!quota.allowed) {
+        return NextResponse.json(
+          { jsonrpc: '2.0', id, error: { code: -32029, message: `Daily MCP write cap reached (${quota.used}/${quota.limit}).` } },
+          { status: 429 }
+        );
+      }
       const updated = await prisma.qrLink.update({ where: { id: existing.id }, data });
+      if (auth.actor.environment === 'live') {
+        emitWebhookEventAsync({
+          workspaceId: auth.actor.workspaceId,
+          eventType: 'link.updated',
+          payload: { id: updated.id, short_code: updated.shortCode, destination: updated.destinationUrl, source: 'mcp' },
+        });
+      }
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
@@ -331,4 +415,11 @@ export async function POST(req: NextRequest) {
     { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${body.method}` } },
     { status: 404 }
   );
+  } catch (err) {
+    console.error('[MCP POST]', err);
+    return NextResponse.json(
+      { jsonrpc: '2.0', id, error: { code: -32603, message: 'Internal server error' } },
+      { status: 500 }
+    );
+  }
 }

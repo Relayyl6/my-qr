@@ -1,10 +1,35 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Pause, Play, Share2, RotateCcw } from 'lucide-react';
-import type { WrappedSlide, WrappedStory } from '@/lib/wrapped/compose';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  Share2,
+  RotateCcw,
+  Download,
+  Check,
+  Sparkles,
+  FileSpreadsheet,
+  LayoutGrid,
+  ExternalLink,
+} from 'lucide-react';
+import {
+  resolveWrappedTheme,
+  type WrappedPattern,
+  type WrappedSlide,
+  type WrappedStory,
+  type WrappedThemePreset,
+} from '@/lib/wrapped/compose';
+import {
+  exportWrappedStoryCsv,
+  renderWrappedShareCardBlob,
+  triggerBlobDownload,
+  type ShareCardFormat,
+} from '@/lib/wrapped/exportCard';
 import { prefersReducedMotion } from '@/lib/motion';
 
 const FALLBACK_SLIDE: WrappedSlide = {
@@ -14,6 +39,83 @@ const FALLBACK_SLIDE: WrappedSlide = {
   headline: 'Your story starts here',
   subcopy: 'Publish a dynamic QR code or short link to unlock your interactive recap.',
 };
+
+export function WrappedPatternBackdrop({
+  pattern,
+  preset,
+}: {
+  pattern: WrappedPattern;
+  preset: WrappedThemePreset;
+}) {
+  if (pattern === 'minimal') return null;
+
+  if (pattern === 'grid') {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          backgroundImage: `linear-gradient(${preset.isLight ? 'rgba(17,20,15,0.12)' : 'rgba(255,255,255,0.10)'} 1px, transparent 1px), linear-gradient(90deg, ${preset.isLight ? 'rgba(17,20,15,0.12)' : 'rgba(255,255,255,0.10)'} 1px, transparent 1px)`,
+          backgroundSize: '28px 28px',
+        }}
+      />
+    );
+  }
+
+  if (pattern === 'waves') {
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 400 700"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
+      >
+        {[120, 230, 340, 450, 560].map((y, i) => (
+          <path
+            key={i}
+            d={`M0 ${y} C 110 ${y - 44}, 290 ${y + 44}, 400 ${y}`}
+            fill="none"
+            stroke={i % 2 === 0 ? preset.accent : preset.accentSecondary}
+            strokeWidth="2"
+          />
+        ))}
+      </svg>
+    );
+  }
+
+  if (pattern === 'orbs') {
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div
+          className="absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-35"
+          style={{ background: preset.accent }}
+        />
+        <div
+          className="absolute top-1/2 -left-20 w-56 h-56 rounded-full blur-3xl opacity-25"
+          style={{ background: preset.accentSecondary }}
+        />
+        <div
+          className="absolute -bottom-16 right-8 w-52 h-52 rounded-full blur-3xl opacity-25"
+          style={{ background: preset.accent }}
+        />
+      </div>
+    );
+  }
+
+  // Default: aurora
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        className="absolute -top-24 right-[-18%] w-72 h-72 rounded-full blur-3xl opacity-30"
+        style={{ background: `radial-gradient(circle, ${preset.accent}, transparent 70%)` }}
+      />
+      <div
+        className="absolute -bottom-24 left-[-18%] w-72 h-72 rounded-full blur-3xl opacity-25"
+        style={{ background: `radial-gradient(circle, ${preset.accentSecondary}, transparent 70%)` }}
+      />
+    </div>
+  );
+}
 
 export default function WrappedStoryPlayer({
   story,
@@ -25,11 +127,24 @@ export default function WrappedStoryPlayer({
   onClose?: () => void;
 }) {
   const router = useRouter();
-  const slides = story.slides && story.slides.length > 0 ? story.slides : [FALLBACK_SLIDE];
+  const slides = useMemo(() => {
+    const visible = (story.slides || []).filter((s) => !s.hidden);
+    return visible.length > 0 ? visible : [FALLBACK_SLIDE];
+  }, [story.slides]);
+
+  const { config: themeCfg, preset } = useMemo(
+    () => resolveWrappedTheme(story.theme),
+    [story.theme]
+  );
+
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [summaryMode, setSummaryMode] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
+
   const touchStartX = useRef<number | null>(null);
   const pointerDownAt = useRef<number>(0);
   const suppressNextClick = useRef<boolean>(false);
@@ -39,18 +154,39 @@ export default function WrappedStoryPlayer({
   const slide = slides[safeIndex] || FALLBACK_SLIDE;
 
   const goNext = useCallback(() => {
+    setSummaryMode(false);
     setIndex((i) => Math.min(slides.length - 1, i + 1));
   }, [slides.length]);
 
   const goPrev = useCallback(() => {
+    setSummaryMode(false);
     setIndex((i) => Math.max(0, i - 1));
   }, []);
 
+  // Reset progress on slide change
   useEffect(() => {
-    if (paused || holding || reduced || safeIndex >= slides.length - 1) return;
-    const timer = setTimeout(goNext, 5500);
-    return () => clearTimeout(timer);
-  }, [safeIndex, paused, holding, reduced, slides.length, goNext]);
+    setProgressPct(0);
+  }, [safeIndex]);
+
+  // Smooth animated story progress + auto-advance
+  useEffect(() => {
+    if (paused || holding || reduced || summaryMode || safeIndex >= slides.length - 1) return;
+    const duration = themeCfg.slideDurationMs || 5500;
+    const tickMs = 50;
+    const step = (tickMs / duration) * 100;
+    const interval = window.setInterval(() => {
+      setProgressPct((prev) => {
+        const next = prev + step;
+        if (next >= 100) {
+          window.clearInterval(interval);
+          setIndex((i) => Math.min(slides.length - 1, i + 1));
+          return 0;
+        }
+        return next;
+      });
+    }, tickMs);
+    return () => window.clearInterval(interval);
+  }, [safeIndex, paused, holding, reduced, summaryMode, slides.length, themeCfg.slideDurationMs]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -80,11 +216,57 @@ export default function WrappedStoryPlayer({
     else goNext();
   };
 
+  const handleDownloadCard = async (mode: 'slide' | 'summary', format: ShareCardFormat = 'story_9_16') => {
+    const key = `${mode}-${format}`;
+    setExporting(key);
+    try {
+      const blob = await renderWrappedShareCardBlob({
+        story,
+        slide: mode === 'slide' ? slide : undefined,
+        mode,
+        format,
+        theme: themeCfg,
+      });
+      if (!blob) return;
+      const suffix = format === 'story_9_16' ? 'story-9x16' : 'square-1x1';
+      const name =
+        mode === 'summary'
+          ? `${themeCfg.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-wrapped-${story.periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-summary-${suffix}.png`
+          : `${themeCfg.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-wrapped-${slide.id}-${suffix}.png`;
+      triggerBlobDownload(blob, name);
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const handleShare = async () => {
     const shareUrl = window.location.href;
     if (navigator.share) {
       try {
-        await navigator.share({ title: `DynamicQR Wrapped — ${story.periodLabel}`, url: shareUrl });
+        // Attempt sharing the rendered 9:16 PNG card directly when the browser supports file sharing
+        const blob = await renderWrappedShareCardBlob({
+          story,
+          slide: summaryMode ? undefined : slide,
+          mode: summaryMode || safeIndex === slides.length - 1 ? 'summary' : 'slide',
+          format: 'story_9_16',
+          theme: themeCfg,
+        });
+        if (blob) {
+          const file = new File([blob], `wrapped-${story.periodLabel}.png`, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: `${themeCfg.brandName} Wrapped — ${story.periodLabel}`,
+              text: `${story.totalScans.toLocaleString('en-US')} scans in ${story.periodLabel}!`,
+              url: shareUrl,
+              files: [file],
+            });
+            return;
+          }
+        }
+        await navigator.share({
+          title: `${themeCfg.brandName} Wrapped — ${story.periodLabel}`,
+          url: shareUrl,
+        });
         return;
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -99,15 +281,48 @@ export default function WrappedStoryPlayer({
     }
   };
 
+  const fontClass =
+    themeCfg.typography === 'editorial'
+      ? 'font-serif'
+      : themeCfg.typography === 'mono'
+        ? 'font-mono'
+        : 'font-sans';
+
+  const summaryHighlights = useMemo(
+    () =>
+      slides
+        .filter((s) => s.metric && s.kind !== 'total_scans' && s.kind !== 'outro')
+        .slice(0, 4),
+    [slides]
+  );
+
+  const archetypeTitle =
+    story.archetype?.title ||
+    slides.find((s) => s.kind === 'archetype')?.headline ||
+    null;
+
+  const borderTone = preset.isLight ? 'rgba(17,20,15,0.14)' : 'rgba(255,255,255,0.14)';
+  const subtleBg = preset.isLight ? 'rgba(17,20,15,0.06)' : 'rgba(255,255,255,0.08)';
+  const ctaTextColor = preset.isLight ? '#FFFFFF' : '#09110D';
+
+  const isFinale = safeIndex === slides.length - 1;
+
   return (
-    <main className="min-h-[100dvh] bg-background text-foreground flex items-center justify-center p-3 sm:p-6">
+    <main className="min-h-[100dvh] w-full flex items-center justify-center p-3 sm:p-6">
       <div
-        className="w-full max-w-[400px] min-h-[min(700px,92dvh)] rounded-2xl bg-surface-1 border border-border p-5 flex flex-col justify-between shadow-2xl"
+        className={`relative w-full max-w-[420px] min-h-[min(740px,92dvh)] rounded-[28px] p-5 flex flex-col justify-between shadow-2xl overflow-hidden ${fontClass}`}
+        style={{
+          background: `linear-gradient(145deg, ${preset.bgGradient[0]} 0%, ${preset.bgGradient[1]} 55%, ${preset.bgGradient[2]} 100%)`,
+          color: preset.textPrimary,
+          border: `1px solid ${borderTone}`,
+        }}
         role="region"
-        aria-label={`DynamicQR Wrapped slide ${safeIndex + 1} of ${slides.length}`}
+        aria-label={`${themeCfg.brandName} Wrapped slide ${safeIndex + 1} of ${slides.length}`}
       >
-        {/* Top segmented progress */}
-        <div className="space-y-3">
+        <WrappedPatternBackdrop pattern={themeCfg.pattern} preset={preset} />
+
+        {/* Top segmented progress + header */}
+        <div className="relative z-20 space-y-3">
           <div
             className="flex gap-1.5"
             role="progressbar"
@@ -115,149 +330,384 @@ export default function WrappedStoryPlayer({
             aria-valuemin={1}
             aria-valuemax={slides.length}
           >
-            {slides.map((s, idx) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setIndex(idx)}
-                aria-label={`Go to slide ${idx + 1}`}
-                className="flex-1 h-1.5 rounded-full overflow-hidden bg-surface-3 cursor-pointer"
-              >
-                <span
-                  className={`block h-full rounded-full transition-all ${
-                    idx <= safeIndex ? 'bg-brand w-full' : 'w-0'
-                  }`}
-                />
-              </button>
-            ))}
+            {slides.map((s, idx) => {
+              const fillWidth =
+                idx < safeIndex
+                  ? '100%'
+                  : idx === safeIndex
+                    ? reduced || isFinale || summaryMode
+                      ? '100%'
+                      : `${Math.min(100, Math.max(6, progressPct))}%`
+                    : '0%';
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    setSummaryMode(false);
+                    setIndex(idx);
+                  }}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  className="flex-1 h-1.5 rounded-full overflow-hidden cursor-pointer"
+                  style={{ background: subtleBg }}
+                >
+                  <span
+                    className="block h-full rounded-full transition-[width] duration-75"
+                    style={{ width: fillWidth, background: preset.accent }}
+                  />
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-mono uppercase tracking-wider truncate">{slide.eyebrow}</span>
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? 'Resume story' : 'Pause story'}
-              className="w-9 h-9 rounded-full hover:bg-surface-2 inline-flex items-center justify-center cursor-pointer shrink-0"
-            >
-              {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-            </button>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="min-w-0">
+              <span
+                className="font-mono text-[10.5px] font-bold uppercase tracking-widest block truncate"
+                style={{ color: preset.accent }}
+              >
+                {themeCfg.brandName} · {story.periodLabel}
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-wider truncate block" style={{ color: preset.textMuted }}>
+                {summaryMode ? 'Summary Poster' : slide.eyebrow}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleDownloadCard(summaryMode ? 'summary' : 'slide', 'story_9_16')}
+                disabled={Boolean(exporting)}
+                title="Download 9:16 Share Card (PNG)"
+                aria-label="Download 9:16 share card"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 disabled:opacity-40"
+                style={{ background: subtleBg, color: preset.textPrimary }}
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSummaryMode((v) => !v)}
+                title={summaryMode ? 'Back to Story Slides' : 'View Summary Poster'}
+                aria-label={summaryMode ? 'Back to Story Slides' : 'View Summary Poster'}
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80"
+                style={{
+                  background: summaryMode ? preset.accent : subtleBg,
+                  color: summaryMode ? ctaTextColor : preset.textPrimary,
+                }}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaused((p) => !p)}
+                aria-label={paused ? 'Resume story' : 'Pause story'}
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80"
+                style={{ background: subtleBg, color: preset.textPrimary }}
+              >
+                {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Slide Body with Tap Zones, Press-and-Hold Pause, and Horizontal Swipe */}
-        <div
-          className="relative space-y-4 my-auto py-8 select-none"
-          aria-live="polite"
-          onPointerDown={() => {
-            pointerDownAt.current = Date.now();
-            setHolding(true);
-          }}
-          onPointerUp={() => {
-            setHolding(false);
-            if (Date.now() - pointerDownAt.current > 260) {
-              suppressNextClick.current = true;
-            }
-          }}
-          onPointerLeave={() => setHolding(false)}
-          onTouchStart={(e) => {
-            touchStartX.current = e.touches[0]?.clientX ?? null;
-          }}
-          onTouchEnd={(e) => {
-            const start = touchStartX.current;
-            const end = e.changedTouches[0]?.clientX ?? null;
-            touchStartX.current = null;
-            if (start !== null && end !== null) {
-              const delta = end - start;
-              if (Math.abs(delta) > 40) {
-                suppressNextClick.current = true;
-                if (delta < -40) goNext();
-                else goPrev();
-              }
-            }
-          }}
-        >
-          <div className="absolute inset-0 grid grid-cols-2 pointer-events-auto">
-            <button
-              type="button"
-              aria-label="Previous slide zone"
-              onClick={() => handleTapZone('prev')}
-              className="w-full h-full bg-transparent cursor-pointer"
-            />
-            <button
-              type="button"
-              aria-label="Next slide zone"
-              onClick={() => handleTapZone('next')}
-              className="w-full h-full bg-transparent cursor-pointer"
-            />
-          </div>
-          <div className="relative z-10 pointer-events-none space-y-3.5">
-            {slide.metric && (
-              <p className="text-4xl sm:text-5xl font-black tracking-tight text-brand break-words">
-                {slide.metric}
+        {/* Slide Body OR Spotify-style Summary Poster */}
+        {summaryMode ? (
+          <div className="relative z-10 my-auto py-5 space-y-4">
+            <div className="space-y-1">
+              <span
+                className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded-full"
+                style={{ background: `${preset.accent}22`, color: preset.accent }}
+              >
+                <Sparkles className="w-3 h-3" />
+                {story.periodLabel} Summary Card
+              </span>
+              <div className="text-4xl sm:text-5xl font-black tracking-tight pt-1" style={{ color: preset.accent }}>
+                {story.totalScans.toLocaleString('en-US')}
+              </div>
+              <p className="text-xs font-medium" style={{ color: preset.textMuted }}>
+                Total live scans{story.uniqueVisitors ? ` · ${story.uniqueVisitors.toLocaleString('en-US')} unique visitors` : ''}
               </p>
-            )}
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
-              {slide.headline}
-            </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed break-words">{slide.subcopy}</p>
-            {slide.evidence && slide.evidence.length > 0 && (
-              <ul className="space-y-1 pt-2 text-xs font-mono text-brand">
-                {slide.evidence.map((item, i) => (
-                  <li key={i}>• {item}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+            </div>
 
-        {/* Controls */}
-        <div className="space-y-3">
-          {safeIndex === slides.length - 1 && (
-            <div className="flex gap-2">
+            {archetypeTitle && (
+              <div
+                className="rounded-2xl p-3.5 space-y-1"
+                style={{ background: preset.cardSurface, border: `1px solid ${preset.accent}45` }}
+              >
+                <div className="text-[10px] font-mono uppercase tracking-wider font-bold" style={{ color: preset.accent }}>
+                  Creator Archetype
+                </div>
+                <div className="text-lg font-extrabold leading-tight">{archetypeTitle}</div>
+              </div>
+            )}
+
+            {summaryHighlights.length > 0 && (
+              <div className="grid grid-cols-2 gap-2.5">
+                {summaryHighlights.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl p-3 space-y-0.5"
+                    style={{ background: preset.cardSurface, border: `1px solid ${borderTone}` }}
+                  >
+                    <div className="text-[9.5px] font-mono uppercase truncate" style={{ color: preset.textMuted }}>
+                      {item.eyebrow}
+                    </div>
+                    <div className="text-lg font-black truncate" style={{ color: preset.accent }}>
+                      {item.metric}
+                    </div>
+                    <div className="text-[11px] font-medium truncate opacity-85">{item.headline}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={handleShare}
-                className="flex-1 h-9 px-4 rounded-lg bg-brand text-brand-foreground font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                disabled={Boolean(exporting)}
+                onClick={() => handleDownloadCard('summary', 'story_9_16')}
+                className="min-h-[38px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                style={{ background: preset.accent, color: ctaTextColor }}
               >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>{copied ? 'Link copied' : 'Share Wrapped'}</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>{exporting === 'summary-story_9_16' ? 'Exporting…' : '9:16 Story PNG'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setIndex(0)}
-                className="h-9 px-3.5 rounded-lg bg-surface-2 border border-border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                disabled={Boolean(exporting)}
+                onClick={() => handleDownloadCard('summary', 'square_1_1')}
+                className="min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                style={{ background: subtleBg, color: preset.textPrimary, border: `1px solid ${borderTone}` }}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Replay</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>{exporting === 'summary-square_1_1' ? 'Exporting…' : '1:1 Square PNG'}</span>
               </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            key={slide.id}
+            className="relative z-10 space-y-4 my-auto py-7 select-none animate-in fade-in duration-300"
+            aria-live="polite"
+            onPointerDown={() => {
+              pointerDownAt.current = Date.now();
+              setHolding(true);
+            }}
+            onPointerUp={() => {
+              setHolding(false);
+              if (Date.now() - pointerDownAt.current > 260) {
+                suppressNextClick.current = true;
+              }
+            }}
+            onPointerLeave={() => setHolding(false)}
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStartX.current;
+              const end = e.changedTouches[0]?.clientX ?? null;
+              touchStartX.current = null;
+              if (start !== null && end !== null) {
+                const delta = end - start;
+                if (Math.abs(delta) > 40) {
+                  suppressNextClick.current = true;
+                  if (delta < -40) goNext();
+                  else goPrev();
+                }
+              }
+            }}
+          >
+            {/* Left/Right Tap Navigation Zones */}
+            <div className="absolute inset-0 grid grid-cols-2 pointer-events-auto">
+              <button
+                type="button"
+                aria-label="Previous slide zone"
+                onClick={() => handleTapZone('prev')}
+                className="w-full h-full bg-transparent cursor-pointer"
+              />
+              <button
+                type="button"
+                aria-label="Next slide zone"
+                onClick={() => handleTapZone('next')}
+                className="w-full h-full bg-transparent cursor-pointer"
+              />
+            </div>
+
+            <div className="relative z-10 pointer-events-none space-y-3.5">
+              {slide.badge && themeCfg.showPercentileBadge && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10.5px] font-mono font-bold uppercase tracking-wider"
+                  style={{
+                    background: `${preset.accent}24`,
+                    color: preset.accent,
+                    border: `1px solid ${preset.accent}55`,
+                  }}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  {slide.badge}
+                </span>
+              )}
+
+              {slide.metric && (
+                <p
+                  className="text-4xl sm:text-5xl font-black tracking-tight leading-none break-words"
+                  style={{ color: preset.accent }}
+                >
+                  {slide.metric}
+                </p>
+              )}
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
+                {slide.headline}
+              </h1>
+
+              <p className="text-sm leading-relaxed break-words" style={{ color: preset.textMuted }}>
+                {slide.subcopy}
+              </p>
+
+              {/* Bitly-style Mini Bar Breakdown when chartBars are present */}
+              {slide.chartBars && slide.chartBars.length > 0 && (
+                <div
+                  className="rounded-2xl p-3.5 space-y-2.5 pt-3"
+                  style={{ background: preset.cardSurface, border: `1px solid ${borderTone}` }}
+                >
+                  {(() => {
+                    const maxVal = Math.max(...slide.chartBars.map((b) => b.value), 1);
+                    return slide.chartBars.slice(0, 4).map((bar, idx) => {
+                      const pct = Math.max(8, Math.round((bar.value / maxVal) * 100));
+                      return (
+                        <div key={`${bar.label}-${idx}`} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                            <span className="truncate font-semibold">{bar.label}</span>
+                            <span className="shrink-0 font-bold" style={{ color: preset.accent }}>
+                              {bar.displayValue || bar.value.toLocaleString('en-US')}
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full overflow-hidden" style={{ background: subtleBg }}>
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${pct}%`,
+                                background: idx === 0 ? preset.accent : preset.accentSecondary,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              )}
+
+              {slide.evidence && slide.evidence.length > 0 && (
+                <ul
+                  className="space-y-1.5 pt-2 text-xs font-mono rounded-xl p-3"
+                  style={{ background: preset.cardSurface, color: preset.accent }}
+                >
+                  {slide.evidence.map((item, i) => (
+                    <li key={i}>• {item}</li>
+                  ))}
+                </ul>
+              )}
+
+              {slide.ctaLabel && slide.ctaUrl && (
+                <div className="pt-2 pointer-events-auto">
+                  <a
+                    href={slide.ctaUrl}
+                    target={slide.ctaUrl.startsWith('http') ? '_blank' : undefined}
+                    rel={slide.ctaUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl text-xs font-bold shadow-sm transition-opacity hover:opacity-90"
+                    style={{ background: preset.accent, color: ctaTextColor }}
+                  >
+                    <span>{slide.ctaLabel}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Controls Footer */}
+        <div className="relative z-20 space-y-2.5">
+          {(isFinale || summaryMode) && (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="flex-1 h-9 px-3.5 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90"
+                  style={{ background: preset.accent, color: ctaTextColor }}
+                >
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+                  <span>{copied ? 'Link copied' : 'Share Wrapped'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportWrappedStoryCsv(story)}
+                  title="Download CSV report"
+                  className="h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  style={{ background: subtleBg, color: preset.textPrimary, border: `1px solid ${borderTone}` }}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSummaryMode(false);
+                    setIndex(0);
+                  }}
+                  title="Replay from start"
+                  className="h-9 px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                  style={{ background: subtleBg, color: preset.textPrimary, border: `1px solid ${borderTone}` }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+          <div
+            className="flex items-center justify-between gap-2 pt-2.5"
+            style={{ borderTop: `1px solid ${borderTone}` }}
+          >
             <button
               type="button"
               onClick={goPrev}
-              disabled={safeIndex === 0}
-              className="h-9 px-3 rounded-lg bg-surface-2 border border-border text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              disabled={safeIndex === 0 && !summaryMode}
+              className="h-9 px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1 disabled:opacity-35 cursor-pointer"
+              style={{ background: subtleBg, color: preset.textPrimary, border: `1px solid ${borderTone}` }}
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>Prev</span>
             </button>
-            {showAnalyticsLink ? (
-              <Link href="/analytics" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+
+            {themeCfg.ctaLabel && themeCfg.ctaUrl && showAnalyticsLink ? (
+              <Link
+                href={themeCfg.ctaUrl}
+                className="text-xs font-semibold hover:underline truncate max-w-[140px]"
+                style={{ color: preset.textMuted }}
+              >
+                {themeCfg.ctaLabel}
+              </Link>
+            ) : showAnalyticsLink ? (
+              <Link href="/analytics" className="text-xs font-medium hover:underline" style={{ color: preset.textMuted }}>
                 Open Analytics
               </Link>
             ) : (
-              <Link href="/" className="text-xs font-medium text-muted-foreground hover:text-foreground">
-                DynamicQR
+              <Link href="/" className="text-xs font-medium hover:underline" style={{ color: preset.textMuted }}>
+                {themeCfg.brandName}
               </Link>
             )}
+
             <button
               type="button"
               onClick={goNext}
-              disabled={safeIndex === slides.length - 1}
-              className="h-9 px-3 rounded-lg bg-surface-2 border border-border text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              disabled={safeIndex === slides.length - 1 && !summaryMode}
+              className="h-9 px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1 disabled:opacity-35 cursor-pointer"
+              style={{ background: subtleBg, color: preset.textPrimary, border: `1px solid ${borderTone}` }}
             >
               <span>Next</span>
               <ChevronRight className="w-3.5 h-3.5" />

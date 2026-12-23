@@ -15,7 +15,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveV1Auth(req, 'links:write');
+  const auth = await resolveV1Auth(req, 'pages:write');
   if (!auth.ok) {
     return problemResponse({
       code: auth.code,
@@ -33,12 +33,26 @@ export async function POST(
     return problemResponse({ code: 'not_found', title: 'Page not found', status: 404, detail: `Page "${id}" not found.` });
   }
 
-  if (page.extensionUsed) {
+  if (page.publicationState !== 'live_free') {
+    return problemResponse({
+      code: 'conflict',
+      title: 'Page is not eligible for free trial extension',
+      status: 409,
+      detail: `Only active free-trial pages can be extended (current state: ${page.publicationState}).`,
+    });
+  }
+
+  const existingLedger = await prisma.freePublishLedger.findUnique({
+    where: { userId: auth.actor.userId },
+    select: { extensionUsed: true },
+  });
+
+  if (page.extensionUsed || existingLedger?.extensionUsed) {
     return problemResponse({
       code: 'conflict',
       title: 'Trial extension already used',
       status: 409,
-      detail: 'The one-time 5-day extension has already been applied to this page.',
+      detail: 'The one-time 5-day extension has already been applied to this account.',
     });
   }
 

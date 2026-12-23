@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
-import { resolveV1Auth, hashApiKey } from '@/lib/api/v1/auth';
+import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
+import {
+  assertSafeWebhookTarget,
+  encryptWebhookSecret,
+  SUPPORTED_WEBHOOK_EVENTS,
+} from '@/lib/webhooks/security';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET / POST / DELETE /api/v1/webhooks (Appendix E11)
+ * GET / POST / DELETE /api/v1/webhooks
  * Endpoints receive signed `DQR-Signature: t=<unix>,v1=<hex>` HMAC-SHA256 payloads.
+ * Secrets are stored encrypted with AES-256-GCM so signing verifies cleanly against
+ * the plaintext `signing_secret` returned once on creation/rotation.
  */
 export async function GET(req: NextRequest) {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
@@ -29,8 +36,12 @@ export async function GET(req: NextRequest) {
     select: {
       id: true,
       url: true,
+      description: true,
       events: true,
       enabled: true,
+      consecutiveFailures: true,
+      disabledReason: true,
+      secretOverlapEndsAt: true,
       createdAt: true,
     },
   });
@@ -39,10 +50,15 @@ export async function GET(req: NextRequest) {
     data: endpoints.map((e) => ({
       id: e.id,
       url: e.url,
+      description: e.description,
       events: e.events,
       enabled: e.enabled,
+      consecutive_failures: e.consecutiveFailures,
+      disabled_reason: e.disabledReason,
+      secret_overlap_ends_at: e.secretOverlapEndsAt?.toISOString() ?? null,
       created_at: e.createdAt.toISOString(),
     })),
+    supported_events: SUPPORTED_WEBHOOK_EVENTS,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
 }
@@ -70,6 +86,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     url?: string;
     events?: string[];
+    description?: string;
   };
   const check = validateDestinationUrl(String(body.url || ''));
   if (!check.ok || !check.url.startsWith('https://')) {
@@ -81,14 +98,54 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const safeTarget = await assertSafeWebhookTarget(check.url);
+  if (!safeTarget.ok) {
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Blocked webhook target',
+      status: 400,
+      detail: safeTarget.error,
+    });
+  }
+
+  const requestedEvents =
+    Array.isArray(body.events) && body.events.length > 0
+      ? body.events
+          .map((e) => String(e).trim())
+          .filter((e) => e === '*' || (SUPPORTED_WEBHOOK_EVENTS as readonly string[]).includes(e))
+      : ['link.created', 'link.updated', 'link.deleted', 'link.scan_batch'];
+
+  if (requestedEvents.length === 0) {
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Invalid event subscriptions',
+      status: 400,
+      detail: `Supported events: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`,
+    });
+  }
+
+  let secretEncrypted: string;
   const secretPlaintext = `whsec_${crypto.randomBytes(24).toString('base64url')}`;
+  try {
+    secretEncrypted = encryptWebhookSecret(secretPlaintext);
+  } catch (err) {
+    console.error('[webhooks POST] encryption unavailable:', err);
+    return problemResponse({
+      code: 'internal_error',
+      title: 'Webhook signing key unavailable',
+      status: 500,
+      detail: 'Server webhook encryption key is not configured.',
+    });
+  }
+
   const created = await prisma.webhookEndpoint.create({
     data: {
       workspaceId: auth.actor.workspaceId,
       createdByUserId: auth.actor.userId,
       url: check.url,
-      events: Array.isArray(body.events) && body.events.length > 0 ? body.events : ['link.updated', 'link.scan_batch'],
-      secretEncrypted: hashApiKey(secretPlaintext),
+      description: body.description ? String(body.description).trim().slice(0, 140) : null,
+      events: requestedEvents,
+      secretEncrypted,
       enabled: true,
     },
   });
@@ -98,6 +155,7 @@ export async function POST(req: NextRequest) {
       data: {
         id: created.id,
         url: created.url,
+        description: created.description,
         events: created.events,
         enabled: created.enabled,
         signing_secret: secretPlaintext, // shown once
@@ -122,12 +180,26 @@ export async function DELETE(req: NextRequest) {
 
   const id = req.nextUrl.searchParams.get('id');
   if (!id) {
-    return problemResponse({ code: 'invalid_request', title: 'Missing id', status: 400, detail: 'Query param id is required.' });
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Missing id',
+      status: 400,
+      detail: 'Query param id is required.',
+    });
   }
 
-  await prisma.webhookEndpoint.deleteMany({
+  const deleted = await prisma.webhookEndpoint.deleteMany({
     where: { id, workspaceId: auth.actor.workspaceId },
   });
+
+  if (deleted.count === 0) {
+    return problemResponse({
+      code: 'not_found',
+      title: 'Webhook endpoint not found',
+      status: 404,
+      detail: `Webhook "${id}" was not found in this workspace.`,
+    });
+  }
 
   return NextResponse.json({
     deleted: true,
