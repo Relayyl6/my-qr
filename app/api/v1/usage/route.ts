@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * GET /api/v1/usage (Appendix E13)
  * Returns authoritative plan limits with `null` for unlimited (never 999999) + live GraceWindow state.
  */
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('v1/usage GET', async (req: NextRequest) => {
   const auth = await resolveV1Auth(req, 'analytics:read');
   if (!auth.ok) {
     return problemResponse({
@@ -70,4 +71,4 @@ export async function GET(req: NextRequest) {
       : null,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

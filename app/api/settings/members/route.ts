@@ -13,6 +13,7 @@ import { canRemoveOrDemoteMember, type WorkspaceRole } from '@/lib/rbac/can';
 import { checkEntitlement, ENTITLEMENTS } from '@/lib/entitlements';
 import { APP_URL } from '@/lib/config';
 import { sendEmail, escapeEmailHtml } from '@/lib/email/send';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 const InviteSchema = z.object({
   email: z.string().trim().email().max(160),
@@ -29,7 +30,7 @@ const UpdateRoleSchema = z.object({
   role: z.enum(['admin', 'editor', 'viewer', 'billing_admin']),
 });
 
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('settings/members GET', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -99,9 +100,9 @@ export async function GET(req: NextRequest) {
     members: filteredMembers,
     pendingInvites: invites,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('settings/members POST', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -123,6 +124,18 @@ export async function POST(req: NextRequest) {
 
   // Atomic check + create inside transaction to prevent seat-cap / duplicate-invite TOCTOU races
   const txResult = await prisma.$transaction(async (tx) => {
+    const wsMeta = await tx.workspace.findUnique({
+      where: { id: perm.ctx.workspaceId },
+      select: { deletionRequestedAt: true },
+    });
+    if (wsMeta?.deletionRequestedAt) {
+      return {
+        ok: false as const,
+        code: 'conflict' as const,
+        detail: 'Cannot invite new members while this workspace is scheduled for deletion.',
+      };
+    }
+
     const [existingMember, existingPending, memberCount, pendingCount] = await Promise.all([
       tx.workspaceMember.findFirst({
         where: {
@@ -230,9 +243,9 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ invite, inviteUrl }, { status: 201 });
-}
+});
 
-export async function PATCH(req: NextRequest) {
+export const PATCH = withProblemHandler('settings/members PATCH', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -285,9 +298,9 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, member: { id: patchTx.updated.id, role: patchTx.updated.role } });
-}
+});
 
-export async function DELETE(req: NextRequest) {
+export const DELETE = withProblemHandler('settings/members DELETE', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -372,4 +385,4 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true });
-}
+});

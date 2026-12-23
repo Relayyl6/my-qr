@@ -10,6 +10,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { hashClientIp, hashSessionToken, parseDeviceLabel } from '@/lib/auth/sessionHelpers';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 const COOKIE_NAME = 'qr_session';
 
@@ -28,7 +29,7 @@ function getCurrentTokenHash(): string | null {
   }
 }
 
-export async function GET() {
+export const GET = withProblemHandler('settings/sessions GET', async () => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -89,9 +90,9 @@ export async function GET() {
       createdAt: s.createdAt.toISOString(),
     })),
   });
-}
+});
 
-export async function DELETE(req: NextRequest) {
+export const DELETE = withProblemHandler('settings/sessions DELETE', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -127,4 +128,4 @@ export async function DELETE(req: NextRequest) {
   }
 
   return problemResponse({ code: 'invalid_request', detail: 'Provide sessionId or revokeAllOthers.' });
-}
+});

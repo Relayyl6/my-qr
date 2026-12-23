@@ -8,8 +8,9 @@ import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 import { requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
-export async function GET(req: NextRequest) {
+export const GET = withProblemHandler('settings/activity GET', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -62,4 +63,4 @@ export async function GET(req: NextRequest) {
       createdAt: l.createdAt.toISOString(),
     })),
   });
-}
+});

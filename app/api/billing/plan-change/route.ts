@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
 import { GRACE_DAYS, RETENTION_DAYS, GRACE_COOLDOWN_WINDOW_DAYS } from '@/lib/lifecycle/grace';
 import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
+import { stripe } from '@/lib/stripe';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * Previews or executes a downgrade with 30-day GraceWindow + 90-day anti-cycling rule.
  * Printed QR redirects never stop working.
  */
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('billing/plan-change POST', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -122,11 +124,77 @@ export async function POST(req: NextRequest) {
   const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
   const newAiLimitUsd = Number((targetEnt.ai_credits_monthly_cents / 100).toFixed(2));
 
+  // Cancel active Stripe / Paystack recurring subscriptions when downgrading to Free
+  const gatewayWarnings: string[] = [];
+  if (targetTier === 'free') {
+    const activeSub = await prisma.subscription
+      .findUnique({ where: { userId: owner.id } })
+      .catch(() => null);
+    const ownerStripe = await prisma.user
+      .findUnique({ where: { id: owner.id }, select: { stripeSubscriptionId: true } })
+      .catch(() => null);
+
+    const stripeSubId =
+      ownerStripe?.stripeSubscriptionId ||
+      (activeSub?.provider === 'stripe' ? activeSub.providerSubscriptionCode : null);
+
+    if (stripeSubId && process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes('placeholder')) {
+      try {
+        await stripe.subscriptions.cancel(stripeSubId);
+      } catch (err) {
+        console.error('[plan-change] Stripe subscription cancel failed:', err);
+        gatewayWarnings.push('Could not automatically cancel your Stripe subscription. Please verify in Billing Portal.');
+      }
+    }
+
+    if (
+      activeSub?.provider === 'paystack' &&
+      activeSub.providerSubscriptionCode &&
+      activeSub.providerEmailToken &&
+      process.env.PAYSTACK_SECRET_KEY &&
+      !process.env.PAYSTACK_SECRET_KEY.includes('placeholder')
+    ) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch('https://api.paystack.co/subscription/disable', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            code: activeSub.providerSubscriptionCode,
+            token: activeSub.providerEmailToken,
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          gatewayWarnings.push('Could not automatically disable Paystack renewal. Please check your billing email or contact support.');
+        }
+      } catch {
+        gatewayWarnings.push('Paystack renewal cancellation timed out. Please verify in Billing Portal.');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: owner.id },
-      data: { tier: targetTier },
+      data: {
+        tier: targetTier,
+        ...(targetTier === 'free' ? { stripeSubscriptionId: null } : {}),
+      },
     });
+
+    if (targetTier === 'free') {
+      await tx.subscription.updateMany({
+        where: { userId: owner.id, status: { in: ['active', 'trialing', 'past_due'] } },
+        data: { status: 'canceled', cancelAtPeriodEnd: false, scheduledDowngradePlan: null },
+      });
+    }
 
     await tx.aiCredit.upsert({
       where: { userId: owner.id },
@@ -180,5 +248,6 @@ export async function POST(req: NextRequest) {
     toTier: targetTier,
     graceEndsAt: graceEndsAt.toISOString(),
     printedQrProtected: true,
+    ...(gatewayWarnings.length > 0 ? { warnings: gatewayWarnings } : {}),
   });
-}
+});

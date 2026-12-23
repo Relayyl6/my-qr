@@ -5,6 +5,8 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
 import { isAgentsKillSwitchActive } from '@/lib/ai/tool-registry';
+import { executeProposalActions, type ProposalActionRecord } from '@/lib/agents/executeProposal';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +14,9 @@ export const dynamic = 'force-dynamic';
  * POST /api/v1/proposals/[id]/apply
  * Atomically transitions a pending, non-expired proposal while checking kill-switch & action IDs.
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/proposals/[id]/apply POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'links:write');
   if (!auth.ok) {
     return problemResponse({
@@ -99,7 +100,7 @@ export async function POST(
     allActions.length > 0 && selectedIds.length < allActions.length ? 'partially_applied' : 'applied';
 
   const transitioned = await prisma.proposal.updateMany({
-    where: { id: proposal.id, status: 'pending', expiresAt: { gt: now } },
+    where: { id: proposal.id, workspaceId: auth.actor.workspaceId, status: 'pending', expiresAt: { gt: now } },
     data: {
       status: nextStatus,
       appliedAt: now,
@@ -115,6 +116,17 @@ export async function POST(
     });
   }
 
+  const execRes = await executeProposalActions({
+    workspaceId: auth.actor.workspaceId,
+    workspaceOwnerId: auth.actor.workspaceOwnerId,
+    actions: allActions as ProposalActionRecord[],
+    selectedIds: new Set(selectedIds),
+  });
+  await prisma.proposal.update({
+    where: { id: proposal.id },
+    data: { actionsJson: execRes.updatedActions as any },
+  });
+
   await recordAuditEvent({
     workspaceId: auth.actor.workspaceId,
     actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
@@ -125,7 +137,12 @@ export async function POST(
     ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
     userAgent: req.headers.get('user-agent'),
     resourceId: proposal.id,
-    after: { status: nextStatus, selectedActionIds: selectedIds },
+    after: {
+      status: nextStatus,
+      selectedActionIds: selectedIds,
+      executedCount: execRes.executedCount,
+      skippedCount: execRes.skippedCount,
+    },
   });
 
   return NextResponse.json({
@@ -133,8 +150,10 @@ export async function POST(
       id: proposal.id,
       status: nextStatus,
       applied_action_ids: selectedIds,
+      executed_count: execRes.executedCount,
+      skipped_count: execRes.skippedCount,
       applied_at: now.toISOString(),
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

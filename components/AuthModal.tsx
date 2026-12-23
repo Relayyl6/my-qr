@@ -9,6 +9,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   defaultTab?: 'login' | 'signup';
+  nextUrl?: string | null;
 }
 
 function SubmitBtn({ isLogin }: { isLogin: boolean }) {
@@ -24,7 +25,7 @@ function SubmitBtn({ isLogin }: { isLogin: boolean }) {
   );
 }
 
-export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Props) {
+export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextUrl = null }: Props) {
   const [tab, setTab] = useState<'login' | 'signup'>(defaultTab);
   const [loginState, loginAction] = useFormState(signIn, {});
   const [signupState, signupAction] = useFormState(signUp, {});
@@ -46,15 +47,23 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login' }: Pro
         .then((data) => {
           if (Array.isArray(data.links) && data.links.length > 0) {
             setPendingClaimLinks(data.links);
+          } else if (nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') && !nextUrl.includes('\\')) {
+            onClose();
+            window.location.href = nextUrl;
           } else {
             onClose();
           }
         })
         .catch(() => {
-          onClose();
+          if (nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') && !nextUrl.includes('\\')) {
+            onClose();
+            window.location.href = nextUrl;
+          } else {
+            onClose();
+          }
         });
     }
-  }, [loginState.success, signupState.success, onClose]);
+  }, [loginState.success, signupState.success, onClose, nextUrl]);
 
   const handleClaimAction = async (keep: boolean) => {
     setClaiming(true);

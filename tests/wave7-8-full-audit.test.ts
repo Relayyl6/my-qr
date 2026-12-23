@@ -262,7 +262,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(authLib.includes('prisma.userSession.create'));
 
     const wsRoute = readSrc('app/api/settings/workspace/route.ts');
-    assert.ok(wsRoute.includes('export async function DELETE'));
+    assert.ok(/export (async function DELETE|const DELETE =)/.test(wsRoute));
 
     assert.equal(fs.existsSync(path.join(ROOT, 'app/api/pages/[id]/route.ts')), true);
     const pageIdRoute = readSrc('app/api/pages/[id]/route.ts');
@@ -301,7 +301,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     const apiKeysRoute = readSrc('app/api/settings/api-keys/route.ts');
     assert.ok(apiKeysRoute.includes('requireWorkspacePermission'));
     const membersRoute = readSrc('app/api/settings/members/route.ts');
-    assert.ok(membersRoute.includes('export async function PATCH'));
+    assert.ok(/export (async function PATCH|const PATCH =)/.test(membersRoute));
     const planChange = readSrc('app/api/billing/plan-change/route.ts');
     assert.ok(planChange.includes('perm.ctx.ownerTier'));
     assert.ok(planChange.includes('billing:manage'));

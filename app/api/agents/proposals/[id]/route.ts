@@ -3,6 +3,12 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { isAgentsKillSwitchActive } from '@/lib/ai/tool-registry';
+import {
+  executeProposalActions,
+  rollbackProposalActions,
+  type ProposalActionRecord,
+} from '@/lib/agents/executeProposal';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,10 +16,9 @@ export const dynamic = 'force-dynamic';
  * POST /api/agents/proposals/[id] (Workstream AE)
  * Atomically applies (validating selectedActionIds & kill switch), rejects, or undoes a Proposal.
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'agents/proposals/[id] POST',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -65,9 +70,21 @@ export async function POST(
     if (proposal.hasIrreversible) {
       return NextResponse.json({ error: 'Irreversible proposals cannot be automatically undone.' }, { status: 409 });
     }
+    const existingActions = Array.isArray(proposal.actionsJson)
+      ? (proposal.actionsJson as ProposalActionRecord[])
+      : [];
+    const rollbackRes = await rollbackProposalActions({
+      workspaceId: ws.workspaceId,
+      workspaceOwnerId: ws.ownerId,
+      actions: existingActions,
+    });
     const res = await prisma.proposal.updateMany({
-      where: { id: proposal.id, status: { in: ['applied', 'partially_applied'] } },
-      data: { status: 'undone', undoneAt: now },
+      where: { id: proposal.id, workspaceId: ws.workspaceId, status: { in: ['applied', 'partially_applied'] } },
+      data: {
+        status: 'undone',
+        undoneAt: now,
+        actionsJson: rollbackRes.updatedActions as any,
+      },
     });
     if (res.count === 0) {
       return NextResponse.json({ error: 'Only applied proposals can be undone.' }, { status: 409 });
@@ -81,8 +98,9 @@ export async function POST(
       action: 'proposal.undone',
       resourceType: 'proposal',
       resourceId: proposal.id,
+      after: { revertedCount: rollbackRes.revertedCount },
     });
-    return NextResponse.json({ proposal: updated });
+    return NextResponse.json({ proposal: updated, revertedCount: rollbackRes.revertedCount });
   }
 
   if (decision === 'apply') {
@@ -104,9 +122,9 @@ export async function POST(
     }
 
     const actions = Array.isArray(proposal.actionsJson)
-      ? (proposal.actionsJson as Array<{ actionId: string }>)
+      ? (proposal.actionsJson as ProposalActionRecord[])
       : [];
-    const validIds = new Set(actions.map((a) => a.actionId));
+    const validIds = new Set(actions.map((a) => String(a.actionId || a.id || '')).filter(Boolean));
     const selected =
       Array.isArray(body.selectedActionIds) && body.selectedActionIds.length > 0
         ? body.selectedActionIds.filter((aid) => validIds.has(aid))
@@ -117,13 +135,22 @@ export async function POST(
 
     const nextStatus = selected.length < actions.length ? 'partially_applied' : 'applied';
     const transitioned = await prisma.proposal.updateMany({
-      where: { id: proposal.id, status: 'pending', expiresAt: { gt: now } },
+      where: { id: proposal.id, workspaceId: ws.workspaceId, status: 'pending', expiresAt: { gt: now } },
       data: { status: nextStatus, appliedAt: now, appliedByUserId: user.id },
     });
     if (transitioned.count === 0) {
       return NextResponse.json({ error: 'Proposal was already processed or expired.' }, { status: 409 });
     }
-    const updated = await prisma.proposal.findUnique({ where: { id: proposal.id } });
+    const execRes = await executeProposalActions({
+      workspaceId: ws.workspaceId,
+      workspaceOwnerId: ws.ownerId,
+      actions,
+      selectedIds: new Set(selected),
+    });
+    const updated = await prisma.proposal.update({
+      where: { id: proposal.id },
+      data: { actionsJson: execRes.updatedActions as any },
+    });
     await recordAuditEvent({
       workspaceId: ws.workspaceId,
       actorType: 'user',
@@ -132,10 +159,20 @@ export async function POST(
       action: 'proposal.applied',
       resourceType: 'proposal',
       resourceId: proposal.id,
-      after: { status: nextStatus, selectedActionIds: selected },
+      after: {
+        status: nextStatus,
+        selectedActionIds: selected,
+        executedCount: execRes.executedCount,
+        skippedCount: execRes.skippedCount,
+      },
     });
-    return NextResponse.json({ proposal: updated, appliedActionIds: selected });
+    return NextResponse.json({
+      proposal: updated,
+      appliedActionIds: selected,
+      executedCount: execRes.executedCount,
+      skippedCount: execRes.skippedCount,
+    });
   }
 
   return NextResponse.json({ error: 'Invalid decision. Use apply, reject, or undo.' }, { status: 400 });
-}
+});

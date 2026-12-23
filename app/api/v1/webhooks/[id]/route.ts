@@ -6,6 +6,7 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { encryptWebhookSecret, SUPPORTED_WEBHOOK_EVENTS } from '@/lib/webhooks/security';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,10 +15,9 @@ export const dynamic = 'force-dynamic';
  * Supports enabling/disabling an endpoint, updating subscribed events, and
  * rotating the signing secret with a 24-hour dual-signature overlap window.
  */
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/webhooks/[id] PATCH',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -148,12 +148,11 @@ export async function PATCH(
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const DELETE = withProblemHandler<{ params: Promise<{ id: string }> }>(
+  'v1/webhooks/[id] DELETE',
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const auth = await resolveV1Auth(req, 'webhooks:manage');
   if (!auth.ok) {
     return problemResponse({
@@ -204,4 +203,4 @@ export async function DELETE(
     id,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
-}
+});

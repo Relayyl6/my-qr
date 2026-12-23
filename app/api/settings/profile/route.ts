@@ -8,6 +8,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/problem';
 import { isValidIanaTimezone, SUPPORTED_LANGUAGES } from '@/lib/settings/validation';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 const UpdateProfileSchema = z.object({
   name: z.string().trim().min(1, 'Display name cannot be empty.').max(80).optional(),
@@ -42,7 +43,7 @@ function formatPreferences(prefs: {
   };
 }
 
-export async function GET() {
+export const GET = withProblemHandler('settings/profile GET', async () => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -64,9 +65,9 @@ export async function GET() {
     avatarUrl: user.avatarUrl,
     preferences: formatPreferences(prefs),
   });
-}
+});
 
-export async function PATCH(req: NextRequest) {
+export const PATCH = withProblemHandler('settings/profile PATCH', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -109,4 +110,4 @@ export async function PATCH(req: NextRequest) {
     name: data.name ?? user.name,
     preferences: formatPreferences(prefs),
   });
-}
+});

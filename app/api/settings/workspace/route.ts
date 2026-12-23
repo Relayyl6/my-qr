@@ -10,6 +10,7 @@ import { problemResponse } from '@/lib/api/problem';
 import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { checkEntitlement } from '@/lib/entitlements';
 import { isValidIanaTimezone } from '@/lib/settings/validation';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 const UpdateWorkspaceSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -18,7 +19,7 @@ const UpdateWorkspaceSchema = z.object({
   agentInstructions: z.string().trim().max(2000).nullable().optional(),
 });
 
-export async function GET() {
+export const GET = withProblemHandler('settings/workspace GET', async () => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -32,6 +33,7 @@ export async function GET() {
       timezone: true,
       defaultDomainId: true,
       agentInstructions: true,
+      deletionRequestedAt: true,
       ownerId: true,
       createdAt: true,
       updatedAt: true,
@@ -43,9 +45,9 @@ export async function GET() {
     role: ctx.role,
     ownerTier: ctx.ownerTier,
   });
-}
+});
 
-export async function PATCH(req: NextRequest) {
+export const PATCH = withProblemHandler('settings/workspace PATCH', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -145,13 +147,13 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ workspace: updated });
-}
+});
 
 const DeleteWorkspaceSchema = z.object({
   confirmSlug: z.string().trim().min(1),
 });
 
-export async function DELETE(req: NextRequest) {
+export const DELETE = withProblemHandler('settings/workspace DELETE', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -174,7 +176,7 @@ export async function DELETE(req: NextRequest) {
 
   const workspace = await prisma.workspace.findUnique({
     where: { id: perm.ctx.workspaceId },
-    select: { id: true, slug: true, name: true },
+    select: { id: true, slug: true, name: true, deletionRequestedAt: true },
   });
   if (!workspace || parsed.data.confirmSlug !== workspace.slug) {
     return problemResponse({
@@ -182,20 +184,31 @@ export async function DELETE(req: NextRequest) {
       detail: 'Confirmation slug does not match this workspace.',
     });
   }
+  if (workspace.deletionRequestedAt) {
+    return problemResponse({
+      code: 'conflict',
+      detail: `Deletion was already requested on ${workspace.deletionRequestedAt.toISOString()}.`,
+    });
+  }
 
-  // Atomically revoke API keys, OAuth tokens, pending invites, and disable webhooks
-  const [revokedKeys, revokedTokens, revokedInvites, disabledWebhooks] = await prisma.$transaction([
+  const requestedAt = new Date();
+  // Atomically mark workspace deletionRequestedAt and revoke API keys, OAuth tokens, pending invites, and webhooks
+  const [, revokedKeys, revokedTokens, revokedInvites, disabledWebhooks] = await prisma.$transaction([
+    prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { deletionRequestedAt: requestedAt },
+    }),
     prisma.apiKey.updateMany({
       where: { workspaceId: workspace.id, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: requestedAt },
     }),
     prisma.oAuthToken.updateMany({
       where: { workspaceId: workspace.id, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: requestedAt },
     }),
     prisma.workspaceInvite.updateMany({
       where: { workspaceId: workspace.id, acceptedAt: null, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: requestedAt },
     }),
     prisma.webhookEndpoint.updateMany({
       where: { workspaceId: workspace.id, enabled: true },
@@ -214,7 +227,7 @@ export async function DELETE(req: NextRequest) {
     before: { name: workspace.name, slug: workspace.slug },
     after: {
       status: 'deletion_requested',
-      requestedAt: new Date().toISOString(),
+      requestedAt: requestedAt.toISOString(),
       revokedApiKeys: revokedKeys.count,
       revokedOAuthTokens: revokedTokens.count,
       revokedInvites: revokedInvites.count,
@@ -232,4 +245,4 @@ export async function DELETE(req: NextRequest) {
     revokedOAuthTokens: revokedTokens.count,
     revokedInvites: revokedInvites.count,
   });
-}
+});

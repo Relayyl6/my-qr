@@ -160,6 +160,7 @@ interface WorkspaceData {
   timezone: string;
   defaultDomainId: string | null;
   agentInstructions: string | null;
+  deletionRequestedAt?: string | null;
 }
 
 interface MemberRow {
@@ -963,6 +964,11 @@ export default function SettingsPage() {
                     <section className="rounded-xl bg-surface-1 border border-destructive/30 p-4 space-y-2.5">
                       <div>
                         <h3 className="text-sm font-bold text-destructive">Delete Workspace</h3>
+                        {workspace.deletionRequestedAt && (
+                          <p className="text-xs font-medium text-destructive mt-1">
+                            Deletion requested on {new Date(workspace.deletionRequestedAt).toLocaleString()}. API keys, OAuth tokens, invites, and webhooks are disabled.
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground mt-0.5">
                           Requires workspace owner role. Type <code className="font-mono text-foreground">{workspace.slug}</code> to log a deletion request.
                         </p>
@@ -993,6 +999,7 @@ export default function SettingsPage() {
                                 return;
                               }
                               showToast(`Deletion request logged for "${workspace.slug}". Check Activity Log for confirmation.`);
+                              setWorkspace((prev) => (prev ? { ...prev, deletionRequestedAt: new Date().toISOString() } : prev));
                               setDeleteWorkspaceConfirm('');
                             } catch {
                               setError('Network error while submitting deletion request.');

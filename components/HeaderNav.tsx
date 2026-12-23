@@ -76,6 +76,7 @@ export default function HeaderNav({
 }: Props) {
   const [authOpen, setAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
+  const [postAuthNext, setPostAuthNext] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -187,6 +188,26 @@ export default function HeaderNav({
     window.addEventListener('dynamicqr-avatar-change', handleAvatarChange);
     return () => window.removeEventListener('dynamicqr-avatar-change', handleAvatarChange);
   }, [user?.id, user?.avatarUrl]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || user) return;
+    const params = new URLSearchParams(window.location.search);
+    const authParam = (params.get('auth') || '').toLowerCase();
+    const rawNext = params.get('next') || '';
+    const safeNext =
+      rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\')
+        ? rawNext
+        : null;
+    if (authParam === 'signin' || authParam === 'login') {
+      setPostAuthNext(safeNext);
+      setAuthTab('login');
+      setAuthOpen(true);
+    } else if (authParam === 'signup' || authParam === 'register') {
+      setPostAuthNext(safeNext);
+      setAuthTab('signup');
+      setAuthOpen(true);
+    }
+  }, [user]);
 
   const openAuth = (tab: 'login' | 'signup') => {
     playAudioClick();
@@ -554,6 +575,7 @@ export default function HeaderNav({
         isOpen={authOpen}
         onClose={() => setAuthOpen(false)}
         defaultTab={authTab}
+        nextUrl={postAuthNext}
       />
 
       {accountModalOpen && user && (

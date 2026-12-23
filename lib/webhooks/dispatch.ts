@@ -178,3 +178,180 @@ export function emitWebhookEventAsync(options: {
     console.error('[webhook dispatch]', err);
   });
 }
+
+const BACKOFF_MS = [5 * 60_000, 15 * 60_000, 45 * 60_000, 2 * 60 * 60_000, 6 * 60 * 60_000];
+
+export function computeNextRetryDate(attemptCount: number, now = Date.now()): Date {
+  const idx = Math.max(0, Math.min(BACKOFF_MS.length - 1, attemptCount - 1));
+  return new Date(now + BACKOFF_MS[idx]);
+}
+
+/**
+ * Processes due `WebhookDelivery` rows in status `'retrying'` with exponential backoff
+ * and transitions exhausted rows to `'dead_letter'`.
+ */
+export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
+  checked: number;
+  delivered: number;
+  retrying: number;
+  deadLettered: number;
+}> {
+  const now = new Date();
+  const due = await prisma.webhookDelivery.findMany({
+    where: {
+      status: 'retrying',
+      nextRetryAt: { lte: now },
+    },
+    include: {
+      endpoint: {
+        select: {
+          id: true,
+          url: true,
+          enabled: true,
+          secretEncrypted: true,
+          previousSecretEncrypted: true,
+          secretOverlapEndsAt: true,
+        },
+      },
+    },
+    orderBy: { nextRetryAt: 'asc' },
+    take: Math.max(1, Math.min(200, batchSize)),
+  });
+
+  let delivered = 0;
+  let retrying = 0;
+  let deadLettered = 0;
+
+  for (const row of due) {
+    // Atomically claim the row so concurrent cron invocations never double-deliver
+    const claim = await prisma.webhookDelivery.updateMany({
+      where: { id: row.id, status: 'retrying' },
+      data: { status: 'pending' },
+    });
+    if (claim.count !== 1) continue;
+
+    const ownerMeta = await resolveWorkspaceOwnerTier(row.workspaceId).catch(() => null);
+    if (!ownerMeta || !ENTITLEMENTS[ownerMeta.ownerTier]?.routing_webhooks) {
+      await prisma.webhookDelivery.update({
+        where: { id: row.id },
+        data: { status: 'dead_letter', nextRetryAt: null, lastError: 'Workspace plan no longer includes webhooks.' },
+      });
+      deadLettered += 1;
+      continue;
+    }
+
+    if (!row.endpoint || !row.endpoint.enabled) {
+      await prisma.webhookDelivery.update({
+        where: { id: row.id },
+        data: { status: 'dead_letter', nextRetryAt: null, lastError: 'Webhook endpoint is disabled or removed.' },
+      });
+      deadLettered += 1;
+      continue;
+    }
+
+    const secret = decryptWebhookSecret(row.endpoint.secretEncrypted);
+    if (!secret) {
+      await prisma.webhookDelivery.update({
+        where: { id: row.id },
+        data: { status: 'dead_letter', nextRetryAt: null, lastError: 'Webhook signing secret cannot be decrypted.' },
+      });
+      deadLettered += 1;
+      continue;
+    }
+
+    const overlapActive =
+      Boolean(row.endpoint.previousSecretEncrypted && row.endpoint.secretOverlapEndsAt) &&
+      row.endpoint.secretOverlapEndsAt!.getTime() > Date.now();
+    const previousSecret = overlapActive ? decryptWebhookSecret(row.endpoint.previousSecretEncrypted) : null;
+
+    const rawPayload = (row.payloadJson && typeof row.payloadJson === 'object' ? row.payloadJson : {}) as Record<string, unknown>;
+    const innerPayload =
+      rawPayload.data && typeof rawPayload.data === 'object'
+        ? (rawPayload.data as Record<string, unknown>)
+        : rawPayload;
+
+    const res = await sendSignedWebhookHttp({
+      url: row.endpoint.url,
+      secret,
+      previousSecret,
+      eventType: row.eventType,
+      eventId: row.eventId,
+      payload: innerPayload,
+      timeoutMs: 8000,
+    });
+
+    const nextAttempt = (row.attemptCount || 1) + 1;
+    const maxAttempts = row.maxAttempts || 5;
+
+    if (res.ok) {
+      delivered += 1;
+      await prisma.webhookDelivery.update({
+        where: { id: row.id },
+        data: {
+          status: 'delivered',
+          attemptCount: nextAttempt,
+          lastStatusCode: res.httpStatus,
+          lastLatencyMs: res.responseTimeMs,
+          lastResponseSnippet: res.responseBodySnippet,
+          lastError: null,
+          nextRetryAt: null,
+          deliveredAt: new Date(),
+        },
+      });
+      await prisma.webhookEndpoint
+        .update({
+          where: { id: row.endpoint.id },
+          data: { consecutiveFailures: 0, disabledReason: null },
+        })
+        .catch(() => {});
+    } else if (nextAttempt >= maxAttempts) {
+      deadLettered += 1;
+      await prisma.webhookDelivery.update({
+        where: { id: row.id },
+        data: {
+          status: 'dead_letter',
+          attemptCount: nextAttempt,
+          lastStatusCode: res.httpStatus,
+          lastLatencyMs: res.responseTimeMs,
+          lastResponseSnippet: res.responseBodySnippet,
+          lastError: res.errorMessage || 'Max retry attempts reached.',
+          nextRetryAt: null,
+        },
+      });
+      const inc = await prisma.webhookEndpoint
+        .update({
+          where: { id: row.endpoint.id },
+          data: { consecutiveFailures: { increment: 1 } },
+          select: { consecutiveFailures: true },
+        })
+        .catch(() => null);
+      if (inc && inc.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        await prisma.webhookEndpoint
+          .update({
+            where: { id: row.endpoint.id },
+            data: {
+              enabled: false,
+              disabledReason: `Auto-disabled after ${inc.consecutiveFailures} consecutive failed deliveries.`,
+            },
+          })
+          .catch(() => {});
+      }
+    } else {
+      retrying += 1;
+      await prisma.webhookDelivery.update({
+        where: { id: row.id },
+        data: {
+          status: 'retrying',
+          attemptCount: nextAttempt,
+          lastStatusCode: res.httpStatus,
+          lastLatencyMs: res.responseTimeMs,
+          lastResponseSnippet: res.responseBodySnippet,
+          lastError: res.errorMessage,
+          nextRetryAt: computeNextRetryDate(nextAttempt),
+        },
+      });
+    }
+  }
+
+  return { checked: due.length, delivered, retrying, deadLettered };
+}

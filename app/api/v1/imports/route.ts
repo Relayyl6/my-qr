@@ -61,6 +61,8 @@ export async function POST(req: NextRequest) {
     kind?: string;
     mode?: string;
     commit?: boolean;
+    save_draft?: boolean;
+    persist_draft?: boolean;
     idempotencyKey?: string;
     rows?: Array<{ rowNumber?: number; destinationUrl: string; label?: string; customBackHalf?: string }>;
   } | null;
@@ -128,6 +130,43 @@ export async function POST(req: NextRequest) {
   const summary = validateBulkLinkRows(normalizedInput, existingCodes);
 
   if (!body.commit) {
+    if (body.save_draft || body.persist_draft) {
+      const draftKey = `v1_draft_${crypto.randomBytes(16).toString('hex')}`;
+      const draftJob = await prisma.importJob.create({
+        data: {
+          userId: auth.actor.workspaceOwnerId,
+          workspaceId: auth.actor.workspaceId,
+          kind: body.kind || 'dynamic_link',
+          mode: body.mode || 'create',
+          status: 'draft',
+          idempotencyKey: draftKey,
+          options: { commit: false, via: 'api_v1', environment: auth.actor.environment },
+          totalRows: summary.total,
+          rows: {
+            create: summary.rows.map((row) => ({
+              rowNumber: row.rowNumber,
+              naturalKey: (row.customBackHalf || '').toLowerCase() || null,
+              action: row.ok && row.normalizedUrl ? 'create' : 'error',
+              status: row.ok && row.normalizedUrl ? 'pending' : 'failed',
+              normalizedData: {
+                label: row.label,
+                shortCode: row.customBackHalf || undefined,
+                destinationUrl: row.normalizedUrl || undefined,
+              },
+              errors: row.errors,
+              warnings: row.warnings,
+            })),
+          },
+        },
+      });
+      return NextResponse.json(
+        {
+          data: { id: draftJob.id, status: 'draft', dry_run: true, summary },
+          request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+        },
+        { status: 201 }
+      );
+    }
     return NextResponse.json({
       data: { dry_run: true, summary },
       request_id: `req_${crypto.randomBytes(4).toString('hex')}`,

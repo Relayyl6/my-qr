@@ -6,6 +6,7 @@ import { problemResponse } from '@/lib/api/problem';
 import { recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { generateApiKey } from '@/lib/api/v1/auth';
 import { ENTITLEMENTS } from '@/lib/entitlements';
+import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ const CreateKeySchema = z.object({
   ipAllowlist: z.array(z.string().trim().min(3).max(64)).max(25).optional(),
 });
 
-export async function GET() {
+export const GET = withProblemHandler('settings/api-keys GET', async () => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -56,9 +57,9 @@ export async function GET() {
   });
 
   return NextResponse.json({ keys, ownerTier: perm.ctx.ownerTier });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withProblemHandler('settings/api-keys POST', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -103,6 +104,16 @@ export async function POST(req: NextRequest) {
   }
 
   const ws = perm.ctx;
+  const wsMeta = await prisma.workspace.findUnique({
+    where: { id: ws.workspaceId },
+    select: { deletionRequestedAt: true },
+  });
+  if (wsMeta?.deletionRequestedAt) {
+    return problemResponse({
+      code: 'conflict',
+      detail: 'Cannot issue new API keys while this workspace is scheduled for deletion.',
+    });
+  }
   const { plaintext, prefix, keyHash } = generateApiKey(parsed.data.environment);
 
   const created = await prisma.apiKey.create({
@@ -153,9 +164,9 @@ export async function POST(req: NextRequest) {
     },
     { status: 201 }
   );
-}
+});
 
-export async function DELETE(req: NextRequest) {
+export const DELETE = withProblemHandler('settings/api-keys DELETE', async (req: NextRequest) => {
   const user = await getCurrentUser();
   if (!user) return problemResponse({ code: 'unauthenticated' });
 
@@ -191,4 +202,4 @@ export async function DELETE(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, id });
-}
+});

@@ -280,3 +280,67 @@ describe('Round-3 Production Stress Audit — Rotation, SSRF, Crons, Billing & S
     assert.match(settings, /busyWebhookId/);
   });
 });
+
+describe('Round-4 Architectural Follow-Ups', () => {
+  it('ships webhook retry cron worker with fail-closed CRON_SECRET and exponential backoff', async () => {
+    const { computeNextRetryDate } = await import('../lib/webhooks/dispatch');
+    const now = Date.now();
+    const t1 = computeNextRetryDate(1, now).getTime() - now;
+    const t2 = computeNextRetryDate(2, now).getTime() - now;
+    const t3 = computeNextRetryDate(3, now).getTime() - now;
+    assert.ok(t2 > t1 && t3 > t2, 'backoff must increase exponentially');
+
+    const cronSrc = read('app/api/cron/webhook-retries/route.ts');
+    assert.match(cronSrc, /!cronSecret/);
+    assert.match(cronSrc, /retryPendingWebhookDeliveries/);
+    assert.match(read('vercel.json'), /\/api\/cron\/webhook-retries/);
+  });
+
+  it('cancels Stripe and Paystack subscriptions when downgrading to Free', () => {
+    const src = read('app/api/billing/plan-change/route.ts');
+    assert.match(src, /stripe\.subscriptions\.cancel/);
+    assert.match(src, /api\.paystack\.co\/subscription\/disable/);
+    assert.match(src, /withProblemHandler/);
+  });
+
+  it('persists Workspace.deletionRequestedAt and handles /?auth=signin&next=... redirect', () => {
+    assert.match(read('prisma/schema.prisma'), /deletionRequestedAt\s+DateTime\?/);
+    assert.match(read('app/api/settings/workspace/route.ts'), /deletionRequestedAt/);
+    assert.match(read('app/api/settings/api-keys/route.ts'), /deletionRequestedAt/);
+    assert.match(read('app/api/settings/members/route.ts'), /deletionRequestedAt/);
+    assert.match(read('components/HeaderNav.tsx'), /postAuthNext/);
+    assert.match(read('components/AuthModal.tsx'), /nextUrl/);
+  });
+
+  it('wires reversible AI proposal execution/rollback and draft import execution', () => {
+    const runner = read('lib/agents/executeProposal.ts');
+    assert.match(runner, /executeProposalActions/);
+    assert.match(runner, /rollbackProposalActions/);
+    assert.match(runner, /beforeSnapshot/);
+    assert.match(read('app/api/agents/proposals/[id]/route.ts'), /executeProposalActions/);
+    assert.match(read('app/api/agents/proposals/[id]/route.ts'), /rollbackProposalActions/);
+    assert.match(read('app/api/v1/proposals/[id]/apply/route.ts'), /executeProposalActions/);
+    assert.match(read('app/api/v1/imports/route.ts'), /save_draft/);
+    assert.match(read('app/api/v1/imports/[id]/apply/route.ts'), /qrLink\.create/);
+  });
+
+  it('wraps core Settings, Billing, Usage, Domains, Webhooks, and Proposal handlers in withProblemHandler', () => {
+    for (const file of [
+      'app/api/settings/profile/route.ts',
+      'app/api/settings/workspace/route.ts',
+      'app/api/settings/members/route.ts',
+      'app/api/settings/sessions/route.ts',
+      'app/api/settings/activity/route.ts',
+      'app/api/settings/api-keys/route.ts',
+      'app/api/billing/plan-change/route.ts',
+      'app/api/v1/usage/route.ts',
+      'app/api/v1/domains/route.ts',
+      'app/api/v1/webhooks/[id]/route.ts',
+      'app/api/v1/imports/[id]/apply/route.ts',
+      'app/api/v1/proposals/[id]/apply/route.ts',
+      'app/api/agents/proposals/[id]/route.ts',
+    ]) {
+      assert.match(read(file), /withProblemHandler/, `${file} must use withProblemHandler`);
+    }
+  });
+});
