@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { provisionDomainAndEmail } from '@/lib/domains/provisioning';
 import { TIER_CONFIGS } from '@/lib/ai/flags';
-import { GRACE_DAYS, RETENTION_DAYS } from '@/lib/lifecycle/grace';
+import { GRACE_DAYS, PAYMENT_FAILED_GRACE_DAYS, RETENTION_DAYS } from '@/lib/lifecycle/grace';
 
 export const dynamic = 'force-dynamic';
 
@@ -319,7 +319,9 @@ export async function POST(req: Request) {
 
       if (user && user.tier && user.tier !== 'free') {
         const now = new Date();
-        const graceEndsAt = new Date(now.getTime() + GRACE_DAYS * 86_400_000);
+        const graceDays =
+          eventType === 'invoice.payment_failed' ? PAYMENT_FAILED_GRACE_DAYS : GRACE_DAYS;
+        const graceEndsAt = new Date(now.getTime() + graceDays * 86_400_000);
         const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
         const existingGrace = await prisma.graceWindow.findFirst({
           where: { userId: user.id, status: 'active' },

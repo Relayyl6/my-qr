@@ -760,3 +760,336 @@ export async function adminUpdateReportStatus(
     return { error: e.message || 'Failed to update report status.' };
   }
 }
+
+export async function adminInspectUserAssets(userId: string) {
+  await verifyAdmin();
+
+  const [user, links, microSaasItems, ownedWorkspaces, freePublishLedger, subscription, activeGraceWindow] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, name: true, tier: true },
+      }),
+      prisma.qrLink.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          shortCode: true,
+          destinationUrl: true,
+          label: true,
+          type: true,
+          scanCount: true,
+          lastScannedAt: true,
+          createdAt: true,
+          isArchived: true,
+        },
+      }),
+      prisma.microSaasItem.findMany({
+        where: { userId },
+        orderBy: { updatedAt: 'desc' },
+        select: {
+          id: true,
+          type: true,
+          slug: true,
+          title: true,
+          active: true,
+          publicationState: true,
+          scansCount: true,
+          frozenAt: true,
+          frozenReason: true,
+          isArchived: true,
+          spec: true,
+          updatedAt: true,
+          createdAt: true,
+        },
+      }),
+      prisma.workspace.findMany({
+        where: { ownerId: userId },
+        select: { id: true },
+      }),
+      prisma.freePublishLedger.findUnique({
+        where: { userId },
+      }),
+      prisma.subscription.findUnique({
+        where: { userId },
+        select: {
+          id: true,
+          provider: true,
+          planId: true,
+          interval: true,
+          currency: true,
+          status: true,
+          currentPeriodStart: true,
+          currentPeriodEnd: true,
+          cancelAtPeriodEnd: true,
+          scheduledDowngradePlan: true,
+        },
+      }),
+      prisma.graceWindow.findFirst({
+        where: { userId, status: 'active' },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+  const workspaceIds = ownedWorkspaces.map((w) => w.id);
+  const pages = await prisma.page.findMany({
+    where:
+      workspaceIds.length > 0
+        ? { OR: [{ createdById: userId }, { workspaceId: { in: workspaceIds } }] }
+        : { createdById: userId },
+    orderBy: { updatedAt: 'desc' },
+    select: {
+      id: true,
+      kind: true,
+      title: true,
+      slug: true,
+      publicationState: true,
+      firstPublishedAt: true,
+      freeEndsAt: true,
+      extensionEndsAt: true,
+      extensionUsed: true,
+      pausedAt: true,
+      archivedAt: true,
+      views30dCache: true,
+      updatedAt: true,
+    },
+  });
+
+  return {
+    user,
+    links,
+    microSaasItems: microSaasItems.map((item) => {
+      const lc = ((item.spec as any)?.lifecycle || null) as {
+        state?: string;
+        freeEndsAt?: string | null;
+        extensionEndsAt?: string | null;
+        extensionUsed?: boolean;
+        pausedAt?: string | null;
+        archivedAt?: string | null;
+      } | null;
+      return {
+        id: item.id,
+        type: item.type,
+        slug: item.slug,
+        title: item.title,
+        active: item.active,
+        publicationState: item.publicationState,
+        scansCount: item.scansCount,
+        frozenAt: item.frozenAt,
+        frozenReason: item.frozenReason,
+        isArchived: item.isArchived,
+        lifecycle: lc,
+        updatedAt: item.updatedAt,
+        createdAt: item.createdAt,
+      };
+    }),
+    pages,
+    freePublishLedger,
+    subscription,
+    activeGraceWindow,
+  };
+}
+
+export async function adminExtendUserVisibility(
+  userId: string,
+  days: number,
+  target: 'all' | 'microsaas' | 'pages' | 'grace' | 'ledger' = 'all'
+) {
+  const admin = await verifyAdmin();
+  const { validateExtendDays, computeExtendedDate, extendMicroSaasLifecycleSpec, GRACE_RETENTION_DAYS } =
+    await import('@/lib/admin/visibility');
+
+  const validDays = validateExtendDays(days);
+  const now = new Date();
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (!user) throw new Error('Customer not found.');
+
+  let ledgerExtendedTo: string | null = null;
+  let microSaasUpdated = 0;
+  let pagesUpdated = 0;
+  let graceUpdated = 0;
+
+  if (target === 'all' || target === 'ledger') {
+    const existingLedger = await prisma.freePublishLedger.findUnique({ where: { userId } });
+    const nextEnd = computeExtendedDate(
+      existingLedger?.extensionEndsAt || existingLedger?.freeEndsAt || null,
+      now,
+      validDays
+    );
+    await prisma.freePublishLedger.upsert({
+      where: { userId },
+      create: {
+        userId,
+        trialItemKind: 'menu',
+        firstPublishedAt: now,
+        freeEndsAt: nextEnd,
+        extensionUsed: true,
+        extensionGrantedAt: now,
+        extensionSource: 'admin',
+        extensionEndsAt: nextEnd,
+      },
+      update: {
+        extensionUsed: true,
+        extensionGrantedAt: now,
+        extensionSource: 'admin',
+        extensionEndsAt: nextEnd,
+      },
+    });
+    ledgerExtendedTo = nextEnd.toISOString();
+  }
+
+  if (target === 'all' || target === 'microsaas') {
+    const items = await prisma.microSaasItem.findMany({
+      where: { userId },
+      select: { id: true, spec: true },
+    });
+    for (const item of items) {
+      const { nextSpec } = extendMicroSaasLifecycleSpec(item.spec as any, now, validDays);
+      await prisma.microSaasItem.update({
+        where: { id: item.id },
+        data: {
+          spec: nextSpec as any,
+          publicationState: 'live_extension',
+          active: true,
+          frozenAt: null,
+          frozenReason: null,
+          isArchived: false,
+        },
+      });
+      microSaasUpdated += 1;
+    }
+  }
+
+  if (target === 'all' || target === 'pages') {
+    const ownedWorkspaces = await prisma.workspace.findMany({
+      where: { ownerId: userId },
+      select: { id: true },
+    });
+    const workspaceIds = ownedWorkspaces.map((w) => w.id);
+    const pages = await prisma.page.findMany({
+      where:
+        workspaceIds.length > 0
+          ? { OR: [{ createdById: userId }, { workspaceId: { in: workspaceIds } }] }
+          : { createdById: userId },
+      select: { id: true, freeEndsAt: true, extensionEndsAt: true, firstPublishedAt: true },
+    });
+    for (const page of pages) {
+      const nextEnd = computeExtendedDate(page.extensionEndsAt || page.freeEndsAt || null, now, validDays);
+      await prisma.page.update({
+        where: { id: page.id },
+        data: {
+          publicationState: 'live_extension',
+          firstPublishedAt: page.firstPublishedAt || now,
+          freeEndsAt: page.freeEndsAt || nextEnd,
+          extensionEndsAt: nextEnd,
+          extensionUsed: true,
+          pausedAt: null,
+          archivedAt: null,
+        },
+      });
+      pagesUpdated += 1;
+    }
+  }
+
+  if (target === 'all' || target === 'grace') {
+    const activeGrace = await prisma.graceWindow.findFirst({
+      where: { userId, status: 'active' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (activeGrace) {
+      const nextGraceEnd = computeExtendedDate(activeGrace.graceEndsAt, now, validDays);
+      const nextRetentionEnd = new Date(nextGraceEnd.getTime() + GRACE_RETENTION_DAYS * 86_400_000);
+      await prisma.graceWindow.update({
+        where: { id: activeGrace.id },
+        data: {
+          graceEndsAt: nextGraceEnd,
+          retentionEndsAt: nextRetentionEnd,
+        },
+      });
+      graceUpdated = 1;
+    }
+  }
+
+  await logAdminAction(
+    admin.email,
+    `Extended visibility by +${validDays} day(s) for ${user.email} (${target})`,
+    JSON.stringify({ ledgerExtendedTo, microSaasUpdated, pagesUpdated, graceUpdated })
+  );
+
+  revalidatePath('/admin');
+  revalidatePath('/expired');
+  revalidatePath('/');
+
+  return {
+    success: true,
+    days: validDays,
+    target,
+    ledgerExtendedTo,
+    microSaasUpdated,
+    pagesUpdated,
+    graceUpdated,
+  };
+}
+
+export async function adminToggleMicroSaasActive(itemId: string, active: boolean) {
+  const admin = await verifyAdmin();
+  const item = await prisma.microSaasItem.findUnique({
+    where: { id: itemId },
+    select: { id: true, slug: true, type: true, spec: true, userId: true },
+  });
+  if (!item) throw new Error('Asset not found.');
+
+  const spec = (item.spec && typeof item.spec === 'object' ? item.spec : {}) as Record<string, any>;
+  const lifecycle = (spec.lifecycle && typeof spec.lifecycle === 'object' ? spec.lifecycle : {}) as Record<string, any>;
+
+  const updated = await prisma.microSaasItem.update({
+    where: { id: itemId },
+    data: {
+      active,
+      isArchived: active ? false : undefined,
+      frozenAt: active ? null : new Date(),
+      frozenReason: active ? null : 'admin_paused',
+      publicationState: active ? 'live_extension' : 'paused_paywall',
+      spec: {
+        ...spec,
+        lifecycle: {
+          ...lifecycle,
+          state: active ? 'live_extension' : 'paused_paywall',
+          pausedAt: active ? null : new Date().toISOString(),
+          archivedAt: active ? null : lifecycle.archivedAt || null,
+        },
+      } as any,
+    },
+  });
+
+  await logAdminAction(
+    admin.email,
+    `${active ? 'Restored' : 'Paused'} ${item.type} asset /${item.slug} (id: ${item.id})`
+  );
+  revalidatePath('/admin');
+  revalidatePath('/expired');
+  return { success: true, active: updated.active, publicationState: updated.publicationState };
+}
+
+export async function adminSetPagePublicationState(
+  pageId: string,
+  state: 'live_free' | 'live_extension' | 'paused_paywall' | 'live_paid' | 'archived'
+) {
+  const admin = await verifyAdmin();
+  const now = new Date();
+  const page = await prisma.page.update({
+    where: { id: pageId },
+    data: {
+      publicationState: state,
+      pausedAt: state === 'paused_paywall' ? now : state === 'archived' ? undefined : null,
+      archivedAt: state === 'archived' ? now : null,
+    },
+    select: { id: true, slug: true, publicationState: true },
+  });
+
+  await logAdminAction(admin.email, `Set page /p/${page.slug} state to ${state}`);
+  revalidatePath('/admin');
+  revalidatePath('/expired');
+  return { success: true, publicationState: page.publicationState };
+}

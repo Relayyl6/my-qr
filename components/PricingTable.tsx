@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Check, Sparkles, ArrowRight, Loader2, Tag, X } from 'lucide-react';
 import { TIER_PRICING } from '@/lib/plans';
+import { computeTierDisplayPrice } from '@/lib/promos/display';
 
 interface PricingTableProps {
   currentTier: string;
@@ -15,6 +16,8 @@ interface AppliedPromo {
   type: string;
   value: number;
   description: string;
+  stackableWithYearly?: boolean;
+  billingPeriod?: string;
 }
 
 function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
@@ -76,8 +79,14 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [expandedPlanFeatures, setExpandedPlanFeatures] = useState<Record<string, boolean>>({});
 
-  // Check URL query param ?promo=...
+  // Check URL query param ?promo=... and ?interval=year
   useEffect(() => {
+    const queryInterval = (searchParams.get('interval') || '').toLowerCase();
+    if (queryInterval === 'year' || queryInterval === 'yearly' || queryInterval === 'annual') {
+      setInterval('year');
+    } else if (queryInterval === 'month' || queryInterval === 'monthly') {
+      setInterval('month');
+    }
     const queryPromo = searchParams.get('promo');
     if (queryPromo) {
       setPromoInput(queryPromo.toUpperCase());
@@ -105,6 +114,8 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
           type: data.type,
           value: Number(data.value),
           description: data.description || `${data.value}% discount applied`,
+          stackableWithYearly: Boolean(data.stackableWithYearly),
+          billingPeriod: data.billingPeriod || 'both',
         });
         setPromoError(null);
       }
@@ -166,31 +177,44 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
 
   const current = currentTier.toLowerCase();
 
-  // Helper for discounted prices
-  const calcPrice = (base: number) => {
-    if (!appliedPromo) return { discounted: base, isDiscounted: false };
-    if (appliedPromo.type === 'percent') {
-      const discounted = Number((base * (1 - appliedPromo.value / 100)).toFixed(2));
-      return { discounted, isDiscounted: true };
-    }
-    const discounted = Math.max(1, Number((base - appliedPromo.value).toFixed(2)));
-    return { discounted, isDiscounted: true };
-  };
-
   const formatUsd = (amount: number) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2));
 
-  // Prices sourced from TIER_PRICING
-  const proMonthly = calcPrice(TIER_PRICING.pro.monthlyUsd);
-  const proAnnualMonthly = calcPrice(TIER_PRICING.pro.yearlyMonthlyUsd);
-  const proAnnualTotal = calcPrice(TIER_PRICING.pro.yearlyUsd);
+  // Prices sourced from TIER_PRICING and matched to server quote() semantics
+  const proPrice = computeTierDisplayPrice({
+    monthlyUsd: TIER_PRICING.pro.monthlyUsd,
+    yearlyUsd: TIER_PRICING.pro.yearlyUsd,
+    yearlyMonthlyUsd: TIER_PRICING.pro.yearlyMonthlyUsd,
+    interval,
+    promo: appliedPromo,
+  });
+  const plusPrice = computeTierDisplayPrice({
+    monthlyUsd: TIER_PRICING.plus.monthlyUsd,
+    yearlyUsd: TIER_PRICING.plus.yearlyUsd,
+    yearlyMonthlyUsd: TIER_PRICING.plus.yearlyMonthlyUsd,
+    interval,
+    promo: appliedPromo,
+  });
+  const ultraPrice = computeTierDisplayPrice({
+    monthlyUsd: TIER_PRICING.ultra.monthlyUsd,
+    yearlyUsd: TIER_PRICING.ultra.yearlyUsd,
+    yearlyMonthlyUsd: TIER_PRICING.ultra.yearlyMonthlyUsd,
+    interval,
+    promo: appliedPromo,
+  });
+  const promoBlockedOnYearly =
+    interval === 'year' && Boolean(appliedPromo) && proPrice.promoBlockedOnYearly;
 
-  const plusMonthly = calcPrice(TIER_PRICING.plus.monthlyUsd);
-  const plusAnnualMonthly = calcPrice(TIER_PRICING.plus.yearlyMonthlyUsd);
-  const plusAnnualTotal = calcPrice(TIER_PRICING.plus.yearlyUsd);
+  const proMonthly = { discounted: proPrice.discountedMonthlyEq, isDiscounted: proPrice.isDiscounted };
+  const proAnnualMonthly = { discounted: proPrice.discountedMonthlyEq, isDiscounted: proPrice.isDiscounted };
+  const proAnnualTotal = { discounted: proPrice.discountedTotal, isDiscounted: proPrice.isDiscounted };
 
-  const ultraMonthly = calcPrice(TIER_PRICING.ultra.monthlyUsd);
-  const ultraAnnualMonthly = calcPrice(TIER_PRICING.ultra.yearlyMonthlyUsd);
-  const ultraAnnualTotal = calcPrice(TIER_PRICING.ultra.yearlyUsd);
+  const plusMonthly = { discounted: plusPrice.discountedMonthlyEq, isDiscounted: plusPrice.isDiscounted };
+  const plusAnnualMonthly = { discounted: plusPrice.discountedMonthlyEq, isDiscounted: plusPrice.isDiscounted };
+  const plusAnnualTotal = { discounted: plusPrice.discountedTotal, isDiscounted: plusPrice.isDiscounted };
+
+  const ultraMonthly = { discounted: ultraPrice.discountedMonthlyEq, isDiscounted: ultraPrice.isDiscounted };
+  const ultraAnnualMonthly = { discounted: ultraPrice.discountedMonthlyEq, isDiscounted: ultraPrice.isDiscounted };
+  const ultraAnnualTotal = { discounted: ultraPrice.discountedTotal, isDiscounted: ultraPrice.isDiscounted };
 
   // Naira conversions rounded to 100 NGN
   const calcNgn = (usdAmount: number) => Math.ceil((usdAmount * fxRate) / 100) * 100;
@@ -310,6 +334,17 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
           </span>
         </div>
       </div>
+
+      {promoBlockedOnYearly && appliedPromo && (
+        <p className="text-center text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-2 max-w-xl mx-auto">
+          Code <span className="font-mono font-bold">{appliedPromo.code}</span> applies to Monthly billing only and does not stack with the 20% yearly discount. Switch back to Monthly to apply it.
+        </p>
+      )}
+      {interval === 'year' && (
+        <p className="text-center text-[11.5px] text-muted-foreground">
+          Billed once upfront — locks in your plan and all tier features for 12 full months (365 days).
+        </p>
+      )}
 
       {/* Mobile Single-Plan Segmented Control (Workstream B) */}
       <div className="md:hidden space-y-2 pt-1">

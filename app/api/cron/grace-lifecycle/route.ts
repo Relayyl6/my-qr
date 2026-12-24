@@ -2,14 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
 import { isPlatformAdminEmail } from '@/lib/auth';
+import { sendEmail } from '@/lib/email/send';
+import { APP_URL } from '@/lib/config';
+import {
+  buildGraceNoticeEmail,
+  getDueGraceNotices,
+  getDuePaymentFailureNotices,
+  type GraceReason,
+} from '@/lib/lifecycle/grace';
+import type { PlanTier } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/cron/grace-lifecycle
- * Ends expired 30-day GraceWindows, downgrades non-admin users to target plan,
- * syncs AI budgets, and freezes over-limit secondary resources while guaranteeing
- * printed QR links ALWAYS keep redirecting (never frozen/deleted).
+ * 1) Sends due reminder emails across active GraceWindows (10-day consistent schedule for
+ *    `payment_failed`, 30-day schedule for user downgrades/cancellations), persisting
+ *    `noticesSent` idempotently.
+ * 2) Ends expired GraceWindows, downgrades non-admin users to target plan (Free),
+ *    syncs AI budgets, marks past_due subscriptions canceled, freezes over-limit
+ *    secondary resources, and sends the downgrade confirmation email — while
+ *    guaranteeing printed QR links ALWAYS keep redirecting (never frozen/deleted).
  */
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -19,15 +32,82 @@ export async function GET(req: NextRequest) {
   }
 
   const now = new Date();
+  let remindersSent = 0;
+
+  // Phase A: Active windows — send due reminders idempotently
+  const activeWindows = await prisma.graceWindow.findMany({
+    where: { status: 'active', graceEndsAt: { gt: now } },
+    include: { user: { select: { id: true, email: true, name: true } } },
+    take: 100,
+  });
+
+  for (const gw of activeWindows) {
+    const existingNotices = Array.isArray(gw.noticesSent)
+      ? (gw.noticesSent as Array<{ key: string; at: string }>)
+      : [];
+    const graceObj = {
+      id: gw.id,
+      accountId: gw.userId,
+      fromPlan: (gw.fromPlan as PlanTier) || 'pro',
+      toPlan: (gw.toPlan as PlanTier) || 'free',
+      reason: gw.reason as GraceReason,
+      effectiveAt: gw.effectiveAt.toISOString(),
+      graceEndsAt: gw.graceEndsAt.toISOString(),
+      retentionEndsAt: gw.retentionEndsAt.toISOString(),
+      status: 'active' as const,
+      keepSelections: {},
+      noticesSent: existingNotices,
+    };
+
+    const dueKeys =
+      gw.reason === 'payment_failed'
+        ? getDuePaymentFailureNotices(graceObj, now)
+        : getDueGraceNotices(graceObj, now);
+
+    if (dueKeys.length === 0) continue;
+
+    // Send only the latest due notice in a single run so users never receive duplicate backlogged blasts
+    const latestKey = dueKeys[dueKeys.length - 1];
+    if (gw.user?.email) {
+      const emailPayload = buildGraceNoticeEmail({
+        recipientName: gw.user.name,
+        fromPlan: gw.fromPlan,
+        reason: gw.reason,
+        noticeKey: latestKey,
+        graceEndsAt: gw.graceEndsAt,
+        appUrl: APP_URL,
+      });
+      await sendEmail({
+        to: gw.user.email,
+        subject: emailPayload.subject,
+        html: emailPayload.html,
+        text: emailPayload.text,
+      }).catch((err) => {
+        console.warn('[grace-lifecycle] Failed sending reminder email:', err);
+      });
+      remindersSent += 1;
+    }
+
+    const updatedNotices = [
+      ...existingNotices,
+      ...dueKeys.map((key) => ({ key, at: now.toISOString() })),
+    ];
+    await prisma.graceWindow.update({
+      where: { id: gw.id },
+      data: { noticesSent: updatedNotices as any },
+    });
+  }
+
+  // Phase B: Expired windows — downgrade automatically to target plan (Free)
   const expiredWindows = await prisma.graceWindow.findMany({
     where: { status: 'active', graceEndsAt: { lte: now } },
-    include: { user: { select: { id: true, email: true } } },
+    include: { user: { select: { id: true, email: true, name: true } } },
     take: 100,
   });
 
   let endedCount = 0;
   for (const gw of expiredWindows) {
-    const toTier = ((gw.toPlan as ActorTier) || 'free');
+    const toTier = (gw.toPlan as ActorTier) || 'free';
     const targetEnt = ENTITLEMENTS[toTier] ?? ENTITLEMENTS.free;
 
     const ended = await prisma.$transaction(async (tx) => {
@@ -45,6 +125,10 @@ export async function GET(req: NextRequest) {
         await tx.aiCredit.updateMany({
           where: { userId: gw.userId },
           data: { monthlyLimitUsd: Number((targetEnt.ai_credits_monthly_cents / 100).toFixed(2)) },
+        });
+        await tx.subscription.updateMany({
+          where: { userId: gw.userId, status: { in: ['past_due', 'trialing'] } },
+          data: { status: 'canceled', cancelAtPeriodEnd: false },
         });
       }
 
@@ -88,8 +172,28 @@ export async function GET(req: NextRequest) {
       // INVARIANT: QrLink redirects are NEVER paused or deleted here.
       return true;
     });
-    if (ended) endedCount += 1;
+
+    if (ended) {
+      endedCount += 1;
+      if (gw.user?.email) {
+        const finalEmail = buildGraceNoticeEmail({
+          recipientName: gw.user.name,
+          fromPlan: gw.fromPlan,
+          reason: gw.reason,
+          noticeKey: 'downgraded',
+          graceEndsAt: gw.graceEndsAt,
+          appUrl: APP_URL,
+          isDowngraded: true,
+        });
+        await sendEmail({
+          to: gw.user.email,
+          subject: finalEmail.subject,
+          html: finalEmail.html,
+          text: finalEmail.text,
+        }).catch(() => {});
+      }
+    }
   }
 
-  return NextResponse.json({ ok: true, endedCount });
+  return NextResponse.json({ ok: true, remindersSent, endedCount });
 }

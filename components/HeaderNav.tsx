@@ -21,6 +21,7 @@ import {
   Laptop,
 } from 'lucide-react';
 import AccountSettingsModal from './AccountSettingsModal';
+import BillingGraceNoticeModal from './BillingGraceNoticeModal';
 import SearchCommandModal from './SearchCommandModal';
 import ThemeSoundControls from './ThemeSoundControls';
 import { getOptimizedStorageUrl } from '@/lib/media';
@@ -621,6 +622,8 @@ export default function HeaderNav({
           onClose={() => setAccountModalOpen(false)}
         />
       )}
+
+      {user && <BillingGraceNoticeModal userId={user.id} />}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { TIER_CONFIGS } from "@/lib/ai/flags";
-import { GRACE_DAYS, RETENTION_DAYS } from "@/lib/lifecycle/grace";
+import { GRACE_DAYS, PAYMENT_FAILED_GRACE_DAYS, RETENTION_DAYS } from "@/lib/lifecycle/grace";
 import Stripe from "stripe";
 
 export async function POST(req: NextRequest) {
@@ -147,6 +147,65 @@ export async function POST(req: NextRequest) {
               where: { workspace: { ownerId: userId }, frozenAt: { not: null } },
               data: { frozenAt: null },
             });
+          });
+        }
+        break;
+      }
+
+      case "invoice.payment_failed": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const subscriptionId =
+          typeof (invoice as any).subscription === "string"
+            ? (invoice as any).subscription
+            : (invoice as any).subscription?.id || null;
+        const customerId =
+          typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id || null;
+        const customerEmail = (invoice.customer_email || "").toLowerCase().trim();
+
+        const user =
+          (subscriptionId
+            ? await prisma.user.findFirst({ where: { stripeSubscriptionId: subscriptionId } })
+            : null) ||
+          (customerId
+            ? await prisma.user.findFirst({ where: { stripeCustomerId: customerId } })
+            : null) ||
+          (customerEmail
+            ? await prisma.user.findFirst({
+                where: { email: { equals: customerEmail, mode: "insensitive" } },
+              })
+            : null);
+
+        if (user) {
+          const now = new Date();
+          const graceEndsAt = new Date(now.getTime() + PAYMENT_FAILED_GRACE_DAYS * 86_400_000);
+          const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
+
+          await prisma.$transaction(async (tx) => {
+            await tx.subscription.updateMany({
+              where: { userId: user.id },
+              data: { status: "past_due" },
+            });
+
+            // Start 10-day consistent reminder window; keep user on current plan & QR redirects live until Day 10
+            if (user.tier && user.tier !== "free") {
+              const existingGrace = await tx.graceWindow.findFirst({
+                where: { userId: user.id, status: "active" },
+              });
+              if (!existingGrace) {
+                await tx.graceWindow.create({
+                  data: {
+                    userId: user.id,
+                    fromPlan: user.tier,
+                    toPlan: "free",
+                    reason: "payment_failed",
+                    effectiveAt: now,
+                    graceEndsAt,
+                    retentionEndsAt,
+                    status: "active",
+                  },
+                });
+              }
+            }
           });
         }
         break;

@@ -39,6 +39,7 @@ function dbPromoToSpec(promo: {
   perUserLimit: number;
   expiresAt: Date | null;
   active: boolean;
+  stackableWithYearly: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): PromoCodeSpec {
@@ -78,7 +79,7 @@ function dbPromoToSpec(promo: {
     perAccountLimit: promo.perUserLimit || 1,
     accountRedemptionsUsed: 0,
     newSubscribersOnly: false,
-    stackableWithYearly: false,
+    stackableWithYearly: promo.stackableWithYearly,
     status: promo.active ? 'active' : 'paused',
     version: Math.max(1, Math.floor(promo.updatedAt.getTime() / 1000)),
   };
@@ -157,6 +158,8 @@ export async function POST(req: NextRequest) {
       type: promo.type,
       value: Number(promo.value),
       appliesTo: promo.appliesTo,
+      billingPeriod: promo.billingPeriod,
+      stackableWithYearly: promo.stackableWithYearly,
       label: q.label,
       description: `${q.label} with code ${promo.code}`,
       quote: q,
