@@ -64,19 +64,19 @@ export default function LinkQrCardActions({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div
         ref={svgWrapRef}
-        className="p-6 rounded-2xl bg-white flex items-center justify-center border border-border"
+        className="p-4 rounded-xl bg-white flex items-center justify-center border border-border"
       >
-        <QRCodeSVG value={shortUrl} size={220} level="M" includeMargin />
+        <QRCodeSVG value={shortUrl} size={184} level="M" includeMargin />
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
           onClick={handleDownloadPng}
-          className="h-9 rounded-xl bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#06110C] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer"
+          className="h-8 rounded-lg bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#06110C] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>PNG (HD)</span>
@@ -84,29 +84,29 @@ export default function LinkQrCardActions({
         <button
           type="button"
           onClick={handleDownloadSvg}
-          className="h-9 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          className="h-8 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>SVG Vector</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
           onClick={handleCopy}
-          className="h-8 rounded-xl border border-border bg-surface-1 hover:bg-surface-2 text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          className="h-7 rounded-lg border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? <Check className="w-3 h-3 text-brand" /> : <Copy className="w-3 h-3" />}
           <span>{copied ? 'Copied!' : 'Copy URL'}</span>
         </button>
         <a
           href={shortUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="h-8 rounded-xl border border-border bg-surface-1 hover:bg-surface-2 text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5"
+          className="h-7 rounded-lg border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-medium inline-flex items-center justify-center gap-1.5"
         >
-          <ExternalLink className="w-3.5 h-3.5" />
+          <ExternalLink className="w-3 h-3" />
           <span>Test link</span>
         </a>
       </div>

@@ -75,11 +75,11 @@ export default function LinkDetailClient({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
               published
                 ? 'bg-brand/15 text-brand border-brand/25'
                 : 'bg-warning/15 text-warning border-warning/25'
@@ -90,29 +90,29 @@ export default function LinkDetailClient({
           <span className="text-[11px] font-mono text-muted-foreground">v{version}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             disabled={saving}
             onClick={handleToggleStatus}
-            className="min-h-[44px] px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            {published ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {published ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             <span>{published ? 'Pause' : 'Resume'}</span>
           </button>
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="min-h-[44px] px-3.5 rounded-xl bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            {editing ? <X className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
+            {editing ? <X className="w-3 h-3" /> : <Edit3 className="w-3 h-3" />}
             <span>{editing ? 'Cancel' : 'Edit link'}</span>
           </button>
         </div>
       </div>
 
       {editing ? (
-        <form onSubmit={handleSave} className="rounded-2xl bg-surface-2 border border-border p-4 space-y-3">
+        <form onSubmit={handleSave} className="rounded-xl bg-surface-2 border border-border p-3.5 space-y-2.5">
           <div className="space-y-1">
             <label htmlFor="edit-link-title" className="text-xs font-semibold text-muted-foreground">
               Title

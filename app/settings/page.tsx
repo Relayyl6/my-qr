@@ -235,12 +235,7 @@ export default function SettingsPage() {
   const [apiKeys, setApiKeys] = useState<Array<{ id: string; name: string; environment: string; prefix: string; scopes: string[]; revokedAt: string | null; lastUsedAt: string | null }>>([]);
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyEnv, setNewKeyEnv] = useState<'sandbox' | 'live'>('sandbox');
-  const [newKeyScopes, setNewKeyScopes] = useState<string[]>([
-    'links:read',
-    'links:write',
-    'analytics:read',
-    'pages:read',
-  ]);
+  const [newKeyScopes, setNewKeyScopes] = useState<string[]>([...API_KEY_SCOPE_OPTIONS]);
   const [freshKeyPlaintext, setFreshKeyPlaintext] = useState<string | null>(null);
 
   const [webhooks, setWebhooks] = useState<Array<{ id: string; url: string; events: string[]; enabled: boolean }>>([]);
@@ -1724,7 +1719,15 @@ export default function SettingsPage() {
                         <select
                           value={liveKeysAllowed ? newKeyEnv : 'sandbox'}
                           disabled={!canManageApiKeys || apiLocked}
-                          onChange={(e) => setNewKeyEnv(e.target.value as 'sandbox' | 'live')}
+                          onChange={(e) => {
+                            const nextEnv = e.target.value as 'sandbox' | 'live';
+                            setNewKeyEnv(nextEnv);
+                            setNewKeyScopes(
+                              nextEnv === 'sandbox'
+                                ? [...API_KEY_SCOPE_OPTIONS]
+                                : ['links:read', 'links:write', 'analytics:read', 'pages:read']
+                            );
+                          }}
                           className="h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs disabled:opacity-50"
                         >
                           <option value="sandbox">Sandbox (dqr_test_)</option>

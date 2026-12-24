@@ -116,7 +116,38 @@ if (result.ok) {
 const AUTH_CHECK_SNIPPET = `curl -s ${BASE_ORIGIN}/api/v1/me \\
   -H "Authorization: Bearer dqr_test_your_sandbox_key" | jq`;
 
-const WEBHOOK_SNIPPET = `import { DynamicQR } from '@dynamicqr/sdk';
+const WEBHOOK_RAW_CRYPTO_SNIPPET = `import crypto from 'node:crypto';
+
+export async function POST(req: Request) {
+  const rawBody = await req.text();
+  const header = req.headers.get('dqr-signature') || '';
+  const pairs = header.split(',').map((p) => p.trim().split('='));
+  const ts = Number(pairs.find(([k]) => k === 't')?.[1]);
+  const v1Sigs = pairs.filter(([k]) => k === 'v1').map(([, v]) => v);
+
+  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+    return new Response('stale timestamp', { status: 400 });
+  }
+
+  const expected = crypto
+    .createHmac('sha256', process.env.DQR_WEBHOOK_SECRET!)
+    .update(\`\${ts}.\${rawBody}\`)
+    .digest('hex');
+
+  const valid = v1Sigs.some((sig) => {
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  });
+  if (!valid) return new Response('invalid signature', { status: 401 });
+
+  const event = JSON.parse(rawBody);
+  if (event.type === 'lead.captured') console.log('New lead:', event.data);
+  return new Response('ok', { status: 200 });
+}`;
+
+const WEBHOOK_SNIPPET = `// Bundled in this repo under packages/sdk (@dynamicqr/sdk)
+import { DynamicQR } from '@dynamicqr/sdk';
 
 export async function POST(req: Request) {
   const rawBody = await req.text();
@@ -799,7 +830,7 @@ export default function DeveloperDocsPage() {
                   </h3>
                   <span className="text-[11px] font-mono text-muted-foreground">Accepts dqr_test_ keys only</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] gap-2">
                   <select
                     value={tryEndpoint}
                     onChange={(e) => {
@@ -855,6 +886,16 @@ export default function DeveloperDocsPage() {
                       )}
                     </div>
                     <pre className="text-xs font-mono overflow-x-auto max-h-64">{tryOutput.body}</pre>
+                    {tryOutput.status === 403 && tryOutput.body.includes('API key lacks required scope') && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-400 pt-1">
+                        This sandbox key is missing that endpoint&apos;s scope. Create a sandbox key with{' '}
+                        <strong className="font-semibold">All</strong> scopes in{' '}
+                        <Link href="/settings?tab=api" className="underline font-semibold">
+                          Settings → API &amp; OAuth Apps
+                        </Link>
+                        .
+                      </p>
+                    )}
                   </div>
                 )}
               </form>
@@ -939,9 +980,32 @@ export default function DeveloperDocsPage() {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Every webhook delivery includes <code className="font-mono text-foreground">DQR-Signature: t=&lt;unix&gt;,v1=&lt;hmac_sha256&gt;</code> computed over <code className="font-mono">{'${timestamp}.${rawBody}'}</code>. Rotating a signing secret keeps the previous secret valid for 24 hours so deployments never drop events.
                 </p>
-                <pre className="rounded-lg bg-surface-2 border border-border p-3.5 text-xs font-mono overflow-x-auto">
-                  {WEBHOOK_SNIPPET}
-                </pre>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase text-muted-foreground font-semibold">
+                      Zero-dependency Node.js (works everywhere)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('wh-raw', WEBHOOK_RAW_CRYPTO_SNIPPET)}
+                      className="h-7 px-2 rounded-md bg-surface-2 border border-border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === 'wh-raw' ? <Check className="w-3 h-3 text-brand" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedId === 'wh-raw' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <pre className="rounded-lg bg-surface-2 border border-border p-3.5 text-xs font-mono overflow-x-auto">
+                    {WEBHOOK_RAW_CRYPTO_SNIPPET}
+                  </pre>
+                </div>
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[11px] font-mono uppercase text-muted-foreground font-semibold block">
+                    Using in-repo workspace SDK (packages/sdk)
+                  </span>
+                  <pre className="rounded-lg bg-surface-2 border border-border p-3.5 text-xs font-mono overflow-x-auto">
+                    {WEBHOOK_SNIPPET}
+                  </pre>
+                </div>
               </div>
 
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">

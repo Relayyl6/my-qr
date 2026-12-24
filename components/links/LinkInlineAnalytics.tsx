@@ -69,7 +69,7 @@ export default function LinkInlineAnalytics({
       <ScanWorldMap locations={countries} totalScans={totalScans} />
 
       {/* Daily Activity Bar Chart */}
-      <div className="rounded-2xl border border-border bg-surface-1 p-5 space-y-4">
+      <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Daily Scan Activity (30 Days)</h3>
           <span className="text-[11px] font-mono text-muted-foreground">
@@ -107,7 +107,7 @@ export default function LinkInlineAnalytics({
       {/* 3 Breakdown Panels: Devices, Countries, Referrers */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Device OS */}
-        <div className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+        <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-2.5">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-brand" />
             <span>Device OS</span>
@@ -140,7 +140,7 @@ export default function LinkInlineAnalytics({
         </div>
 
         {/* Top Countries */}
-        <div className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+        <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-2.5">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Globe className="w-4 h-4 text-brand" />
             <span>Top Countries</span>
@@ -167,7 +167,7 @@ export default function LinkInlineAnalytics({
         </div>
 
         {/* Top Referrers */}
-        <div className="rounded-2xl border border-border bg-surface-1 p-5 space-y-3">
+        <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-2.5">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Compass className="w-4 h-4 text-brand" />
             <span>Referrers</span>
@@ -188,7 +188,7 @@ export default function LinkInlineAnalytics({
       </div>
 
       {/* Recent Scan Log Table (zero raw IPs) */}
-      <div className="rounded-2xl border border-border bg-surface-1 overflow-hidden">
+      <div className="rounded-xl border border-border bg-surface-1 overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Clock className="w-4 h-4 text-brand" />
