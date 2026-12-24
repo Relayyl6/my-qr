@@ -146,8 +146,7 @@ export async function POST(req: Request) {
   return new Response('ok', { status: 200 });
 }`;
 
-const WEBHOOK_SNIPPET = `// Bundled in this repo under packages/sdk (@dynamicqr/sdk)
-import { DynamicQR } from '@dynamicqr/sdk';
+const WEBHOOK_SNIPPET = `import { DynamicQR } from '@dynamicqr/sdk';
 
 export async function POST(req: Request) {
   const rawBody = await req.text();
@@ -999,9 +998,19 @@ export default function DeveloperDocsPage() {
                   </pre>
                 </div>
                 <div className="space-y-1.5 pt-1">
-                  <span className="text-[11px] font-mono uppercase text-muted-foreground font-semibold block">
-                    Using in-repo workspace SDK (packages/sdk)
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase text-muted-foreground font-semibold">
+                      Using @dynamicqr/sdk (npm install @dynamicqr/sdk)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('wh-sdk', WEBHOOK_SNIPPET)}
+                      className="h-7 px-2 rounded-md bg-surface-2 border border-border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === 'wh-sdk' ? <Check className="w-3 h-3 text-brand" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedId === 'wh-sdk' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
                   <pre className="rounded-lg bg-surface-2 border border-border p-3.5 text-xs font-mono overflow-x-auto">
                     {WEBHOOK_SNIPPET}
                   </pre>

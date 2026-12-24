@@ -6,7 +6,7 @@
   "homepage": "https://my-qr-sandy.vercel.app/docs",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Relayyl6/my-qr.git",
+    "url": "git+https://github.com/Relayyl6/my-qr.git",
     "directory": "packages/sdk"
   },
   "bugs": {
