@@ -7,11 +7,22 @@ import { runAnalyticsQuery } from '@/lib/analytics/query';
 
 export const dynamic = 'force-dynamic';
 
+function normalizeReferrerHost(raw: string | null | undefined): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return 'Camera / Direct';
+  try {
+    return new URL(trimmed).hostname.replace(/^www\./, '');
+  } catch {
+    return trimmed.slice(0, 42);
+  }
+}
+
 /**
  * POST /api/analytics/query
- * Reads pre-aggregated `DailyScanRollup` first and merges any newer raw `Scan` rows
- * (or falls back to raw `Scan` rows when rollups are empty), while returning lifetime
- * QR + Micro-SaaS engagement totals.
+ * Returns pre-aggregated DailyScanRollup merged with newer raw Scan rows, plus deep
+ * per-workspace telemetry: world-map locations + cities, referrers, 24h/weekday patterns,
+ * rule hits, top QR links, recent live scan stream, Micro-SaaS breakdown, ecosystem doings,
+ * and recent AuditLog timeline.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -48,20 +59,98 @@ export async function POST(req: NextRequest) {
       (await ensureActiveWorkspace(user.id).catch(() => null))?.workspaceId ||
       null;
 
-    // Fetch lifetime totals across both QR links and Micro-SaaS assets
-    const [links, msItems] = await Promise.all([
+    // Fetch workspace assets & activity counts in parallel
+    const [
+      links,
+      msItems,
+      pagesStats,
+      mailListsCount,
+      mailSubsCount,
+      mailCampaigns,
+      domainsTotal,
+      domainsVerified,
+      leadsTotal,
+      apiKeysActive,
+      webhooksActive,
+      auditLogs,
+    ] = await Promise.all([
       prisma.qrLink.findMany({
         where: { userId: user.id, ...(linkId ? { id: linkId } : {}) },
-        select: { id: true, scanCount: true, lastScannedAt: true },
+        select: {
+          id: true,
+          shortCode: true,
+          label: true,
+          published: true,
+          isArchived: true,
+          scanCount: true,
+          lastScannedAt: true,
+          _count: { select: { routingRules: true, aliases: true } },
+        },
+        orderBy: { scanCount: 'desc' },
       }),
       linkId
         ? Promise.resolve([])
-        : prisma.microSaasItem.findMany({
-            where: { userId: user.id },
-            select: { type: true, scansCount: true },
-          }),
+        : prisma.microSaasItem
+            .findMany({
+              where: { userId: user.id },
+              select: { type: true, scansCount: true },
+            })
+            .catch(() => []),
+      workspaceId
+        ? prisma.page
+            .findMany({
+              where: { workspaceId },
+              select: { publicationState: true },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      prisma.customerMailList.count({ where: { userId: user.id } }).catch(() => 0),
+      prisma.customerMailContact
+        .count({ where: { userId: user.id, status: 'active' } })
+        .catch(() => 0),
+      prisma.customerMailCampaign
+        .findMany({
+          where: { userId: user.id, status: 'sent' },
+          select: { sentCount: true },
+        })
+        .catch(() => []),
+      prisma.customDomain.count({ where: { userId: user.id } }).catch(() => 0),
+      prisma.customDomain
+        .count({ where: { userId: user.id, status: 'verified' } })
+        .catch(() => 0),
+      workspaceId
+        ? prisma.lead.count({ where: { workspaceId } }).catch(() => 0)
+        : Promise.resolve(0),
+      workspaceId
+        ? prisma.apiKey
+            .count({ where: { workspaceId, revokedAt: null } })
+            .catch(() => 0)
+        : Promise.resolve(0),
+      workspaceId
+        ? prisma.webhookEndpoint
+            .count({ where: { workspaceId, enabled: true } })
+            .catch(() => 0)
+        : Promise.resolve(0),
+      workspaceId
+        ? prisma.auditLog
+            .findMany({
+              where: { workspaceId },
+              select: {
+                id: true,
+                action: true,
+                resourceType: true,
+                actorType: true,
+                actorLabel: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 20,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
+    const linkMap = new Map(links.map((l) => [l.id, l]));
     const linkIds = links.map((l) => l.id);
     const lifetimeLinkScans = links.reduce((sum, l) => sum + (l.scanCount || 0), 0);
     const microSaasScans = msItems.reduce((sum, m) => sum + (m.scansCount || 0), 0);
@@ -70,6 +159,184 @@ export async function POST(req: NextRequest) {
     const latestFromLinks = links
       .map((l) => l.lastScannedAt?.getTime() || 0)
       .reduce((max, t) => (t > max ? t : max), 0);
+
+    // Micro-SaaS breakdown by type
+    const msAgg = new Map<string, { count: number; scans: number }>();
+    for (const item of msItems) {
+      const t = (item.type || 'other').toLowerCase();
+      const prev = msAgg.get(t) || { count: 0, scans: 0 };
+      prev.count += 1;
+      prev.scans += item.scansCount || 0;
+      msAgg.set(t, prev);
+    }
+    const microSaasBreakdown = Array.from(msAgg.entries())
+      .map(([type, stats]) => ({ type, ...stats }))
+      .sort((a, b) => b.scans - a.scans || b.count - a.count);
+
+    // Top QR links
+    const topLinks = links.slice(0, 10).map((l) => ({
+      id: l.id,
+      shortCode: l.shortCode,
+      label: l.label || `/${l.shortCode}`,
+      scanCount: l.scanCount || 0,
+      published: l.published,
+      isArchived: l.isArchived,
+      rulesCount: l._count.routingRules,
+      aliasesCount: l._count.aliases,
+      lastScannedAt: l.lastScannedAt ? l.lastScannedAt.toISOString() : null,
+    }));
+
+    const pagesLive = pagesStats.filter((p) =>
+      ['live_free', 'live_extension', 'live_paid'].includes(String(p.publicationState))
+    ).length;
+    const workspaceDoings = {
+      linksTotal: links.length,
+      linksLive: links.filter((l) => l.published && !l.isArchived).length,
+      linksPaused: links.filter((l) => !l.published && !l.isArchived).length,
+      routingRules: links.reduce((s, l) => s + l._count.routingRules, 0),
+      aliases: links.reduce((s, l) => s + l._count.aliases, 0),
+      pagesTotal: pagesStats.length,
+      pagesLive,
+      pagesDraft: Math.max(0, pagesStats.length - pagesLive),
+      mailLists: mailListsCount,
+      mailSubscribers: mailSubsCount,
+      campaignsSent: mailCampaigns.length,
+      emailsSent: mailCampaigns.reduce((s, c) => s + (c.sentCount || 0), 0),
+      domainsTotal,
+      domainsVerified,
+      leadsTotal,
+      apiKeysActive,
+      webhooksActive,
+    };
+
+    const activityFeed = auditLogs.map((a) => ({
+      id: a.id,
+      action: a.action,
+      resourceType: a.resourceType,
+      actorType: a.actorType,
+      actorLabel: a.actorLabel,
+      createdAt: a.createdAt.toISOString(),
+    }));
+
+    // Fetch raw scans in the selected window for granular telemetry (map cities, referrers, hours, live stream)
+    const rawWindowScans =
+      linkIds.length > 0
+        ? await prisma.scan
+            .findMany({
+              where: {
+                qrLinkId: { in: linkIds },
+                scannedAt: { gte: since },
+                OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
+              },
+              select: {
+                id: true,
+                qrLinkId: true,
+                scannedAt: true,
+                country: true,
+                city: true,
+                device: true,
+                referrer: true,
+                ruleFiredId: true,
+              },
+              orderBy: { scannedAt: 'desc' },
+              take: 5000,
+            })
+            .catch(() => [])
+        : [];
+
+    const cityAgg = new Map<string, { city: string; country: string; count: number }>();
+    const countryCities = new Map<string, { count: number; cities: Set<string> }>();
+    const referrerAgg = new Map<string, number>();
+    const byHour = Array.from({ length: 24 }, () => 0);
+    const byWeekday = Array.from({ length: 7 }, () => 0);
+    const ruleHits = { direct: 0, routed: 0 };
+
+    for (const s of rawWindowScans) {
+      const hour = s.scannedAt.getUTCHours();
+      const dow = s.scannedAt.getUTCDay();
+      byHour[hour] += 1;
+      byWeekday[dow] += 1;
+
+      if (s.ruleFiredId) ruleHits.routed += 1;
+      else ruleHits.direct += 1;
+
+      const refHost = normalizeReferrerHost(s.referrer);
+      referrerAgg.set(refHost, (referrerAgg.get(refHost) || 0) + 1);
+
+      const cty = (s.country || '').trim().toUpperCase();
+      const city = (s.city || '').trim();
+      if (cty && cty !== 'UNKNOWN') {
+        const entry = countryCities.get(cty) || { count: 0, cities: new Set<string>() };
+        entry.count += 1;
+        if (city) entry.cities.add(city);
+        countryCities.set(cty, entry);
+      }
+      if (city) {
+        const ck = `${city}|${cty || '—'}`;
+        const prev = cityAgg.get(ck) || { city, country: cty || '—', count: 0 };
+        prev.count += 1;
+        cityAgg.set(ck, prev);
+      }
+    }
+
+    const topCities = Array.from(cityAgg.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 12);
+    const topReferrers = Array.from(referrerAgg.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    const recentScans = rawWindowScans.slice(0, 30).map((s) => {
+      const lnk = linkMap.get(s.qrLinkId);
+      return {
+        id: s.id,
+        scannedAt: s.scannedAt.toISOString(),
+        country: s.country,
+        city: s.city,
+        device: s.device,
+        referrer: normalizeReferrerHost(s.referrer),
+        linkId: s.qrLinkId,
+        linkLabel: lnk?.label || (lnk ? `/${lnk.shortCode}` : 'QR Link'),
+        shortCode: lnk?.shortCode || '',
+        ruleFired: Boolean(s.ruleFiredId),
+      };
+    });
+
+    const buildLocations = (byCountry: Array<{ country: string; scans: number }>) => {
+      const merged = new Map<string, { country: string; count: number; cities: Set<string> }>();
+      for (const row of byCountry) {
+        const code = row.country.trim().toUpperCase();
+        if (!code || code === 'UNKNOWN') continue;
+        const rawCities = countryCities.get(code)?.cities;
+        merged.set(code, {
+          country: code,
+          count: row.scans,
+          cities: new Set(rawCities ? Array.from(rawCities) : []),
+        });
+      }
+      countryCities.forEach((info, code) => {
+        if (!merged.has(code)) {
+          merged.set(code, { country: code, count: info.count, cities: new Set(info.cities) });
+        }
+      });
+      return Array.from(merged.values())
+        .map((m) => ({ country: m.country, count: m.count, cities: Array.from(m.cities).slice(0, 4) }))
+        .sort((a, b) => b.count - a.count);
+    };
+
+    const extraPayload = {
+      topCities,
+      topReferrers,
+      byHour,
+      byWeekday,
+      ruleHits,
+      topLinks,
+      recentScans,
+      microSaasBreakdown,
+      workspaceDoings,
+      activityFeed,
+    };
 
     // 1. Try pre-aggregated DailyScanRollup first
     const rollups = workspaceId
@@ -112,24 +379,11 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Merge any newer raw scans recorded strictly after the latest rolled-up day
       if (linkIds.length > 0 && latestRollupDate) {
-        const afterRollup = new Date(`${latestRollupDate}T23:59:59.999Z`);
-        if (afterRollup.getTime() < Date.now()) {
-          const recentScans = await prisma.scan
-            .findMany({
-              where: {
-                qrLinkId: { in: linkIds },
-                scannedAt: { gt: afterRollup },
-                OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
-              },
-              select: { scannedAt: true, country: true, device: true },
-              orderBy: { scannedAt: 'desc' },
-              take: 5000,
-            })
-            .catch(() => []);
-
-          for (const s of recentScans) {
+        const afterRollupMs = new Date(`${latestRollupDate}T23:59:59.999Z`).getTime();
+        if (afterRollupMs < Date.now()) {
+          for (const s of rawWindowScans) {
+            if (s.scannedAt.getTime() <= afterRollupMs) continue;
             const dayKey = s.scannedAt.toISOString().slice(0, 10);
             totalScans += 1;
             dayMap.set(dayKey, (dayMap.get(dayKey) || 0) + 1);
@@ -168,52 +422,17 @@ export async function POST(req: NextRequest) {
           dailySeries,
           byDevice: deviceMap,
           byCountry,
+          locations: buildLocations(byCountry),
+          ...extraPayload,
         });
       }
     }
 
     // 2. Fallback to raw Scan rows if rollups are missing or empty for this range
-    if (linkIds.length === 0) {
-      return NextResponse.json({
-        source: 'raw_scan',
-        isLowSample: false,
-        requestedDays,
-        clamped: clampedDays < requestedDays,
-        rangeDays: clampedDays,
-        maxAllowedDays: maxDays,
-        csvMaxRows,
-        totalScans: 0,
-        lifetimeLinkScans,
-        microSaasScans,
-        totalLifetimeEngagements,
-        latestScanAt: null,
-        dailySeries: [],
-        byDevice: {},
-        byCountry: [],
-      });
-    }
-
-    const scans = await prisma.scan.findMany({
-      where: {
-        qrLinkId: { in: linkIds },
-        scannedAt: { gte: since },
-        OR: [{ ruleFiredId: null }, { NOT: { ruleFiredId: { startsWith: 'click:' } } }],
-      },
-      select: {
-        qrLinkId: true,
-        scannedAt: true,
-        country: true,
-        device: true,
-        referrer: true,
-      },
-      orderBy: { scannedAt: 'desc' },
-      take: 25_000,
-    });
-
     const result = runAnalyticsQuery({
       rangeDays: clampedDays,
       linkId,
-      events: scans.map((s) => ({
+      events: rawWindowScans.map((s) => ({
         linkId: s.qrLinkId,
         scannedAt: s.scannedAt.toISOString(),
         country: s.country,
@@ -235,6 +454,8 @@ export async function POST(req: NextRequest) {
       totalLifetimeEngagements,
       latestScanAt: latestFromLinks > 0 ? new Date(latestFromLinks).toISOString() : null,
       ...result,
+      locations: buildLocations(result.byCountry),
+      ...extraPayload,
     });
   } catch (err: unknown) {
     console.error('[analytics/query]', err);
