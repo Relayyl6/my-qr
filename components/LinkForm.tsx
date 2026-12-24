@@ -209,6 +209,7 @@ export default function LinkForm({
         </div>
         <input
           id="destinationUrl"
+          data-tour="link-destination"
           type="text"
           inputMode="url"
           name="destinationUrl"
@@ -403,6 +404,7 @@ export default function LinkForm({
         onSave={setTracking}
       />
 
+      <div data-tour="link-publish">
       <PublishDraftBar
         evaluation={publishEvaluation}
         onSaveDraft={() => submitWithMode('draft')}
@@ -421,6 +423,7 @@ export default function LinkForm({
         }
         returnTo="/#workspace?section=links"
       />
+      </div>
     </form>
   );
 }

@@ -872,6 +872,7 @@ export default function CustomerMailingListManager({
             Create your first mailing list to collect customer emails via QR signs, retail counter tents, and online widgets.
           </p>
           <button
+            data-tour="mailing-create-btn"
             onClick={() => setShowCreateModal(true)}
             className="min-h-[44px] px-4 py-2 rounded-md bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
           >
@@ -908,6 +909,7 @@ export default function CustomerMailingListManager({
 
             <div className="flex items-center gap-2 shrink-0">
               <button
+                data-tour="mailing-create-btn"
                 onClick={() => setShowCreateModal(true)}
                 disabled={quotas ? quotas.listsUsed >= quotas.listsMax : false}
                 className="min-h-[44px] px-3 py-1.5 rounded-md bg-white dark:bg-[#0E1017] border border-[#11140F]/15 dark:border-white/15 text-[#11140F] dark:text-white text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
@@ -1430,6 +1432,7 @@ export default function CustomerMailingListManager({
               <div>
                 <label className="block text-xs font-semibold text-[#11140F] dark:text-white/90 mb-1">List Name *</label>
                 <input
+                  data-tour="mailing-name"
                   type="text"
                   value={newListName}
                   onChange={(e) => setNewListName(e.target.value)}
@@ -1533,6 +1536,7 @@ export default function CustomerMailingListManager({
                   Cancel
                 </button>
                 <button
+                  data-tour="mailing-submit"
                   type="submit"
                   disabled={creatingList}
                   className="px-4 py-2 rounded-xl bg-[#34D399] hover:bg-[#34D399]/90 text-[#09110D] text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs"

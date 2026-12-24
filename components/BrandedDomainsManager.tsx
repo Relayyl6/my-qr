@@ -229,6 +229,7 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                       https://
                     </span>
                     <input
+                      data-tour="domain-input"
                       type="text"
                       name="domain"
                       value={domainInput}

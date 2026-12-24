@@ -1388,6 +1388,7 @@ export default function MicroSaasHub({
             </div>
             <button
               type="button"
+              data-tour="vcard-create-btn"
               onClick={() => setShowVCardModal(true)}
               className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
             >
@@ -1407,6 +1408,7 @@ export default function MicroSaasHub({
               </p>
               <button
                 type="button"
+                data-tour="vcard-create-btn"
                 onClick={() => setShowVCardModal(true)}
                 className="py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
@@ -1649,6 +1651,7 @@ export default function MicroSaasHub({
             </div>
             <button
               type="button"
+              data-tour="shortener-create-btn"
               onClick={() => setShowShortenerModal(true)}
               className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
             >
@@ -1959,6 +1962,7 @@ export default function MicroSaasHub({
 
             <button
               type="button"
+              data-tour="menu-create-btn"
               onClick={() => setShowMenuModal(true)}
               className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
             >
@@ -2174,6 +2178,7 @@ export default function MicroSaasHub({
             </div>
             <button
               type="button"
+              data-tour="wifi-create-btn"
               onClick={() => setShowWifiModal(true)}
               className="min-h-[44px] py-2 px-4 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#2A2E25] dark:hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
             >
@@ -2384,6 +2389,7 @@ export default function MicroSaasHub({
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">First Name *</label>
                   <input
+                    data-tour="vcard-first-name"
                     type="text"
                     required
                     value={vcardForm.firstName}
@@ -2431,6 +2437,7 @@ export default function MicroSaasHub({
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Email *</label>
                   <input
+                    data-tour="vcard-email"
                     type="email"
                     required
                     value={vcardForm.email}
@@ -2664,6 +2671,7 @@ export default function MicroSaasHub({
                 >
                   Cancel
                 </button>
+                <div data-tour="vcard-publish">
                 <PublishDraftBar
                   evaluation={evaluatePublishRequirements({
                     userTier,
@@ -2685,6 +2693,7 @@ export default function MicroSaasHub({
                   isPublishing={actionLoading}
                   returnTo="/#workspace?section=vcard"
                 />
+                </div>
               </div>
             </form>
           </div>
@@ -2745,6 +2754,7 @@ export default function MicroSaasHub({
                   </button>
                 </div>
                 <input
+                  data-tour="shortener-url"
                   type="url"
                   required
                   value={shortenerForm.destinationUrl}
@@ -2761,6 +2771,7 @@ export default function MicroSaasHub({
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Title / Memo</label>
                   <input
+                    data-tour="shortener-title"
                     type="text"
                     value={shortenerForm.title}
                     onChange={(e) => setShortenerForm({ ...shortenerForm, title: e.target.value })}
@@ -2967,6 +2978,7 @@ export default function MicroSaasHub({
                 >
                   Cancel
                 </button>
+                <div data-tour="shortener-publish">
                 <PublishDraftBar
                   evaluation={evaluatePublishRequirements({
                     userTier,
@@ -2988,6 +3000,7 @@ export default function MicroSaasHub({
                   isPublishing={actionLoading}
                   returnTo="/#workspace?section=shortener"
                 />
+                </div>
               </div>
             </form>
           </div>
@@ -3026,7 +3039,7 @@ export default function MicroSaasHub({
                 </div>
               )}
               {/* Industry / Business Type Preset */}
-              <div className="space-y-1.5">
+              <div data-tour="menu-preset" className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Profile Type / Industry Preset</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(
@@ -3068,6 +3081,7 @@ export default function MicroSaasHub({
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Business / Brand Name *</label>
                   <input
+                    data-tour="menu-title"
                     type="text"
                     required
                     value={menuForm.title}
@@ -3182,6 +3196,7 @@ export default function MicroSaasHub({
                 >
                   Cancel
                 </button>
+                <div data-tour="menu-publish">
                 <PublishDraftBar
                   evaluation={evaluatePublishRequirements({
                     userTier,
@@ -3203,6 +3218,7 @@ export default function MicroSaasHub({
                   isPublishing={actionLoading}
                   returnTo="/#workspace?section=menu"
                 />
+                </div>
               </div>
             </form>
           </div>
@@ -3243,6 +3259,7 @@ export default function MicroSaasHub({
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Wi-Fi Network SSID *</label>
                 <input
+                  data-tour="wifi-ssid"
                   type="text"
                   required
                   value={wifiForm.ssid}
@@ -3256,6 +3273,7 @@ export default function MicroSaasHub({
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Network Password</label>
                   <input
+                    data-tour="wifi-password"
                     type="text"
                     value={wifiForm.password}
                     onChange={(e) => setWifiForm({ ...wifiForm, password: e.target.value })}
@@ -3325,6 +3343,7 @@ export default function MicroSaasHub({
                 >
                   Cancel
                 </button>
+                <div data-tour="wifi-publish">
                 <PublishDraftBar
                   evaluation={evaluatePublishRequirements({
                     userTier,
@@ -3346,6 +3365,7 @@ export default function MicroSaasHub({
                   isPublishing={actionLoading}
                   returnTo="/#workspace?section=wifi"
                 />
+                </div>
               </div>
             </form>
           </div>
@@ -3424,6 +3444,7 @@ export default function MicroSaasHub({
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#11140F] dark:text-white/90">Email *</label>
                   <input
+                    data-tour="vcard-email"
                     type="email"
                     required
                     value={editVcardForm.email}

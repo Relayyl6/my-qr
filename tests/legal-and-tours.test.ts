@@ -64,15 +64,38 @@ test('How it works interactive walkthrough covers every tool and is wired into t
     assert.ok(tour.steps.length >= 2, `Tour ${id} must have at least 2 steps`);
     for (const step of tour.steps) {
       assert.ok(step.selector.length > 0, `Step ${step.id} needs selector`);
-      assert.ok(
-        step.screenshot && (step.screenshot.src.startsWith('/tours/') || step.screenshot.src.startsWith('/images/')),
-        `Step ${step.id} needs real screenshot path`
-      );
-      const diskPath = path.join(root, 'public', step.screenshot.src.replace(/^\//, ''));
-      assert.ok(fs.existsSync(diskPath), `Missing screenshot asset on disk: ${step.screenshot.src}`);
-      assert.ok(fs.statSync(diskPath).size > 10_000, `Screenshot asset appears empty: ${step.screenshot.src}`);
     }
   }
+
+  // Modal-driven tools must open their real create modal on Step 1
+  for (const id of ['vcard', 'menu', 'shortener', 'wifi', 'mailing'] as TourToolId[]) {
+    const first = TOOL_TOURS[id].steps[0];
+    assert.equal(first.advanceOnClick, true, `${id} step 1 must auto-advance when user clicks real button`);
+    assert.equal(first.autoClickOnNext, true, `${id} step 1 must open real modal on Next`);
+  }
+
+  // Overlay must use live blurred 4-panel cutout (never static screenshot oval modal)
+  const overlaySrc = fs.readFileSync(path.join(root, 'components/ToolWalkthroughOverlay.tsx'), 'utf8');
+  assert.match(overlaySrc, /backdrop-blur-\[3px\]/);
+  assert.doesNotMatch(overlaySrc, /<ellipse/);
+
+  // Real DOM anchors wired in tool components
+  const microSaas = fs.readFileSync(path.join(root, 'components/MicroSaasHub.tsx'), 'utf8');
+  for (const attr of [
+    'data-tour="vcard-create-btn"',
+    'data-tour="vcard-first-name"',
+    'data-tour="menu-create-btn"',
+    'data-tour="menu-preset"',
+    'data-tour="menu-title"',
+    'data-tour="shortener-create-btn"',
+    'data-tour="wifi-create-btn"',
+  ]) {
+    assert.ok(microSaas.includes(attr), `MicroSaasHub.tsx missing ${attr}`);
+  }
+
+  const mailing = fs.readFileSync(path.join(root, 'components/CustomerMailingListManager.tsx'), 'utf8');
+  assert.ok(mailing.includes('data-tour="mailing-create-btn"'));
+  assert.ok(mailing.includes('data-tour="mailing-name"'));
 
   for (const file of [
     'components/WorkspaceShell.tsx',
