@@ -1,8 +1,8 @@
 {
   "mode": "auto_buffered",
-  "liveMarketRate": 1354.67,
+  "liveMarketRate": 1393.27,
   "bufferPercent": 5,
-  "bufferedRate": 1430,
+  "bufferedRate": 1470,
   "manualOverrideRate": 1500,
   "platformMarkupNgn": 5000,
   "budgetMarkupNgn": 5000,
@@ -42,6 +42,6 @@
   "tldOverrides": {},
   "roundingStep": 100,
   "extraEmailPriceNgn": 1500,
-  "lastFetchedAt": "2026-12-09T00:14:47.700Z",
+  "lastFetchedAt": "2026-12-23T17:32:15.940Z",
   "source": "currency_api_cdn"
 }

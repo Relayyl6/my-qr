@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import {
   Plus,
   ExternalLink,
@@ -274,13 +275,17 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
             </div>
           </div>
 
-          <Link
-            href="/pages/new"
-            className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New page</span>
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <HowItWorksButton toolId="pages" />
+            <Link
+              href="/pages/new"
+              data-tour="new-page-btn"
+              className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New page</span>
+            </Link>
+          </div>
         </header>
 
         {toast && (

@@ -1,60 +1,188 @@
 import Link from 'next/link';
-import Footer from '@/components/Footer';
-import { ArrowLeft } from 'lucide-react';
+import LegalPolicyLayout, { type LegalSection } from '@/components/LegalPolicyLayout';
 
 export const metadata = {
-  title: 'Refund & Cancellation Policy — DynamicQR',
-  description: 'Refund, cancellation, and dispute policy for DynamicQR subscriptions.',
+  title: 'Billing, Refund & Cancellation Policy — DynamicQR',
+  description:
+    'Details on Stripe and Paystack billing, monthly vs annual plans, promo code stacking, 14-day refunds, 10-day failed-payment grace, and 30-day user downgrade grace.',
 };
+
+const sections: LegalSection[] = [
+  {
+    id: 'payment-gateways',
+    number: '01',
+    title: 'Payment gateways & currencies',
+    content: (
+      <>
+        <p>
+          Subscriptions are billed securely through <strong>Stripe</strong> (USD) or{' '}
+          <strong>Paystack</strong> (NGN, converted using our live buffered FX rate rounded to the
+          nearest ₦100). DynamicQR never stores your card number or bank credentials.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'monthly-vs-annual',
+    number: '02',
+    title: 'Monthly vs annual billing',
+    content: (
+      <>
+        <p>
+          You can switch between Monthly and Annual billing at any time on the{' '}
+          <Link href="/pricing">Pricing</Link> page:
+        </p>
+        <ul>
+          <li>
+            <strong>Monthly plans:</strong> Renew every 30 days (Pro $4.99/mo, Plus $11.99/mo,
+            Ultra $19.99/mo).
+          </li>
+          <li>
+            <strong>Annual plans (20% off):</strong> Billed once upfront (Pro $47.99/yr, Plus
+            $119.99/yr, Ultra $191.99/yr). Paying the annual fee locks in your plan tier and
+            features for <strong>12 full months (365 days)</strong> with no monthly renewal
+            interruptions.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'promo-codes',
+    number: '03',
+    title: 'Promo codes & fixed discounts',
+    content: (
+      <>
+        <p>
+          Promotional codes (percentage or fixed-dollar amounts such as $1 off) apply according to
+          their eligible plans, billing intervals, expiration window, and per-account limits.
+        </p>
+        <p>
+          When a fixed discount is stackable with Annual billing, the discount is deducted once from
+          the <strong>total annual invoice</strong> (for example, $47.99 − $1.00 = $46.99/yr, or
+          $3.92/mo effective), never subtracted per month. Codes marked non-stackable apply only to
+          Monthly billing and cannot combine with the 20% yearly discount.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'money-back',
+    number: '04',
+    title: '14-day money-back guarantee',
+    content: (
+      <>
+        <p>
+          If you subscribe to Pro, Plus, or Ultra and decide within <strong>14 calendar days</strong>{' '}
+          of your initial charge that DynamicQR is not the right fit, email us for a full 100%
+          refund — no friction and no hidden cancellation fees.
+        </p>
+        <p>
+          Refund eligibility covers initial plan purchases and accidental duplicate charges. Custom
+          domain registration fees paid to third-party registrars are non-refundable once registered.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'cancellation',
+    number: '05',
+    title: 'Self-service cancellation & 30-day grace',
+    content: (
+      <>
+        <p>
+          You can cancel or downgrade directly from your billing portal or Settings at any time.
+          When you cancel:
+        </p>
+        <ul>
+          <li>You keep full access through the end of your already-paid billing period.</li>
+          <li>No further charges are made after cancellation.</li>
+          <li>
+            A <strong>30-day user downgrade grace window</strong> applies (subject to a rolling
+            90-day anti-cycling cap), letting existing paid assets continue functioning while new
+            creations follow your target plan limits.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'failed-renewals',
+    number: '06',
+    title: 'Failed payments & 10-day reminder window',
+    content: (
+      <>
+        <p>
+          If a recurring payment fails, your account enters a{' '}
+          <strong>10-day payment reminder period</strong> rather than shutting down immediately:
+        </p>
+        <ul>
+          <li>
+            We email you consistently (Days 0, 1, 3, 5, 7, 9, and the final day) and display an
+            in-app reminder modal with direct links to pay monthly or switch to Annual billing.
+          </li>
+          <li>
+            If unpaid after Day 10, your plan automatically moves to <strong>Free</strong>. Excess
+            custom domains, extra seats, and higher AI budgets are frozen and retained for 90 days
+            so renewing later brings everything back cleanly.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'printed-links',
+    number: '07',
+    title: 'Your printed QR codes & data',
+    content: (
+      <>
+        <p>
+          Your physical QR codes keep redirecting normally even after cancellation, downgrade, or
+          an unpaid renewal — provided they comply with our{' '}
+          <Link href="/acceptable-use">Acceptable Use Policy</Link>. Gated Free-tier pages (like
+          Business Profiles and vCards) follow the 30-day window + one-time 5-day extension outlined
+          in our <Link href="/terms#free-tier-window">Terms of Service</Link>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'requesting-refund',
+    number: '08',
+    title: 'How to request a refund',
+    content: (
+      <>
+        <p>
+          Send an email from your account address to{' '}
+          <a href="mailto:oseghaleleonard39@gmail.com">oseghaleleonard39@gmail.com</a> with your
+          invoice reference or checkout email. Approved refunds are returned to your original
+          payment method via Stripe or Paystack within 3–7 business days depending on your bank.
+        </p>
+      </>
+    ),
+  },
+];
 
 export default function RefundPage() {
   return (
-    <div className="bg-[#EEF0EA] text-[#11140F] min-h-screen">
-      <nav className="border-b border-[#11140F]/10 bg-[#EEF0EA]/90 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-[900px] mx-auto px-5 h-16 flex items-center justify-between">
-          <Link href="/" className="font-bold text-[16px]">
-            DynamicQR
-          </Link>
-          <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] text-[#11140F]/70 hover:text-[#11140F]">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Home
-          </Link>
-        </div>
-      </nav>
-
-      <main className="max-w-[900px] mx-auto px-5 py-16 space-y-10 leading-relaxed text-[15px]">
-        <div className="space-y-2 border-b border-[#11140F]/10 pb-6">
-          <h1 className="text-3xl font-bold tracking-tight">Refund & Cancellation Policy</h1>
-          <p className="text-[13px] text-[#11140F]/60">Last updated: October 2026</p>
-        </div>
-
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">1. 14-Day Money-Back Guarantee</h2>
+    <LegalPolicyLayout
+      currentPath="/refund"
+      eyebrow="BILLING"
+      lastUpdated="24 December 2026"
+      title="Billing & Refund Policy"
+      intro={
+        <>
           <p>
-            We want you to be completely satisfied with DynamicQR. If you subscribe to any paid plan (Pro, Plus, or Ultra) and determine within 14 days of your initial payment that it does not fit your needs, email us for a 100% full refund with no questions asked.
+            Straightforward rules for subscriptions, annual savings, promo discounts, failed-payment
+            grace periods, cancellations, and refunds across Stripe and Paystack.
           </p>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">2. Easy Self-Service Cancellation</h2>
           <p>
-            You may cancel your subscription at any time with a single click in your Customer Portal. Once cancelled:
+            No surprise lock-ins, no hostage QR codes, and a clear 14-day money-back guarantee on
+            initial paid plans.
           </p>
-          <ul className="list-disc pl-6 space-y-1 text-[#11140F]/80">
-            <li>You will continue to have full access to your paid tier features until the end of your prepaid billing period.</li>
-            <li>You will not be billed again.</li>
-            <li>Your already printed QR codes will continue to redirect seamlessly under the Free tier limit.</li>
-          </ul>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">3. Requesting a Refund</h2>
-          <p>
-            To request a refund, simply send an email with your account email address to <a href="mailto:oseghaleleonard39@gmail.com" className="underline font-medium">oseghaleleonard39@gmail.com</a>. Refunds are processed through Paystack within 3-5 business days.
-          </p>
-        </section>
-      </main>
-      <Footer theme="light" />
-    </div>
+        </>
+      }
+      sections={sections}
+    />
   );
 }

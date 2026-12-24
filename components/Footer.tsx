@@ -225,7 +225,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                 </li>
                 <li>
                   <Link href="/privacy" className="hover:text-white transition-colors">
-                    Privacy
+                    Privacy Policy
                   </Link>
                 </li>
                 <li>
@@ -235,7 +235,22 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                 </li>
                 <li>
                   <Link href="/refund" className="hover:text-white transition-colors">
-                    Refund Policy
+                    Billing &amp; Refunds
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/acceptable-use" className="hover:text-white transition-colors">
+                    Acceptable Use
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/security" className="hover:text-white transition-colors">
+                    Security &amp; SLA
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/cookies" className="hover:text-white transition-colors">
+                    Cookies &amp; Subprocessors
                   </Link>
                 </li>
               </ul>

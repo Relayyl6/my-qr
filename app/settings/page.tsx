@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import {
   ArrowLeft,
   User,
@@ -720,13 +721,16 @@ export default function SettingsPage() {
               <h1 className="text-lg font-bold tracking-tight leading-tight">Settings</h1>
             </div>
           </div>
-          <Link
-            href="/docs"
-            className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1.5"
-          >
-            <span>API docs</span>
-            <ExternalLink className="w-3 h-3" />
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <HowItWorksButton toolId="settings" />
+            <Link
+              href="/docs"
+              className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <span>API docs</span>
+              <ExternalLink className="w-3 h-3" />
+            </Link>
+          </div>
         </header>
 
         {notice && (

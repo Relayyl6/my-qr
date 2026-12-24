@@ -99,6 +99,10 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
     let showTimer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
 
+    if (!forceOpen && typeof window !== 'undefined' && window.location.search.includes('noPromo=1')) {
+      return;
+    }
+
     if (forceOpen) {
       setIsOpen(true);
       fetch('/api/promo/config', { cache: 'no-store' })

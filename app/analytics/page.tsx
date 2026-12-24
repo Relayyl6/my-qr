@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import {
   ArrowLeft,
   BarChart3,
@@ -189,6 +190,7 @@ export default function AnalyticsHubPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <HowItWorksButton toolId="analytics" />
             <Link
               href="/wrapped/me"
               className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5"

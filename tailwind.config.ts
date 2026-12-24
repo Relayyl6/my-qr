@@ -17,6 +17,9 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
         serif: ['var(--font-playfair)', 'Georgia', 'serif'],
+        'legal-display': ['var(--font-legal-display)', 'var(--font-display)', 'sans-serif'],
+        editorial: ['var(--font-editorial)', 'var(--font-playfair)', 'Georgia', 'serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
       colors: {
         border: "hsl(var(--border))",

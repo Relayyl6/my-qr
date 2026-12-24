@@ -42,6 +42,8 @@ import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
 import NameLaunchService from './NameLaunchService';
 import NewToolDropdown, { NewToolSuggestionStrip } from './NewToolDropdown';
+import { HowItWorksButton } from './ToolWalkthroughOverlay';
+import type { TourToolId } from '@/lib/tours/definitions';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { signOut } from '@/app/auth-actions';
 import { getStoredPreferences } from '@/lib/theme';
@@ -1370,10 +1372,13 @@ export default function WorkspaceShell({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <NewToolDropdown
-                  activeSection={activeSection}
-                  onCreateTool={handleCreateToolFromHeader}
-                />
+                <HowItWorksButton toolId={activeSection as TourToolId} />
+                <div data-tour="new-tool-btn">
+                  <NewToolDropdown
+                    activeSection={activeSection}
+                    onCreateTool={handleCreateToolFromHeader}
+                  />
+                </div>
               </div>
             </div>
             <NewToolSuggestionStrip

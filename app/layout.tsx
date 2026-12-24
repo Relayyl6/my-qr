@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Playfair_Display, Space_Grotesk, IBM_Plex_Mono } from 'next/font/google';
+import { Inter, Playfair_Display, Space_Grotesk, IBM_Plex_Mono, Oswald, Newsreader } from 'next/font/google';
 import { Suspense } from 'react';
 import SiteVisitorTracker from '@/components/SiteVisitorTracker';
 import EntryPromoModal from '@/components/EntryPromoModal';
@@ -31,6 +31,21 @@ const ibmMono = IBM_Plex_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   variable: '--font-mono',
+  display: 'swap',
+});
+
+const oswald = Oswald({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-legal-display',
+  display: 'swap',
+});
+
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-editorial',
   display: 'swap',
 });
 
@@ -91,7 +106,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className={`${inter.variable} ${playfair.variable} ${spaceGrotesk.variable} ${ibmMono.variable} font-sans bg-[#F7F8F5] dark:bg-[#080907] min-h-screen text-[#11140F] dark:text-[#EEF0EA] transition-colors duration-200`}>
+      <body className={`${inter.variable} ${playfair.variable} ${spaceGrotesk.variable} ${ibmMono.variable} ${oswald.variable} ${newsreader.variable} font-sans bg-[#F7F8F5] dark:bg-[#080907] min-h-screen text-[#11140F] dark:text-[#EEF0EA] transition-colors duration-200`}>
         <ThemeProvider />
         <Suspense fallback={null}>
           <EntryPromoModal />
