@@ -310,10 +310,10 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
       </div>
 
       {/* 2. MIDDLE SECTION: Michelangelo Hands Widened Apart & Centered Tagline */}
-      <div className="relative w-full flex-1 min-h-[150px] sm:min-h-[140px] max-h-[240px] md:max-h-[250px] flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] my-auto pb-3 sm:pb-0">
+      <div className="relative w-full flex-1 min-h-[160px] sm:min-h-[220px] md:min-h-[290px] lg:min-h-[340px] max-h-[420px] flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] my-auto pb-3 sm:pb-0">
         
         {/* Left Hand: Reaching in from Left edge */}
-        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[10%] md:-translate-x-[4%]">
+        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[88%] md:h-[98%] lg:h-[112%] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[8%] md:-translate-x-[3%] lg:translate-x-0">
           <img
             src="/images/creation-hand-left.png"
             alt="Creation Left Hand"
@@ -338,7 +338,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
         </div>
 
         {/* Right Hand: Reaching in from Right edge */}
-        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center translate-x-[12%] sm:translate-x-[10%] md:translate-x-[4%]">
+        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[88%] md:h-[98%] lg:h-[112%] w-auto flex items-center translate-x-[12%] sm:translate-x-[8%] md:translate-x-[3%] lg:translate-x-0">
           <img
             src="/images/creation-hand-right.png"
             alt="Creation Right Hand"

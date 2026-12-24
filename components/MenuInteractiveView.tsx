@@ -1366,15 +1366,21 @@ export default function MenuInteractiveView(props: MenuProps) {
                         )}
                       </div>
                     ) : (
-                      <div className="grid gap-3.5 grid-cols-1 lg:grid-cols-2">
+                      <div
+                        data-display-mode="list"
+                        className="rounded-2xl border divide-y overflow-hidden"
+                        style={{
+                          backgroundColor: themePalette.surfaceBg,
+                          borderColor: themePalette.surfaceBorder,
+                        }}
+                      >
                         {section.items.map((item) => (
                       <div
                         key={item.id}
-                        className={`rounded-3xl border p-4 shadow-xs flex items-start gap-3.5 transition-all relative ${
-                          item.isSoldOut ? 'opacity-60' : ''
+                        className={`px-3.5 py-2.5 flex items-center gap-3 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] relative ${
+                          item.isSoldOut ? 'opacity-55' : ''
                         }`}
                         style={{
-                          backgroundColor: themePalette.surfaceBg,
                           borderColor: themePalette.surfaceBorder,
                         }}
                       >
@@ -1382,7 +1388,7 @@ export default function MenuInteractiveView(props: MenuProps) {
                           <button
                             type="button"
                             onClick={() => openEditor('sections', section._origIdx, item._origItemIdx)}
-                            className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/70 text-white cursor-pointer"
+                            className="p-1.5 rounded-lg bg-black/70 text-white cursor-pointer shrink-0"
                             title="Edit item"
                           >
                             <Pencil className="w-3 h-3" />
@@ -1395,38 +1401,38 @@ export default function MenuInteractiveView(props: MenuProps) {
                             alt={item.title}
                             loading="lazy"
                             decoding="async"
-                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shrink-0 border shadow-xs bg-black/5"
+                            className="w-11 h-11 rounded-lg object-cover shrink-0 border bg-black/5"
                             style={{ borderColor: themePalette.surfaceBorder }}
                           />
                         )}
 
-                        <div className="flex-1 min-w-0 flex flex-col justify-between self-stretch">
-                          <div className="space-y-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <h3 className="font-bold text-sm leading-snug">{item.title}</h3>
-                              {item.price && (
-                                <span
-                                  className="font-mono font-bold text-sm shrink-0"
-                                  style={{ color: resolvedAccent }}
-                                >
-                                  {/^[₦$€£¥]|^[A-Za-z]/.test(item.price.trim())
-                                    ? item.price
-                                    : `${catalog.currency}${item.price}`}
+                        <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-semibold text-[13.5px] leading-tight truncate">{item.title}</h3>
+                              {item.metaText && (
+                                <span className="text-[10.5px] font-medium opacity-75" style={{ color: resolvedAccent }}>
+                                  {item.metaText}
                                 </span>
                               )}
                             </div>
-                            {item.metaText && (
-                              <p className="text-[11px] font-medium" style={{ color: resolvedAccent }}>
-                                {item.metaText}
-                              </p>
-                            )}
-                            <p className="text-xs opacity-65 leading-relaxed line-clamp-2">
+                            <p className="text-[11.5px] opacity-60 leading-snug line-clamp-1">
                               {item.description}
                             </p>
                           </div>
 
-                          <div className="pt-2 flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="flex items-center gap-2 shrink-0">
+                            {item.price && (
+                              <span
+                                className="font-mono font-bold text-[13px] tabular-nums"
+                                style={{ color: resolvedAccent }}
+                              >
+                                {/^[₦$€£¥]|^[A-Za-z]/.test(item.price.trim())
+                                  ? item.price
+                                  : `${catalog.currency}${item.price}`}
+                              </span>
+                            )}
+                            <div className="hidden sm:flex items-center gap-1">
                               {item.badge && (
                                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 font-semibold border border-amber-500/25">
                                   {item.badge}

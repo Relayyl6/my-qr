@@ -132,6 +132,27 @@ body,
   will-change: transform;
 }
 
+@keyframes dqr-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.dqr-marquee-track {
+  animation: dqr-marquee 42s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dqr-marquee-track {
+    animation: none;
+    overflow-x: auto;
+  }
+}
+
 /* Workstream A: Short-viewport Hero tightening (<= 700px height phones like iPhone SE 375x667) */
 @media (max-height: 700px) {
   .hero-viewport-section {

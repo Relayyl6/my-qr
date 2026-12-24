@@ -321,9 +321,12 @@ export default function MicroSaasHub({
     currency: '$',
     displayMode: 'cards' as 'cards' | 'list',
     slug: '',
+    whatsappNumber: '',
     bannerUrl: '',
     logoUrl: '',
+    starterItems: [] as Array<{ id: string; category: string; title: string; price: string }>,
   });
+  const [starterDraft, setStarterDraft] = useState({ category: '', title: '', price: '' });
 
   const [wifiForm, setWifiForm] = useState({
     ssid: '',
@@ -995,10 +998,34 @@ export default function MicroSaasHub({
     setActionLoading(true);
     setErrorMsg(null);
     try {
+      const groupedSections: Array<{ name: string; items: any[] }> = [];
+      for (const sItem of menuForm.starterItems) {
+        const cleanTitle = sItem.title.trim();
+        if (!cleanTitle) continue;
+        const catName =
+          sItem.category.trim() ||
+          CATALOG_MODE_PRESETS[menuForm.catalogMode].categoryNoun + ' 1';
+        let group = groupedSections.find((g) => g.name.toLowerCase() === catName.toLowerCase());
+        if (!group) {
+          group = { name: catName, items: [] };
+          groupedSections.push(group);
+        }
+        group.items.push({
+          id: sItem.id,
+          title: cleanTitle,
+          description: '',
+          price: sItem.price.trim(),
+          isSoldOut: false,
+        });
+      }
       const res = await fetch('/api/menu', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...menuForm, saveMode }),
+        body: JSON.stringify({
+          ...menuForm,
+          sections: groupedSections,
+          saveMode,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create business profile');
@@ -1012,9 +1039,12 @@ export default function MicroSaasHub({
         currency: '$',
         displayMode: 'cards',
         slug: '',
+        whatsappNumber: '',
         bannerUrl: '',
         logoUrl: '',
+        starterItems: [],
       });
+      setStarterDraft({ category: '', title: '', price: '' });
       setSuccessMsg(
         saveMode === 'publish'
           ? 'Business profile published!'
@@ -2049,6 +2079,7 @@ export default function MicroSaasHub({
                         <span className="truncate">/m/{menu.slug}</span>
                         <span className="truncate shrink-0">
                           {spec.catalogMode === 'jewelry' ? 'Lookbook' : spec.catalogMode === 'retail' ? 'Catalog' : spec.catalogMode === 'custom' ? 'Showcase' : 'Menu'}
+                          {` · ${spec.displayMode === 'list' ? 'List' : 'Cards'}`}
                           {spec.featuredShowcase?.enabled ? ' · Spotlight' : ''}
                         </span>
                       </div>
@@ -3177,9 +3208,137 @@ export default function MicroSaasHub({
                 </div>
               </div>
 
-              <p className="text-[11px] text-[#11140F]/70 dark:text-white/70 bg-[#F7F8F5] dark:bg-white/[0.03] p-3 rounded-xl border border-[#11140F]/10 dark:border-white/10">
-                ✨ Pre-configures tailored sample sections, theme palette, and catalog filters for {CATALOG_MODE_PRESETS[menuForm.catalogMode].label}. Every text block, main image, and lineup item is editable right on the live page or here in the hub.
-              </p>
+              <div className="text-[11px] text-[#11140F]/75 dark:text-white/75 bg-[#F7F8F5] dark:bg-white/[0.03] p-3 rounded-xl border border-[#11140F]/10 dark:border-white/10 space-y-1">
+                <div className="font-semibold text-[#11140F] dark:text-white">
+                  Preset: {CATALOG_MODE_PRESETS[menuForm.catalogMode].label} · Theme: {CATALOG_THEMES[CATALOG_MODE_PRESETS[menuForm.catalogMode].defaultTheme].label}
+                </div>
+                <p>
+                  Includes {CATALOG_MODE_PRESETS[menuForm.catalogMode].defaultTags.slice(0, 4).join(', ')} filters and tailored {CATALOG_MODE_PRESETS[menuForm.catalogMode].itemNoun.toLowerCase()} starter layout. Default view: <strong>{menuForm.displayMode === 'list' ? 'Compact List View' : 'Visual Cards + Pop-Up'}</strong>.
+                </p>
+              </div>
+
+              {/* Quick Starter Items Builder & WhatsApp Ordering */}
+              <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider">
+                    Starter {CATALOG_MODE_PRESETS[menuForm.catalogMode].itemNoun}s (Optional)
+                  </span>
+                  <span className="text-[10px] font-mono text-[#11140F]/45 dark:text-white/45">
+                    Leave empty for sample {CATALOG_MODE_PRESETS[menuForm.catalogMode].itemNoun.toLowerCase()}s
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_84px_auto] gap-2">
+                  <input
+                    type="text"
+                    value={starterDraft.category}
+                    onChange={(e) => setStarterDraft({ ...starterDraft, category: e.target.value })}
+                    placeholder={
+                      menuForm.catalogMode === 'jewelry'
+                        ? 'Collection (e.g. Rings)'
+                        : menuForm.catalogMode === 'retail'
+                        ? 'Collection (e.g. New Drop)'
+                        : menuForm.catalogMode === 'custom'
+                        ? 'Section (e.g. Services)'
+                        : 'Category (e.g. Mains)'
+                    }
+                    className="px-2.5 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    value={starterDraft.title}
+                    onChange={(e) => setStarterDraft({ ...starterDraft, title: e.target.value })}
+                    placeholder={
+                      menuForm.catalogMode === 'jewelry'
+                        ? 'e.g. 18K Gold Signet Ring'
+                        : menuForm.catalogMode === 'retail'
+                        ? 'e.g. Linen Tote Bag'
+                        : menuForm.catalogMode === 'custom'
+                        ? 'e.g. Brand Strategy Call'
+                        : 'e.g. Truffle Pasta'
+                    }
+                    className="px-2.5 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    value={starterDraft.price}
+                    onChange={(e) => setStarterDraft({ ...starterDraft, price: e.target.value })}
+                    placeholder="Price"
+                    className="px-2.5 py-2 text-xs font-mono rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!starterDraft.title.trim()) return;
+                      setMenuForm((prev) => ({
+                        ...prev,
+                        starterItems: [
+                          ...prev.starterItems,
+                          {
+                            id: `item_${Date.now()}_${prev.starterItems.length}`,
+                            category: starterDraft.category.trim(),
+                            title: starterDraft.title.trim(),
+                            price: starterDraft.price.trim(),
+                          },
+                        ],
+                      }));
+                      setStarterDraft({ ...starterDraft, title: '', price: '' });
+                    }}
+                    className="px-3 py-2 rounded-xl bg-[#11140F] dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    + Add
+                  </button>
+                </div>
+
+                {menuForm.starterItems.length > 0 && (
+                  <div className="space-y-1 max-h-28 overflow-y-auto">
+                    {menuForm.starterItems.map((si) => (
+                      <div
+                        key={si.id}
+                        className="flex items-center justify-between gap-2 text-[11.5px] px-2.5 py-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/10"
+                      >
+                        <div className="truncate">
+                          <span className="font-mono text-[10px] opacity-55 mr-1.5">
+                            {si.category || CATALOG_MODE_PRESETS[menuForm.catalogMode].categoryNoun}
+                          </span>
+                          <span className="font-semibold text-[#11140F] dark:text-white">{si.title}</span>
+                          {si.price && (
+                            <span className="ml-1.5 font-mono text-emerald-700 dark:text-emerald-400">
+                              {menuForm.currency}{si.price}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMenuForm((prev) => ({
+                              ...prev,
+                              starterItems: prev.starterItems.filter((x) => x.id !== si.id),
+                            }))
+                          }
+                          className="text-red-500 hover:opacity-80 cursor-pointer shrink-0"
+                          aria-label="Remove item"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">
+                    WhatsApp Order / Inquiry Number (Optional)
+                  </label>
+                  <input
+                    type="tel"
+                    value={menuForm.whatsappNumber}
+                    onChange={(e) => setMenuForm({ ...menuForm, whatsappNumber: e.target.value })}
+                    placeholder="e.g. +2348012345678"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white font-mono"
+                  />
+                </div>
+              </div>
 
               {/* Profile Branding Images */}
               <div data-tour="menu-branding" className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">

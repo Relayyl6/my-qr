@@ -5,6 +5,7 @@ import RoutingEngineSection from './landing/RoutingEngineSection';
 import PlatformToolsSection from './landing/PlatformToolsSection';
 import StudioAndAnalyticsSection from './landing/StudioAndAnalyticsSection';
 import IndustryPlaybooksSection from './landing/IndustryPlaybooksSection';
+import TestimonialsSection from './landing/TestimonialsSection';
 import ComparisonSection from './landing/ComparisonSection';
 import ClosingCtaSection from './landing/ClosingCtaSection';
 
@@ -37,6 +38,7 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
       <PlatformToolsSection onOpenWorkspace={handleOpenWorkspace} />
       <StudioAndAnalyticsSection />
       <IndustryPlaybooksSection />
+      <TestimonialsSection />
       <ComparisonSection />
       <ClosingCtaSection onOpenWorkspace={handleOpenWorkspace} />
     </div>
