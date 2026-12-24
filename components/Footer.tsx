@@ -98,10 +98,10 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
   return (
     <footer
       id="footer"
-      className={`w-full bg-[#080907] text-[#EEF0EA] border-t border-white/10 relative overflow-hidden select-none min-h-[calc(100dvh-4.25rem)] md:h-[calc(100dvh-4.25rem)] md:max-h-[calc(100dvh-4.25rem)] flex flex-col justify-between scroll-mt-20 ${className}`}
+      className={`w-full bg-[#080907] text-[#EEF0EA] border-t border-white/10 relative overflow-x-clip select-none flex flex-col scroll-mt-20 ${className}`}
     >
       {/* 1. TOP SECTION: 5-Column Navigation & Newsletter Signup */}
-      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-4 sm:pt-6 md:pt-7 pb-2 relative z-10 shrink-0">
+      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-10 sm:pt-12 md:pt-14 pb-6 sm:pb-8 relative z-10 shrink-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           
           {/* Column 1: Brand & Bio (4 cols) */}
@@ -310,10 +310,10 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
       </div>
 
       {/* 2. MIDDLE SECTION: Michelangelo Hands Widened Apart & Centered Tagline */}
-      <div className="relative w-full flex-1 min-h-[160px] sm:min-h-[220px] md:min-h-[290px] lg:min-h-[340px] max-h-[420px] flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] my-auto pb-3 sm:pb-0">
+      <div className="relative w-full h-[200px] sm:h-[260px] md:h-[300px] lg:h-[340px] flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] pb-3 sm:pb-0">
         
         {/* Left Hand: Reaching in from Left edge */}
-        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[88%] md:h-[98%] lg:h-[112%] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[8%] md:-translate-x-[3%] lg:translate-x-0">
+        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[72%] sm:h-[86%] md:h-[94%] lg:h-[98%] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[8%] md:-translate-x-[3%] lg:translate-x-0">
           <img
             src="/images/creation-hand-left.png"
             alt="Creation Left Hand"
@@ -338,7 +338,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
         </div>
 
         {/* Right Hand: Reaching in from Right edge */}
-        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[88%] md:h-[98%] lg:h-[112%] w-auto flex items-center translate-x-[12%] sm:translate-x-[8%] md:translate-x-[3%] lg:translate-x-0">
+        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[72%] sm:h-[86%] md:h-[94%] lg:h-[98%] w-auto flex items-center translate-x-[12%] sm:translate-x-[8%] md:translate-x-[3%] lg:translate-x-0">
           <img
             src="/images/creation-hand-right.png"
             alt="Creation Right Hand"
@@ -347,9 +347,9 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
         </div>
       </div>
 
-      {/* 3. BOTTOM WATERMARK: Large faint typography across the base */}
-      <div className="w-full overflow-hidden text-center select-none pointer-events-none pb-2 pt-0 relative z-0 shrink-0 -mt-4 sm:-mt-6 md:-mt-8">
-        <span className="text-[12vw] sm:text-[11vw] font-bold tracking-tighter text-white/[0.04] leading-none block font-sans whitespace-nowrap">
+      {/* 3. BOTTOM WATERMARK: Large faint typography fully contained across the base */}
+      <div className="w-full overflow-hidden text-center select-none pointer-events-none pt-2 pb-4 sm:pb-6 relative z-0 shrink-0">
+        <span className="text-[11vw] sm:text-[10vw] font-bold tracking-tighter text-white/[0.045] leading-[0.88] block font-sans whitespace-nowrap">
           DynamicQR
         </span>
       </div>

@@ -51,20 +51,7 @@ export default function GuidesPage() {
         </div>
       </nav>
 
-      <main className="max-w-6xl mx-auto px-5 py-10 sm:py-14 space-y-8">
-        <header className="max-w-2xl space-y-2.5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#2F6B4F] dark:text-[#34D399] font-semibold">
-            Interactive Walkthrough
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-            See every DynamicQR tool in 40 seconds.
-          </h2>
-          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Built straight from real screens across the app — jump to any chapter, adjust speed, or
-            launch the tool directly.
-          </p>
-        </header>
-
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <WalkthroughVideoPlayer />
       </main>
 
