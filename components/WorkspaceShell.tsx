@@ -21,6 +21,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   X,
   Gauge,
@@ -156,6 +157,7 @@ export default function WorkspaceShell({
   }, [router]);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('overview');
+  const [linksDropdownOpen, setLinksDropdownOpen] = useState(false);
   const [microSaasTab, setMicroSaasTab] = useState<'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi'>('mailing');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -807,45 +809,101 @@ export default function WorkspaceShell({
               {group.items.map((item: { id: WorkspaceSection; label: string; icon: any; badge?: string; badgeColor?: string }) => {
                 const Icon = item.icon;
                 const isActive = activeSection === item.id;
+                const isLinksItem = item.id === 'links' && links.length > 0 && !sidebarCollapsed;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectSection(item.id)}
-                    className={`relative rounded-xl text-[12.5px] font-medium transition-all cursor-pointer ${
-                      sidebarCollapsed
-                        ? `w-10 h-10 flex items-center justify-center mx-auto ${
-                            isActive
-                              ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
-                              : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
-                          }`
-                        : `w-full flex items-center gap-2.5 px-3 py-2 ${
-                            isActive
-                              ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold shadow-xs'
-                              : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
-                          }`
-                    }`}
-                    title={item.label}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400 dark:text-[#2F6B4F]' : 'opacity-75'}`} />
-                    {!sidebarCollapsed && (
-                      <span className="truncate flex-1 text-left">{item.label}</span>
-                    )}
-                    {!sidebarCollapsed && item.badge && (
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-medium shrink-0 ${
-                          isActive
-                            ? 'bg-white/15 dark:bg-black/15 text-white dark:text-[#11140F]'
-                            : item.badgeColor
+                  <div key={item.id} className="space-y-0.5">
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSection(item.id)}
+                        className={`relative rounded-xl text-[12.5px] font-medium transition-all cursor-pointer ${
+                          sidebarCollapsed
+                            ? `w-10 h-10 flex items-center justify-center mx-auto ${
+                                isActive
+                                  ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
+                                  : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                              }`
+                            : `flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2 ${
+                                isActive
+                                  ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold shadow-xs'
+                                  : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                              }`
                         }`}
+                        title={item.label}
                       >
-                        {item.badge}
-                      </span>
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400 dark:text-[#2F6B4F]' : 'opacity-75'}`} />
+                        {!sidebarCollapsed && (
+                          <span className="truncate flex-1 text-left">{item.label}</span>
+                        )}
+                        {!sidebarCollapsed && item.badge && (
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-medium shrink-0 ${
+                              isActive
+                                ? 'bg-white/15 dark:bg-black/15 text-white dark:text-[#11140F]'
+                                : item.badgeColor
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                        {sidebarCollapsed && item.badge && (
+                          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        )}
+                      </button>
+
+                      {isLinksItem && (
+                        <button
+                          type="button"
+                          onClick={() => setLinksDropdownOpen((v) => !v)}
+                          aria-expanded={linksDropdownOpen}
+                          aria-label="Toggle individual QR links list"
+                          className="h-8 w-7 rounded-lg flex items-center justify-center text-[#11140F]/50 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                        >
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${linksDropdownOpen ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                      )}
+                    </div>
+
+                    {isLinksItem && linksDropdownOpen && (
+                      <div className="ml-4 pl-2.5 border-l border-[#11140F]/12 dark:border-white/12 space-y-0.5 py-1 max-h-60 overflow-y-auto">
+                        {links.slice(0, 12).map((ln: any) => (
+                          <Link
+                            key={ln.id}
+                            href={`/links/${ln.id}`}
+                            className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-[11.5px] text-[#11140F]/70 dark:text-white/70 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/8 transition-colors"
+                            title={ln.destinationUrl || ln.shortCode}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  ln.published !== false && !ln.isArchived
+                                    ? 'bg-emerald-500'
+                                    : 'bg-amber-500'
+                                }`}
+                              />
+                              <span className="truncate font-mono">
+                                {ln.label || `/${ln.shortCode}`}
+                              </span>
+                            </span>
+                            <span className="text-[10px] font-mono opacity-55 shrink-0">
+                              {ln.scanCount ?? 0}
+                            </span>
+                          </Link>
+                        ))}
+                        {links.length > 12 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSection('links')}
+                            className="w-full text-left px-2 py-1 text-[10.5px] font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline cursor-pointer"
+                          >
+                            View all {links.length} links →
+                          </button>
+                        )}
+                      </div>
                     )}
-                    {sidebarCollapsed && item.badge && (
-                      <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -936,6 +994,19 @@ export default function WorkspaceShell({
             >
               <CreditCard className="w-4 h-4 shrink-0 opacity-75" />
               {!sidebarCollapsed && <span className="truncate flex-1 text-left">Pricing</span>}
+            </Link>
+
+            <Link
+              href="/product-tour"
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${
+                sidebarCollapsed
+                  ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+                  : 'w-full flex items-center gap-2.5 px-3 py-2 text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+              title="Product Tour"
+            >
+              <Sparkles className="w-4 h-4 shrink-0 opacity-75" />
+              {!sidebarCollapsed && <span className="truncate flex-1 text-left">Product Tour</span>}
             </Link>
 
             {isAdmin && (
@@ -1149,25 +1220,60 @@ export default function WorkspaceShell({
                   {group.items.map((item: { id: WorkspaceSection; label: string; icon: any; badge?: string }) => {
                     const Icon = item.icon;
                     const isActive = activeSection === item.id;
+                    const isLinksItem = item.id === 'links' && links.length > 0;
                     return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSelectSection(item.id)}
-                        className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-all ${
-                          isActive
-                            ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold'
-                            : 'text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5'
-                        }`}
-                      >
-                        <Icon className="w-[18px] h-[18px] shrink-0 opacity-85" />
-                        <span className="truncate flex-1 text-left">{item.label}</span>
-                        {item.badge && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-md font-mono font-medium opacity-75">
-                            {item.badge}
-                          </span>
+                      <div key={item.id} className="space-y-1">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSection(item.id)}
+                            className={`flex-1 min-w-0 min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-all ${
+                              isActive
+                                ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold'
+                                : 'text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5'
+                            }`}
+                          >
+                            <Icon className="w-[18px] h-[18px] shrink-0 opacity-85" />
+                            <span className="truncate flex-1 text-left">{item.label}</span>
+                            {item.badge && (
+                              <span className="text-[11px] px-2 py-0.5 rounded-md font-mono font-medium opacity-75">
+                                {item.badge}
+                              </span>
+                            )}
+                          </button>
+                          {isLinksItem && (
+                            <button
+                              type="button"
+                              onClick={() => setLinksDropdownOpen((v) => !v)}
+                              aria-label="Toggle individual QR links list"
+                              className="min-h-[44px] min-w-[40px] rounded-xl flex items-center justify-center text-[#11140F]/60 dark:text-white/60 hover:bg-black/5 dark:hover:bg-white/5"
+                            >
+                              <ChevronDown
+                                className={`w-4 h-4 transition-transform ${linksDropdownOpen ? 'rotate-180' : ''}`}
+                              />
+                            </button>
+                          )}
+                        </div>
+                        {isLinksItem && linksDropdownOpen && (
+                          <div className="ml-4 pl-3 border-l border-[#11140F]/12 dark:border-white/12 space-y-0.5 py-1">
+                            {links.slice(0, 10).map((ln: any) => (
+                              <Link
+                                key={ln.id}
+                                href={`/links/${ln.id}`}
+                                onClick={() => setMobileDrawerOpen(false)}
+                                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5"
+                              >
+                                <span className="truncate font-mono">
+                                  {ln.label || `/${ln.shortCode}`}
+                                </span>
+                                <span className="text-[11px] font-mono opacity-55 shrink-0">
+                                  {ln.scanCount ?? 0}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
                         )}
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1227,6 +1333,14 @@ export default function WorkspaceShell({
                 >
                   <CreditCard className="w-[18px] h-[18px] shrink-0 opacity-80" />
                   <span>Pricing</span>
+                </Link>
+                <Link
+                  href="/product-tour"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+                >
+                  <Sparkles className="w-[18px] h-[18px] shrink-0 opacity-80" />
+                  <span>Product Tour</span>
                 </Link>
 
                 {isAdmin && (

@@ -479,115 +479,30 @@ export default function LinkList({
                       <span>{timeAgo(link.lastScannedAt)}</span>
                     </div>
 
-                    {/* AI Feature Action Pills */}
+                    {/* Decompressed Primary Actions — full routing/studio/export live on /links/[id] */}
                     {!link.isArchived && (
-                      <div className="pt-2 flex items-center gap-1.5 flex-wrap">
+                      <div className="pt-2.5 flex items-center gap-2 flex-wrap">
+                        <Link
+                          href={`/links/${link.id}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#06110C] text-[12px] font-semibold hover:opacity-90 transition-opacity"
+                        >
+                          <span>Manage &amp; Route</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setActiveAnalyticsLink(link)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-sky-500/25 bg-sky-50/70 dark:bg-sky-950/30 hover:bg-sky-100/90 dark:hover:bg-sky-900/40 text-sky-900 dark:text-sky-300 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:bg-[#EEF0EA] dark:hover:bg-white/12 text-[#11140F] dark:text-white text-[12px] font-medium transition-colors cursor-pointer"
                           title="Inspect device, geo, referrer & daily scan velocity"
                         >
-                          <BarChart3 className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <BarChart3 className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399] shrink-0" />
                           <span>Analytics</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveRouterLink({ link, tab: 'schedule' })}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
-                            link.routingRules?.some((r) => (r.conditions as any[]).some((c) => c.type === 'schedule'))
-                              ? 'border-emerald-500 bg-emerald-100/90 dark:bg-emerald-950/40 hover:bg-emerald-200/90 dark:hover:bg-emerald-900/50 text-emerald-950 dark:text-emerald-300 font-semibold shadow-xs'
-                              : 'border-emerald-600/30 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/20 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/30 text-emerald-900 dark:text-emerald-300'
-                          }`}
-                        >
-                          <Clock className="w-3 h-3 text-emerald-700 shrink-0" />
-                          <span>Schedule Matrix</span>
-                          {!isAdmin && userTier.toLowerCase() === 'free' && (
-                            <PremiumTag tier="pro" label="Schedule Matrix" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveRouterLink({ link, tab: 'ai' })}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
-                            link.routingRules && link.routingRules.length > 0
-                              ? 'border-[#11140F]/30 dark:border-white/20 bg-slate-100/90 dark:bg-white/10 hover:bg-slate-200/90 dark:hover:bg-white/15 text-slate-900 dark:text-white font-semibold shadow-xs'
-                              : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:bg-slate-50 dark:hover:bg-white/[0.1] text-[#11140F]/80 dark:text-white/80'
-                          }`}
-                        >
-                          {link.routingRules && link.routingRules.length > 0 ? (
-                            <>
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse shrink-0" />
-                              <Compass className="w-3 h-3 text-slate-800 shrink-0" />
-                              <span>Smart Router ({link.routingRules.length})</span>
-                            </>
-                          ) : (
-                            <>
-                              <Compass className="w-3 h-3 text-[#11140F]/60 dark:text-white/60 shrink-0" />
-                              <span>Smart Router</span>
-                            </>
-                          )}
-                          {!isAdmin && userTier.toLowerCase() === 'free' && (
-                            <PremiumTag tier="pro" label="Smart Router" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveArtLink(link)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-purple-500/20 dark:border-purple-500/30 bg-purple-50/60 dark:bg-purple-950/30 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 text-[11px] font-medium text-purple-800 dark:text-purple-300 transition-colors cursor-pointer"
-                        >
-                          <Palette className="w-3 h-3 text-purple-600" />
-                          <span>QR Art Studio</span>
-                          {!isAdmin && !['plus', 'ultra'].includes(userTier.toLowerCase()) && (
-                            <PremiumTag tier="plus" label="AI QR Art Studio" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActivePageLink(link)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
-                            link.type === 'landing-page' && link.landingPage?.published
-                              ? 'border-blue-400 bg-blue-100/80 text-blue-900 font-semibold'
-                              : 'border-blue-500/20 dark:border-blue-500/30 bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100/80 dark:hover:bg-blue-900/40 text-blue-800 dark:text-blue-300'
-                          }`}
-                        >
-                          <Smartphone className="w-3 h-3 text-blue-600" />
-                          <span>
-                            {link.type === 'landing-page' && link.landingPage?.published
-                              ? 'Edit Mobile Page'
-                              : 'Prompt-to-Page'}
+                        {link.routingRules && link.routingRules.length > 0 && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-[11px] font-mono font-medium">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            {link.routingRules.length} {link.routingRules.length === 1 ? 'rule' : 'rules'}
                           </span>
-                          {!isAdmin && !['plus', 'ultra'].includes(userTier.toLowerCase()) && (
-                            <PremiumTag tier="plus" label="Mobile Landing Page Builder" />
-                          )}
-                        </button>
-                        <Link
-                          href={`/builder/${link.id}`}
-                          title="Open in Page Studio visual canvas (3 breakpoints, drag & drop, AI commands)"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-purple-500/30 bg-purple-50/60 dark:bg-purple-950/30 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 text-purple-800 dark:text-purple-300 text-[11px] font-semibold transition-colors cursor-pointer"
-                        >
-                          <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                          <span>Visual Studio (v3)</span>
-                        </Link>
-                        {isAdmin || ['pro', 'plus', 'ultra'].includes(userTier.toLowerCase()) ? (
-                          <a
-                            href={`/api/links/${link.id}/export`}
-                            download
-                            title="Download complete scan history as CSV"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/15 text-[11px] font-medium text-[#11140F]/75 dark:text-white/80 transition-colors"
-                          >
-                            <Download className="w-3 h-3 text-[#11140F]/60 dark:text-white/60" />
-                            Export CSV
-                          </a>
-                        ) : (
-                          <a
-                            href="/pricing"
-                            title="Unlock CSV scan history downloads on Pro, Plus, or Ultra"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#11140F]/[0.03] dark:bg-white/5 text-[11px] font-medium text-[#11140F]/45 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white transition-colors"
-                          >
-                            <Download className="w-3 h-3 opacity-40" />
-                            CSV (Pro)
-                          </a>
                         )}
                       </div>
                     )}

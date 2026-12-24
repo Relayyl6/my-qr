@@ -7,6 +7,7 @@ import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { QRCodeSVG } from 'qrcode.react';
 import LinkDetailClient from '@/components/links/LinkDetailClient';
+import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import {
   ArrowLeft,
   ExternalLink,
@@ -15,6 +16,10 @@ import {
   GitBranch,
   Clock,
   QrCode,
+  Download,
+  Sparkles,
+  Globe,
+  Link2,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -56,48 +61,111 @@ export default async function LinkDetailsPage({
     errorCorrection: 'M',
   });
 
+  const canExportCsv = ['pro', 'plus', 'ultra', 'enterprise'].includes((user.tier || '').toLowerCase()) ||
+    user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
+
   return (
     <div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
           <div className="flex items-center gap-3 min-w-0">
             <Link
-              href="/#workspace"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3 transition-colors"
+              href="/#workspace?section=links"
+              className="min-w-[40px] min-h-[40px] rounded-xl bg-surface-2 border border-border inline-flex items-center justify-center hover:bg-surface-3 transition-colors"
               aria-label="Back to links"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div className="min-w-0">
-              <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                Link Details
+              <p className="text-[10.5px] font-mono uppercase tracking-wider text-muted-foreground">
+                Links &amp; QR / Details
               </p>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
-                {link.label || link.shortCode}
+                {link.label || `/${link.shortCode}`}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-brand/15 text-brand border border-brand/25">
-              {link.published ? 'Active' : 'Paused'}
+          <div className="flex items-center gap-2 flex-wrap">
+            <HowItWorksButton toolId="link-detail" />
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
+                link.published
+                  ? 'bg-brand/15 text-brand border-brand/25'
+                  : 'bg-warning/15 text-warning border-warning/25'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${link.published ? 'bg-brand' : 'bg-warning'}`} />
+              {link.published ? 'Live' : 'Paused'}
             </span>
             <Link
               href={`/analytics?link=${encodeURIComponent(link.id)}`}
-              className="min-h-[44px] px-4 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-sm font-medium inline-flex items-center gap-2"
+              className="h-9 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <BarChart3 className="w-4 h-4 text-brand" />
-              <span>View analytics</span>
+              <BarChart3 className="w-3.5 h-3.5 text-brand" />
+              <span>Analytics</span>
             </Link>
           </div>
         </header>
 
+        {/* Key metrics up front — uncluttered */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-surface-1 border border-border p-4">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+              Total Scans
+            </span>
+            <strong className="text-2xl font-bold tabular-nums mt-0.5 block">
+              {link.scanCount.toLocaleString()}
+            </strong>
+          </div>
+          <div className="rounded-2xl bg-surface-1 border border-border p-4">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+              Routing Rules
+            </span>
+            <strong className="text-2xl font-bold tabular-nums mt-0.5 block">
+              {link.routingRules.length}
+            </strong>
+          </div>
+          <div className="rounded-2xl bg-surface-1 border border-border p-4">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+              Last Scanned
+            </span>
+            <strong className="text-sm font-semibold inline-flex items-center gap-1.5 mt-2">
+              <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+              {link.lastScannedAt ? new Date(link.lastScannedAt).toLocaleDateString() : 'Never'}
+            </strong>
+          </div>
+          <div className="rounded-2xl bg-surface-1 border border-border p-4">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+              Created
+            </span>
+            <strong className="text-sm font-semibold mt-2 block">
+              {new Date(link.createdAt).toLocaleDateString()}
+            </strong>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 7 columns: Details & Routing */}
-          <div className="lg:col-span-7 space-y-6">
-            <section className="rounded-2xl bg-surface-1 border border-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold">Short Link &amp; Destination</h2>
-              <div className="p-3.5 rounded-xl bg-surface-2 border border-border flex items-center justify-between gap-3">
+          {/* Left 7 columns: Core Controls, Tools, Routing Rules */}
+          <div className="lg:col-span-7 space-y-5">
+            <section
+              data-tour="ld-edit"
+              className="rounded-2xl bg-surface-1 border border-border p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Short Link &amp; Destination</h2>
+                {link.customDomain?.domain && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
+                    <Globe className="w-3 h-3" />
+                    {link.customDomain.domain}
+                  </span>
+                )}
+              </div>
+
+              <div
+                data-tour="ld-shorturl"
+                className="p-3.5 rounded-xl bg-surface-2 border border-border flex items-center justify-between gap-3"
+              >
                 <span className="font-mono text-sm font-semibold text-brand truncate">
                   {shortUrl}
                 </span>
@@ -105,10 +173,10 @@ export default async function LinkDetailsPage({
                   href={shortUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-w-[44px] min-h-[44px] rounded-lg hover:bg-surface-3 inline-flex items-center justify-center shrink-0"
-                  aria-label="Open short link"
+                  className="h-8 px-3 rounded-lg bg-surface-1 border border-border hover:bg-surface-3 text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
                 >
-                  <ExternalLink className="w-4 h-4" />
+                  <span>Open</span>
+                  <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
 
@@ -120,61 +188,145 @@ export default async function LinkDetailsPage({
                 initialVersion={link.version}
                 aliases={link.aliases.map((a) => ({ id: a.id, code: a.code }))}
               />
+            </section>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border text-xs">
-                <div>
-                  <span className="text-muted-foreground block">Total Scans</span>
-                  <strong className="text-base font-bold">{link.scanCount.toLocaleString()}</strong>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block">Created</span>
-                  <strong className="font-medium">
-                    {new Date(link.createdAt).toLocaleDateString()}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block">Last Scanned</span>
-                  <strong className="font-medium inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                    {link.lastScannedAt
-                      ? new Date(link.lastScannedAt).toLocaleDateString()
-                      : 'Never'}
-                  </strong>
-                </div>
+            {/* All dedicated tools moved off the cluttered card into this clean grid */}
+            <section
+              data-tour="ld-tools"
+              className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3"
+            >
+              <h2 className="text-sm font-semibold">Dedicated Link Tools</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <Link
+                  href={`/builder/${link.id}`}
+                  className="p-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 transition-colors space-y-1"
+                >
+                  <Sparkles className="w-4 h-4 text-purple-500" />
+                  <div className="text-xs font-semibold">Visual Studio</div>
+                  <p className="text-[11px] text-muted-foreground">Edit linked page layout</p>
+                </Link>
+
+                <Link
+                  href={`/analytics?link=${encodeURIComponent(link.id)}`}
+                  className="p-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 transition-colors space-y-1"
+                >
+                  <BarChart3 className="w-4 h-4 text-brand" />
+                  <div className="text-xs font-semibold">Scan Insights</div>
+                  <p className="text-[11px] text-muted-foreground">Devices, cities &amp; trends</p>
+                </Link>
+
+                {canExportCsv ? (
+                  <a
+                    href={`/api/links/${link.id}/export`}
+                    download
+                    className="p-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 transition-colors space-y-1"
+                  >
+                    <Download className="w-4 h-4 text-foreground" />
+                    <div className="text-xs font-semibold">Export CSV</div>
+                    <p className="text-[11px] text-muted-foreground">Download raw scan logs</p>
+                  </a>
+                ) : (
+                  <Link
+                    href="/pricing"
+                    className="p-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 transition-colors space-y-1"
+                  >
+                    <Download className="w-4 h-4 text-muted-foreground" />
+                    <div className="text-xs font-semibold">Export CSV (Pro)</div>
+                    <p className="text-[11px] text-muted-foreground">Upgrade to unlock export</p>
+                  </Link>
+                )}
               </div>
             </section>
 
-            <section className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3">
-              <div className="flex items-center justify-between">
+            {/* Conditional Routing Rules Detail */}
+            <section
+              data-tour="ld-rules"
+              className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold flex items-center gap-2">
                   <GitBranch className="w-4 h-4 text-brand" />
                   <span>Dynamic Routing Rules ({link.routingRules.length})</span>
                 </h2>
+                <Link
+                  href="/#workspace?section=links"
+                  className="text-xs font-medium text-brand hover:underline"
+                >
+                  Edit in workspace →
+                </Link>
               </div>
               {link.routingRules.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No conditional rules configured. All scans route to the default destination above.
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  No conditional rules configured yet. All scans route directly to the default
+                  destination above.
                 </p>
               ) : (
                 <ul className="space-y-2">
                   {link.routingRules.map((rule) => (
                     <li
                       key={rule.id}
-                      className="p-3 rounded-xl bg-surface-2 border border-border text-xs flex items-center justify-between gap-3"
+                      className="p-3 rounded-xl bg-surface-2 border border-border text-xs space-y-1"
                     >
-                      <span className="font-medium">{rule.label || 'Routing Rule'}</span>
-                      <span className="font-mono text-muted-foreground truncate max-w-[260px]">
-                        {rule.destination}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-1 border border-border text-muted-foreground">
+                            P{rule.priority}
+                          </span>
+                          <span>{rule.label || 'Routing Rule'}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-muted-foreground truncate max-w-[220px]">
+                          → {rule.destination}
+                        </span>
+                      </div>
+                      {Array.isArray(rule.conditions) && (rule.conditions as any[]).length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {(rule.conditions as any[]).map((c: any, idx: number) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-full bg-surface-1 border border-border font-mono text-[10px] text-muted-foreground"
+                            >
+                              {c.type}: {c.value || c.operator || 'configured'}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
             </section>
+
+            {/* Link Aliases / History */}
+            <section className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3">
+              <h2 className="text-sm font-semibold flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-brand" />
+                <span>Preserved Aliases ({link.aliases.length})</span>
+              </h2>
+              {link.aliases.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No secondary back-half aliases attached. If you ever rename this code, older
+                  aliases stay redirected safely.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {link.aliases.map((a) => (
+                    <span
+                      key={a.id}
+                      className="px-2.5 py-1 rounded-lg bg-surface-2 border border-border font-mono text-xs"
+                    >
+                      /{a.code}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
 
-          {/* Right 5 columns: QR Card */}
-          <aside className="lg:col-span-5 rounded-2xl bg-surface-1 border border-border p-5 space-y-4">
+          {/* Right 5 columns: Live QR Code Card */}
+          <aside
+            data-tour="ld-qr"
+            className="lg:col-span-5 lg:sticky lg:top-6 rounded-2xl bg-surface-1 border border-border p-5 space-y-4"
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold flex items-center gap-2">
                 <QrCode className="w-4 h-4 text-brand" />
@@ -187,13 +339,19 @@ export default async function LinkDetailsPage({
             </div>
 
             <div className="p-6 rounded-2xl bg-white flex items-center justify-center border border-border">
-              <QRCodeSVG value={shortUrl} size={200} level="M" includeMargin />
+              <QRCodeSVG value={shortUrl} size={220} level="M" includeMargin />
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              Encodes <span className="font-mono text-foreground">{shortUrl}</span>. Changing the
-              destination never alters this printed QR code.
-            </p>
+            <div className="text-xs text-muted-foreground space-y-1.5">
+              <p>
+                Encodes <span className="font-mono text-foreground break-all">{shortUrl}</span>.
+                Changing the destination never alters this printed QR code.
+              </p>
+              <p className="text-[11px] opacity-80">
+                Type: <span className="font-mono uppercase">{link.type}</span> · Version:{' '}
+                <span className="font-mono">v{link.version}</span>
+              </p>
+            </div>
           </aside>
         </div>
       </div>

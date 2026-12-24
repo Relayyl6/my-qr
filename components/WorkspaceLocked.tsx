@@ -423,9 +423,16 @@ export default function WorkspaceLocked() {
                       </div>
                     )}
 
-                    <p className="text-[11.5px] text-muted-foreground">
-                      By creating a link you agree to the Terms and Privacy Policy. Custom back-halves require an account.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px] text-muted-foreground">
+                      <span>By creating a link you agree to the Terms and Privacy Policy.</span>
+                      <button
+                        type="button"
+                        onClick={() => openAuth('login')}
+                        className="font-semibold text-brand hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        Sign in to manage links →
+                      </button>
+                    </div>
                   </form>
 
                   {/* Live Result Card */}

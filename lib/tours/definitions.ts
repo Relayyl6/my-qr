@@ -23,7 +23,8 @@ export type TourToolId =
   | 'namelaunch'
   | 'pages'
   | 'analytics'
-  | 'settings';
+  | 'settings'
+  | 'link-detail';
 
 export interface TourChoice {
   id: string;
@@ -801,6 +802,58 @@ export const TOOL_TOURS: Record<TourToolId, ToolTour> = {
         actionLabel: 'Click any tab',
         instruction: 'Jump between Profile, Team Roles (RBAC), Billing, API Keys, Webhooks, and AI Agents without losing scroll position.',
         selector: 'aside, nav',
+      },
+    ],
+  },
+
+  'link-detail': {
+    id: 'link-detail',
+    label: 'QR Link Details',
+    summary: 'Inspect destination, routing rules, aliases, QR scannability, analytics & exports in one clean view.',
+    snarkyResumeLines: [
+      'Done polishing this QR? Remember: printed codes update instantly on save!',
+      'Ten seconds idle — try checking your routing rules or exporting the CSV.',
+    ],
+    steps: [
+      {
+        id: 'ld-shorturl',
+        title: 'Your permanent short URL',
+        actionLabel: 'Important first',
+        instruction:
+          'This URL is encoded into the printed QR code. Swapping the destination below never changes the printed code.',
+        selector: '[data-tour="ld-shorturl"]',
+      },
+      {
+        id: 'ld-edit',
+        title: 'Edit destination or pause anytime',
+        actionLabel: 'Press Edit / Pause',
+        instruction:
+          'Change where scanners land, rename the title, or pause/resume redirects with optimistic version safety.',
+        selector: '[data-tour="ld-edit"]',
+      },
+      {
+        id: 'ld-tools',
+        title: 'Launch advanced tools',
+        actionLabel: 'All in one place',
+        instruction:
+          'Jump straight to Visual Studio, Scan CSV export, or deep Analytics without cluttering the main Links list.',
+        selector: '[data-tour="ld-tools"]',
+      },
+      {
+        id: 'ld-rules',
+        title: 'Conditional routing rules',
+        actionLabel: 'Smart routing',
+        instruction:
+          'Review active schedule, device OS, and geo-country redirects prioritized top to bottom before falling back to the default URL.',
+        selector: '[data-tour="ld-rules"]',
+      },
+      {
+        id: 'ld-qr',
+        title: 'Scannability & live QR card',
+        actionLabel: 'Print-ready',
+        instruction:
+          'Verify contrast ratio and quiet-zone safety before printing signs, packaging, or flyers.',
+        selector: '[data-tour="ld-qr"]',
       },
     ],
   },
