@@ -129,7 +129,7 @@ export async function POST(req: Request) {
     300, // replay tolerance in seconds
   );
 
-  if (event.type === 'lead.created') {
+  if (event.type === 'lead.captured') {
     console.log('New vCard lead:', event.data);
   }
   return new Response('ok', { status: 200 });
@@ -161,10 +161,11 @@ const MCP_CURL_SNIPPET = `curl -X POST ${BASE_ORIGIN}/api/mcp \\
 
 const SAMPLE_PROBLEM_JSON = `{
   "type": "${BASE_ORIGIN}/docs#errors",
-  "title": "Slug Unavailable",
+  "title": "Custom back-half unavailable or reserved",
   "status": 409,
   "code": "slug_unavailable",
-  "detail": "The back-half 'menu' is reserved or already assigned in this workspace."
+  "detail": "The back-half 'menu' is reserved or already assigned in this workspace.",
+  "request_id": "req_7f3c91a4b20e61d8"
 }`;
 
 const PLATFORM_PILLARS = [
@@ -211,24 +212,24 @@ const PLATFORM_PILLARS = [
 ];
 
 const OAUTH_SCOPES = [
-  ['links:read', 'Read dynamic links, aliases, rules, and QR style configs'],
-  ['links:write', 'Create, update, archive links and update QR designs'],
-  ['analytics:read', 'Query scan rollups, summaries, and breakdowns'],
-  ['pages:read', 'List pages, templates, Looks, and publication status'],
+  ['links:read', 'Read dynamic links, aliases, rules, QR configs, templates, Looks, imports, and proposals'],
+  ['links:write', 'Create or update links, QR styles, aliases, rules, imports, proposals, and Wi-Fi QR codes'],
+  ['links:delete', 'Delete or archive links and undo bulk import jobs'],
+  ['analytics:read', 'Query scan rollups, summaries, breakdowns, and workspace plan usage'],
+  ['pages:read', 'List pages, publication state, and downloadable contact vCards (.vcf)'],
   ['pages:write', 'Create, publish, and extend pages'],
-  ['imports:write', 'Validate, apply, and revert bulk import jobs'],
-  ['webhooks:manage', 'Configure webhook endpoints, test pings, and inspect logs'],
-  ['mcp:use', 'Connect AI assistants via POST /api/mcp'],
+  ['domains:manage', 'List and manage workspace custom domains'],
+  ['webhooks:manage', 'Configure webhook endpoints, test pings, and inspect delivery logs'],
 ];
 
 const WEBHOOK_EVENTS = [
-  ['scan.recorded', 'Fired when a QR code or short link receives a redirect hit'],
-  ['lead.created', 'Fired when a visitor submits a Digital vCard lead exchange form'],
-  ['order.submitted', 'Fired when a storefront/menu bag checks out with a receipt ref'],
+  ['link.created', 'Fired when a new dynamic QR link or short link is created'],
+  ['link.updated', 'Fired when a link destination, alias, or routing rule is updated'],
+  ['link.deleted', 'Fired when a dynamic link is archived or deleted'],
+  ['link.scan_batch', 'Fired with batched scan rollup telemetry events'],
   ['page.published', 'Fired when a page transitions to live_paid or live_free'],
-  ['domain.active', 'Fired once DNS verification and TLS provisioning complete'],
-  ['import.completed', 'Fired after a bulk CSV import finishes committing rows'],
-  ['proposal.applied', 'Fired when a reviewed AI action proposal is applied'],
+  ['lead.captured', 'Fired when a visitor submits a Digital vCard lead exchange form'],
+  ['domain.verified', 'Fired once DNS verification and TLS provisioning complete'],
 ];
 
 const MCP_TOOLS_DOC = [
@@ -243,17 +244,25 @@ const MCP_TOOLS_DOC = [
 ];
 
 const ERROR_CODES = [
-  ['400', 'invalid_request', 'Request body failed schema validation'],
+  ['400', 'invalid_request', 'Request parameters or body failed validation'],
   ['401', 'unauthenticated', 'Missing, expired, or revoked API key or OAuth token'],
   ['402', 'limit_reached', 'Plan limit reached (returns resource, used, limit)'],
+  ['402', 'ai_budget_exceeded', 'Monthly workspace AI budget reached'],
   ['403', 'entitlement_required', 'Feature requires a higher plan tier'],
-  ['403', 'forbidden', 'Workspace role or OAuth scope does not allow action'],
+  ['403', 'forbidden', 'Workspace role or API key scope does not allow action'],
+  ['403', 'ip_not_allowed', 'Request IP address is outside the API key allowlist'],
+  ['403', 'sandbox_restricted', 'Sandbox keys (dqr_test_) cannot read or mutate live resources'],
+  ['403', 'challenge_failed', 'Security or captcha verification check failed'],
   ['404', 'not_found', 'Resource not found in this workspace'],
+  ['409', 'conflict', 'Resource state conflict'],
   ['409', 'slug_unavailable', 'Back-half is reserved or conflicts case-insensitively'],
+  ['409', 'idempotency_conflict', 'Idempotency-Key reused with a different request payload'],
   ['412', 'stale_version', 'If-Match version does not match current record'],
+  ['422', 'validation_error', 'Structured field validation failed'],
   ['422', 'qr_not_scannable', 'QR style failed contrast, quiet-zone, or logo coverage check'],
   ['422', 'reputation_blocked', 'Destination failed URL safety validation'],
   ['429', 'rate_limited', 'Rate limit exceeded (includes Retry-After header)'],
+  ['500', 'internal_error', 'Unexpected server error (quote request_id when reporting)'],
 ];
 
 const NAV_GROUPS: Array<{ title: string; items: Array<{ id: DocSection; label: string }> }> = [
@@ -297,7 +306,13 @@ export default function DeveloperDocsPage() {
   const [sandboxKey, setSandboxKey] = useState('');
   const [tryEndpoint, setTryEndpoint] = useState('/api/v1/me');
   const [tryLoading, setTryLoading] = useState(false);
-  const [tryOutput, setTryOutput] = useState<{ status: number; body: string } | null>(null);
+  const [tryOutput, setTryOutput] = useState<{
+    status: number;
+    body: string;
+    requestId?: string | null;
+    contentType?: string | null;
+    retryAfter?: string | null;
+  } | null>(null);
   const [tryError, setTryError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -376,24 +391,54 @@ export default function DeveloperDocsPage() {
     setTryError(null);
     setTryOutput(null);
     const trimmed = sandboxKey.trim();
+    if (!trimmed) {
+      setTryError('Paste a sandbox API key (dqr_test_...) generated in Settings -> API & OAuth Apps.');
+      return;
+    }
     if (!trimmed.startsWith('dqr_test_')) {
-      setTryError('For safety, the in-browser console accepts sandbox keys only (dqr_test_…). Live keys are never run here.');
+      setTryError('For safety, the in-browser console accepts sandbox keys only (dqr_test_...). Live keys are never run here.');
+      return;
+    }
+    if (!/^dqr_test_[A-Za-z0-9_-]+$/.test(trimmed)) {
+      setTryError('API key contains invalid characters or whitespace. Copy the full plaintext dqr_test_ key with no spaces or ellipsis.');
       return;
     }
     setTryLoading(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch(tryEndpoint, {
-        headers: { Authorization: `Bearer ${trimmed}` },
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${trimmed}`,
+          Accept: 'application/json',
+        },
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: controller.signal,
       });
       const text = await res.text();
       let pretty = text;
       try {
         pretty = JSON.stringify(JSON.parse(text), null, 2);
       } catch {}
-      setTryOutput({ status: res.status, body: pretty });
-    } catch {
-      setTryError('Network error reaching the sandbox endpoint.');
+      setTryOutput({
+        status: res.status,
+        body: pretty,
+        requestId: res.headers.get('x-request-id'),
+        contentType: res.headers.get('content-type'),
+        retryAfter: res.headers.get('retry-after'),
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        setTryError('Request timed out after 12s while contacting the sandbox endpoint.');
+      } else if (err?.name === 'TypeError' && /header|ByteString/i.test(String(err?.message || ''))) {
+        setTryError('Invalid Authorization header character detected. Re-copy your dqr_test_ key without hidden characters.');
+      } else {
+        setTryError(`Network error reaching ${tryEndpoint}: ${err?.message || 'connection failed (check network, VPN, or ad blocker).'}`);
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setTryLoading(false);
     }
   };
@@ -712,7 +757,7 @@ export default function DeveloperDocsPage() {
                   <pre className="text-xs font-mono leading-relaxed">{SNIPPETS[lang]}</pre>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  All mutating <code className="font-mono">POST</code> routes support <code className="font-mono">Idempotency-Key</code> so safe retries never duplicate links or imports. Pass <code className="font-mono">If-Match: &quot;1&quot;</code> on <code className="font-mono">PATCH</code>/<code className="font-mono">PUT</code> requests to guard against concurrent edits.
+                  <code className="font-mono">POST /api/v1/imports</code> supports <code className="font-mono">Idempotency-Key</code> so safe retries never duplicate bulk jobs. Pass <code className="font-mono">If-Match: &quot;1&quot;</code> on link <code className="font-mono">PATCH</code> requests to guard against concurrent edits.
                 </p>
               </div>
 
@@ -757,17 +802,24 @@ export default function DeveloperDocsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <select
                     value={tryEndpoint}
-                    onChange={(e) => setTryEndpoint(e.target.value)}
+                    onChange={(e) => {
+                      setTryEndpoint(e.target.value);
+                      setTryError(null);
+                      setTryOutput(null);
+                    }}
                     className="h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs font-mono"
                   >
-                    <option value="/api/v1/me">GET /api/v1/me</option>
-                    <option value="/api/v1/links">GET /api/v1/links</option>
-                    <option value="/api/v1/templates">GET /api/v1/templates</option>
-                    <option value="/api/v1/looks">GET /api/v1/looks</option>
-                    <option value="/api/v1/usage">GET /api/v1/usage</option>
-                    <option value="/api/v1/domains">GET /api/v1/domains</option>
-                    <option value="/api/v1/pages">GET /api/v1/pages</option>
-                    <option value="/api/v1/webhooks">GET /api/v1/webhooks</option>
+                    <option value="/api/v1/me">GET /api/v1/me (any key)</option>
+                    <option value="/api/v1/links">GET /api/v1/links (links:read)</option>
+                    <option value="/api/v1/templates">GET /api/v1/templates (links:read)</option>
+                    <option value="/api/v1/looks">GET /api/v1/looks (links:read)</option>
+                    <option value="/api/v1/analytics/summary">GET /api/v1/analytics/summary (analytics:read)</option>
+                    <option value="/api/v1/usage">GET /api/v1/usage (analytics:read)</option>
+                    <option value="/api/v1/imports">GET /api/v1/imports (links:read)</option>
+                    <option value="/api/v1/proposals">GET /api/v1/proposals (links:read)</option>
+                    <option value="/api/v1/pages">GET /api/v1/pages (pages:read)</option>
+                    <option value="/api/v1/domains">GET /api/v1/domains (domains:manage)</option>
+                    <option value="/api/v1/webhooks">GET /api/v1/webhooks (webhooks:manage)</option>
                   </select>
                   <input
                     type="password"
@@ -787,13 +839,21 @@ export default function DeveloperDocsPage() {
                 {tryError && <p className="text-xs text-destructive font-medium">{tryError}</p>}
                 {tryOutput && (
                   <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-1.5">
-                    <span
-                      className={`text-[11px] font-mono font-bold ${
-                        tryOutput.status >= 400 ? 'text-destructive' : 'text-brand'
-                      }`}
-                    >
-                      HTTP {tryOutput.status}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono">
+                      <span
+                        className={`font-bold ${
+                          tryOutput.status >= 400 ? 'text-destructive' : 'text-brand'
+                        }`}
+                      >
+                        HTTP {tryOutput.status}
+                      </span>
+                      {tryOutput.requestId && (
+                        <span className="text-muted-foreground">x-request-id: {tryOutput.requestId}</span>
+                      )}
+                      {tryOutput.retryAfter && (
+                        <span className="text-amber-600 dark:text-amber-400">retry-after: {tryOutput.retryAfter}s</span>
+                      )}
+                    </div>
                     <pre className="text-xs font-mono overflow-x-auto max-h-64">{tryOutput.body}</pre>
                   </div>
                 )}

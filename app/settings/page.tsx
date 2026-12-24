@@ -235,7 +235,12 @@ export default function SettingsPage() {
   const [apiKeys, setApiKeys] = useState<Array<{ id: string; name: string; environment: string; prefix: string; scopes: string[]; revokedAt: string | null; lastUsedAt: string | null }>>([]);
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyEnv, setNewKeyEnv] = useState<'sandbox' | 'live'>('sandbox');
-  const [newKeyScopes, setNewKeyScopes] = useState<string[]>(['links:read', 'links:write', 'analytics:read']);
+  const [newKeyScopes, setNewKeyScopes] = useState<string[]>([
+    'links:read',
+    'links:write',
+    'analytics:read',
+    'pages:read',
+  ]);
   const [freshKeyPlaintext, setFreshKeyPlaintext] = useState<string | null>(null);
 
   const [webhooks, setWebhooks] = useState<Array<{ id: string; url: string; events: string[]; enabled: boolean }>>([]);
@@ -1737,6 +1742,22 @@ export default function SettingsPage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10.5px] font-mono uppercase text-muted-foreground mr-1">Scopes:</span>
+                        <button
+                          type="button"
+                          disabled={!canManageApiKeys || apiLocked}
+                          onClick={() => setNewKeyScopes(['links:read', 'analytics:read', 'pages:read'])}
+                          className="px-2 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-muted-foreground cursor-pointer disabled:opacity-50"
+                        >
+                          Read-only
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canManageApiKeys || apiLocked}
+                          onClick={() => setNewKeyScopes([...API_KEY_SCOPE_OPTIONS])}
+                          className="px-2 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-muted-foreground cursor-pointer mr-1 disabled:opacity-50"
+                        >
+                          All
+                        </button>
                         {API_KEY_SCOPE_OPTIONS.map((scope) => {
                           const checked = newKeyScopes.includes(scope);
                           return (

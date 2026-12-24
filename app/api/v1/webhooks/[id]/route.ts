@@ -55,7 +55,9 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     events?: string[];
     description?: string | null;
     rotateSecret?: boolean;
+    rotate_secret?: boolean;
   };
+  const shouldRotateSecret = Boolean(body.rotateSecret ?? body.rotate_secret);
 
   let newSecretPlaintext: string | undefined;
   const updateData: Record<string, unknown> = {};
@@ -92,7 +94,7 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     }
     updateData.events = clean;
   }
-  if (body.rotateSecret) {
+  if (shouldRotateSecret) {
     newSecretPlaintext = `whsec_${crypto.randomBytes(24).toString('base64url')}`;
     try {
       updateData.secretEncrypted = encryptWebhookSecret(newSecretPlaintext);
@@ -128,10 +130,10 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     actorType: auth.actor.authType === 'session' ? 'user' : auth.actor.authType,
     actorId: auth.actor.userId,
     actorLabel: auth.actor.authType,
-    action: body.rotateSecret ? 'webhook.secret_rotated' : 'webhook.updated',
+    action: shouldRotateSecret ? 'webhook.secret_rotated' : 'webhook.updated',
     resourceType: 'webhook_endpoint',
     resourceId: updated.id,
-    after: { enabled: updated.enabled, events: updated.events, rotated: Boolean(body.rotateSecret) },
+    after: { enabled: updated.enabled, events: updated.events, rotated: shouldRotateSecret },
   });
 
   return NextResponse.json({

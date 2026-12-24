@@ -26,6 +26,15 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot download live vCard contact data',
+      status: 403,
+      detail: 'Use a live API key or session cookie to download live contact vCards.',
+    });
+  }
+
   const { id } = await params;
   const page = await prisma.page.findFirst({
     where: { id, workspaceId: auth.actor.workspaceId },

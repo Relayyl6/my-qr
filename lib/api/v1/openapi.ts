@@ -476,7 +476,7 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
       },
       '/webhooks/{id}': {
         patch: {
-          summary: 'Update webhook URL, events, enabled state, or rotate signing secret (24h dual-signature overlap)',
+          summary: 'Update webhook events, enabled state, description, or rotate signing secret (24h dual-signature overlap)',
           operationId: 'updateWebhookById',
           parameters: [ID_PARAM],
           requestBody: {

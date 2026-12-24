@@ -23,6 +23,15 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot read live page publication state',
+      status: 403,
+      detail: 'Use a live API key or session cookie to inspect live page publication status.',
+    });
+  }
+
   const { id } = await params;
   const page = await prisma.page.findFirst({
     where: { id, workspaceId: auth.actor.workspaceId },

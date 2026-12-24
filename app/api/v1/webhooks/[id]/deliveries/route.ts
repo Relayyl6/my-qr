@@ -23,6 +23,15 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot read live webhook delivery logs',
+      status: 403,
+      detail: 'Use a live API key or session cookie to inspect live webhook deliveries.',
+    });
+  }
+
   const { id } = await params;
   const endpoint = await prisma.webhookEndpoint.findFirst({
     where: { id, workspaceId: auth.actor.workspaceId },

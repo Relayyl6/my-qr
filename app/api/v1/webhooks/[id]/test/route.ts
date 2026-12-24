@@ -110,24 +110,26 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     signatureHeader = res.signatureHeader;
   }
 
-  await prisma.webhookDelivery
-    .create({
-      data: {
-        endpointId: endpoint.id,
-        workspaceId: endpoint.workspaceId,
-        eventId,
-        eventType: 'webhook.test',
-        payloadJson: { id: eventId, type: 'webhook.test', data: eventPayload },
-        status: delivered ? 'delivered' : 'failed',
-        attemptCount: 1,
-        lastStatusCode: httpStatus || null,
-        lastLatencyMs: latencyMs,
-        lastResponseSnippet: responseSnippet,
-        lastError: errorMsg,
-        deliveredAt: delivered ? new Date() : null,
-      },
-    })
-    .catch((err) => console.error('[webhook test delivery log]', err));
+  if (auth.actor.environment !== 'sandbox') {
+    await prisma.webhookDelivery
+      .create({
+        data: {
+          endpointId: endpoint.id,
+          workspaceId: endpoint.workspaceId,
+          eventId,
+          eventType: 'webhook.test',
+          payloadJson: { id: eventId, type: 'webhook.test', data: eventPayload },
+          status: delivered ? 'delivered' : 'failed',
+          attemptCount: 1,
+          lastStatusCode: httpStatus || null,
+          lastLatencyMs: latencyMs,
+          lastResponseSnippet: responseSnippet,
+          lastError: errorMsg,
+          deliveredAt: delivered ? new Date() : null,
+        },
+      })
+      .catch((err) => console.error('[webhook test delivery log]', err));
+  }
 
   return NextResponse.json({
     data: {

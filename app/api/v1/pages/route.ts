@@ -22,6 +22,15 @@ export const GET = withProblemHandler('v1/pages GET', async (req: NextRequest) =
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return NextResponse.json({
+      data: [],
+      environment: 'sandbox',
+      notice: 'Sandbox keys are isolated from live workspace pages.',
+      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+    });
+  }
+
   const pages = await prisma.page.findMany({
     where: { workspaceId: auth.actor.workspaceId },
     orderBy: { updatedAt: 'desc' },

@@ -676,7 +676,7 @@ export function IntegrationsDirectoryClient({
                   </Link>{' '}
                   and paste it into the <code className="font-mono">Authorization</code> header. Recommended scopes:{' '}
                   <code className="font-mono">links:read</code>, <code className="font-mono">links:write</code>,{' '}
-                  <code className="font-mono">analytics:read</code>.
+                  <code className="font-mono">analytics:read</code>, <code className="font-mono">pages:read</code>.
                 </>
               ) : (
                 <>

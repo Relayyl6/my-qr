@@ -26,23 +26,32 @@ export const GET = withProblemHandler('v1/usage GET', async (req: NextRequest) =
   const tier = auth.actor.tier;
   const ent = ENTITLEMENTS[tier] || ENTITLEMENTS.free;
 
+  const isSandbox = auth.actor.environment === 'sandbox';
   const [linksUsed, pagesLiveUsed, domainsUsed, seatsUsed, wsMeta, activeGrace] = await Promise.all([
     prisma.qrLink.count({
       where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
     }),
-    prisma.page.count({
-      where: {
-        workspaceId: auth.actor.workspaceId,
-        publicationState: { in: ['live_free', 'live_extension', 'live_paid'] },
-      },
-    }),
-    prisma.customDomain.count({ where: { userId: auth.actor.workspaceOwnerId } }),
-    prisma.workspaceMember.count({ where: { workspaceId: auth.actor.workspaceId } }),
+    isSandbox
+      ? Promise.resolve(0)
+      : prisma.page.count({
+          where: {
+            workspaceId: auth.actor.workspaceId,
+            publicationState: { in: ['live_free', 'live_extension', 'live_paid'] },
+          },
+        }),
+    isSandbox
+      ? Promise.resolve(0)
+      : prisma.customDomain.count({ where: { userId: auth.actor.workspaceOwnerId } }),
+    isSandbox
+      ? Promise.resolve(0)
+      : prisma.workspaceMember.count({ where: { workspaceId: auth.actor.workspaceId } }),
     prisma.workspace.findUnique({ where: { id: auth.actor.workspaceId }, select: { timezone: true } }),
-    prisma.graceWindow.findFirst({
-      where: { userId: auth.actor.workspaceOwnerId, status: 'active' },
-      orderBy: { effectiveAt: 'desc' },
-    }),
+    isSandbox
+      ? Promise.resolve(null)
+      : prisma.graceWindow.findFirst({
+          where: { userId: auth.actor.workspaceOwnerId, status: 'active' },
+          orderBy: { effectiveAt: 'desc' },
+        }),
   ]);
 
   return NextResponse.json({

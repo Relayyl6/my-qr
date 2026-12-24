@@ -28,6 +28,16 @@ export const GET = withProblemHandler('v1/webhooks GET', async (req: NextRequest
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return NextResponse.json({
+      data: [],
+      environment: 'sandbox',
+      supported_events: SUPPORTED_WEBHOOK_EVENTS,
+      notice: 'Sandbox keys are isolated from live webhook endpoints.',
+      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+    });
+  }
+
   const endpoints = await prisma.webhookEndpoint.findMany({
     where: { workspaceId: auth.actor.workspaceId },
     orderBy: { createdAt: 'desc' },

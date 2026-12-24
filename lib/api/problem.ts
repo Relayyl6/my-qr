@@ -4,6 +4,7 @@
  */
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
+import { APP_URL } from '@/lib/config';
 
 export type ProblemCode =
   | 'invalid_request'
@@ -98,10 +99,10 @@ export interface ProblemOptions {
 export function problemResponse(opts: ProblemOptions): NextResponse {
   const status = opts.status ?? DEFAULT_STATUS[opts.code];
   const requestId = opts.requestId ?? generateRequestId();
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://dynamicqr.co').replace(/\/+$/, '');
+  const baseUrl = APP_URL.replace(/\/+$/, '');
 
   const body = {
-    type: `${baseUrl}/docs/errors#${opts.code}`,
+    type: `${baseUrl}/docs#errors`,
     title: opts.title ?? DEFAULT_TITLES[opts.code],
     status,
     detail: opts.detail ?? DEFAULT_TITLES[opts.code],

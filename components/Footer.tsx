@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Loader2 } from 'lucide-react';
 
@@ -65,6 +65,113 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
+  const footerRef = useRef<HTMLElement>(null);
+
+  // Push any top sticky/fixed header out of view as the footer rises to fill 100dvh,
+  // and bring it right back as soon as the user scrolls back up.
+  useEffect(() => {
+    const footerEl = footerRef.current;
+    if (!footerEl) return;
+
+    let rafId = 0;
+    const pushedBars = new Set<HTMLElement>();
+
+    const getTopBars = (): HTMLElement[] => {
+      const seen = new Set<HTMLElement>();
+      const bars: HTMLElement[] = [];
+      const candidates = document.querySelectorAll<HTMLElement>('header, nav');
+
+      candidates.forEach((el) => {
+        if (footerEl.contains(el)) return;
+        let target: HTMLElement | null = el;
+        // Walk up one level if a sticky/fixed wrapper holds the header/nav (e.g. /pricing, /product-tour)
+        const elStyle = window.getComputedStyle(el);
+        const parent = el.parentElement;
+        if (parent && parent !== document.body) {
+          const pStyle = window.getComputedStyle(parent);
+          if (
+            (pStyle.position === 'sticky' || pStyle.position === 'fixed') &&
+            parent.offsetHeight > 0 &&
+            parent.offsetHeight <= 150
+          ) {
+            target = parent;
+          } else if (elStyle.position !== 'sticky' && elStyle.position !== 'fixed') {
+            target = null;
+          }
+        } else if (elStyle.position !== 'sticky' && elStyle.position !== 'fixed') {
+          target = null;
+        }
+
+        if (!target || seen.has(target)) return;
+        const tStyle = window.getComputedStyle(target);
+        const topVal = parseFloat(tStyle.top || '999');
+        if (
+          (tStyle.position === 'sticky' || tStyle.position === 'fixed') &&
+          !Number.isNaN(topVal) &&
+          topVal <= 4 &&
+          target.offsetHeight > 0 &&
+          target.offsetHeight <= 150
+        ) {
+          seen.add(target);
+          bars.push(target);
+        }
+      });
+      return bars;
+    };
+
+    const clearAll = () => {
+      pushedBars.forEach((bar) => {
+        bar.style.transform = '';
+        bar.style.willChange = '';
+      });
+      pushedBars.clear();
+    };
+
+    const update = () => {
+      rafId = 0;
+      const footerTop = footerEl.getBoundingClientRect().top;
+      const bars = getTopBars();
+
+      if (bars.length === 0) return;
+
+      const activeSet = new Set(bars);
+      pushedBars.forEach((prev) => {
+        if (!activeSet.has(prev)) {
+          prev.style.transform = '';
+          prev.style.willChange = '';
+          pushedBars.delete(prev);
+        }
+      });
+
+      bars.forEach((bar) => {
+        const barH = bar.offsetHeight;
+        if (footerTop < barH) {
+          const shift = Math.min(barH, Math.max(0, barH - footerTop));
+          bar.style.willChange = 'transform';
+          bar.style.transform = `translate3d(0, -${shift}px, 0)`;
+          pushedBars.add(bar);
+        } else if (pushedBars.has(bar)) {
+          bar.style.transform = '';
+          bar.style.willChange = '';
+          pushedBars.delete(bar);
+        }
+      });
+    };
+
+    const onScrollOrResize = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+      clearAll();
+    };
+  }, []);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,11 +204,12 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
 
   return (
     <footer
+      ref={footerRef}
       id="footer"
-      className={`w-full bg-[#080907] text-[#EEF0EA] border-t border-white/10 relative overflow-x-clip select-none flex flex-col scroll-mt-20 ${className}`}
+      className={`w-full bg-[#080907] text-[#EEF0EA] border-t border-white/10 relative overflow-x-clip md:overflow-hidden select-none flex flex-col justify-between md:h-[100dvh] md:max-h-[100dvh] scroll-mt-0 ${className}`}
     >
       {/* 1. TOP SECTION: 5-Column Navigation & Newsletter Signup */}
-      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-10 sm:pt-12 md:pt-14 pb-6 sm:pb-8 relative z-10 shrink-0">
+      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-8 sm:pt-9 md:pt-8 lg:pt-11 pb-4 sm:pb-5 md:pb-5 relative z-10 shrink-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           
           {/* Column 1: Brand & Bio (4 cols) */}
@@ -310,10 +418,10 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
       </div>
 
       {/* 2. MIDDLE SECTION: Michelangelo Hands Widened Apart & Centered Tagline */}
-      <div className="relative w-full h-[200px] sm:h-[260px] md:h-[300px] lg:h-[340px] flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] pb-3 sm:pb-0">
+      <div className="relative w-full h-[200px] sm:h-[240px] md:h-auto md:flex-1 md:min-h-0 flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] pb-3 sm:pb-0">
         
         {/* Left Hand: Reaching in from Left edge */}
-        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[72%] sm:h-[86%] md:h-[94%] lg:h-[98%] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[8%] md:-translate-x-[3%] lg:translate-x-0">
+        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[72%] sm:h-[86%] md:h-[90%] lg:h-[94%] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[8%] md:-translate-x-[3%] lg:translate-x-0">
           <img
             src="/images/creation-hand-left.png"
             alt="Creation Left Hand"
@@ -338,7 +446,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
         </div>
 
         {/* Right Hand: Reaching in from Right edge */}
-        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[72%] sm:h-[86%] md:h-[94%] lg:h-[98%] w-auto flex items-center translate-x-[12%] sm:translate-x-[8%] md:translate-x-[3%] lg:translate-x-0">
+        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[72%] sm:h-[86%] md:h-[90%] lg:h-[94%] w-auto flex items-center translate-x-[12%] sm:translate-x-[8%] md:translate-x-[3%] lg:translate-x-0">
           <img
             src="/images/creation-hand-right.png"
             alt="Creation Right Hand"
@@ -348,8 +456,8 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
       </div>
 
       {/* 3. BOTTOM WATERMARK: Large faint typography fully contained across the base */}
-      <div className="w-full overflow-hidden text-center select-none pointer-events-none pt-2 pb-4 sm:pb-6 relative z-0 shrink-0">
-        <span className="text-[11vw] sm:text-[10vw] font-bold tracking-tighter text-white/[0.045] leading-[0.88] block font-sans whitespace-nowrap">
+      <div className="w-full overflow-hidden text-center select-none pointer-events-none pt-1 pb-3 sm:pb-4 md:pb-5 relative z-0 shrink-0">
+        <span className="text-[clamp(2.75rem,9.5vw,8.25rem)] font-bold tracking-tighter text-white/[0.045] leading-[0.86] block font-sans whitespace-nowrap">
           DynamicQR
         </span>
       </div>

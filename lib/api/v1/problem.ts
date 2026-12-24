@@ -1,5 +1,6 @@
 // lib/api/v1/problem.ts — Thin adapter delegating to canonical RFC 9457 helper in lib/api/problem.ts
 import { NextResponse } from 'next/server';
+import { APP_URL } from '@/lib/config';
 import {
   generateRequestId,
   problemResponse as canonicalProblemResponse,
@@ -47,9 +48,9 @@ export function buildProblemDetails(input: {
   instance?: string;
   errors?: Array<{ field: string; message: string }>;
 }): ProblemDetails {
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://dynamicqr.co').replace(/\/+$/, '');
+  const baseUrl = APP_URL.replace(/\/+$/, '');
   return {
-    type: `${baseUrl}/docs/errors#${input.code}`,
+    type: `${baseUrl}/docs#errors`,
     code: input.code,
     title: input.title,
     status: input.status,

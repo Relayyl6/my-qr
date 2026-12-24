@@ -21,6 +21,15 @@ export const GET = withProblemHandler('v1/proposals GET', async (req: NextReques
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return NextResponse.json({
+      data: [],
+      environment: 'sandbox',
+      notice: 'Sandbox keys are isolated from live workspace proposals.',
+      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+    });
+  }
+
   const proposals = await prisma.proposal.findMany({
     where: { workspaceId: auth.actor.workspaceId },
     orderBy: { createdAt: 'desc' },
