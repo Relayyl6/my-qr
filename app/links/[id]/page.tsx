@@ -5,8 +5,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { formatShortUrl } from '@/lib/short-url';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
-import { QRCodeSVG } from 'qrcode.react';
 import LinkDetailClient from '@/components/links/LinkDetailClient';
+import LinkQrCardActions from '@/components/links/LinkQrCardActions';
+import LinkInlineAnalytics from '@/components/links/LinkInlineAnalytics';
 import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import {
   ArrowLeft,
@@ -48,6 +49,79 @@ export default async function LinkDetailsPage({
     notFound();
   }
 
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 29 * 86_400_000);
+  thirtyDaysAgo.setUTCHours(0, 0, 0, 0);
+
+  const [scans30d, recentScans] = await Promise.all([
+    prisma.scan.findMany({
+      where: { qrLinkId: link.id, scannedAt: { gte: thirtyDaysAgo } },
+      select: { scannedAt: true, country: true, city: true, device: true, referrer: true },
+      orderBy: { scannedAt: 'desc' },
+      take: 2500,
+    }),
+    prisma.scan.findMany({
+      where: { qrLinkId: link.id },
+      select: { id: true, scannedAt: true, country: true, city: true, device: true, referrer: true },
+      orderBy: { scannedAt: 'desc' },
+      take: 20,
+    }),
+  ]);
+
+  // Build dense 30-day series
+  const dailyMap = new Map<string, number>();
+  for (let i = 0; i < 30; i += 1) {
+    const d = new Date(thirtyDaysAgo.getTime() + i * 86_400_000);
+    dailyMap.set(d.toISOString().slice(0, 10), 0);
+  }
+  const deviceMap = new Map<string, number>();
+  const countryMap = new Map<string, { count: number; cities: Set<string> }>();
+  const referrerMap = new Map<string, number>();
+
+  for (const s of scans30d) {
+    const dayKey = s.scannedAt.toISOString().slice(0, 10);
+    if (dailyMap.has(dayKey)) {
+      dailyMap.set(dayKey, (dailyMap.get(dayKey) || 0) + 1);
+    }
+
+    const dev = (s.device || 'direct').toLowerCase();
+    deviceMap.set(dev, (deviceMap.get(dev) || 0) + 1);
+
+    const country = (s.country || '').trim();
+    if (country) {
+      const existing = countryMap.get(country) || { count: 0, cities: new Set<string>() };
+      existing.count += 1;
+      if (s.city) existing.cities.add(s.city);
+      countryMap.set(country, existing);
+    }
+
+    const refRaw = (s.referrer || '').trim();
+    let refLabel = 'Camera / Direct';
+    if (refRaw) {
+      try {
+        refLabel = new URL(refRaw).hostname;
+      } catch {
+        refLabel = refRaw.slice(0, 40);
+      }
+    }
+    referrerMap.set(refLabel, (referrerMap.get(refLabel) || 0) + 1);
+  }
+
+  const dailySeries = Array.from(dailyMap.entries()).map(([date, count]) => ({ date, count }));
+  const devices = Array.from(deviceMap.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
+  const countries = Array.from(countryMap.entries())
+    .map(([country, info]) => ({
+      country,
+      count: info.count,
+      cities: Array.from(info.cities).slice(0, 3),
+    }))
+    .sort((a, b) => b.count - a.count);
+  const referrers = Array.from(referrerMap.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
+
   const shortUrl = formatShortUrl(
     { code: link.shortCode, customDomain: link.customDomain?.domain || null },
     { domain: link.customDomain?.domain || APP_URL }
@@ -61,12 +135,13 @@ export default async function LinkDetailsPage({
     errorCorrection: 'M',
   });
 
-  const canExportCsv = ['pro', 'plus', 'ultra', 'enterprise'].includes((user.tier || '').toLowerCase()) ||
+  const canExportCsv =
+    ['pro', 'plus', 'ultra', 'enterprise'].includes((user.tier || '').toLowerCase()) ||
     user.email.toLowerCase() === (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
 
   return (
     <div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6 pb-16">
         <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -98,13 +173,13 @@ export default async function LinkDetailsPage({
               <span className={`w-1.5 h-1.5 rounded-full ${link.published ? 'bg-brand' : 'bg-warning'}`} />
               {link.published ? 'Live' : 'Paused'}
             </span>
-            <Link
-              href={`/analytics?link=${encodeURIComponent(link.id)}`}
+            <a
+              href="#inline-analytics"
               className="h-9 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <BarChart3 className="w-3.5 h-3.5 text-brand" />
-              <span>Analytics</span>
-            </Link>
+              <span>Jump to Analytics &amp; Map</span>
+            </a>
           </div>
         </header>
 
@@ -190,12 +265,12 @@ export default async function LinkDetailsPage({
               />
             </section>
 
-            {/* All dedicated tools moved off the cluttered card into this clean grid */}
+            {/* All dedicated tools consolidated cleanly here */}
             <section
               data-tour="ld-tools"
               className="rounded-2xl bg-surface-1 border border-border p-5 space-y-3"
             >
-              <h2 className="text-sm font-semibold">Dedicated Link Tools</h2>
+              <h2 className="text-sm font-semibold">All Tools for This QR</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <Link
                   href={`/builder/${link.id}`}
@@ -211,8 +286,8 @@ export default async function LinkDetailsPage({
                   className="p-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 transition-colors space-y-1"
                 >
                   <BarChart3 className="w-4 h-4 text-brand" />
-                  <div className="text-xs font-semibold">Scan Insights</div>
-                  <p className="text-[11px] text-muted-foreground">Devices, cities &amp; trends</p>
+                  <div className="text-xs font-semibold">Full Hub Analytics</div>
+                  <p className="text-[11px] text-muted-foreground">Multi-range comparison</p>
                 </Link>
 
                 {canExportCsv ? (
@@ -252,7 +327,7 @@ export default async function LinkDetailsPage({
                   href="/#workspace?section=links"
                   className="text-xs font-medium text-brand hover:underline"
                 >
-                  Edit in workspace →
+                  Edit rules in workspace →
                 </Link>
               </div>
               {link.routingRules.length === 0 ? (
@@ -322,7 +397,7 @@ export default async function LinkDetailsPage({
             </section>
           </div>
 
-          {/* Right 5 columns: Live QR Code Card */}
+          {/* Right 5 columns: Live QR Code Card with real HD PNG & SVG exports */}
           <aside
             data-tour="ld-qr"
             className="lg:col-span-5 lg:sticky lg:top-6 rounded-2xl bg-surface-1 border border-border p-5 space-y-4"
@@ -338,11 +413,9 @@ export default async function LinkDetailsPage({
               </span>
             </div>
 
-            <div className="p-6 rounded-2xl bg-white flex items-center justify-center border border-border">
-              <QRCodeSVG value={shortUrl} size={220} level="M" includeMargin />
-            </div>
+            <LinkQrCardActions shortUrl={shortUrl} shortCode={link.shortCode} />
 
-            <div className="text-xs text-muted-foreground space-y-1.5">
+            <div className="text-xs text-muted-foreground space-y-1">
               <p>
                 Encodes <span className="font-mono text-foreground break-all">{shortUrl}</span>.
                 Changing the destination never alters this printed QR code.
@@ -354,6 +427,23 @@ export default async function LinkDetailsPage({
             </div>
           </aside>
         </div>
+
+        {/* Full Inline Analytics & Interactive World Map (shown right after tools — zero popup modal!) */}
+        <LinkInlineAnalytics
+          totalScans={link.scanCount}
+          dailySeries={dailySeries}
+          devices={devices}
+          countries={countries}
+          referrers={referrers}
+          recentScans={recentScans.map((r) => ({
+            id: r.id,
+            scannedAt: r.scannedAt.toISOString(),
+            country: r.country,
+            city: r.city,
+            device: r.device,
+            referrer: r.referrer,
+          }))}
+        />
       </div>
     </div>
   );

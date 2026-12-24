@@ -170,17 +170,17 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                   </Link>
                 </li>
                 <li>
-                  <Link href="/pricing" className="hover:text-white transition-colors">
+                  <Link href="/product-tour#tools" className="hover:text-white transition-colors">
                     Features
                   </Link>
                 </li>
                 <li>
-                  <Link href="/#workspace" className="hover:text-white transition-colors">
+                  <Link href="/guides" className="hover:text-white transition-colors">
                     How it works
                   </Link>
                 </li>
                 <li>
-                  <Link href="/pricing#matrix" className="hover:text-white transition-colors">
+                  <Link href="/product-tour#tools" className="hover:text-white transition-colors">
                     Micro-SaaS Suite
                   </Link>
                 </li>
@@ -197,17 +197,17 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                   </Link>
                 </li>
                 <li>
-                  <Link href="/#workspace" className="hover:text-white transition-colors">
+                  <Link href="/docs" className="hover:text-white transition-colors">
                     Documentation
                   </Link>
                 </li>
                 <li>
-                  <Link href="/product-tour" className="hover:text-white transition-colors">
+                  <Link href="/guides" className="hover:text-white transition-colors">
                     Video Guides
                   </Link>
                 </li>
                 <li>
-                  <Link href="/pricing#matrix" className="hover:text-white transition-colors">
+                  <Link href="/product-tour#testimonials" className="hover:text-white transition-colors">
                     Community
                   </Link>
                 </li>

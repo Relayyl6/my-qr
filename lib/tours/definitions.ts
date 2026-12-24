@@ -852,8 +852,16 @@ export const TOOL_TOURS: Record<TourToolId, ToolTour> = {
         title: 'Scannability & live QR card',
         actionLabel: 'Print-ready',
         instruction:
-          'Verify contrast ratio and quiet-zone safety before printing signs, packaging, or flyers.',
+          'Download HD PNG or vector SVG directly, and check contrast safety before printing signs, packaging, or flyers.',
         selector: '[data-tour="ld-qr"]',
+      },
+      {
+        id: 'ld-analytics',
+        title: 'Inline analytics & Global Scan Map',
+        actionLabel: 'Live locations',
+        instruction:
+          'Every scan location plots directly on this interactive world map alongside daily volume, device split, referrers, and recent scan logs — no modal needed.',
+        selector: '[data-tour="ld-analytics"]',
       },
     ],
   },

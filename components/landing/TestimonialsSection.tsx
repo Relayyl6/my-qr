@@ -100,6 +100,7 @@ export default function TestimonialsSection() {
 
   return (
     <section
+      id="testimonials"
       aria-label="Customer testimonials"
       className="relative py-16 sm:py-20 overflow-hidden border-t border-[#11140F]/8 dark:border-white/8 bg-[#F7F8F5] dark:bg-[#080907]"
     >

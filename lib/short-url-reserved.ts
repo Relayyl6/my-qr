@@ -31,6 +31,7 @@ export const APP_ROUTE_SEGMENTS = [
   'product-tour',
   'q',
   'r',
+  'guides',
   'refund',
   'acceptable-use',
   'security',
