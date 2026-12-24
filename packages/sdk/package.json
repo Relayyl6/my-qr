@@ -1,10 +1,52 @@
 {
   "name": "@dynamicqr/sdk",
   "version": "1.0.0",
+  "description": "Official zero-dependency Node.js/TypeScript SDK and DQR-Signature webhook verifier for DynamicQR.",
+  "license": "MIT",
+  "homepage": "https://my-qr-sandy.vercel.app/docs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Relayyl6/my-qr.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/Relayyl6/my-qr/issues"
+  },
+  "keywords": [
+    "dynamicqr",
+    "qr",
+    "qr-code",
+    "short-link",
+    "webhooks",
+    "hmac",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});\" && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node -e \"const fs=require('fs');fs.writeFileSync('dist/cjs/package.json',JSON.stringify({type:'commonjs'},null,2)+'\\n');\"",
+    "typecheck": "tsc -p tsconfig.esm.json --noEmit && tsc -p tsconfig.cjs.json --noEmit",
+    "prepublishOnly": "npm run build"
   }
 }
