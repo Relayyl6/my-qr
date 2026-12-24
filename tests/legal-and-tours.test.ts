@@ -74,21 +74,50 @@ test('How it works interactive walkthrough covers every tool and is wired into t
     assert.equal(first.autoClickOnNext, true, `${id} step 1 must open real modal on Next`);
   }
 
-  // Overlay must use live blurred 4-panel cutout (never static screenshot oval modal)
+  // Overlay must use live blurred 4-panel cutout (never static screenshot oval modal),
+  // plus minimize/free-edit mode and 10s snarky auto-resume timer
   const overlaySrc = fs.readFileSync(path.join(root, 'components/ToolWalkthroughOverlay.tsx'), 'utf8');
   assert.match(overlaySrc, /backdrop-blur-\[3px\]/);
+  assert.match(overlaySrc, /IDLE_RESUME_MS/);
+  assert.match(overlaySrc, /Edit freely/);
+  assert.match(overlaySrc, /snarkyBanner/);
   assert.doesNotMatch(overlaySrc, /<ellipse/);
+
+  // Branching choices exist on Business Profiles, vCards, and Wi-Fi
+  assert.ok((TOOL_TOURS.menu.steps[1].choices?.length || 0) >= 4, 'menu must branch across 4 presets');
+  assert.ok((TOOL_TOURS.vcard.steps[1].choices?.length || 0) >= 3, 'vcard must branch across 3 focuses');
+  assert.ok((TOOL_TOURS.wifi.steps[1].choices?.length || 0) >= 3, 'wifi must branch across 3 venues');
+
+  // Deep step coverage across modal tools
+  assert.ok(TOOL_TOURS.menu.steps.length >= 8, 'menu tour must walk full modal');
+  assert.ok(TOOL_TOURS.vcard.steps.length >= 9, 'vcard tour must walk full modal');
+  assert.ok(TOOL_TOURS.shortener.steps.length >= 7, 'shortener tour must walk full modal');
+  assert.ok(TOOL_TOURS.wifi.steps.length >= 8, 'wifi tour must walk full modal');
+  assert.ok(TOOL_TOURS.mailing.steps.length >= 7, 'mailing tour must walk full modal');
 
   // Real DOM anchors wired in tool components
   const microSaas = fs.readFileSync(path.join(root, 'components/MicroSaasHub.tsx'), 'utf8');
   for (const attr of [
     'data-tour="vcard-create-btn"',
     'data-tour="vcard-first-name"',
+    'data-tour="vcard-phone"',
+    'data-tour="vcard-socials"',
     'data-tour="menu-create-btn"',
     'data-tour="menu-preset"',
     'data-tour="menu-title"',
+    'data-tour="menu-subtitle"',
+    'data-tour="menu-currency"',
+    'data-tour="menu-slug"',
+    'data-tour="menu-display"',
+    'data-tour="menu-branding"',
     'data-tour="shortener-create-btn"',
+    'data-tour="shortener-autodetect"',
+    'data-tour="shortener-og"',
+    'data-tour="shortener-security"',
     'data-tour="wifi-create-btn"',
+    'data-tour="wifi-auth"',
+    'data-tour="wifi-location"',
+    'data-tour="wifi-slug"',
   ]) {
     assert.ok(microSaas.includes(attr), `MicroSaasHub.tsx missing ${attr}`);
   }
@@ -96,6 +125,10 @@ test('How it works interactive walkthrough covers every tool and is wired into t
   const mailing = fs.readFileSync(path.join(root, 'components/CustomerMailingListManager.tsx'), 'utf8');
   assert.ok(mailing.includes('data-tour="mailing-create-btn"'));
   assert.ok(mailing.includes('data-tour="mailing-name"'));
+  assert.ok(mailing.includes('data-tour="mailing-badge"'));
+  assert.ok(mailing.includes('data-tour="mailing-cta"'));
+  assert.ok(mailing.includes('data-tour="mailing-headline"'));
+  assert.ok(mailing.includes('data-tour="mailing-success"'));
 
   for (const file of [
     'components/WorkspaceShell.tsx',

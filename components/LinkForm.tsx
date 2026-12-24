@@ -315,6 +315,7 @@ export default function LinkForm({
             /
           </span>
           <input
+            data-tour="link-shortcode"
             id="shortCode"
             type="text"
             name="shortCode"
@@ -354,6 +355,7 @@ export default function LinkForm({
           Label <span className="text-[#11140F]/35 dark:text-white/40 font-normal">(optional)</span>
         </label>
         <input
+          data-tour="link-label"
           id="label"
           type="text"
           name="label"
@@ -383,6 +385,7 @@ export default function LinkForm({
       <input type="hidden" name="trackingJson" value={tracking ? JSON.stringify(tracking) : ''} />
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <button
+          data-tour="link-utm"
           type="button"
           onClick={() => setTrackingOpen(true)}
           className="min-h-[44px] px-3.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-xs font-semibold text-foreground inline-flex items-center gap-2 cursor-pointer"

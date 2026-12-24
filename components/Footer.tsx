@@ -310,36 +310,39 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
       </div>
 
       {/* 2. MIDDLE SECTION: Michelangelo Hands Widened Apart & Centered Tagline */}
-      <div className="relative w-full flex-1 min-h-[130px] max-h-[220px] md:max-h-[250px] flex items-center justify-center overflow-hidden border-t border-white/[0.06] my-auto">
+      <div className="relative w-full flex-1 min-h-[150px] sm:min-h-[140px] max-h-[240px] md:max-h-[250px] flex flex-col sm:flex-row items-center justify-end sm:justify-center overflow-hidden border-t border-white/[0.06] my-auto pb-3 sm:pb-0">
         
         {/* Left Hand: Reaching in from Left edge */}
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center -translate-x-[18%] sm:-translate-x-[10%] md:-translate-x-[4%]">
+        <div className="absolute left-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center -translate-x-[12%] sm:-translate-x-[10%] md:-translate-x-[4%]">
           <img
             src="/images/creation-hand-left.png"
             alt="Creation Left Hand"
-            className="h-full w-auto object-contain filter invert brightness-125 contrast-110 opacity-90 sm:opacity-95"
+            className="h-full w-auto object-contain filter invert brightness-125 contrast-110 opacity-95"
           />
         </div>
 
-        {/* Center Tagline: Spaced cleanly in the wide gap between fingertips */}
-        <div className="relative z-20 text-center px-4 max-w-[290px] sm:max-w-xs md:max-w-sm space-y-1.5 bg-[#080907]/80 sm:bg-[#080907]/45 md:bg-transparent backdrop-blur-[3px] md:backdrop-blur-none py-2 px-3 rounded-2xl border border-white/10 md:border-transparent">
-          <div className="text-[11px] font-mono text-white/60 tracking-wider">
-            © {new Date().getFullYear()}
+        {/* Center Tagline: Sleek floating frosted-glass pill below fingertips on mobile so hands breathe */}
+        <div className="relative z-20 text-center w-auto max-w-[330px] sm:max-w-xs md:max-w-sm space-y-0.5 sm:space-y-1.5 bg-white/[0.04] sm:bg-white/[0.03] md:bg-transparent backdrop-blur-[6px] md:backdrop-blur-none py-1.5 sm:py-2 px-3.5 rounded-full sm:rounded-2xl border border-white/[0.12] md:border-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] md:shadow-none">
+          <div className="flex sm:flex-col items-center justify-center gap-1.5 sm:gap-1">
+            <span className="text-[10.5px] sm:text-[11px] font-mono text-white/60 tracking-wider">
+              © {new Date().getFullYear()}
+            </span>
+            <span className="sm:hidden text-white/25 text-[10px]">·</span>
+            <span className="text-[13px] sm:text-xl font-bold tracking-tight text-white font-sans">
+              DynamicQR
+            </span>
           </div>
-          <div className="text-lg sm:text-xl font-bold tracking-tight text-white font-sans">
-            DynamicQR
-          </div>
-          <p className="text-[12px] sm:text-[12.5px] text-[#E5E7EB]/80 leading-relaxed">
-            One code, printed once. Routed as long as it needs to be.
+          <p className="text-[10.5px] sm:text-[12.5px] text-[#E5E7EB]/75 leading-snug sm:leading-relaxed whitespace-nowrap sm:whitespace-normal">
+            One code, printed once. Routed forever.
           </p>
         </div>
 
         {/* Right Hand: Reaching in from Right edge */}
-        <div className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center translate-x-[18%] sm:translate-x-[10%] md:translate-x-[4%]">
+        <div className="absolute right-0 top-[38%] sm:top-1/2 -translate-y-1/2 pointer-events-none select-none z-10 h-[66%] sm:h-[75%] md:h-[84%] max-h-[240px] w-auto flex items-center translate-x-[12%] sm:translate-x-[10%] md:translate-x-[4%]">
           <img
             src="/images/creation-hand-right.png"
             alt="Creation Right Hand"
-            className="h-full w-auto object-contain filter invert brightness-125 contrast-110 opacity-90 sm:opacity-95"
+            className="h-full w-auto object-contain filter invert brightness-125 contrast-110 opacity-95"
           />
         </div>
       </div>

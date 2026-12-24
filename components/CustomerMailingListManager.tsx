@@ -1449,6 +1449,7 @@ export default function CustomerMailingListManager({
                     <span className="text-[10px] text-[#11140F]/50 dark:text-white/50 font-normal ml-1">(custom tag)</span>
                   </label>
                   <input
+                    data-tour="mailing-badge"
                     type="text"
                     value={newListBadge}
                     onChange={(e) => setNewListBadge(e.target.value)}
@@ -1463,6 +1464,7 @@ export default function CustomerMailingListManager({
                     <span className="text-[10px] text-[#11140F]/50 dark:text-white/50 font-normal ml-1">(submit label)</span>
                   </label>
                   <input
+                    data-tour="mailing-cta"
                     type="text"
                     value={newListCta}
                     onChange={(e) => setNewListCta(e.target.value)}
@@ -1478,6 +1480,7 @@ export default function CustomerMailingListManager({
                   <span className="text-[10px] text-[#11140F]/50 dark:text-white/50 font-normal ml-1">(optional, defaults to List Name)</span>
                 </label>
                 <input
+                  data-tour="mailing-headline"
                   type="text"
                   value={newListHeadline}
                   onChange={(e) => setNewListHeadline(e.target.value)}
@@ -1489,6 +1492,7 @@ export default function CustomerMailingListManager({
               <div>
                 <label className="block text-xs font-semibold text-[#11140F] dark:text-white/90 mb-1">Description / Subtitle</label>
                 <textarea
+                  data-tour="mailing-desc"
                   rows={2}
                   value={newListDesc}
                   onChange={(e) => setNewListDesc(e.target.value)}
@@ -1503,6 +1507,7 @@ export default function CustomerMailingListManager({
                   <span className="text-[10px] text-[#11140F]/50 dark:text-white/50 font-normal ml-1">(shown right after subscribing)</span>
                 </label>
                 <input
+                  data-tour="mailing-success"
                   type="text"
                   value={newListSuccessMsg}
                   onChange={(e) => setNewListSuccessMsg(e.target.value)}
