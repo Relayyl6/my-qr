@@ -449,6 +449,7 @@ export default async function LinkDetailsPage({
 
         {/* Full Inline Analytics & Interactive World Map */}
         <LinkInlineAnalytics
+          linkId={link.id}
           totalScans={link.scanCount}
           dailySeries={dailySeries}
           devices={devices}

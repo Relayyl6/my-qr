@@ -766,23 +766,37 @@ export default function AnalyticsHubPage() {
                             </span>
                           )}
                         </div>
-                        <div className="flex gap-1 items-end h-20 overflow-x-auto pb-0.5">
-                          {byHour.map((count, h) => {
-                            const pct = count > 0 ? Math.max(14, Math.round((count / maxHour) * 100)) : 8;
-                            return (
-                              <div key={h} className="flex-1 min-w-[10px] flex flex-col items-center gap-1 h-full justify-end" title={`${String(h).padStart(2, '0')}:00 UTC — ${formatScans(count)}`}>
+                        <div className="overflow-x-auto pb-0.5 space-y-1.5">
+                          <div className="flex gap-1 items-end h-20 min-w-[280px]">
+                            {byHour.map((count, h) => {
+                              const pct = count > 0 ? Math.max(12, Math.round((count / maxHour) * 100)) : 5;
+                              return (
                                 <div
-                                  className={`w-full rounded-sm transition-colors ${
-                                    count > 0 ? 'bg-brand' : 'bg-surface-3'
-                                  }`}
-                                  style={{ height: `${pct}%`, opacity: count > 0 ? 0.4 + (count / maxHour) * 0.6 : 0.6 }}
-                                />
-                                {h % 4 === 0 && (
-                                  <span className="text-[8.5px] font-mono text-muted-foreground">{String(h).padStart(2, '0')}</span>
-                                )}
+                                  key={h}
+                                  className="flex-1 min-w-[8px] flex items-end h-full"
+                                  title={`${String(h).padStart(2, '0')}:00 UTC — ${formatScans(count)}`}
+                                >
+                                  <div
+                                    className={`w-full rounded-t-sm transition-colors ${
+                                      count > 0 ? 'bg-brand' : 'bg-surface-3'
+                                    }`}
+                                    style={{ height: `${pct}%`, opacity: count > 0 ? 0.45 + (count / maxHour) * 0.55 : 0.7 }}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="flex gap-1 min-w-[280px]">
+                            {byHour.map((_, h) => (
+                              <div key={h} className="flex-1 min-w-[8px] text-center">
+                                {h % 4 === 0 ? (
+                                  <span className="text-[9px] font-mono text-muted-foreground leading-none">
+                                    {String(h).padStart(2, '0')}
+                                  </span>
+                                ) : null}
                               </div>
-                            );
-                          })}
+                            ))}
+                          </div>
                         </div>
                       </div>
 

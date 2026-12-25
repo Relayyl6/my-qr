@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
-import { BarChart3, Clock, Compass, Globe, Smartphone } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { BarChart3, Clock, Compass, Globe, Loader2, Lock, Smartphone } from 'lucide-react';
 import ScanWorldMap, { type CountryScanStat } from './ScanWorldMap';
 
 interface DailyBucket {
@@ -23,7 +24,33 @@ interface RecentScanRow {
   referrer: string | null;
 }
 
+const RANGE_OPTIONS: Array<{ days: number; short: string; label: string }> = [
+  { days: 7, short: '7D', label: '7 Days' },
+  { days: 14, short: '14D', label: '14 Days' },
+  { days: 30, short: '30D', label: '30 Days' },
+  { days: 90, short: '90D', label: '90 Days' },
+  { days: 365, short: '1Y', label: '12 Months' },
+];
+
+function fillDenseSeries(
+  rows: Array<{ date: string; scans: number }>,
+  days: number
+): DailyBucket[] {
+  const byDate = new Map(rows.map((r) => [r.date, r.scans]));
+  const out: DailyBucket[] = [];
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(start.getTime() + i * 86_400_000);
+    const key = d.toISOString().slice(0, 10);
+    out.push({ date: key, count: byDate.get(key) || 0 });
+  }
+  return out;
+}
+
 export default function LinkInlineAnalytics({
+  linkId,
   totalScans,
   dailySeries,
   devices,
@@ -31,6 +58,7 @@ export default function LinkInlineAnalytics({
   referrers,
   recentScans,
 }: {
+  linkId?: string;
   totalScans: number;
   dailySeries: DailyBucket[];
   devices: NamedCount[];
@@ -38,53 +66,231 @@ export default function LinkInlineAnalytics({
   referrers: NamedCount[];
   recentScans: RecentScanRow[];
 }) {
-  const maxDaily = Math.max(1, ...dailySeries.map((d) => d.count));
+  const [rangeDays, setRangeDays] = useState(30);
+  const [loading, setLoading] = useState(false);
+  const [clampedDays, setClampedDays] = useState<number | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [state, setState] = useState<{
+    totalScans: number;
+    dailySeries: DailyBucket[];
+    devices: NamedCount[];
+    countries: CountryScanStat[];
+    referrers: NamedCount[];
+    recentScans: RecentScanRow[];
+  }>({
+    totalScans,
+    dailySeries,
+    devices,
+    countries,
+    referrers,
+    recentScans,
+  });
+
+  const handleRangeChange = async (nextDays: number) => {
+    setRangeDays(nextDays);
+    setErrorMsg(null);
+
+    // Return cleanly to initial SSR 30D snapshot when switching back without linkId
+    if (!linkId && nextDays === 30) {
+      setClampedDays(null);
+      setState({ totalScans, dailySeries, devices, countries, referrers, recentScans });
+      return;
+    }
+
+    if (!linkId) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/analytics/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        cache: 'no-store',
+        body: JSON.stringify({ rangeDays: nextDays, linkId }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(err.error || 'Could not load range.');
+        return;
+      }
+      const json = await res.json();
+      const effectiveDays = Number(json.rangeDays || nextDays);
+      setClampedDays(json.clamped || effectiveDays < nextDays ? effectiveDays : null);
+
+      const dense = fillDenseSeries(
+        Array.isArray(json.dailySeries) ? json.dailySeries : [],
+        Math.min(effectiveDays, 365)
+      );
+      const nextDevices: NamedCount[] = Object.entries(
+        (json.byDevice || {}) as Record<string, number>
+      )
+        .map(([label, count]) => ({ label, count: Number(count || 0) }))
+        .sort((a, b) => b.count - a.count);
+
+      const nextCountries: CountryScanStat[] = Array.isArray(json.locations)
+        ? json.locations
+        : Array.isArray(json.byCountry)
+          ? json.byCountry.map((c: { country: string; scans: number }) => ({
+              country: c.country,
+              count: c.scans,
+              cities: [],
+            }))
+          : [];
+
+      const nextReferrers: NamedCount[] = Array.isArray(json.topReferrers)
+        ? json.topReferrers
+        : [];
+
+      const nextRecent: RecentScanRow[] = Array.isArray(json.recentScans)
+        ? json.recentScans.map((r: any) => ({
+            id: r.id,
+            scannedAt: r.scannedAt,
+            country: r.country,
+            city: r.city,
+            device: r.device,
+            referrer: r.referrer,
+          }))
+        : [];
+
+      setState({
+        totalScans: Number(json.totalScans ?? 0),
+        dailySeries: dense,
+        devices: nextDevices,
+        countries: nextCountries,
+        referrers: nextReferrers,
+        recentScans: nextRecent,
+      });
+    } catch {
+      setErrorMsg('Network error updating date range.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const activeRangeMeta = useMemo(
+    () => RANGE_OPTIONS.find((r) => r.days === (clampedDays ?? rangeDays)) || RANGE_OPTIONS[2],
+    [rangeDays, clampedDays]
+  );
+
+  // For 90D / 1Y, aggregate into weekly/clean bars so the chart stays crisp & readable
+  const displayBars = useMemo(() => {
+    const src = state.dailySeries;
+    if (src.length <= 45) return src;
+    const chunkSize = src.length > 150 ? 7 : 3;
+    const buckets: DailyBucket[] = [];
+    for (let i = 0; i < src.length; i += chunkSize) {
+      const slice = src.slice(i, i + chunkSize);
+      buckets.push({
+        date:
+          slice.length > 1
+            ? `${slice[0].date} → ${slice[slice.length - 1].date}`
+            : slice[0].date,
+        count: slice.reduce((sum, b) => sum + b.count, 0),
+      });
+    }
+    return buckets;
+  }, [state.dailySeries]);
+
+  const maxDaily = Math.max(1, ...displayBars.map((d) => d.count));
+  const peakDaily = Math.max(0, ...state.dailySeries.map((d) => d.count));
   const totalDevices = Math.max(
     1,
-    devices.reduce((s, d) => s + d.count, 0)
+    state.devices.reduce((s, d) => s + d.count, 0)
   );
 
   return (
     <section
       id="inline-analytics"
       data-tour="ld-analytics"
-      className="space-y-5 pt-4 border-t border-border"
+      className="space-y-4 pt-4 border-t border-border"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="space-y-0.5">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-brand font-semibold">
             Inline Analytics
           </p>
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-brand" />
+          <h2 className="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-brand" />
             <span>Where &amp; how this QR is scanned</span>
           </h2>
         </div>
-        <span className="text-xs font-mono text-muted-foreground">
-          Last 30 days · Cookie-free telemetry
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-brand" />}
+          {linkId && (
+            <div
+              role="group"
+              aria-label="Analytics date range"
+              className="inline-flex rounded-lg bg-surface-2 border border-border p-0.5"
+            >
+              {RANGE_OPTIONS.map((opt) => {
+                const active = rangeDays === opt.days;
+                return (
+                  <button
+                    key={opt.days}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void handleRangeChange(opt.days)}
+                    className={`h-7 px-2.5 rounded-md font-mono text-[10.5px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'bg-brand text-brand-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {opt.short}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Real Interactive Vector World Map */}
-      <ScanWorldMap locations={countries} totalScans={totalScans} />
+      {clampedDays !== null && (
+        <div className="px-3 py-2 rounded-lg bg-surface-1 border border-border flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Lock className="w-3 h-3 text-brand shrink-0" />
+            <span>
+              Your plan includes up to <strong className="text-foreground">{clampedDays} days</strong> of history.
+            </span>
+          </span>
+          <Link href="/pricing" className="text-brand font-semibold hover:underline">
+            Upgrade for longer history →
+          </Link>
+        </div>
+      )}
+
+      {errorMsg && (
+        <p className="text-xs text-destructive font-medium">{errorMsg}</p>
+      )}
+
+      {/* Real Interactive Zoomable Vector World Map */}
+      <ScanWorldMap locations={state.countries} totalScans={state.totalScans} />
 
       {/* Daily Activity Bar Chart */}
       <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Daily Scan Activity (30 Days)</h3>
-          <span className="text-[11px] font-mono text-muted-foreground">
-            Peak: {Math.max(0, ...dailySeries.map((d) => d.count))} scans/day
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">
+            Daily Scan Activity ({activeRangeMeta.label})
+          </h3>
+          <div className="flex items-center gap-2.5 text-[11px] font-mono text-muted-foreground">
+            <span>
+              Total: <strong className="text-foreground">{state.totalScans.toLocaleString()}</strong>
+            </span>
+            <span>·</span>
+            <span>Peak: {peakDaily} scans/day</span>
+          </div>
         </div>
 
         <div className="h-36 flex items-end gap-1 pt-4">
-          {dailySeries.map((bucket) => {
+          {displayBars.map((bucket) => {
             const pct = bucket.count > 0 ? Math.max(6, (bucket.count / maxDaily) * 100) : 2;
             return (
               <div
                 key={bucket.date}
                 title={`${bucket.date}: ${bucket.count} scan${bucket.count === 1 ? '' : 's'}`}
-                className="flex-1 flex flex-col items-center justify-end h-full group"
+                className="flex-1 flex flex-col items-center justify-end h-full group min-w-0"
               >
                 <div
                   style={{ height: `${pct}%` }}
@@ -99,24 +305,24 @@ export default function LinkInlineAnalytics({
           })}
         </div>
         <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-          <span>{dailySeries[0]?.date || ''}</span>
-          <span>{dailySeries[dailySeries.length - 1]?.date || ''}</span>
+          <span>{state.dailySeries[0]?.date || ''}</span>
+          <span>{state.dailySeries[state.dailySeries.length - 1]?.date || ''}</span>
         </div>
       </div>
 
       {/* 3 Breakdown Panels: Devices, Countries, Referrers */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Device OS */}
         <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-2.5">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-brand" />
             <span>Device OS</span>
           </h3>
-          {devices.length === 0 ? (
+          {state.devices.length === 0 ? (
             <p className="text-xs text-muted-foreground">No device data yet.</p>
           ) : (
             <div className="space-y-2.5">
-              {devices.map((d) => {
+              {state.devices.map((d) => {
                 const pct = Math.round((d.count / totalDevices) * 100);
                 return (
                   <div key={d.label} className="space-y-1">
@@ -145,11 +351,11 @@ export default function LinkInlineAnalytics({
             <Globe className="w-4 h-4 text-brand" />
             <span>Top Countries</span>
           </h3>
-          {countries.length === 0 ? (
+          {state.countries.length === 0 ? (
             <p className="text-xs text-muted-foreground">No country data yet.</p>
           ) : (
             <ul className="space-y-2 text-xs">
-              {countries.slice(0, 6).map((c) => (
+              {state.countries.slice(0, 6).map((c) => (
                 <li key={c.country} className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium">
                     {c.country}
@@ -172,11 +378,11 @@ export default function LinkInlineAnalytics({
             <Compass className="w-4 h-4 text-brand" />
             <span>Referrers</span>
           </h3>
-          {referrers.length === 0 ? (
+          {state.referrers.length === 0 ? (
             <p className="text-xs text-muted-foreground">Direct camera scans will appear here.</p>
           ) : (
             <ul className="space-y-2 text-xs">
-              {referrers.slice(0, 6).map((r) => (
+              {state.referrers.slice(0, 6).map((r) => (
                 <li key={r.label} className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium">{r.label}</span>
                   <span className="font-mono text-muted-foreground shrink-0">{r.count}</span>
@@ -189,17 +395,19 @@ export default function LinkInlineAnalytics({
 
       {/* Recent Scan Log Table (zero raw IPs) */}
       <div className="rounded-xl border border-border bg-surface-1 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Clock className="w-4 h-4 text-brand" />
-            <span>Recent Scans ({recentScans.length})</span>
+            <span>Recent Scans ({state.recentScans.length})</span>
           </h3>
-          <span className="text-[11px] font-mono text-muted-foreground">Latest 20 events</span>
+          <span className="text-[11px] font-mono text-muted-foreground">
+            Latest {Math.max(20, state.recentScans.length)} events
+          </span>
         </div>
 
-        {recentScans.length === 0 ? (
+        {state.recentScans.length === 0 ? (
           <p className="p-6 text-xs text-muted-foreground text-center">
-            No scans recorded yet. Share or scan this QR code to populate live activity and map pins.
+            No scans recorded in this window. Share or scan this QR code to populate live activity and map pins.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -213,7 +421,7 @@ export default function LinkInlineAnalytics({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {recentScans.map((row) => (
+                {state.recentScans.map((row) => (
                   <tr key={row.id} className="hover:bg-surface-2/60 transition-colors">
                     <td className="py-2.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
                       {new Date(row.scannedAt).toLocaleString()}
