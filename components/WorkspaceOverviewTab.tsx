@@ -849,10 +849,10 @@ export default function WorkspaceOverviewTab({
   const draftLinksCount = links.filter((l: any) => l && l.published === false).length;
 
   return (
-    <div className="w-full flex flex-col gap-3 sm:gap-4 text-[#11140F] dark:text-white font-sans max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 py-1 transition-colors duration-200">
+    <div className="w-full flex flex-col gap-6 sm:gap-7 text-[#11140F] dark:text-white font-sans max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 pt-2 pb-10 transition-colors duration-200">
       
       {/* 1. TOP HEADER ISLAND: DASHBOARD TITLE + OPERATIONAL SEARCH + USER PROFILE */}
-      <FluidReveal preset="slideDown" className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
+      <FluidReveal preset="slideDown" className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 shrink-0 px-1 pt-1">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white truncate">
             Dashboard
@@ -938,12 +938,89 @@ export default function WorkspaceOverviewTab({
         </div>
       )}
 
+      {/* 1.5. BREATHABLE KPI SNAPSHOT STRIP */}
+      <FluidReveal preset="fade" delayMs={40}>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
+            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+              Total Scans
+            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
+                {totalScansVolume.toLocaleString()}
+              </span>
+              <span
+                className={`text-[10.5px] font-mono font-semibold ${
+                  scanGrowth.isNeutral
+                    ? 'text-[#11140F]/50 dark:text-white/45'
+                    : scanGrowth.isPositive
+                    ? 'text-[#007A52] dark:text-[#00E9A3]'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {scanGrowth.percentText}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateSection('links')}
+            className="text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
+          >
+            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+              Active Fleet
+            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
+                {totalAssetsCount.toLocaleString()}
+              </span>
+              <span className="text-[11px] text-[#11140F]/50 dark:text-white/45">
+                {links.length} QR · {microSaasItems.length} tools
+              </span>
+            </div>
+          </button>
+
+          <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
+            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+              Routing Health
+            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#007A52] dark:text-[#00E9A3]">
+                {healthScore}%
+              </span>
+              <span className="text-[11px] text-[#11140F]/50 dark:text-white/45">
+                endpoints live
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateSection('mailing')}
+            className="text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
+          >
+            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+              VIP Leads
+            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
+                {totalSubscribers.toLocaleString()}
+              </span>
+              <span className="text-[11px] text-[#11140F]/50 dark:text-white/45">
+                across {mailLists.length} {mailLists.length === 1 ? 'list' : 'lists'}
+              </span>
+            </div>
+          </button>
+        </div>
+      </FluidReveal>
+
       {/* 2. UPPER BENTO ROW: SCAN VELOCITY (8 COLS) + CALENDAR WIDGET (4 COLS) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         
         {/* CARD A: REAL SCAN VELOCITY & MONTHLY AGGREGATION (8 COLS) */}
         <FluidReveal preset="clipUp" delayMs={60} className="lg:col-span-8 flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative transition-colors">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[340px] relative transition-colors">
           
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 shrink-0">
@@ -1055,7 +1132,7 @@ export default function WorkspaceOverviewTab({
               className={`rounded-xl ${activeTimeFilterLocked ? '' : 'contents'}`}
             >
             {chartMounted ? (
-              <ResponsiveContainer width="100%" height={210}>
+              <ResponsiveContainer width="100%" height={240}>
                 {chartType === 'area' ? (
                   <AreaChart
                     data={displayedBars}
@@ -1196,7 +1273,7 @@ export default function WorkspaceOverviewTab({
                 )}
               </ResponsiveContainer>
             ) : (
-              <div className="h-[210px] w-full rounded-xl bg-[#F4F6F2]/60 dark:bg-white/[0.02] animate-pulse" />
+              <div className="h-[240px] w-full rounded-xl bg-[#F4F6F2]/60 dark:bg-white/[0.02] animate-pulse" />
             )}
             </TierBlurPreview>
           </div>
@@ -1206,7 +1283,7 @@ export default function WorkspaceOverviewTab({
 
         {/* CARD B: FULLY OPERATIONAL REAL CALENDAR WIDGET (4 COLS) */}
         <FluidReveal preset="slideLeft" delayMs={130} className="lg:col-span-4 flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[340px] relative overflow-hidden transition-colors">
           
           {/* Calendar Month Header */}
           <div className="flex items-center justify-between shrink-0">
@@ -1333,8 +1410,8 @@ export default function WorkspaceOverviewTab({
 
       </div>
 
-      {/* 3. LOWER BENTO ROW: COPILOT (1/3) + ECOSYSTEM DONUT (1/3) + LIVE ACTIVITY (1/3) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 flex-1 min-h-0">
+      {/* 3. LOWER BENTO ROW: INSIGHTS (1/3) + ECOSYSTEM DONUT (1/3) + LIVE ACTIVITY (1/3) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
         
         {/* CARD 1: WORKSPACE INSIGHTS (Structured synthesis — blurred teaser for Free) */}
         <FluidReveal preset="blurIn" delayMs={40} className="flex flex-col min-w-0">
@@ -1345,9 +1422,9 @@ export default function WorkspaceOverviewTab({
           title="AI Campaign Analyst"
           description="Automatic network synthesis, routing health tips, and growth recommendations."
           onUpgrade={onOpenUpgradeModal}
-          className="flex-1 rounded-2xl"
+          className="flex-1 rounded-2xl border border-[#11140F]/12 dark:border-white/[0.12]"
         >
-        <div className="h-full flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <div className="h-full flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[270px] relative overflow-hidden transition-colors">
           <div className="flex items-center justify-between shrink-0 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-[#007A52]/10 dark:bg-[#00E9A3]/15 border border-[#007A52]/20 dark:border-[#00E9A3]/25 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3]">
@@ -1419,7 +1496,7 @@ export default function WorkspaceOverviewTab({
 
         {/* CARD 2: ECOSYSTEM SERVICE DISTRIBUTION */}
         <FluidReveal preset="scaleIn" delayMs={100} className="flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between gap-3 shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[270px] relative overflow-hidden transition-colors">
           
           <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
@@ -1530,7 +1607,7 @@ export default function WorkspaceOverviewTab({
 
         {/* CARD 3: REAL LIVE TELEMETRY & SUBSCRIBER STREAM */}
         <FluidReveal preset="slideRight" delayMs={160} className="flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between gap-3 shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[270px] relative overflow-hidden transition-colors">
           
           <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <button
@@ -1633,10 +1710,10 @@ export default function WorkspaceOverviewTab({
       </div>
 
       {/* 3.5. PERFORMANCE ANALYTICS ROW: TOP ROUTES & DEVICE MIX (RECHARTS) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         {/* TOP PERFORMING ROUTES */}
         <FluidReveal preset="tiltIn" delayMs={70} className="lg:col-span-7 flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[240px] transition-colors">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[280px] transition-colors">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div>
               <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
@@ -1739,9 +1816,9 @@ export default function WorkspaceOverviewTab({
           title="Device & Platform Telemetry"
           description="Break down every scan across iOS, Android, and desktop devices in real time."
           onUpgrade={onOpenUpgradeModal}
-          className="flex-1 rounded-2xl"
+          className="flex-1 rounded-2xl border border-[#11140F]/12 dark:border-white/[0.12]"
         >
-        <div className="h-full flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[240px] transition-colors">
+        <div className="h-full flex-1 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 flex flex-col justify-between shadow-xs dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] min-h-[280px] transition-colors">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div>
               <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
@@ -1816,7 +1893,7 @@ export default function WorkspaceOverviewTab({
 
       {/* 4. FLEET QUICK-ACCESS STRIP */}
       <FluidReveal preset="fade" delayMs={90}>
-      <div className="hidden xl:flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.06] text-[10px] text-[#11140F]/65 dark:text-white/55 shrink-0">
+      <div className="hidden xl:flex items-center justify-between gap-2 px-5 py-3 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] text-[10.5px] text-[#11140F]/65 dark:text-white/55 shrink-0 shadow-xs">
         <div className="flex items-center gap-4">
           <span className="font-mono text-[#11140F]/45 dark:text-white/35 uppercase tracking-wider font-semibold">Active Fleet:</span>
           <button type="button" onClick={() => onNavigateSection('vcard')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
