@@ -27,9 +27,11 @@ import {
   ShieldCheck,
   CheckCircle2,
   RotateCcw,
+  Lock,
 } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
 import { FluidReveal } from '@/components/motion/FluidReveal';
+import TierBlurPreview, { hasRequiredTier } from '@/components/TierBlurPreview';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -225,8 +227,21 @@ export default function WorkspaceOverviewTab({
     });
   }, [recentScans, links, microSaasItems, normalizedMicroEvents]);
 
-  // Filter tabs & interactive state
-  const [timeFilter, setTimeFilter] = useState<'weekly' | 'monthly' | 'yearly' | 'range'>('yearly');
+  // Filter tabs & interactive state (default to the highest unblurred horizon for user's tier)
+  const [timeFilter, setTimeFilter] = useState<'weekly' | 'monthly' | 'yearly' | 'range'>(() => {
+    if (isAdmin) return 'yearly';
+    const t = (user?.tier || 'free').toLowerCase();
+    if (t === 'plus' || t === 'ultra') return 'yearly';
+    if (t === 'pro') return 'monthly';
+    return 'weekly';
+  });
+  const requiredTierForTimeFilter = (tab: 'weekly' | 'monthly' | 'yearly' | 'range'): 'free' | 'pro' | 'plus' => {
+    if (tab === 'weekly') return 'free';
+    if (tab === 'monthly') return 'pro';
+    return 'plus';
+  };
+  const activeTimeFilterLocked =
+    timeFilter !== 'weekly' && !hasRequiredTier(userTier, timeFilter === 'monthly' ? 'pro' : 'plus', isAdmin);
   const [chartType, setChartType] = useState<'area' | 'bar'>('area');
   const [chartMounted, setChartMounted] = useState(false);
   const [isDark, setIsDark] = useState(false);
@@ -1000,26 +1015,45 @@ export default function WorkspaceOverviewTab({
               </div>
 
               <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px]">
-                {(['weekly', 'monthly', 'yearly', 'range'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setTimeFilter(tab)}
-                    className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer ${
-                      timeFilter === tab
-                        ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#080907] font-semibold shadow-2xs'
-                        : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                ))}
+                {(['weekly', 'monthly', 'yearly', 'range'] as const).map((tab) => {
+                  const needed = requiredTierForTimeFilter(tab);
+                  const isLocked = needed !== 'free' && !hasRequiredTier(userTier, needed, isAdmin);
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setTimeFilter(tab)}
+                      className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                        timeFilter === tab
+                          ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#080907] font-semibold shadow-2xs'
+                          : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+                      }`}
+                    >
+                      <span>{tab}</span>
+                      {isLocked && <Lock className="w-2.5 h-2.5 opacity-60" />}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Interactive Recharts Velocity Visualization */}
+          {/* Interactive Recharts Velocity Visualization (blurs higher-tier time ranges) */}
           <div className="pt-5 pb-1 flex-1 min-h-[210px] w-full min-w-0">
+            <TierBlurPreview
+              userTier={userTier}
+              isAdmin={isAdmin}
+              requiredTier={timeFilter === 'monthly' ? 'pro' : 'plus'}
+              title={timeFilter === 'monthly' ? '30-day scan velocity' : 'Full-year & quarterly trends'}
+              description={
+                timeFilter === 'monthly'
+                  ? 'Free includes 7-day tracking. Upgrade to Pro to unlock 30-day velocity.'
+                  : 'Upgrade to Plus to unlock 90-day, quarterly, and yearly scan history.'
+              }
+              onUpgrade={onOpenUpgradeModal}
+              compact
+              className={`rounded-xl ${activeTimeFilterLocked ? '' : 'contents'}`}
+            >
             {chartMounted ? (
               <ResponsiveContainer width="100%" height={210}>
                 {chartType === 'area' ? (
@@ -1164,6 +1198,7 @@ export default function WorkspaceOverviewTab({
             ) : (
               <div className="h-[210px] w-full rounded-xl bg-[#F4F6F2]/60 dark:bg-white/[0.02] animate-pulse" />
             )}
+            </TierBlurPreview>
           </div>
 
         </div>
@@ -1301,9 +1336,18 @@ export default function WorkspaceOverviewTab({
       {/* 3. LOWER BENTO ROW: COPILOT (1/3) + ECOSYSTEM DONUT (1/3) + LIVE ACTIVITY (1/3) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 flex-1 min-h-0">
         
-        {/* CARD 1: WORKSPACE INSIGHTS (Structured synthesis — actions via ⌘K Command Bar) */}
+        {/* CARD 1: WORKSPACE INSIGHTS (Structured synthesis — blurred teaser for Free) */}
         <FluidReveal preset="blurIn" delayMs={40} className="flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <TierBlurPreview
+          userTier={userTier}
+          isAdmin={isAdmin}
+          requiredTier="pro"
+          title="AI Campaign Analyst"
+          description="Automatic network synthesis, routing health tips, and growth recommendations."
+          onUpgrade={onOpenUpgradeModal}
+          className="flex-1 rounded-2xl"
+        >
+        <div className="h-full flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           <div className="flex items-center justify-between shrink-0 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-[#007A52]/10 dark:bg-[#00E9A3]/15 border border-[#007A52]/20 dark:border-[#00E9A3]/25 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3]">
@@ -1370,6 +1414,7 @@ export default function WorkspaceOverviewTab({
             </button>
           </div>
         </div>
+        </TierBlurPreview>
         </FluidReveal>
 
         {/* CARD 2: ECOSYSTEM SERVICE DISTRIBUTION */}
@@ -1685,9 +1730,18 @@ export default function WorkspaceOverviewTab({
         </div>
         </FluidReveal>
 
-        {/* DEVICE & PLATFORM MIX */}
+        {/* DEVICE & PLATFORM MIX (Pro+ telemetry blur teaser on Free) */}
         <FluidReveal preset="pop" delayMs={140} className="lg:col-span-5 flex flex-col min-w-0">
-        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[240px] transition-colors">
+        <TierBlurPreview
+          userTier={userTier}
+          isAdmin={isAdmin}
+          requiredTier="pro"
+          title="Device & Platform Telemetry"
+          description="Break down every scan across iOS, Android, and desktop devices in real time."
+          onUpgrade={onOpenUpgradeModal}
+          className="flex-1 rounded-2xl"
+        >
+        <div className="h-full flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[240px] transition-colors">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div>
               <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
@@ -1756,6 +1810,7 @@ export default function WorkspaceOverviewTab({
             )}
           </div>
         </div>
+        </TierBlurPreview>
         </FluidReveal>
       </div>
 
