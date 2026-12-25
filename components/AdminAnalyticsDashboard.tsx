@@ -255,7 +255,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
               <Activity className="w-4 h-4 text-emerald-600 dark:text-[#34D399]" />
               Traffic & Scan Velocity Timeline
             </h3>
-            <p className="text-[12px] text-[#11140F]/55">
+            <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
               {timeframe === '24h'
                 ? 'Hourly velocity distribution across the day (00:00 – 23:00 UTC)'
                 : `${timeframe === '7d' ? '7-Day' : timeframe === '30d' ? '30-Day' : 'All-Time'} volume trend of website visitors vs physical QR code edge redirects`}
@@ -285,7 +285,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
         </div>
 
         {data.dailyTrends.length === 0 ? (
-          <div className="py-12 text-center text-[#11140F]/40 text-[13px]">
+          <div className="py-12 text-center text-[#11140F]/40 dark:text-white/45 text-[13px]">
             No activity recorded yet in this window.
           </div>
         ) : (
@@ -311,7 +311,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
                       className="w-1/2 max-w-[14px] bg-emerald-500/80 rounded-t group-hover:bg-emerald-600 transition-all"
                     />
                   </div>
-                  <span className="text-[10px] text-[#11140F]/40 font-mono mt-2 truncate w-full text-center">
+                  <span className="text-[10px] text-[#11140F]/40 dark:text-white/45 font-mono mt-2 truncate w-full text-center">
                     {timeframe === '24h' ? t.date : t.date.slice(5)}
                   </span>
                 </div>
@@ -331,7 +331,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
                 <Compass className="w-4 h-4 text-blue-600" />
                 Entry Per Page (Landing Ingress)
               </h3>
-              <p className="text-[12px] text-[#11140F]/55">
+              <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
                 Exact first pages visitors land on when entering the site
               </p>
             </div>
@@ -380,7 +380,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
                 <Crosshair className="w-4 h-4 text-emerald-600" />
                 Precision Location Triangulation
               </h3>
-              <p className="text-[12px] text-[#11140F]/55">
+              <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
                 Sub-city coordinates & carrier ISP (bypasses generic regional carrier proxy bias)
               </p>
             </div>
@@ -679,7 +679,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
               <Flame className="w-4 h-4 text-amber-600" />
               Platform QR Code Leaderboard (Top 10 High Traffic Destinations)
             </h3>
-            <p className="text-[12px] text-[#11140F]/55">
+            <p className="text-[12px] text-[#11140F]/55 dark:text-white/55">
               Live ranking of active dynamic links driving the largest physical scan volume
             </p>
           </div>

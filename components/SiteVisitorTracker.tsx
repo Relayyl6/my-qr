@@ -20,6 +20,10 @@ export default function SiteVisitorTracker() {
   const sessionId = useRef<string>('');
   const eventBuffer = useRef<unknown[]>([]);
   const flushTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmountedRef = useRef(false);
+  const stopRecordingRef = useRef<(() => void) | null>(null);
   const recordingStarted = useRef(false);
   const isFlushing = useRef(false);
   const rrwebRecordRef = useRef<any>(null);
@@ -50,8 +54,9 @@ export default function SiteVisitorTracker() {
     } finally {
       isFlushing.current = false;
       // If there are still events in the buffer (e.g. initial full snapshot + moves > 150), flush again
-      if (eventBuffer.current.length > 0) {
-        setTimeout(flush, 250);
+      if (!unmountedRef.current && eventBuffer.current.length > 0) {
+        if (retryTimer.current) clearTimeout(retryTimer.current);
+        retryTimer.current = setTimeout(flush, 250);
       }
     }
   };
@@ -66,9 +71,10 @@ export default function SiteVisitorTracker() {
 
     import('rrweb')
       .then(({ record }) => {
+        if (unmountedRef.current) return;
         rrwebRecordRef.current = record;
 
-        record({
+        const stop = record({
           emit(event: unknown) {
             eventBuffer.current.push(event);
           },
@@ -97,9 +103,10 @@ export default function SiteVisitorTracker() {
             input: 'last',
           },
         });
+        stopRecordingRef.current = typeof stop === 'function' ? stop : null;
 
         // Flush the initial FullSnapshot quickly (250ms) so DOM structure is saved at once!
-        setTimeout(flush, 250);
+        initialFlushTimer.current = setTimeout(flush, 250);
 
         // Regular interval flusher every 8 seconds
         flushTimer.current = setInterval(flush, 8_000);
@@ -111,6 +118,7 @@ export default function SiteVisitorTracker() {
 
   // Page-level visit beacon and route tracking
   useEffect(() => {
+    unmountedRef.current = false;
     if (typeof navigator !== 'undefined' && (navigator.webdriver || !navigator.cookieEnabled)) {
       return;
     }
@@ -204,9 +212,14 @@ export default function SiteVisitorTracker() {
     window.addEventListener('pagehide', handleUnload);
 
     return () => {
+      unmountedRef.current = true;
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handleUnload);
       if (flushTimer.current) clearInterval(flushTimer.current);
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      if (initialFlushTimer.current) clearTimeout(initialFlushTimer.current);
+      stopRecordingRef.current?.();
+      stopRecordingRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

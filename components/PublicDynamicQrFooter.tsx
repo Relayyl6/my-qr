@@ -40,6 +40,7 @@ export default function PublicDynamicQrFooter({
   };
   const [reportReason, setReportReason] = useState('spam');
   const [reportSuccess, setReportSuccess] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [submittingReport, setSubmittingReport] = useState(false);
   const [showCookieModal, setShowCookieModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
@@ -50,8 +51,9 @@ export default function PublicDynamicQrFooter({
 
   const handleSendReport = async () => {
     setSubmittingReport(true);
+    setReportError(null);
     try {
-      await fetch('/api/report', {
+      const res = await fetch('/api/report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -62,9 +64,14 @@ export default function PublicDynamicQrFooter({
           details: `Reported by visitor from ${pagePath}`,
         }),
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setReportError(d.error || 'Could not submit report right now. Please try again.');
+        return;
+      }
       setReportSuccess(true);
     } catch {
-      setReportSuccess(true);
+      setReportError('Network error while submitting report. Please try again.');
     } finally {
       setSubmittingReport(false);
     }
@@ -302,6 +309,11 @@ export default function PublicDynamicQrFooter({
                     </label>
                   ))}
                 </div>
+                {reportError && (
+                  <p role="alert" className="text-xs font-medium text-red-500">
+                    {reportError}
+                  </p>
+                )}
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"

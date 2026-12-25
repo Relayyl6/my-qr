@@ -673,9 +673,12 @@ export default function CustomerMailingListManager({
   const executeDeleteContact = async (contactId: string) => {
     if (!selectedListId) return;
     try {
-      const res = await fetch(`/api/mailing-lists/${selectedListId}/contacts?contactId=${contactId}`, {
-        method: 'DELETE',
-      });
+      const res = await fetch(
+        `/api/mailing-lists/${encodeURIComponent(selectedListId)}/contacts?contactId=${encodeURIComponent(contactId)}`,
+        {
+          method: 'DELETE',
+        }
+      );
       if (res.ok) {
         setContacts((prev) => prev.filter((c) => c.id !== contactId));
         setSelectedContactIds((prev) => prev.filter((id) => id !== contactId));

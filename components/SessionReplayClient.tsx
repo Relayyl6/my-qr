@@ -201,7 +201,7 @@ export default function SessionReplayClient({ sessionId }: SessionReplayClientPr
     if (events !== null) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/session-events?sessionId=${sessionId}`);
+      const res = await fetch(`/api/admin/session-events?sessionId=${encodeURIComponent(sessionId)}`);
       const data = await res.json();
       const raw: any[] = Array.isArray(data.events) ? data.events : [];
       setEvents(raw);

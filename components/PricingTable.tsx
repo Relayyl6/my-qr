@@ -82,27 +82,35 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   // Check URL query param ?promo=... and ?interval=year
   useEffect(() => {
     const queryInterval = (searchParams.get('interval') || '').toLowerCase();
+    let resolvedInterval: 'month' | 'year' | undefined;
     if (queryInterval === 'year' || queryInterval === 'yearly' || queryInterval === 'annual') {
+      resolvedInterval = 'year';
       setInterval('year');
     } else if (queryInterval === 'month' || queryInterval === 'monthly') {
+      resolvedInterval = 'month';
       setInterval('month');
     }
     const queryPromo = searchParams.get('promo');
     if (queryPromo) {
       setPromoInput(queryPromo.toUpperCase());
-      validateAndApplyPromo(queryPromo.toUpperCase());
+      validateAndApplyPromo(queryPromo.toUpperCase(), resolvedInterval);
     }
   }, [searchParams]);
 
-  const validateAndApplyPromo = async (codeToTest: string) => {
+  const validateAndApplyPromo = async (codeToTest: string, intervalOverride?: 'month' | 'year') => {
     if (!codeToTest.trim()) return;
     setValidatingPromo(true);
     setPromoError(null);
     try {
+      const targetInterval = intervalOverride ?? interval;
       const res = await fetch('/api/promo/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: codeToTest.trim(), plan: 'pro' }),
+        body: JSON.stringify({
+          code: codeToTest.trim(),
+          plan: 'pro',
+          interval: targetInterval === 'year' ? 'yearly' : 'monthly',
+        }),
       });
       const data = await res.json();
       if (!res.ok) {

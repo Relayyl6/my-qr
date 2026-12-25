@@ -231,7 +231,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!email.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setFormError('Please enter a valid email address.');
       return;
     }
@@ -241,10 +241,15 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
       const res = await fetch('/api/promo/claim-lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, promoCode: config.promoCode || undefined, source: 'promo_modal' }),
+        body: JSON.stringify({ email: email.trim(), promoCode: config.promoCode || undefined, source: 'promo_modal' }),
       });
       if (res.status === 429) {
         setFormError('Too many requests, try again in a few minutes.');
+        return;
+      }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setFormError(d.error || 'Could not send your code right now. Please try again.');
         return;
       }
       logModalEvent('cta_clicked', activeVariant, config.promoCode);

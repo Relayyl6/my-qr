@@ -318,7 +318,8 @@ export default function NameLaunchService({ user, isAdmin = false }: Props) {
 
     const discountPercent = registrationYears === 3 ? 10 : registrationYears === 2 ? 5 : 0;
     const baseYearsCost = selectedDomain.pricing.totalNgn * registrationYears;
-    const discountedBase = Math.round(baseYearsCost * (1 - discountPercent / 100));
+    const savingsNgn = Math.round(baseYearsCost * (discountPercent / 100));
+    const discountedBase = baseYearsCost - savingsNgn;
     const additionalCostNgn = cleanedAdditional.length * extraEmailPriceNgn * registrationYears;
     const finalExpectedTotal = discountedBase + additionalCostNgn;
 

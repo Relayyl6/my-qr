@@ -456,16 +456,18 @@ export function CanvasOverlay({
       (overlayRef.current as HTMLElement)?.setPointerCapture(e.pointerId);
     } catch {}
 
+    const safeWidth = Math.max(1, rect.width);
+    const safeHeight = Math.max(1, rect.height);
     setResizeState({
       handle,
       nodeId,
       startPointerX: e.clientX,
       startPointerY: e.clientY,
-      startWidth: rect.width,
-      startHeight: rect.height,
-      aspectRatio: rect.width / (rect.height || 1),
-      currentWidth: Math.round(rect.width),
-      currentHeight: Math.round(rect.height),
+      startWidth: safeWidth,
+      startHeight: safeHeight,
+      aspectRatio: safeWidth / safeHeight,
+      currentWidth: Math.round(safeWidth),
+      currentHeight: Math.round(safeHeight),
     });
   };
 

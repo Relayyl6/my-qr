@@ -312,6 +312,8 @@ export default function BulkImportWizard({
       setCommittedJob((prev) => (prev ? { ...prev, status: 'reverted' } : null));
       setStatusMsg(`Reverted import (${d.revertedCount ?? 0} created items removed).`);
       onImportComplete?.();
+    } catch {
+      setErrorMsg('Network error while reverting import.');
     } finally {
       setReverting(false);
     }

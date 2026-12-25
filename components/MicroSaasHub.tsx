@@ -1409,7 +1409,7 @@ export default function MicroSaasHub({
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Digital Business Cards (vCard 3.0)</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                  {vcards.filter((v) => v.active).length} / {entitlements.microsaas.vcard} published
+                  {vcards.filter((v) => v.active).length} / {entitlements.microsaas.vcard === null ? 'Unlimited' : entitlements.microsaas.vcard} published
                 </span>
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-1">
@@ -1668,7 +1668,7 @@ export default function MicroSaasHub({
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Branded Link Shortener (307 Engine)</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                  {shorteners.filter((s) => s.active).length} / {entitlements.microsaas.shortener} published
+                  {shorteners.filter((s) => s.active).length} / {entitlements.microsaas.shortener === null ? 'Unlimited' : entitlements.microsaas.shortener} published
                 </span>
                 <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
                   <BarChart3 className="w-3 h-3" />
@@ -2200,7 +2200,7 @@ export default function MicroSaasHub({
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-[#11140F] dark:text-white">Dynamic Guest Wi-Fi Sharing</h3>
                 <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-[#11140F]/5 dark:bg-white/10 text-[#11140F]/70 dark:text-white/70">
-                  {wifis.filter((w) => w.active).length} / {entitlements.microsaas.wifi} published
+                  {wifis.filter((w) => w.active).length} / {entitlements.microsaas.wifi === null ? 'Unlimited' : entitlements.microsaas.wifi} published
                 </span>
               </div>
               <p className="text-xs text-[#11140F]/60 dark:text-white/60 mt-0.5">

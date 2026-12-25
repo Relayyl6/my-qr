@@ -321,6 +321,7 @@ export default function VCardInteractiveView({
   const [exchangePhone, setExchangePhone] = useState('');
   const [exchanging, setExchanging] = useState(false);
   const [exchangeSuccess, setExchangeSuccess] = useState(false);
+  const [exchangeError, setExchangeError] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState(getOptimizedStorageUrl(avatarUrl) || avatarUrl || '');
   const [logoSrc, setLogoSrc] = useState(getOptimizedStorageUrl(logoUrl) || logoUrl || '');
@@ -799,8 +800,9 @@ export default function VCardInteractiveView({
     if (!exchangeEmail) return;
 
     setExchanging(true);
+    setExchangeError(null);
     try {
-      const res = await fetch(`/api/vcard/${slug}/exchange`, {
+      const res = await fetch(`/api/vcard/${encodeURIComponent(slug)}/exchange`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -809,15 +811,18 @@ export default function VCardInteractiveView({
           phone: exchangePhone,
         }),
       });
-      if (res.ok) {
-        setExchangeSuccess(true);
-        setTimeout(() => {
-          setShowExchangeModal(false);
-          setExchangeSuccess(false);
-        }, 2200);
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setExchangeError(d.error || 'Could not send your info. Please try again.');
+        return;
       }
-    } catch (err) {
-      console.error(err);
+      setExchangeSuccess(true);
+      setTimeout(() => {
+        setShowExchangeModal(false);
+        setExchangeSuccess(false);
+      }, 2200);
+    } catch {
+      setExchangeError('Network error. Please check your connection and try again.');
     } finally {
       setExchanging(false);
     }
@@ -1452,6 +1457,12 @@ export default function VCardInteractiveView({
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#34D399]"
                   />
                 </div>
+
+                {exchangeError && (
+                  <p role="alert" className="text-xs font-medium text-rose-400">
+                    {exchangeError}
+                  </p>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button

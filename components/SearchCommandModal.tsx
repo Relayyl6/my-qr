@@ -685,19 +685,27 @@ export default function SearchCommandModal({
           setActiveProposal((prev) => (prev ? { ...prev, status: d.proposal.status } : null));
         }}
         onReject={async (proposalId) => {
-          await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+          const res = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ decision: 'reject' }),
           });
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d.detail || d.error || 'Could not reject proposal.');
+          }
           setActiveProposal(null);
         }}
         onUndo={async (proposalId) => {
-          await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
+          const res = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ decision: 'undo' }),
           });
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d.detail || d.error || 'Could not undo proposal.');
+          }
           setActiveProposal((prev) => (prev ? { ...prev, status: 'undone' } : null));
         }}
       />
