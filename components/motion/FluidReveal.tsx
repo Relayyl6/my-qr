@@ -23,11 +23,36 @@ function isAnimePreset(preset: MotionPreset): boolean {
   );
 }
 
+function getAnimeCssClass(preset: MotionPreset): string {
+  switch (preset) {
+    case 'animeDashLeft':
+      return 'dqr-anime-dash-left';
+    case 'animeDashRight':
+      return 'dqr-anime-dash-right';
+    case 'animeArcBottom':
+      return 'dqr-anime-arc-bottom';
+    case 'animeFlipSnap':
+      return 'dqr-anime-flip-snap';
+    case 'animeZoomImpact':
+      return 'dqr-anime-zoom-impact';
+    default:
+      return '';
+  }
+}
+
 /**
  * Brief manga/anime streaming speed-lines + curved energy slash rendered only
  * while an `anime*` entrance plays, fading to 0 once settled so cards stay clean.
  */
-function AnimeSpeedLines({ preset, active }: { preset: MotionPreset; active: boolean }) {
+function AnimeSpeedLines({
+  preset,
+  active,
+  delayMs = 0,
+}: {
+  preset: MotionPreset;
+  active: boolean;
+  delayMs?: number;
+}) {
   if (!active) return null;
 
   const isFromRight = preset === 'animeDashRight' || preset === 'animeFlipSnap';
@@ -39,29 +64,32 @@ function AnimeSpeedLines({ preset, active }: { preset: MotionPreset; active: boo
       aria-hidden="true"
       viewBox="0 0 240 180"
       fill="none"
-      className="pointer-events-none absolute -inset-6 w-[calc(100%+3rem)] h-[calc(100%+3rem)] z-20 overflow-visible animate-[animeStreak_880ms_cubic-bezier(0.16,1,0.3,1)_forwards]"
-      style={isFromRight ? { transform: 'scaleX(-1)' } : undefined}
+      className="dqr-anime-streak pointer-events-none absolute -inset-8 w-[calc(100%+4rem)] h-[calc(100%+4rem)] z-20 overflow-visible"
+      style={{
+        animationDelay: `${delayMs}ms`,
+        transform: isFromRight ? 'scaleX(-1)' : undefined,
+      }}
     >
       {isZoom ? (
         <>
-          <line x1="120" y1="90" x2="12" y2="10" stroke="#00E9A3" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-          <line x1="120" y1="90" x2="228" y2="14" stroke="#00E9A3" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
-          <line x1="120" y1="90" x2="8" y2="146" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.35" />
-          <line x1="120" y1="90" x2="232" y2="162" stroke="#00E9A3" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-          <circle cx="120" cy="90" r="68" stroke="#00E9A3" strokeWidth="1.2" strokeDasharray="18 24" opacity="0.45" />
+          <line x1="120" y1="90" x2="6" y2="6" stroke="#00E9A3" strokeWidth="3" strokeLinecap="round" opacity="0.9" />
+          <line x1="120" y1="90" x2="234" y2="10" stroke="#00E9A3" strokeWidth="2.2" strokeLinecap="round" opacity="0.78" />
+          <line x1="120" y1="90" x2="4" y2="152" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.48" />
+          <line x1="120" y1="90" x2="236" y2="168" stroke="#00E9A3" strokeWidth="2.6" strokeLinecap="round" opacity="0.82" />
+          <circle cx="120" cy="90" r="72" stroke="#00E9A3" strokeWidth="1.6" strokeDasharray="22 20" opacity="0.65" />
         </>
       ) : isArc ? (
         <>
-          <path d="M 10 175 Q 72 82 224 22" stroke="#00E9A3" strokeWidth="2.4" strokeLinecap="round" opacity="0.78" />
-          <path d="M 30 182 Q 92 98 232 48" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.3" />
-          <path d="M -2 152 Q 48 64 196 10" stroke="#00E9A3" strokeWidth="1.3" strokeLinecap="round" opacity="0.48" />
+          <path d="M 4 178 Q 68 78 232 16" stroke="#00E9A3" strokeWidth="3.2" strokeLinecap="round" opacity="0.92" />
+          <path d="M 28 186 Q 94 98 238 44" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.42" />
+          <path d="M -8 152 Q 44 58 198 6" stroke="#00E9A3" strokeWidth="1.9" strokeLinecap="round" opacity="0.68" />
         </>
       ) : (
         <>
-          <line x1="-18" y1="168" x2="118" y2="86" stroke="#00E9A3" strokeWidth="2.6" strokeLinecap="round" opacity="0.8" />
-          <line x1="-8" y1="142" x2="152" y2="52" stroke="#00E9A3" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
-          <line x1="8" y1="176" x2="176" y2="96" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.3" />
-          <path d="M -12 126 Q 58 76 168 38" stroke="#00E9A3" strokeWidth="1.2" strokeLinecap="round" opacity="0.45" />
+          <line x1="-22" y1="172" x2="128" y2="82" stroke="#00E9A3" strokeWidth="3.4" strokeLinecap="round" opacity="0.92" />
+          <line x1="-10" y1="142" x2="164" y2="48" stroke="#00E9A3" strokeWidth="2.2" strokeLinecap="round" opacity="0.72" />
+          <line x1="6" y1="180" x2="188" y2="94" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.4" />
+          <path d="M -14 124 Q 58 72 178 32" stroke="#00E9A3" strokeWidth="1.8" strokeLinecap="round" opacity="0.62" />
         </>
       )}
     </svg>
@@ -69,15 +97,15 @@ function AnimeSpeedLines({ preset, active }: { preset: MotionPreset; active: boo
 }
 
 /**
- * Viewport scroll-reveal wrapper powered by `@/lib/motion` (anime.js v5).
- * Safely stays visible on SSR, reduced-motion, or slow JS — only animates when intersecting.
+ * Viewport scroll-reveal wrapper powered by `@/lib/motion` (anime.js v5) for standard
+ * reveals, and synchronous 60fps CSS keyframes for `anime*` presets (zero chunk-load delay).
  */
 export function FluidReveal({
   children,
   preset = 'slideUp',
   threshold = 0.16,
   delayMs = 0,
-  rootMargin = '0px 0px -16% 0px',
+  rootMargin = '0px 0px -12% 0px',
   className = '',
 }: {
   children: React.ReactNode;
@@ -88,8 +116,8 @@ export function FluidReveal({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [burstActive, setBurstActive] = useState(false);
   const anime = isAnimePreset(preset);
+  const [animePhase, setAnimePhase] = useState<'idle' | 'playing' | 'done'>('idle');
 
   useEffect(() => {
     const el = ref.current;
@@ -99,67 +127,86 @@ export function FluidReveal({
       el.style.transform = '';
       el.style.filter = '';
       el.style.clipPath = '';
+      if (anime) setAnimePhase('done');
       return;
     }
 
-    let burstTimer: number | null = null;
-    const triggerBurst = () => {
-      if (!anime) return;
-      setBurstActive(true);
-      burstTimer = window.setTimeout(() => setBurstActive(false), 920 + delayMs);
-    };
+    if (anime) {
+      let finishTimer: number | null = null;
+      const startAnime = () => {
+        setAnimePhase('playing');
+        finishTimer = window.setTimeout(() => setAnimePhase('done'), 1020 + delayMs);
+      };
+
+      const rect = el.getBoundingClientRect();
+      const alreadyInView =
+        rect.top < window.innerHeight * 0.84 && rect.bottom > window.innerHeight * 0.08;
+      if (alreadyInView || typeof IntersectionObserver === 'undefined') {
+        startAnime();
+        return () => {
+          if (finishTimer) window.clearTimeout(finishTimer);
+        };
+      }
+
+      const obs = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              startAnime();
+              obs.disconnect();
+              break;
+            }
+          }
+        },
+        { threshold, rootMargin }
+      );
+      obs.observe(el);
+
+      return () => {
+        obs.disconnect();
+        if (finishTimer) window.clearTimeout(finishTimer);
+      };
+    }
 
     const rect = el.getBoundingClientRect();
-    // Only animate immediately on mount when the element is genuinely well inside the viewport,
-    // never when it barely grazes the bottom edge (which made animations finish before scrolling onto them).
     const alreadyInView =
-      rect.top < window.innerHeight * 0.78 && rect.bottom > window.innerHeight * 0.1;
+      rect.top < window.innerHeight * 0.8 && rect.bottom > window.innerHeight * 0.08;
     if (alreadyInView) {
-      triggerBurst();
       const handle = enter(el, preset, delayMs);
       handle.finished.then(() => {
         el.style.transform = '';
         el.style.filter = '';
         el.style.clipPath = '';
       });
-      return () => {
-        handle.cancel();
-        if (burstTimer) window.clearTimeout(burstTimer);
-      };
+      return () => handle.cancel();
     }
 
     el.style.opacity = '0';
-    if (!anime || typeof IntersectionObserver === 'undefined') {
-      return scrollReveal(el, preset, threshold, delayMs, rootMargin);
-    }
-
-    let cleanupReveal: (() => void) | null = null;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            triggerBurst();
-            const handle = enter(el, preset, delayMs);
-            cleanupReveal = () => handle.cancel();
-            obs.disconnect();
-            break;
-          }
-        }
-      },
-      { threshold, rootMargin }
-    );
-    obs.observe(el);
-
-    return () => {
-      obs.disconnect();
-      cleanupReveal?.();
-      if (burstTimer) window.clearTimeout(burstTimer);
-    };
+    return scrollReveal(el, preset, threshold, delayMs, rootMargin);
   }, [preset, threshold, delayMs, rootMargin, anime]);
 
+  if (anime) {
+    const cls = animePhase === 'playing' ? getAnimeCssClass(preset) : '';
+    return (
+      <div
+        ref={ref}
+        className={`relative ${cls} ${className}`}
+        style={
+          animePhase === 'idle'
+            ? { opacity: 0 }
+            : animePhase === 'playing'
+            ? { animationDelay: `${delayMs}ms` }
+            : undefined
+        }
+      >
+        <AnimeSpeedLines preset={preset} active={animePhase === 'playing'} delayMs={delayMs} />
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <div ref={ref} className={`${anime ? 'relative ' : ''}${className}`}>
-      {anime && <AnimeSpeedLines preset={preset} active={burstActive} />}
+    <div ref={ref} className={className}>
       {children}
     </div>
   );

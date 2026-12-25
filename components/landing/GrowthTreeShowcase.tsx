@@ -745,27 +745,72 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                 </span>
 
                 {card.id === 'smart-routing' ? (
-                  /* Full-width frameless naked Smart Routing card — zero gray background box, live route rules! */
-                  <div className="mt-4 w-full aspect-[4/3] flex flex-col justify-between gap-2 transition-transform duration-300 group-hover:-translate-y-1">
-                    {[
-                      { match: 'iOS · Safari', dest: 'App Store', tone: 'bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3]' },
-                      { match: 'Android · Chrome', dest: 'Play Store', tone: 'bg-sky-500/12 text-sky-700 dark:text-sky-300' },
-                      { match: 'Lagos · NG', dest: 'WhatsApp', tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-                      { match: 'After 18:00', dest: 'Night Menu', tone: 'bg-amber-500/12 text-amber-700 dark:text-amber-300' },
-                    ].map((rule, rIdx) => (
-                      <div
-                        key={rule.match}
-                        className="flex-1 px-3 rounded-xl bg-white dark:bg-[#0D1310] border border-[#11140F]/10 dark:border-white/[0.12] flex items-center justify-between gap-2 shadow-[0_6px_18px_-12px_rgba(17,20,15,0.22)] transition-transform duration-300 group-hover:translate-x-0.5"
-                        style={{ transitionDelay: `${rIdx * 30}ms` }}
-                      >
-                        <span className="text-[11px] font-mono font-medium text-[#11140F]/72 dark:text-white/72 truncate">
-                          {rule.match}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 ${rule.tone}`}>
-                          → {rule.dest}
-                        </span>
+                  /* Actual transparent iPhone mockup (ZERO background box!) with all live Smart Routing rules INSIDE the screen */
+                  <div className="mt-4 relative w-full max-w-[235px] mx-auto aspect-[425/860] transition-transform duration-300 group-hover:-translate-y-1.5 drop-shadow-[0_18px_36px_rgba(0,0,0,0.28)] dark:drop-shadow-[0_22px_44px_rgba(0,0,0,0.75)]">
+                    {/* Transparent real iPhone titanium bezel base layer (opaque black screen underneath) */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/mock-iphone.png"
+                      alt="iPhone displaying DynamicQR Smart Routing rules"
+                      loading="lazy"
+                      className="absolute inset-0 z-10 w-full h-full object-contain pointer-events-none select-none"
+                    />
+
+                    {/* Live DynamicQR Smart Routing UI rendered ON TOP inside the exact measured screen glass */}
+                    <div
+                      className="absolute z-20 overflow-hidden bg-gradient-to-b from-[#0A130F] via-[#070B09] to-[#050806] text-white flex flex-col px-3 pt-2.5 pb-2.5 justify-between"
+                      style={{
+                        left: '4.9%',
+                        right: '5.2%',
+                        top: '2.0%',
+                        bottom: '1.6%',
+                        borderRadius: '11.5% / 5.6%',
+                      }}
+                    >
+                      <div className="space-y-2.5">
+                        {/* Dynamic Island + status bar */}
+                        <div className="relative flex items-center justify-between text-[8.5px] font-mono text-white/60 px-1 pt-0.5">
+                          <span>9:41</span>
+                          <span className="w-[34%] h-[14px] rounded-full bg-black border border-white/[0.06]" />
+                          <span className="inline-flex items-center gap-1 text-[#00E9A3]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#00E9A3] animate-pulse" />
+                            <span>LIVE</span>
+                          </span>
+                        </div>
+
+                        <div className="px-2.5 py-2 rounded-xl bg-white/[0.06] border border-[#00E9A3]/25">
+                          <p className="text-[7.5px] font-mono uppercase tracking-wider text-white/45">
+                            Active Shortcode
+                          </p>
+                          <p className="text-[11px] font-mono font-semibold text-[#00E9A3] truncate">
+                            /id/launch-q4
+                          </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {[
+                            { match: 'iOS · Safari', dest: 'App Store', pill: 'bg-[#00E9A3]/20 text-[#00E9A3]' },
+                            { match: 'Android · Chrome', dest: 'Play Store', pill: 'bg-sky-400/20 text-sky-300' },
+                            { match: 'Lagos · NG', dest: 'WhatsApp', pill: 'bg-emerald-400/20 text-emerald-300' },
+                            { match: 'After 18:00', dest: 'Night Menu', pill: 'bg-amber-400/20 text-amber-300' },
+                          ].map((rule) => (
+                            <div
+                              key={rule.match}
+                              className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.08] flex flex-col gap-1"
+                            >
+                              <span className="text-[9.5px] font-mono text-white/80 truncate">
+                                {rule.match}
+                              </span>
+                              <span className={`self-start px-1.5 py-0.5 rounded-full text-[8.5px] font-mono font-semibold ${rule.pill}`}>
+                                → {rule.dest}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    ))}
+
+                      <div className="w-16 h-1 rounded-full bg-white/30 mx-auto" />
+                    </div>
                   </div>
                 ) : (
                   <div
