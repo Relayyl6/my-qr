@@ -7,6 +7,7 @@ import {
   resolveGeo,
   type EdgeGeoHeaders,
 } from '@/lib/telemetry/trackVisit';
+import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
 
 export type LocationSource = 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin';
 
@@ -45,13 +46,8 @@ interface PrecisionGeoCookie {
 }
 
 function decodeHeader(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const decoded = decodeURIComponent(value).trim();
-    return decoded || null;
-  } catch {
-    return value.trim() || null;
-  }
+  const decoded = safeDecodeGeoLabel(value);
+  return decoded || null;
 }
 
 function parsePrecisionGeoCookie(cookieHeader: string | null): PrecisionGeoCookie | null {

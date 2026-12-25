@@ -568,7 +568,11 @@ export default function AnalyticsHubPage() {
                 {tab === 'overview' && (
                   <div className="space-y-4">
                     {/* Interactive World Scan Map */}
-                    <ScanWorldMap locations={mapLocations} totalScans={display.totalScans} />
+                    <ScanWorldMap
+                      locations={mapLocations}
+                      cities={display.topCities}
+                      totalScans={display.totalScans}
+                    />
 
                     {/* Daily Series Chart / Table */}
                     <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">

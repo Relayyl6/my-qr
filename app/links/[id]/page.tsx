@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { formatShortUrl } from '@/lib/short-url';
+import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { WorkspaceSubpageLayout } from '@/components/WorkspaceSubpageLayout';
@@ -95,6 +96,7 @@ export default async function LinkDetailsPage({
   }
   const deviceMap = new Map<string, number>();
   const countryMap = new Map<string, { count: number; cities: Set<string> }>();
+  const cityMap = new Map<string, { city: string; country: string; count: number }>();
   const referrerMap = new Map<string, number>();
 
   for (const s of scans30d) {
@@ -106,12 +108,19 @@ export default async function LinkDetailsPage({
     const dev = (s.device || 'direct').toLowerCase();
     deviceMap.set(dev, (deviceMap.get(dev) || 0) + 1);
 
-    const country = (s.country || '').trim();
+    const country = safeDecodeGeoLabel(s.country);
+    const decodedCity = safeDecodeGeoLabel(s.city);
     if (country) {
       const existing = countryMap.get(country) || { count: 0, cities: new Set<string>() };
       existing.count += 1;
-      if (s.city) existing.cities.add(s.city);
+      if (decodedCity) existing.cities.add(decodedCity);
       countryMap.set(country, existing);
+    }
+    if (decodedCity) {
+      const ck = `${decodedCity.toLowerCase()}|${country.toUpperCase()}`;
+      const prevCity = cityMap.get(ck) || { city: decodedCity, country: country || '—', count: 0 };
+      prevCity.count += 1;
+      cityMap.set(ck, prevCity);
     }
 
     const refRaw = (s.referrer || '').trim();
@@ -134,9 +143,12 @@ export default async function LinkDetailsPage({
     .map(([country, info]) => ({
       country,
       count: info.count,
-      cities: Array.from(info.cities).slice(0, 3),
+      cities: Array.from(info.cities).slice(0, 5),
     }))
     .sort((a, b) => b.count - a.count);
+  const cities = Array.from(cityMap.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
   const referrers = Array.from(referrerMap.entries())
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count);
@@ -454,12 +466,13 @@ export default async function LinkDetailsPage({
           dailySeries={dailySeries}
           devices={devices}
           countries={countries}
+          cities={cities}
           referrers={referrers}
           recentScans={recentScans.map((r) => ({
             id: r.id,
             scannedAt: r.scannedAt.toISOString(),
-            country: r.country,
-            city: r.city,
+            country: safeDecodeGeoLabel(r.country) || null,
+            city: safeDecodeGeoLabel(r.city) || null,
             device: r.device,
             referrer: r.referrer,
           }))}

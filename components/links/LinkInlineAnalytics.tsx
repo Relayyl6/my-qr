@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BarChart3, Clock, Compass, Globe, Loader2, Lock, Smartphone } from 'lucide-react';
-import ScanWorldMap, { type CountryScanStat } from './ScanWorldMap';
+import ScanWorldMap, { type CityScanStat, type CountryScanStat } from './ScanWorldMap';
 
 interface DailyBucket {
   date: string;
@@ -55,6 +55,7 @@ export default function LinkInlineAnalytics({
   dailySeries,
   devices,
   countries,
+  cities = [],
   referrers,
   recentScans,
 }: {
@@ -63,6 +64,7 @@ export default function LinkInlineAnalytics({
   dailySeries: DailyBucket[];
   devices: NamedCount[];
   countries: CountryScanStat[];
+  cities?: CityScanStat[];
   referrers: NamedCount[];
   recentScans: RecentScanRow[];
 }) {
@@ -76,6 +78,7 @@ export default function LinkInlineAnalytics({
     dailySeries: DailyBucket[];
     devices: NamedCount[];
     countries: CountryScanStat[];
+    cities: CityScanStat[];
     referrers: NamedCount[];
     recentScans: RecentScanRow[];
   }>({
@@ -83,6 +86,7 @@ export default function LinkInlineAnalytics({
     dailySeries,
     devices,
     countries,
+    cities,
     referrers,
     recentScans,
   });
@@ -94,7 +98,7 @@ export default function LinkInlineAnalytics({
     // Return cleanly to initial SSR 30D snapshot when switching back without linkId
     if (!linkId && nextDays === 30) {
       setClampedDays(null);
-      setState({ totalScans, dailySeries, devices, countries, referrers, recentScans });
+      setState({ totalScans, dailySeries, devices, countries, cities, referrers, recentScans });
       return;
     }
 
@@ -158,6 +162,7 @@ export default function LinkInlineAnalytics({
         dailySeries: dense,
         devices: nextDevices,
         countries: nextCountries,
+        cities: Array.isArray(json.topCities) ? json.topCities : [],
         referrers: nextReferrers,
         recentScans: nextRecent,
       });
@@ -265,8 +270,12 @@ export default function LinkInlineAnalytics({
         <p className="text-xs text-destructive font-medium">{errorMsg}</p>
       )}
 
-      {/* Real Interactive Zoomable Vector World Map */}
-      <ScanWorldMap locations={state.countries} totalScans={state.totalScans} />
+      {/* Hybrid Vector World + OpenStreetMap State/Street Map */}
+      <ScanWorldMap
+        locations={state.countries}
+        cities={state.cities}
+        totalScans={state.totalScans}
+      />
 
       {/* Daily Activity Bar Chart */}
       <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-3">

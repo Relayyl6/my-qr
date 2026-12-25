@@ -1,7 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import Footer from '@/components/Footer';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import HeaderNav from '@/components/HeaderNav';
@@ -43,16 +42,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function ProductTourPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ tour?: string }>;
-}) {
-  const resolvedParams = searchParams ? await searchParams : {};
+export default async function ProductTourPage() {
   const user = await getCurrentUser();
-  if (user && resolvedParams.tour !== 'true') {
-    redirect('/#workspace');
-  }
 
   const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = !!(user && user.email.toLowerCase() === adminEmail);

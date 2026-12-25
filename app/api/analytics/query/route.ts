@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { runAnalyticsQuery } from '@/lib/analytics/query';
+import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
 
 export const dynamic = 'force-dynamic';
 
@@ -263,8 +264,8 @@ export async function POST(req: NextRequest) {
       const refHost = normalizeReferrerHost(s.referrer);
       referrerAgg.set(refHost, (referrerAgg.get(refHost) || 0) + 1);
 
-      const cty = (s.country || '').trim().toUpperCase();
-      const city = (s.city || '').trim();
+      const cty = safeDecodeGeoLabel(s.country).toUpperCase();
+      const city = safeDecodeGeoLabel(s.city);
       if (cty && cty !== 'UNKNOWN') {
         const entry = countryCities.get(cty) || { count: 0, cities: new Set<string>() };
         entry.count += 1;
@@ -292,8 +293,8 @@ export async function POST(req: NextRequest) {
       return {
         id: s.id,
         scannedAt: s.scannedAt.toISOString(),
-        country: s.country,
-        city: s.city,
+        country: safeDecodeGeoLabel(s.country) || null,
+        city: safeDecodeGeoLabel(s.city) || null,
         device: s.device,
         referrer: normalizeReferrerHost(s.referrer),
         linkId: s.qrLinkId,

@@ -169,3 +169,49 @@ body,
     max-height: 165px;
   }
 }
+
+/* OpenStreetMap sage-green & dark-emerald theme alignment for ScanWorldMap */
+.dqr-osm-map .leaflet-container {
+  background: #eef2ec;
+  font-family: inherit;
+}
+.dark .dqr-osm-map .leaflet-container {
+  background: #0b0f0c;
+}
+.dqr-osm-map .leaflet-tile-pane {
+  filter: grayscale(0.55) sepia(0.14) hue-rotate(68deg) saturate(0.85) brightness(1.03) contrast(0.95);
+}
+.dark .dqr-osm-map .leaflet-tile-pane {
+  filter: invert(0.93) hue-rotate(155deg) saturate(0.42) brightness(0.88) contrast(0.94);
+}
+.dqr-osm-pin-wrap {
+  background: transparent !important;
+  border: none !important;
+}
+.dqr-osm-tooltip {
+  background: rgba(13, 18, 15, 0.95) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 12px !important;
+  padding: 7px 10px !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35) !important;
+  font-size: 12px !important;
+}
+.dqr-osm-tooltip::before {
+  border-top-color: rgba(13, 18, 15, 0.95) !important;
+}
+.dqr-osm-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: rgba(17, 20, 15, 0.65) !important;
+  font-size: 9.5px !important;
+  padding: 1px 6px !important;
+  border-top-left-radius: 6px;
+  backdrop-filter: blur(4px);
+}
+.dark .dqr-osm-map .leaflet-control-attribution {
+  background: rgba(11, 15, 12, 0.78) !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+.dqr-osm-map .leaflet-control-attribution a {
+  color: inherit !important;
+}
