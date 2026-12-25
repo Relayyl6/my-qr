@@ -97,11 +97,12 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       });
       throw err;
     }
+    const stillApplied = rollbackRes.updatedActions.some((a) => a.executionStatus === 'applied');
     const updated = await prisma.proposal.update({
       where: { id: proposal.id },
       data: {
-        status: 'undone',
-        undoneAt: now,
+        status: stillApplied ? 'partially_applied' : 'undone',
+        undoneAt: stillApplied ? proposal.undoneAt : now,
         actionsJson: rollbackRes.updatedActions as any,
       },
     });
@@ -140,10 +141,12 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       ? (proposal.actionsJson as ProposalActionRecord[])
       : [];
     const validIds = new Set(actions.map((a) => String(a.actionId || a.id || '')).filter(Boolean));
-    const selected =
-      Array.isArray(body.selectedActionIds) && body.selectedActionIds.length > 0
-        ? body.selectedActionIds.filter((aid) => validIds.has(aid))
-        : Array.from(validIds);
+    if (Array.isArray(body.selectedActionIds) && body.selectedActionIds.length === 0) {
+      return NextResponse.json({ error: 'Select at least one action to apply.' }, { status: 400 });
+    }
+    const selected = Array.isArray(body.selectedActionIds)
+      ? body.selectedActionIds.filter((aid) => validIds.has(aid))
+      : Array.from(validIds);
     if (actions.length > 0 && selected.length === 0) {
       return NextResponse.json({ error: 'No valid action IDs selected.' }, { status: 400 });
     }

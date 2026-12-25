@@ -160,19 +160,32 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     code = generateBase62Code(7);
   }
 
-  const created = await prisma.qrLink.create({
-    data: {
-      shortCode: code,
-      slugFold: code.toLowerCase(),
-      environment: auth.actor.environment,
-      rootAllowed: true,
-      qrPayloadKind: 'root',
-      destinationUrl: urlCheck.url,
-      label: body?.title?.trim().slice(0, 80) || code,
-      userId: auth.actor.workspaceOwnerId,
-      published: true,
-    },
-  });
+  let created;
+  try {
+    created = await prisma.qrLink.create({
+      data: {
+        shortCode: code,
+        slugFold: code.toLowerCase(),
+        environment: auth.actor.environment,
+        rootAllowed: true,
+        qrPayloadKind: 'root',
+        destinationUrl: urlCheck.url,
+        label: body?.title?.trim().slice(0, 80) || code,
+        userId: auth.actor.workspaceOwnerId,
+        published: true,
+      },
+    });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return problemResponse({
+        code: 'slug_unavailable',
+        title: 'Custom back-half already taken',
+        status: 409,
+        detail: `The code "${code}" is already in use.`,
+      });
+    }
+    throw err;
+  }
 
   if (auth.actor.environment === 'live') {
     emitWebhookEventAsync({

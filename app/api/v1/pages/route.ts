@@ -104,19 +104,32 @@ export const POST = withProblemHandler('v1/pages POST', async (req: NextRequest)
   const allowedKinds = ['link_in_bio', 'digital_card', 'business_profile', 'storefront', 'menu', 'event', 'landing'] as const;
   const pageKind = (allowedKinds.includes((body?.kind || '') as any) ? body?.kind : 'business_profile') as (typeof allowedKinds)[number];
 
-  const created = await prisma.page.create({
-    data: {
-      createdById: auth.actor.userId,
-      workspaceId: auth.actor.workspaceId,
-      slug: finalSlug,
-      slugFold: finalSlug.toLowerCase(),
-      title,
-      kind: pageKind,
-      lookId: body?.look_id || 'minimal-ledger',
-      publicationState: 'draft',
-      doc: (body?.doc || { blocks: [] }) as any,
-    },
-  });
+  let created;
+  try {
+    created = await prisma.page.create({
+      data: {
+        createdById: auth.actor.userId,
+        workspaceId: auth.actor.workspaceId,
+        slug: finalSlug,
+        slugFold: finalSlug.toLowerCase(),
+        title,
+        kind: pageKind,
+        lookId: body?.look_id || 'minimal-ledger',
+        publicationState: 'draft',
+        doc: (body?.doc || { blocks: [] }) as any,
+      },
+    });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return problemResponse({
+        code: 'slug_unavailable',
+        title: 'Page slug already taken',
+        status: 409,
+        detail: `The slug "${finalSlug}" is already in use.`,
+      });
+    }
+    throw err;
+  }
 
   return NextResponse.json(
     {

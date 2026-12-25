@@ -193,12 +193,12 @@ export function renderEmailLayout({
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="vertical-align:middle;">
-                    <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background-color:${accentColor};vertical-align:middle;margin-right:8px;"></span>
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background-color:${/^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#2F6B4F'};vertical-align:middle;margin-right:8px;"></span>
                     <span style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#11140F;vertical-align:middle;">${escapeEmailHtml(brandName)}</span>
                   </td>
                   ${
                     eyebrow
-                      ? `<td align="right" style="vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${accentColor};">${escapeEmailHtml(eyebrow)}</td>`
+                      ? `<td align="right" style="vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${/^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#2F6B4F'};">${escapeEmailHtml(eyebrow)}</td>`
                       : ""
                   }
                 </tr>
@@ -220,7 +220,7 @@ export function renderEmailLayout({
                   ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
                       <tr>
                         <td style="border-radius:10px;background-color:#11140F;">
-                          <a href="${ctaUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">
+                          <a href="${escapeEmailHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">
                             ${escapeEmailHtml(ctaLabel)} &rarr;
                           </a>
                         </td>
@@ -572,7 +572,7 @@ export async function broadcastNewsletterCampaign({
   await prisma.newsletterCampaign.update({
     where: { id: campaignId },
     data: {
-      status: "sent",
+      status: sentCount === 0 && subscribers.length > 0 ? "failed" : "sent",
       sentAt: new Date(),
       recipientCount: sentCount,
       recipients: recipientLogs,
@@ -580,7 +580,7 @@ export async function broadcastNewsletterCampaign({
     },
   });
 
-  return { success: true, sentCount, provider: "gmail" };
+  return { success: sentCount > 0 || subscribers.length === 0, sentCount, provider: "gmail" };
 }
 
 /**
@@ -760,7 +760,7 @@ export async function broadcastCustomerMailCampaign({
   await prisma.customerMailCampaign.update({
     where: { id: campaign.id },
     data: {
-      status: "sent",
+      status: sentCount === 0 && list.contacts.length > 0 ? "failed" : "sent",
       sentAt: new Date(),
       sentCount,
       recipientCount: list.contacts.length,
@@ -785,7 +785,7 @@ export async function broadcastCustomerMailCampaign({
     })
     .catch(() => {});
 
-  return { success: true, sentCount };
+  return { success: sentCount > 0 || list.contacts.length === 0, sentCount };
 }
 
 /**

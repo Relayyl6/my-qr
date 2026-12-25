@@ -51,16 +51,18 @@ export async function POST(
     const userTier = (list.user.tier || "free").toLowerCase() as PlanTier;
     const entitlements = PLANS[userTier] || PLANS.free;
 
-    // Check contact limit for this user
-    const currentContacts = await prisma.customerMailContact.count({
-      where: { userId: list.userId },
-    });
+    // Only enforce subscriber cap for genuinely new rows (re-subscribing an existing row uses 0 extra slots)
+    if (!existingContact) {
+      const currentContacts = await prisma.customerMailContact.count({
+        where: { userId: list.userId },
+      });
 
-    if (currentContacts >= entitlements.subscribers_max) {
-      return NextResponse.json(
-        { error: "This mailing list is currently at full subscriber capacity." },
-        { status: 429 }
-      );
+      if (currentContacts >= entitlements.subscribers_max) {
+        return NextResponse.json(
+          { error: "This mailing list is currently at full subscriber capacity." },
+          { status: 429 }
+        );
+      }
     }
 
     const token = crypto.randomBytes(24).toString("hex");

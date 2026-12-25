@@ -421,6 +421,15 @@ export async function executeProposalActions(params: {
         updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Import job not found.' });
         continue;
       }
+      if (!['failed', 'validated'].includes(job.status)) {
+        skippedCount += 1;
+        updatedActions.push({
+          ...raw,
+          executionStatus: 'skipped',
+          executionNote: `Cannot clear import job in "${job.status}" status.`,
+        });
+        continue;
+      }
       await prisma.importJob.update({
         where: { id: job.id },
         data: { status: 'reverted' },
@@ -541,68 +550,96 @@ export async function rollbackProposalActions(params: {
       if ('isArchived' in snap && typeof snap.isArchived === 'boolean') {
         restoreData.isArchived = snap.isArchived;
       }
-      await prisma.qrLink.updateMany({
+      const upd = await prisma.qrLink.updateMany({
         where: { id: targetId, userId: workspaceOwnerId, environment: 'live' },
         data: restoreData,
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Reverted link to prior snapshot.' });
+      if (upd.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Reverted link to prior snapshot.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Target link no longer exists.' });
+      }
       continue;
     }
 
     if (kind === 'create_routing_rule' && typeof snap.createdRuleId === 'string') {
-      await prisma.routingRule.deleteMany({
+      const del = await prisma.routingRule.deleteMany({
         where: { id: snap.createdRuleId, qrLink: { userId: workspaceOwnerId } },
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted created routing rule.' });
+      if (del.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted created routing rule.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Routing rule already removed.' });
+      }
       continue;
     }
 
     if (kind === 'create_email_campaign_draft' && typeof snap.createdCampaignId === 'string') {
-      await prisma.customerMailCampaign.deleteMany({
+      const del = await prisma.customerMailCampaign.deleteMany({
         where: { id: snap.createdCampaignId, userId: workspaceOwnerId, status: 'draft' },
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted draft email campaign.' });
+      if (del.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted draft email campaign.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Campaign was already sent or removed.' });
+      }
       continue;
     }
 
     if (kind === 'create_page_draft' && typeof snap.createdPageId === 'string') {
-      await prisma.page.deleteMany({
+      const del = await prisma.page.deleteMany({
         where: { id: snap.createdPageId, workspaceId, publicationState: 'draft' },
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted draft page.' });
+      if (del.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted draft page.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Page was already published or removed.' });
+      }
       continue;
     }
 
     if (kind === 'update_page_meta' && typeof snap.pageId === 'string' && typeof snap.title === 'string') {
-      await prisma.page.updateMany({
+      const upd = await prisma.page.updateMany({
         where: { id: snap.pageId, workspaceId },
         data: { title: snap.title },
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Restored prior page title.' });
+      if (upd.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Restored prior page title.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Target page no longer exists.' });
+      }
       continue;
     }
 
     if (kind === 'save_wrapped_draft' && typeof snap.createdWrappedId === 'string') {
-      await prisma.wrappedDocument.deleteMany({
+      const del = await prisma.wrappedDocument.deleteMany({
         where: { id: snap.createdWrappedId, workspaceId, status: 'draft' },
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Removed draft Wrapped snapshot.' });
+      if (del.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Removed draft Wrapped snapshot.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Wrapped snapshot already published or removed.' });
+      }
       continue;
     }
 
     if (kind === 'dismiss_failed_import_job' && typeof snap.importJobId === 'string' && typeof snap.status === 'string') {
-      await prisma.importJob.updateMany({
+      const upd = await prisma.importJob.updateMany({
         where: { id: snap.importJobId, workspaceId },
         data: { status: snap.status },
       });
-      revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Restored import job status.' });
+      if (upd.count > 0) {
+        revertedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Restored import job status.' });
+      } else {
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Import job no longer exists.' });
+      }
       continue;
     }
 

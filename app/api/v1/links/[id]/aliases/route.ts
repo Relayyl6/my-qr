@@ -106,14 +106,27 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const alias = await prisma.linkAlias.create({
-    data: {
-      qrLinkId: link.id,
-      code: check.code,
-      slugFold: check.code.toLowerCase(),
-      createdById: auth.actor.userId,
-    },
-  });
+  let alias;
+  try {
+    alias = await prisma.linkAlias.create({
+      data: {
+        qrLinkId: link.id,
+        code: check.code,
+        slugFold: check.code.toLowerCase(),
+        createdById: auth.actor.userId,
+      },
+    });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return problemResponse({
+        code: 'slug_unavailable',
+        title: 'Alias already exists',
+        status: 409,
+        detail: `Alias "${check.code}" is already taken.`,
+      });
+    }
+    throw err;
+  }
 
   return NextResponse.json(
     {

@@ -74,10 +74,9 @@ export async function POST(
           token: crypto.randomBytes(24).toString("hex"),
           confirmedAt: new Date(),
         },
+        // Preserve unsubscribed status on CSV re-import (never silently re-subscribe opted-out recipients)
         update: {
           firstName: row.firstName || undefined,
-          status: "active",
-          confirmedAt: new Date(),
         },
       });
       importedCount++;

@@ -117,7 +117,10 @@ export async function PATCH(
     });
 
     return NextResponse.json({ document: updated });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return NextResponse.json({ error: 'That share slug is already in use.' }, { status: 409 });
+    }
     console.error('[wrapped/documents PATCH]', err);
     return NextResponse.json({ error: 'Could not update Wrapped snapshot.' }, { status: 500 });
   }

@@ -45,7 +45,9 @@ function pickPeakHour(hours: Map<number, number>): number | undefined {
 }
 
 function isIsoDate(v: unknown): v is string {
-  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
 export async function POST(req: NextRequest) {
@@ -292,16 +294,22 @@ export async function POST(req: NextRequest) {
         badge: s.badge ? String(s.badge).slice(0, 48) : undefined,
         hidden: Boolean(s.hidden),
         ctaLabel: s.ctaLabel ? String(s.ctaLabel).slice(0, 48) : undefined,
-        ctaUrl: s.ctaUrl ? String(s.ctaUrl).slice(0, 240) : undefined,
+        ctaUrl:
+          typeof s.ctaUrl === 'string' && /^(https?:\/\/|\/)/i.test(s.ctaUrl.trim())
+            ? s.ctaUrl.trim().slice(0, 240)
+            : undefined,
         evidence: Array.isArray(s.evidence)
           ? s.evidence.slice(0, 5).map((e) => String(e).slice(0, 160))
           : undefined,
         chartBars: Array.isArray(s.chartBars)
-          ? s.chartBars.slice(0, 6).map((b) => ({
-              label: String(b.label || '').slice(0, 48),
-              value: Number(b.value || 0),
-              displayValue: b.displayValue ? String(b.displayValue).slice(0, 24) : undefined,
-            }))
+          ? s.chartBars.slice(0, 6).map((b) => {
+              const v = Number(b.value);
+              return {
+                label: String(b.label || '').slice(0, 48),
+                value: Number.isFinite(v) && v >= 0 ? v : 0,
+                displayValue: b.displayValue ? String(b.displayValue).slice(0, 24) : undefined,
+              };
+            })
           : undefined,
       }));
     } else {

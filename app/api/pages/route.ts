@@ -223,41 +223,49 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const page = await prisma.$transaction(async (tx) => {
-    const created = await tx.page.create({
-      data: {
-        workspaceId: ws.workspaceId,
-        createdById: user.id,
-        kind: parsed.data.kind,
-        title: parsed.data.title,
-        slug: cleanSlug,
-        slugFold,
-        templateId: template?.id || null,
-        templateVersion: template ? 1 : null,
-        doc,
-        publishedDoc: publicationState !== 'draft' ? doc : undefined,
-        publicationState,
-        firstPublishedAt,
-        freeEndsAt,
-        publishedAt: publicationState !== 'draft' ? now : null,
-        lookId: look.id,
-      },
-    });
-
-    if (publicationState === 'live_free' && freeEndsAt) {
-      await tx.freePublishLedger.create({
+  let page;
+  try {
+    page = await prisma.$transaction(async (tx) => {
+      const created = await tx.page.create({
         data: {
-          userId: user.id,
-          trialItemId: created.id,
-          trialItemKind: parsed.data.kind,
-          firstPublishedAt: now,
+          workspaceId: ws.workspaceId,
+          createdById: user.id,
+          kind: parsed.data.kind,
+          title: parsed.data.title,
+          slug: cleanSlug,
+          slugFold,
+          templateId: template?.id || null,
+          templateVersion: template ? 1 : null,
+          doc,
+          publishedDoc: publicationState !== 'draft' ? doc : undefined,
+          publicationState,
+          firstPublishedAt,
           freeEndsAt,
+          publishedAt: publicationState !== 'draft' ? now : null,
+          lookId: look.id,
         },
       });
-    }
 
-    return created;
-  });
+      if (publicationState === 'live_free' && freeEndsAt) {
+        await tx.freePublishLedger.create({
+          data: {
+            userId: user.id,
+            trialItemId: created.id,
+            trialItemKind: parsed.data.kind,
+            firstPublishedAt: now,
+            freeEndsAt,
+          },
+        });
+      }
+
+      return created;
+    });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return NextResponse.json({ error: 'That page slug is already taken. Try a different URL.' }, { status: 409 });
+    }
+    throw err;
+  }
 
   return NextResponse.json(
     {

@@ -221,19 +221,40 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
     }
   }
 
-  const job = await prisma.importJob.create({
-    data: {
-      userId: auth.actor.workspaceOwnerId,
-      workspaceId: auth.actor.workspaceId,
-      kind: body.kind || 'dynamic_link',
-      mode: body.mode || 'create',
-      status: 'running',
-      idempotencyKey: idemKey,
-      options: { commit: true, via: 'api_v1', environment: auth.actor.environment },
-      totalRows: summary.total,
-      startedAt: new Date(),
-    },
-  });
+  let job;
+  try {
+    job = await prisma.importJob.create({
+      data: {
+        userId: auth.actor.workspaceOwnerId,
+        workspaceId: auth.actor.workspaceId,
+        kind: body.kind || 'dynamic_link',
+        mode: body.mode || 'create',
+        status: 'running',
+        idempotencyKey: idemKey,
+        options: { commit: true, via: 'api_v1', environment: auth.actor.environment },
+        totalRows: summary.total,
+        startedAt: new Date(),
+      },
+    });
+  } catch (err: any) {
+    if (err?.code === 'P2002' && rawIdem) {
+      const prior = await prisma.importJob.findUnique({ where: { idempotencyKey: idemKey } });
+      if (prior) {
+        return NextResponse.json({
+          data: {
+            id: prior.id,
+            status: prior.status,
+            total_rows: prior.totalRows,
+            created_count: prior.createdCount,
+            failed_count: prior.failedCount,
+            idempotent_replay: true,
+          },
+          request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+        });
+      }
+    }
+    throw err;
+  }
 
   let createdCount = 0;
   let failedCount = 0;
