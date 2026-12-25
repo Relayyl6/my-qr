@@ -208,13 +208,33 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [showUpgradeLink, setShowUpgradeLink] = useState(false);
   const [createdCard, setCreatedCard] = useState<{
-    kind: 'vcard' | 'wifi';
+    kind: LaunchToolId;
     title: string;
     slug: string;
     published: boolean;
-    liveUrl: string;
-    manageSection: 'vcard' | 'wifi';
+    liveUrl?: string;
+    destinationUrl?: string;
+    styleWarning?: boolean;
+    manageHref?: string;
+    manageSection?: 'vcard' | 'wifi';
+    manageLabel: string;
   } | null>(null);
+  const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const cancelRedirectTimer = () => {
+    if (redirectTimerRef.current) {
+      clearInterval(redirectTimerRef.current);
+      redirectTimerRef.current = null;
+    }
+    setRedirectCountdown(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearInterval(redirectTimerRef.current);
+    };
+  }, []);
 
   // Short link fields
   const [linkAlias, setLinkAlias] = useState('');
@@ -271,12 +291,52 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
   const firstName = user?.name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || '';
   const shortHost = displayShortHost();
 
+  const navigateToCreated = (target: NonNullable<typeof createdCard>) => {
+    cancelRedirectTimer();
+    if (target.manageHref) {
+      if (target.kind === 'page') {
+        const pageId = target.slug;
+        router.push(`/builder/${pageId}`);
+      } else {
+        const data = { id: target.slug };
+        router.push(`/links/${data.id}`);
+      }
+      return;
+    }
+    if (target.manageSection === 'vcard') {
+      onNavigateSection('vcard');
+    } else if (target.manageSection === 'wifi') {
+      onNavigateSection('wifi');
+    }
+  };
+
+  const scheduleRedirect = (target: NonNullable<typeof createdCard>, seconds = 5) => {
+    cancelRedirectTimer();
+    setRedirectCountdown(seconds);
+    let remaining = seconds;
+    redirectTimerRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        if (redirectTimerRef.current) {
+          clearInterval(redirectTimerRef.current);
+          redirectTimerRef.current = null;
+        }
+        setRedirectCountdown(null);
+        navigateToCreated(target);
+      } else {
+        setRedirectCountdown(remaining);
+      }
+    }, 1000);
+  };
+
   const selectTool = (id: LaunchToolId) => {
     if (submitting) return;
+    cancelRedirectTimer();
     setActiveTool(id);
     setErrorMsg(null);
     setNoticeMsg(null);
     setCreatedCard(null);
+    cancelRedirectTimer();
     setShowUpgradeLink(false);
     setInputVal('');
     try {
@@ -307,6 +367,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
     setErrorMsg(null);
     setNoticeMsg(null);
     setCreatedCard(null);
+    cancelRedirectTimer();
     setShowUpgradeLink(false);
     const trimmed = inputVal.trim();
 
@@ -348,15 +409,49 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
         }
 
         // Apply selected QR brand color before navigating to the dedicated link studio
+        let styleWarning = false;
         if (activeTool === 'qr_code' && qrColor.toLowerCase() !== '#11140f') {
-          await fetch(`/api/v1/links/${encodeURIComponent(data.id)}/qr-style`, {
+          const styleRes = await fetch(`/api/v1/links/${encodeURIComponent(data.id)}/qr-style`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fg: qrColor, bg: '#FFFFFF' }),
-          }).catch(() => {});
+          }).catch(() => null);
+          if (!styleRes || !styleRes.ok) {
+            styleWarning = true;
+          }
         }
 
-        router.push(`/links/${data.id}`);
+        const shortCode = typeof data.code === 'string' ? data.code : '';
+        const liveUrl =
+          typeof data.short_url === 'string' && data.short_url
+            ? data.short_url
+            : shortCode
+            ? `/${shortCode}`
+            : undefined;
+        const targetCard = {
+          kind: activeTool,
+          title: resolvedTitle || shortCode || 'Link',
+          slug: String(data.id),
+          published: true,
+          liveUrl,
+          destinationUrl: normalized.url,
+          styleWarning,
+          manageHref: `/links/${data.id}`,
+          manageLabel: activeTool === 'qr_code' ? 'Open QR details →' : 'Open QR & link details →',
+        };
+        setSubmitting(false);
+        setInputVal('');
+        setLinkAlias('');
+        setLinkLabel('');
+        setQrTitle('');
+        setCreatedCard(targetCard);
+        setNoticeMsg(
+          styleWarning
+            ? `${activeTool === 'qr_code' ? 'QR code' : 'Short link'} created! (Custom color could not be saved — you can adjust it in the studio.)`
+            : `${activeTool === 'qr_code' ? 'QR code' : 'Short link'} created and ready to share!`
+        );
+        router.refresh();
+        scheduleRedirect(targetCard, 5);
       } catch {
         setErrorMsg('Network error. Please check your connection and try again.');
         setSubmitting(false);
@@ -392,7 +487,22 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
           setSubmitting(false);
           return;
         }
-        router.push(`/builder/${pageId}`);
+        const targetCard = {
+          kind: 'page' as const,
+          title: trimmed.slice(0, 120),
+          slug: String(pageId),
+          published: false,
+          manageHref: `/builder/${pageId}`,
+          manageLabel: 'Open builder →',
+        };
+        setSubmitting(false);
+        setInputVal('');
+        setPageSlug('');
+        setPageSubtitle('');
+        setCreatedCard(targetCard);
+        setNoticeMsg(`Page "${trimmed.slice(0, 60)}" created as a draft!`);
+        router.refresh();
+        scheduleRedirect(targetCard, 5);
       } catch {
         setErrorMsg('Network error. Please check your connection and try again.');
         setSubmitting(false);
@@ -438,23 +548,23 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
         setSubmitting(false);
         setInputVal('');
         const slug = data?.vcard?.slug || '';
-        setCreatedCard({
-          kind: 'vcard',
+        const targetCard = {
+          kind: 'vcard' as const,
           title: data?.vcard?.title || trimmed,
           slug,
           published: Boolean(data?.vcard?.active),
           liveUrl: slug ? `/c/${slug}` : '/#workspace?section=vcard',
-          manageSection: 'vcard',
-        });
+          manageSection: 'vcard' as const,
+          manageLabel: 'Manage vCard →',
+        };
+        setCreatedCard(targetCard);
         setNoticeMsg(
           data?.vcard?.active
             ? `vCard "${trimmed}" published live!`
             : `vCard "${trimmed}" saved as a draft.`
         );
         router.refresh();
-        if (!vcardPublish) {
-          onNavigateSection('vcard');
-        }
+        scheduleRedirect(targetCard, 5);
       } catch {
         setErrorMsg('Network error. Please check your connection and try again.');
         setSubmitting(false);
@@ -497,23 +607,23 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
         setInputVal('');
         setWifiPassword('');
         const slug = data?.wifi?.slug || '';
-        setCreatedCard({
-          kind: 'wifi',
+        const targetCard = {
+          kind: 'wifi' as const,
           title: trimmed,
           slug,
           published: Boolean(data?.wifi?.active),
           liveUrl: slug ? `/w/${slug}` : '/#workspace?section=wifi',
-          manageSection: 'wifi',
-        });
+          manageSection: 'wifi' as const,
+          manageLabel: 'Manage Wi-Fi →',
+        };
+        setCreatedCard(targetCard);
         setNoticeMsg(
           data?.wifi?.active
             ? `Wi-Fi QR "${trimmed}" published live!`
             : `Wi-Fi QR "${trimmed}" saved as a draft.`
         );
         router.refresh();
-        if (!wifiPublish) {
-          onNavigateSection('wifi');
-        }
+        scheduleRedirect(targetCard, 5);
       } catch {
         setErrorMsg('Network error. Please check your connection and try again.');
         setSubmitting(false);
@@ -911,32 +1021,57 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
               <FluidSpringPop>
                 <div
                   role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-xs sm:text-[13px] text-foreground"
+                  className="rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-3 text-xs sm:text-[13px] text-foreground space-y-2.5 overflow-hidden"
                 >
-                  <span className="inline-flex items-center gap-2 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
-                    <span>{noticeMsg}</span>
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {createdCard.published && (
-                      <a
-                        href={createdCard.liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-brand-foreground text-xs font-semibold"
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 font-medium min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
+                      <span className="truncate">{noticeMsg}</span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {createdCard.published && createdCard.liveUrl && (
+                        <a
+                          href={createdCard.liveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-brand-foreground text-xs font-semibold hover:opacity-90"
+                        >
+                          <span>Open live</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigateToCreated(createdCard)}
+                        className="px-2.5 py-1 rounded-lg bg-surface-1 border border-border text-xs font-semibold cursor-pointer hover:bg-surface-2"
                       >
-                        <span>Open live</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onNavigateSection(createdCard.manageSection)}
-                      className="px-2.5 py-1 rounded-lg bg-surface-1 border border-border text-xs font-semibold cursor-pointer hover:bg-surface-2"
-                    >
-                      Manage →
-                    </button>
+                        {createdCard.manageLabel}
+                      </button>
+                      {redirectCountdown !== null && (
+                        <button
+                          type="button"
+                          onClick={cancelRedirectTimer}
+                          className="px-2 py-1 rounded-lg text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          Stay here
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {redirectCountdown !== null && (
+                    <div className="space-y-1">
+                      <p className="text-[11px] text-muted-foreground">
+                        Opening management page in{' '}
+                        <strong className="text-foreground font-mono">{redirectCountdown}s</strong>…
+                      </p>
+                      <div className="h-1 w-full rounded-full bg-brand/15 overflow-hidden">
+                        <div
+                          className="h-full bg-[#2F6B4F] dark:bg-[#34D399] transition-[width] duration-1000 ease-linear"
+                          style={{ width: `${Math.max(0, Math.min(100, ((5 - redirectCountdown) / 5) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </FluidSpringPop>
             )}
