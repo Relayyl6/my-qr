@@ -198,7 +198,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
 
   const [activeTool, setActiveTool] = useState<LaunchToolId>('short_link');
   const [inputVal, setInputVal] = useState('');
-  const [showOptions, setShowOptions] = useState(true);
+  const [showOptions, setShowOptions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
@@ -548,47 +548,35 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
           aria-label="Quick-Create Launchpad"
           className="w-full rounded-3xl bg-surface-1 border border-border p-5 sm:p-7 shadow-[0_12px_40px_rgba(17,20,15,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5"
         >
-          {/* Mode Pill Tabs + Options Toggle */}
-          <div className="flex items-center justify-between gap-2">
-            <div
-              role="tablist"
-              aria-label="Creation modes"
-              onKeyDown={handleTabKeyDown}
-              className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 flex-1"
-            >
-              {LAUNCH_TOOLS.map((tool) => {
-                const Icon = tool.icon;
-                const isActive = tool.id === activeTool;
-                return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    disabled={submitting}
-                    onClick={() => selectTool(tool.id)}
-                    className={`min-h-[42px] px-3.5 sm:px-4 rounded-xl text-[13px] sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer disabled:opacity-60 ${
-                      isActive
-                        ? 'bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs'
-                        : 'bg-surface-2 text-muted-foreground hover:text-foreground hover:bg-surface-3'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{tool.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowOptions((v) => !v)}
-              aria-expanded={showOptions}
-              title={showOptions ? 'Hide extra options' : 'Show extra options'}
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Options</span>
-            </button>
+          {/* Mode Pill Tabs */}
+          <div
+            role="tablist"
+            aria-label="Creation modes"
+            onKeyDown={handleTabKeyDown}
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+          >
+            {LAUNCH_TOOLS.map((tool) => {
+              const Icon = tool.icon;
+              const isActive = tool.id === activeTool;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  disabled={submitting}
+                  onClick={() => selectTool(tool.id)}
+                  className={`min-h-[42px] px-3.5 sm:px-4 rounded-xl text-[13px] sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer disabled:opacity-60 ${
+                    isActive
+                      ? 'bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs'
+                      : 'bg-surface-2 text-muted-foreground hover:text-foreground hover:bg-surface-3'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{tool.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Primary Input & Enter-to-Create Submit */}
@@ -933,9 +921,20 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
             )}
 
             {!errorMsg && !noticeMsg && (
-              <p className="text-xs sm:text-[13px] text-muted-foreground px-1 leading-relaxed">
-                {current.helper}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
+                  {current.helper}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowOptions((v) => !v)}
+                  aria-expanded={showOptions}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-[#2F6B4F] dark:hover:text-[#34D399] transition-colors cursor-pointer shrink-0"
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>{showOptions ? 'Hide options' : 'More options'}</span>
+                </button>
+              </div>
             )}
           </form>
         </section>

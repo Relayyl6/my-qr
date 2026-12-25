@@ -92,7 +92,7 @@ export function WorkspaceSubpageLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || '';
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [linksDropdownOpen, setLinksDropdownOpen] = useState(() => pathname.startsWith('/links/'));
   const [commandOpen, setCommandOpen] = useState(false);
@@ -119,7 +119,7 @@ export function WorkspaceSubpageLayout({
   useEffect(() => {
     try {
       const saved = localStorage.getItem('dynamicqr_sidebar_collapsed');
-      if (saved === 'true') setCollapsed(true);
+      if (saved !== null) setCollapsed(saved === 'true');
     } catch {}
 
     const onKey = (e: KeyboardEvent) => {

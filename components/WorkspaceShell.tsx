@@ -163,7 +163,7 @@ export default function WorkspaceShell({
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('overview');
   const [linksDropdownOpen, setLinksDropdownOpen] = useState(false);
   const [microSaasTab, setMicroSaasTab] = useState<'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi'>('mailing');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
