@@ -29,14 +29,21 @@ import {
   Webhook,
   Bot,
   Key,
+  Code2,
+  FlaskConical,
+  Download,
 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
 
-type LangTab = 'curl' | 'typescript' | 'python';
+type LangTab = 'curl' | 'typescript' | 'python' | 'go' | 'java';
+type McpClientTab = 'claude' | 'chatgpt' | 'cursor';
 type DocSection =
   | 'introduction'
   | 'authentication'
+  | 'sandbox'
   | 'quickstart'
+  | 'sdks'
+  | 'metrics'
   | 'api-reference'
   | 'webhooks'
   | 'mcp'
@@ -46,7 +53,10 @@ type DocSection =
 const VALID_DOC_SECTIONS: readonly DocSection[] = [
   'introduction',
   'authentication',
+  'sandbox',
   'quickstart',
+  'sdks',
+  'metrics',
   'api-reference',
   'webhooks',
   'mcp',
@@ -55,6 +65,14 @@ const VALID_DOC_SECTIONS: readonly DocSection[] = [
 ] as const;
 
 const BASE_ORIGIN = APP_URL.replace(/\/$/, '');
+
+const LANG_LABELS: Record<LangTab, string> = {
+  curl: 'cURL',
+  typescript: 'TypeScript (@dynamicqr/sdk)',
+  python: 'Python',
+  go: 'Go',
+  java: 'Java',
+};
 
 const SNIPPETS: Record<LangTab, string> = {
   curl: `curl -X POST ${BASE_ORIGIN}/api/v1/links \\
@@ -96,7 +114,122 @@ res = requests.post(
     },
 )
 print(res.json())`,
+  go: `package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	body := []byte(\`{"destination":"https://example.com/menu","title":"Table tent menu","back_half":"menu-ikoyi"}\`)
+	req, _ := http.NewRequest("POST", "${BASE_ORIGIN}/api/v1/links", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("DQR_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", "6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil { panic(err) }
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(string(out))
+}`,
+  java: `import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+var client = HttpClient.newHttpClient();
+var payload = """
+  {"destination":"https://example.com/menu","title":"Table tent menu","back_half":"menu-ikoyi"}
+  """;
+var req = HttpRequest.newBuilder()
+    .uri(URI.create("${BASE_ORIGIN}/api/v1/links"))
+    .header("Authorization", "Bearer " + System.getenv("DQR_API_KEY"))
+    .header("Content-Type", "application/json")
+    .header("Idempotency-Key", "6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10")
+    .POST(HttpRequest.BodyPublishers.ofString(payload))
+    .build();
+
+var res = client.send(req, HttpResponse.BodyHandlers.ofString());
+System.out.println(res.body());`,
 };
+
+const OPENAPI_CODEGEN_COMMANDS = `# TypeScript (Fetch client)
+npx @openapitools/openapi-generator-cli generate \\
+  -i ${BASE_ORIGIN}/api/v1/openapi.json \\
+  -g typescript-fetch \\
+  -o ./sdks/dynamicqr-ts
+
+# Python
+npx @openapitools/openapi-generator-cli generate \\
+  -i ${BASE_ORIGIN}/api/v1/openapi.json \\
+  -g python \\
+  -o ./sdks/dynamicqr-python
+
+# Go
+npx @openapitools/openapi-generator-cli generate \\
+  -i ${BASE_ORIGIN}/api/v1/openapi.json \\
+  -g go \\
+  -o ./sdks/dynamicqr-go
+
+# Java
+npx @openapitools/openapi-generator-cli generate \\
+  -i ${BASE_ORIGIN}/api/v1/openapi.json \\
+  -g java \\
+  -o ./sdks/dynamicqr-java`;
+
+const METRICS_CURL_SNIPPET = `curl -s "${BASE_ORIGIN}/api/v1/links/lnk_abc123/metrics/cities?days=30&limit=25" \\
+  -H "Authorization: Bearer $DQR_API_KEY" | jq`;
+
+const METRICS_RESPONSE_SAMPLE = `{
+  "data": {
+    "link_id": "lnk_abc123",
+    "code": "menu-ikoyi",
+    "dimension": "cities",
+    "range_days": 30,
+    "limit": 25,
+    "environment": "live",
+    "since": "2026-11-25T13:30:00.000Z",
+    "until": "2026-12-25T13:30:00.000Z",
+    "total_scans": 412,
+    "buckets": [
+      { "value": "Lagos", "count": 218, "share": 52.91 },
+      { "value": "Benin City", "count": 104, "share": 25.24 },
+      { "value": "Abuja", "count": 62, "share": 15.05 },
+      { "value": "Port Harcourt", "count": 28, "share": 6.8 }
+    ]
+  },
+  "request_id": "req_9a1f2c4e"
+}`;
+
+const SANDBOX_COMPARE_ROWS: Array<[string, string, string]> = [
+  ['Key prefix', 'dqr_test_...', 'dqr_live_...'],
+  ['Data isolation', 'Separate sandbox namespace — never reads or writes live links', 'Production workspace links, pages, and analytics'],
+  ['Live metrics & scans', 'Zero pollution of live analytics or scan counters', 'Counts live QR scans and rollups'],
+  ['Plan quotas & billing', 'Does not consume live quotas or trigger live charges', 'Subject to active workspace plan limits'],
+  ['Live page & Wi-Fi writes', 'Blocked with 403 sandbox_restricted', 'Allowed according to role and scopes'],
+  ['Webhook test pings', 'Simulated cleanly without calling external hosts', 'Signed DQR-Signature HTTPS deliveries'],
+];
+
+const METRIC_DIMENSIONS_DOC: Array<[string, string]> = [
+  ['summary', 'Totals, active links, lifetime scans, top country/city/device/OS/browser/referring domain, and peak hour'],
+  ['daily', 'Chronological daily scan series in Africa/Lagos timezone'],
+  ['countries', 'Ranked ISO-2 country code breakdown with counts and percentage share'],
+  ['cities', 'Decoded city labels (for example "Benin City") with counts and share'],
+  ['devices', 'Device class breakdown (ios, android, mobile, tablet, desktop)'],
+  ['os', 'Operating system parsed from user agent (ios, android, macos, windows, linux, other)'],
+  ['browsers', 'Browser parsed from user agent (chrome, safari, edge, firefox, opera, other)'],
+  ['referrers', 'Full cleaned referrer URLs (fragments stripped, empty values grouped as Direct)'],
+  ['referring_domains', 'Normalized referrer hostnames without www. prefix (Direct when absent)'],
+  ['hours', '24-bucket hourly scan distribution ("00" through "23", Africa/Lagos)'],
+];
+
+const SANDBOX_VERIFY_SNIPPET = `curl -s "${BASE_ORIGIN}/api/v1/workspace/metrics/summary?days=30" \\
+  -H "Authorization: Bearer dqr_test_your_sandbox_key" | jq`;
 
 const QR_SDK_SNIPPET = `import { renderQr } from '@dynamicqr/qr';
 
@@ -300,16 +433,19 @@ const NAV_GROUPS: Array<{ title: string; items: Array<{ id: DocSection; label: s
     title: 'Getting Started',
     items: [
       { id: 'introduction', label: 'Introduction' },
-      { id: 'authentication', label: 'Authentication & Sandbox' },
-      { id: 'quickstart', label: 'Quickstart & SDK' },
+      { id: 'authentication', label: 'Authentication & Scopes' },
+      { id: 'sandbox', label: 'Sandbox & Test Keys' },
+      { id: 'quickstart', label: 'Quickstart' },
+      { id: 'sdks', label: 'SDKs & OpenAPI Codegen' },
     ],
   },
   {
     title: 'Reference & Guides',
     items: [
+      { id: 'metrics', label: 'Granular Metrics API' },
       { id: 'api-reference', label: 'API Reference (Live OpenAPI)' },
       { id: 'webhooks', label: 'Signed Webhooks' },
-      { id: 'mcp', label: 'Remote MCP Server' },
+      { id: 'mcp', label: 'Remote MCP Quickstart' },
       { id: 'errors', label: 'Errors & Rate Limits' },
       { id: 'changelog', label: 'Changelog' },
     ],
@@ -324,6 +460,7 @@ interface OpenApiPathItem {
 export default function DeveloperDocsPage() {
   const [section, setSection] = useState<DocSection>('introduction');
   const [lang, setLang] = useState<LangTab>('curl');
+  const [mcpClient, setMcpClient] = useState<McpClientTab>('claude');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -348,7 +485,7 @@ export default function DeveloperDocsPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('dqr_docs_lang') as LangTab | null;
-      if (saved && ['curl', 'typescript', 'python'].includes(saved)) setLang(saved);
+      if (saved && ['curl', 'typescript', 'python', 'go', 'java'].includes(saved)) setLang(saved);
     } catch {}
 
     const syncHash = () => {
@@ -750,8 +887,77 @@ export default function DeveloperDocsPage() {
             </section>
           )}
 
+          {section === 'sandbox' && (
+            <section id="sandbox" className="space-y-4">
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
+                  <FlaskConical className="w-5 h-5 text-brand" />
+                  <span>Sandbox &amp; Test Keys</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Test integrations safely using isolated <code className="font-mono text-foreground">dqr_test_</code> keys without ever polluting live short links, engagement metrics, webhook endpoints, or monthly workspace quotas.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                <h3 className="text-sm font-bold">Sandbox vs Production Keys</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-4">Capability</th>
+                        <th className="py-2 pr-4 text-brand">Sandbox (dqr_test_)</th>
+                        <th className="py-2">Production (dqr_live_)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {SANDBOX_COMPARE_ROWS.map(([label, testVal, liveVal]) => (
+                        <tr key={label}>
+                          <td className="py-2.5 pr-4 font-semibold text-foreground whitespace-nowrap">{label}</td>
+                          <td className="py-2.5 pr-4 text-muted-foreground">{testVal}</td>
+                          <td className="py-2.5 text-muted-foreground">{liveVal}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Smoke-test your sandbox key</h3>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('sbx-curl', SANDBOX_VERIFY_SNIPPET)}
+                    className="h-8 px-2.5 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'sbx-curl' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === 'sbx-curl' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <pre className="rounded-lg bg-surface-2 border border-border p-3 text-xs font-mono overflow-x-auto">{SANDBOX_VERIFY_SNIPPET}</pre>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => selectSection('api-reference')}
+                    className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>Open In-Browser Sandbox Console</span>
+                  </button>
+                  <Link
+                    href="/settings?tab=api"
+                    className="h-8 px-3 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center"
+                  >
+                    Manage API keys
+                  </Link>
+                </div>
+              </div>
+            </section>
+          )}
+
           {section === 'quickstart' && (
-            <section className="space-y-4">
+            <section id="quickstart" className="space-y-4">
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-bold flex items-center gap-1.5">
@@ -759,17 +965,17 @@ export default function DeveloperDocsPage() {
                     <span>Quickstart — Create &amp; Update a Dynamic Link</span>
                   </h2>
                   <div className="flex items-center gap-1.5">
-                    <div className="flex items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
-                      {(['curl', 'typescript', 'python'] as const).map((tab) => (
+                    <div className="flex flex-wrap items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
+                      {(['curl', 'typescript', 'python', 'go', 'java'] as const).map((tab) => (
                         <button
                           key={tab}
                           type="button"
                           onClick={() => selectLang(tab)}
-                          className={`h-7 px-2.5 rounded-md text-xs font-semibold capitalize cursor-pointer ${
+                          className={`h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
                             lang === tab ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
                           }`}
                         >
-                          {tab}
+                          {tab === 'typescript' ? 'TS' : tab === 'curl' ? 'cURL' : tab.charAt(0).toUpperCase() + tab.slice(1)}
                         </button>
                       ))}
                     </div>
@@ -811,6 +1017,217 @@ export default function DeveloperDocsPage() {
             </section>
           )}
 
+          {section === 'sdks' && (
+            <section id="sdks" className="space-y-4">
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
+                  <Code2 className="w-5 h-5 text-brand" />
+                  <span>SDKs &amp; OpenAPI Codegen</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Use the official zero-dependency TypeScript SDK on npm, or generate strongly typed clients for Go, Python, Java, and TypeScript directly from our live OpenAPI 3.1.0 schema.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3.5">
+                <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold">@dynamicqr/sdk</h3>
+                    <span className="px-2 py-0.5 rounded-full bg-brand/15 text-brand text-[10px] font-mono font-bold uppercase">Live on npm</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Typed Node.js client with built-in RFC 9457 error parsing, <code className="font-mono">If-Match</code> concurrency, and dual-secret webhook verification.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 rounded-lg bg-surface-2 border border-border px-3 py-2 text-xs font-mono truncate">npm install @dynamicqr/sdk</code>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('npm-sdk', 'npm install @dynamicqr/sdk')}
+                      className="h-8 px-2.5 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      {copiedId === 'npm-sdk' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedId === 'npm-sdk' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold">OpenAPI 3.1.0 Specification</h3>
+                    <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] font-mono font-bold text-muted-foreground">v1.3.0</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Public machine-readable contract covering every REST v1 link, granular metrics, page, import, webhook, and usage endpoint.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href="/api/v1/openapi.json"
+                      download="dynamicqr-openapi.json"
+                      className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download openapi.json</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('openapi-url', `${BASE_ORIGIN}/api/v1/openapi.json`)}
+                      className="h-8 px-2.5 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === 'openapi-url' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>Copy URL</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Multi-language Request Examples</h3>
+                  <div className="flex flex-wrap items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
+                    {(['curl', 'typescript', 'python', 'go', 'java'] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => selectLang(tab)}
+                        className={`h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
+                          lang === tab ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {LANG_LABELS[tab]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="relative">
+                  <pre className="rounded-lg bg-surface-2 border border-border p-3.5 text-xs font-mono overflow-x-auto leading-relaxed pr-16">{SNIPPETS[lang]}</pre>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('sdk-lang-snippet', SNIPPETS[lang])}
+                    className="absolute top-2 right-2 h-7 px-2 rounded-md bg-surface-1 border border-border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedId === 'sdk-lang-snippet' ? <Check className="w-3 h-3 text-brand" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedId === 'sdk-lang-snippet' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Generate Typed Clients with openapi-generator-cli</h3>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('codegen-cli', OPENAPI_CODEGEN_COMMANDS)}
+                    className="h-8 px-2.5 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'codegen-cli' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === 'codegen-cli' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <pre className="rounded-lg bg-surface-2 border border-border p-3.5 text-xs font-mono overflow-x-auto">{OPENAPI_CODEGEN_COMMANDS}</pre>
+              </div>
+            </section>
+          )}
+
+          {section === 'metrics' && (
+            <section id="metrics" className="space-y-4">
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-brand" />
+                  <span>Granular Engagement Metrics</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Pull real-time engagement rollups for an individual dynamic link/QR code or aggregated across the entire workspace. Requires the <code className="font-mono text-foreground">analytics:read</code> scope. Results are strictly isolated to the key&apos;s environment (<code className="font-mono">live</code> or <code className="font-mono">sandbox</code>), and encoded city labels are automatically decoded (e.g. <code className="font-mono">Benin%20City</code> → <code className="font-mono">Benin City</code>).
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                <h3 className="text-sm font-bold">Endpoints</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-3">Method</th>
+                        <th className="py-2 pr-4">Path</th>
+                        <th className="py-2">Description</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      <tr>
+                        <td className="py-2 pr-3"><span className="px-2 py-0.5 rounded bg-brand/15 text-brand font-mono font-bold text-[10px]">GET</span></td>
+                        <td className="py-2 pr-4 font-mono text-foreground whitespace-nowrap">/api/v1/links/{'{id}'}/metrics</td>
+                        <td className="py-2 text-muted-foreground">Link overview bundle: summary, daily series, top countries, cities, and devices</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3"><span className="px-2 py-0.5 rounded bg-brand/15 text-brand font-mono font-bold text-[10px]">GET</span></td>
+                        <td className="py-2 pr-4 font-mono text-foreground whitespace-nowrap">/api/v1/links/{'{id}'}/metrics/{'{dimension}'}</td>
+                        <td className="py-2 text-muted-foreground">Single-link breakdown for any dimension below (<code className="font-mono">400</code> on unknown dimension, <code className="font-mono">404</code> on missing/wrong-env link)</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3"><span className="px-2 py-0.5 rounded bg-brand/15 text-brand font-mono font-bold text-[10px]">GET</span></td>
+                        <td className="py-2 pr-4 font-mono text-foreground whitespace-nowrap">/api/v1/workspace/metrics/{'{dimension}'}</td>
+                        <td className="py-2 text-muted-foreground">Same dimensional metrics aggregated across all active links in the workspace</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground pt-1">
+                  Query parameters: <code className="font-mono text-foreground">?days=30</code> (clamped <code className="font-mono">1..365</code>, bounded by plan history) and <code className="font-mono text-foreground">&amp;limit=25</code> (clamped <code className="font-mono">1..100</code>, applies to categorical rankings).
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                <h3 className="text-sm font-bold">Supported Dimensions ({METRIC_DIMENSIONS_DOC.length})</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border font-mono uppercase text-muted-foreground">
+                        <th className="py-2 pr-4">Dimension</th>
+                        <th className="py-2">Returned Breakdown</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {METRIC_DIMENSIONS_DOC.map(([dim, desc]) => (
+                        <tr key={dim}>
+                          <td className="py-2 pr-4 font-mono text-brand font-semibold whitespace-nowrap">{dim}</td>
+                          <td className="py-2 text-muted-foreground">{desc}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-3.5">
+                <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold">Example Request</h3>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('metrics-curl', METRICS_CURL_SNIPPET)}
+                      className="text-xs font-semibold text-brand cursor-pointer"
+                    >
+                      {copiedId === 'metrics-curl' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre className="rounded-lg bg-surface-2 border border-border p-3 text-[11px] font-mono overflow-x-auto">{METRICS_CURL_SNIPPET}</pre>
+                </div>
+                <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold">Sample JSON Response</h3>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('metrics-json', METRICS_RESPONSE_SAMPLE)}
+                      className="text-xs font-semibold text-brand cursor-pointer"
+                    >
+                      {copiedId === 'metrics-json' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre className="rounded-lg bg-surface-2 border border-border p-3 text-[11px] font-mono overflow-x-auto max-h-64">{METRICS_RESPONSE_SAMPLE}</pre>
+                </div>
+              </div>
+            </section>
+          )}
+
           {section === 'api-reference' && (
             <section className="space-y-4">
               <div>
@@ -844,6 +1261,9 @@ export default function DeveloperDocsPage() {
                     <option value="/api/v1/templates">GET /api/v1/templates (links:read)</option>
                     <option value="/api/v1/looks">GET /api/v1/looks (links:read)</option>
                     <option value="/api/v1/analytics/summary">GET /api/v1/analytics/summary (analytics:read)</option>
+                    <option value="/api/v1/workspace/metrics/summary">GET /api/v1/workspace/metrics/summary (analytics:read)</option>
+                    <option value="/api/v1/workspace/metrics/countries">GET /api/v1/workspace/metrics/countries (analytics:read)</option>
+                    <option value="/api/v1/workspace/metrics/cities">GET /api/v1/workspace/metrics/cities (analytics:read)</option>
                     <option value="/api/v1/usage">GET /api/v1/usage (analytics:read)</option>
                     <option value="/api/v1/imports">GET /api/v1/imports (links:read)</option>
                     <option value="/api/v1/proposals">GET /api/v1/proposals (links:read)</option>
@@ -1042,11 +1462,11 @@ export default function DeveloperDocsPage() {
           )}
 
           {section === 'mcp' && (
-            <section className="space-y-4">
+            <section id="mcp" className="space-y-4">
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
-                <h2 className="text-base font-bold">Remote MCP Server (POST /api/mcp)</h2>
+                <h2 className="text-base font-bold">Remote MCP Quickstart (POST /api/mcp)</h2>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Connect Claude Desktop, Cursor, ChatGPT, or custom agents over HTTP JSON-RPC 2.0 (<code className="font-mono">initialize</code>, <code className="font-mono">tools/list</code>, <code className="font-mono">tools/call</code>). Authenticated calls respect workspace role permissions and daily write quotas.
+                  Connect <strong>ChatGPT</strong>, <strong>Claude</strong>, or <strong>Cursor</strong> directly to DynamicQR over HTTP JSON-RPC 2.0 (<code className="font-mono">initialize</code>, <code className="font-mono">tools/list</code>, <code className="font-mono">tools/call</code>). Endpoint URL: <code className="font-mono text-foreground">{BASE_ORIGIN}/api/mcp</code>. Authenticate with a Bearer API key (<code className="font-mono">dqr_live_</code> / <code className="font-mono">dqr_test_</code>) or OAuth 2.0 token (<code className="font-mono">dqr_oat_</code>).
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[
@@ -1061,13 +1481,67 @@ export default function DeveloperDocsPage() {
                     </div>
                   ))}
                 </div>
-                <Link
-                  href="/integrations?connect=mcp"
-                  className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
-                >
-                  <span>Open Guided MCP Connect Sheet</span>
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/integrations?connect=mcp"
+                    className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <span>Open Guided MCP Connect Sheet</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('mcp-url', `${BASE_ORIGIN}/api/mcp`)}
+                    className="h-8 px-3 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'mcp-url' ? <Check className="w-3.5 h-3.5 text-brand" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === 'mcp-url' ? 'Copied MCP URL' : 'Copy MCP URL'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Client Setup Guides</h3>
+                  <div className="flex items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
+                    {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['cursor', 'Cursor']] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setMcpClient(id)}
+                        className={`h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
+                          mcpClient === id ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {mcpClient === 'claude' && (
+                  <ol className="list-decimal pl-5 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                    <li>Open <strong>Claude Desktop → Settings → Connectors</strong> (or edit <code className="font-mono text-foreground">claude_desktop_config.json</code>).</li>
+                    <li>Add the remote MCP server URL <code className="font-mono text-foreground">{BASE_ORIGIN}/api/mcp</code>.</li>
+                    <li>Pass your Bearer API key (<code className="font-mono">dqr_live_...</code> or <code className="font-mono">dqr_test_...</code>) in the <code className="font-mono">Authorization</code> header or complete OAuth 2.0 consent.</li>
+                    <li>Restart Claude and ask: <em>&quot;List my active DynamicQR links and evaluate QR scannability.&quot;</em></li>
+                  </ol>
+                )}
+                {mcpClient === 'chatgpt' && (
+                  <ol className="list-decimal pl-5 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                    <li>Open <strong>ChatGPT → Settings → Connected Apps / MCP Connectors</strong> (Developer Mode).</li>
+                    <li>Click <strong>Add Server</strong> and paste <code className="font-mono text-foreground">{BASE_ORIGIN}/api/mcp</code> as the MCP endpoint URL.</li>
+                    <li>Select <strong>OAuth 2.0</strong> or provide a Bearer token header (<code className="font-mono">Authorization: Bearer dqr_live_...</code>) scoped to your workspace.</li>
+                    <li>Verify the 8 discovered DynamicQR tools, then run read or write tool calls within your plan&apos;s daily quota.</li>
+                  </ol>
+                )}
+                {mcpClient === 'cursor' && (
+                  <ol className="list-decimal pl-5 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                    <li>Create or edit <code className="font-mono text-foreground">.cursor/mcp.json</code> in your project root (or global Cursor MCP settings).</li>
+                    <li>Paste the JSON snippet below pointing to <code className="font-mono text-foreground">{BASE_ORIGIN}/api/mcp</code>.</li>
+                    <li>Use a <code className="font-mono">dqr_test_</code> sandbox key while developing locally to keep production metrics untouched.</li>
+                    <li>Reload Cursor MCP tools and invoke <code className="font-mono">list_links</code> or <code className="font-mono">validate_url</code> directly in Agent chat.</li>
+                  </ol>
+                )}
               </div>
 
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
@@ -1174,6 +1648,15 @@ export default function DeveloperDocsPage() {
           {section === 'changelog' && (
             <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-4">
               <h2 className="text-base font-bold">Platform &amp; API Changelog</h2>
+              <div className="space-y-1.5 border-b border-border pb-3.5">
+                <p className="font-mono text-xs text-brand font-bold">2026-12-25 · v1.3.0</p>
+                <p className="text-xs font-semibold">Granular Engagement Metrics, Full Page CRUD Lifecycle &amp; Developer Portal Overhaul</p>
+                <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
+                  <li>Added 10-dimension engagement metrics APIs for individual links and whole workspaces (<code className="font-mono">summary</code>, <code className="font-mono">daily</code>, <code className="font-mono">countries</code>, <code className="font-mono">cities</code>, <code className="font-mono">devices</code>, <code className="font-mono">os</code>, <code className="font-mono">browsers</code>, <code className="font-mono">referrers</code>, <code className="font-mono">referring_domains</code>, <code className="font-mono">hours</code>) with automatic geo-label decoding.</li>
+                  <li>Shipped single-page REST v1 lifecycle (<code className="font-mono">GET / PATCH / DELETE /api/v1/pages/{'{id}'}</code>) with reserved-slug enforcement and draft/live <code className="font-mono">is_edited</code> tracking.</li>
+                  <li>Expanded developer portal with SDKs &amp; OpenAPI codegen commands (Go, Python, Java, TypeScript), Sandbox vs Production comparison guide, and ChatGPT/Claude/Cursor MCP quickstarts.</li>
+                </ul>
+              </div>
               <div className="space-y-1.5 border-b border-border pb-3.5">
                 <p className="font-mono text-xs text-brand font-bold">2026-12-22 · v1.2.0</p>
                 <p className="text-xs font-semibold">50 Visual Page Templates, Unified Workspace Shell &amp; Expanded API</p>

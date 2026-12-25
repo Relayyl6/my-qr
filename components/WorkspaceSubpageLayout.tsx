@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
+  LayoutGrid,
   QrCode,
   Link2,
   Sparkles,
@@ -169,6 +170,7 @@ export function WorkspaceSubpageLayout({
       label: 'WORKSPACE',
       items: [
         { href: '/#workspace?section=overview', label: 'Home', icon: LayoutDashboard, active: false },
+        { href: '/#workspace?section=dashboard', label: 'Dashboard', icon: LayoutGrid, active: false },
         { href: '/#workspace?section=links', label: 'Links & QR', icon: QrCode, active: pathname.startsWith('/links'), badge: String(activeLinksCount) },
         { href: '/#workspace?section=analyst', label: 'Insights', icon: Sparkles, active: false },
         { href: '/#workspace?section=domains', label: 'Branded Domains', icon: Globe, active: false },

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
+  LayoutGrid,
   QrCode,
   Link2,
   Sparkles,
@@ -41,6 +42,7 @@ import SearchCommandModal from './SearchCommandModal';
 import Dialog from './ui/dialog';
 import MicroSaasHub from './MicroSaasHub';
 import WorkspaceOverviewTab from './WorkspaceOverviewTab';
+import WorkspaceHomeLaunchpad from './WorkspaceHomeLaunchpad';
 import NameLaunchService from './NameLaunchService';
 import NewToolDropdown, { NewToolSuggestionStrip } from './NewToolDropdown';
 import { HowItWorksButton } from './ToolWalkthroughOverlay';
@@ -55,6 +57,7 @@ import { buildAnonHeaders, clearStoredAnonDevice } from '@/lib/anon/deviceStore'
 export type WorkspaceSection =
   | 'all'
   | 'overview'
+  | 'dashboard'
   | 'links'
   | 'analyst'
   | 'domains'
@@ -68,6 +71,7 @@ export type WorkspaceSection =
 const VALID_SECTIONS: WorkspaceSection[] = [
   'all',
   'overview',
+  'dashboard',
   'links',
   'analyst',
   'domains',
@@ -513,6 +517,11 @@ export default function WorkspaceShell({
           icon: LayoutDashboard,
         },
         {
+          id: 'dashboard' as WorkspaceSection,
+          label: 'Dashboard',
+          icon: LayoutGrid,
+        },
+        {
           id: 'links' as WorkspaceSection,
           label: 'Links & QR',
           icon: QrCode,
@@ -574,6 +583,11 @@ export default function WorkspaceShell({
       title: `Welcome, ${userName}`,
       subtitle: 'Manage dynamic QR links, scan intelligence, custom domains, and workspace tools.',
     },
+    dashboard: {
+      breadcrumb: 'Dashboard',
+      title: 'Dashboard',
+      subtitle: 'Real-time scan velocity, service distribution, calendar telemetry, and recent leads.',
+    },
     links: {
       breadcrumb: 'Dynamic QR Links',
       title: 'Dynamic QR Links',
@@ -624,7 +638,7 @@ export default function WorkspaceShell({
   const activeMeta = sectionHeaderMeta[activeSection] || sectionHeaderMeta.all;
 
   return (
-    <div className={`w-full min-h-screen ${activeSection === 'overview' ? 'bg-[#090A0E] text-white' : 'bg-[#F4F5F1] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA]'} flex flex-col md:flex-row relative transition-colors duration-200`}>
+    <div className="w-full min-h-screen bg-[#F4F5F1] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] flex flex-col md:flex-row relative transition-colors duration-200">
       {/* 1. MOBILE TOP HEADER (Phones & Tablets only) */}
       <div
         style={{
@@ -1231,11 +1245,11 @@ export default function WorkspaceShell({
                             onClick={() => handleSelectSection(item.id)}
                             className={`flex-1 min-w-0 min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-all ${
                               isActive
-                                ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold'
+                                ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]'
                                 : 'text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5'
                             }`}
                           >
-                            <Icon className="w-[18px] h-[18px] shrink-0 opacity-85" />
+                            <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-85'}`} />
                             <span className="truncate flex-1 text-left">{item.label}</span>
                             {item.badge && (
                               <span className="text-[11px] px-2 py-0.5 rounded-md font-mono font-medium opacity-75">
@@ -1455,6 +1469,8 @@ export default function WorkspaceShell({
       <main
         className={`flex-1 min-w-0 transition-all duration-150 ${
           activeSection === 'overview'
+            ? 'p-4 sm:p-6 lg:p-8 flex flex-col bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
+            : activeSection === 'dashboard'
             ? 'p-3 sm:p-4 lg:p-6 space-y-4 bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
             : density === 'compact'
             ? 'p-3 sm:p-4 lg:p-6 space-y-4'
@@ -1481,7 +1497,7 @@ export default function WorkspaceShell({
           </div>
         )}
         {/* Compact Single-Band App Bar (Workstream AA: content starts <= 120px) */}
-        {activeSection !== 'overview' && (
+        {activeSection !== 'overview' && activeSection !== 'dashboard' && (
           <div className="space-y-2 pb-3 border-b border-border">
             <div className="flex items-center justify-between gap-3 min-h-[48px]">
               <div className="flex items-center gap-2 min-w-0">
@@ -1538,8 +1554,18 @@ export default function WorkspaceShell({
           </div>
         )}
 
-        {/* VIEW 2: EXECUTIVE LIVE OVERVIEW TAB (Single Page Desktop Fit) */}
+        {/* VIEW 2: HOME QUICK-CREATE LAUNCHPAD (Default landing after sign-in) */}
         {activeSection === 'overview' && (
+          <div className="w-full flex-1 flex flex-col min-h-0">
+            <WorkspaceHomeLaunchpad
+              user={user!}
+              onNavigateSection={handleSelectSection}
+            />
+          </div>
+        )}
+
+        {/* VIEW 2B: ANALYTICS & TELEMETRY DASHBOARD */}
+        {activeSection === 'dashboard' && (
           <div className="w-full h-full flex flex-col min-h-0 overflow-y-auto lg:overflow-visible">
             <WorkspaceOverviewTab
               user={user!}

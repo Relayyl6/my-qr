@@ -34,11 +34,15 @@ ${base}
 - \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR style with scannability validation
 - \`GET / POST ${base}/api/v1/links/{id}/aliases\` — Manage preserved back-half aliases
 - \`GET / PUT / POST ${base}/api/v1/links/{id}/rules\` — Manage conditional routing rules or simulate evaluation
+- \`GET ${base}/api/v1/links/{id}/metrics?days=30&limit=10\` — Link metrics overview (summary, daily series, countries, cities, devices)
+- \`GET ${base}/api/v1/links/{id}/metrics/{dimension}?days=30&limit=25\` — Granular link metrics (\`summary\`, \`daily\`, \`countries\`, \`cities\`, \`devices\`, \`os\`, \`browsers\`, \`referrers\`, \`referring_domains\`, \`hours\`)
+- \`GET ${base}/api/v1/workspace/metrics/{dimension}?days=30&limit=25\` — Workspace-wide granular engagement metrics (environment-isolated)
 - \`GET ${base}/api/v1/analytics/summary?days=30\` — Period & lifetime scan totals
 - \`GET ${base}/api/v1/analytics/timeseries?days=30\` — Daily scan rollup series
 - \`GET ${base}/api/v1/analytics/breakdown?dimension=device|country|referrer|hour|rule&days=30\` — Dimensional breakdowns
 - \`POST ${base}/api/v1/analytics/query\` — Multi-series rollup query
 - \`GET / POST ${base}/api/v1/pages\` — List or create draft pages
+- \`GET / PATCH / DELETE ${base}/api/v1/pages/{id}\` — Fetch, update (\`title\`, \`slug\`, \`doc\`, \`look_id\` with draft/live \`is_edited\` tracking), or archive a page
 - \`POST ${base}/api/v1/pages/{id}/publish\` — Publish page (paid or free 30-day business page trial)
 - \`GET ${base}/api/v1/pages/{id}/publication\` — Inspect publication & trial timeline
 - \`POST ${base}/api/v1/pages/{id}/extend\` — Grant one-time 5-day trial extension
@@ -71,8 +75,10 @@ ${base}
 - Endpoint: \`POST ${base}/api/mcp\` (JSON-RPC 2.0: \`initialize\`, \`tools/list\`, \`tools/call\`)
 - Tools: \`validate_url\`, \`evaluate_qr_scannability\`, \`list_looks\`, \`list_links\`, \`get_link\`, \`create_link\`, \`update_link\`, \`get_usage\`
 
-## TypeScript SDK & QR Renderer
-- Packages: \`@dynamicqr/sdk\` and \`@dynamicqr/qr\`
+## SDKs & OpenAPI Codegen
+- TypeScript SDK (live on npm): \`npm install @dynamicqr/sdk\`
+- Portable QR Renderer: \`@dynamicqr/qr\`
+- OpenAPI 3.1.0 Spec: \`${base}/api/v1/openapi.json\` (generate clients for Go, Python, Java, or TypeScript with \`openapi-generator-cli\`)
 - Webhook verification: \`DynamicQR.webhooks.verifyAndParse(rawBody, signatureHeader, secret, toleranceSeconds)\`
 `;
 

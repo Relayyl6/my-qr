@@ -723,11 +723,11 @@ export default function WorkspaceOverviewTab({
   return (
     <div className="w-full flex flex-col gap-3 sm:gap-4 text-[#11140F] dark:text-white font-sans max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 py-1 transition-colors duration-200">
       
-      {/* 1. TOP HEADER ISLAND: HOME TITLE + OPERATIONAL SEARCH + USER PROFILE */}
+      {/* 1. TOP HEADER ISLAND: DASHBOARD TITLE + OPERATIONAL SEARCH + USER PROFILE */}
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white truncate">
-            Home
+            Dashboard
           </h1>
           <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-[#11140F]/5 dark:bg-white/5 border border-[#11140F]/10 dark:border-white/10 text-[10px] font-mono text-[#11140F]/60 dark:text-white/50">
             {links.length} Active Routes • {totalSubscribers} Subscribers

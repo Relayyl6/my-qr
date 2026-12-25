@@ -19,7 +19,12 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
   const { pageId } = params;
 
   let landingPage: any = null;
+  let workspacePage: any = null;
   let destinationUrl = 'https://dynamicqr.io';
+
+  const currentUser = await getCurrentUser().catch(() => null);
+  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
+  const isAdmin = Boolean(currentUser?.email && currentUser.email.toLowerCase() === adminEmail);
 
   if (pageId !== 'demo') {
     try {
@@ -36,13 +41,33 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
       if (landingPage?.qrLink?.destinationUrl) {
         destinationUrl = landingPage.qrLink.destinationUrl;
       } else {
-        const link = await prisma.qrLink.findFirst({
+        workspacePage = await prisma.page.findFirst({
           where: {
-            OR: [{ id: pageId }, { shortCode: pageId }],
+            OR: [{ id: pageId }, { slug: pageId }],
           },
         });
-        if (link?.destinationUrl) {
-          destinationUrl = link.destinationUrl;
+        if (workspacePage) {
+          const isAllowed =
+            isAdmin ||
+            (currentUser &&
+              (workspacePage.createdById === currentUser.id ||
+                (currentUser.activeWorkspaceId && workspacePage.workspaceId === currentUser.activeWorkspaceId)));
+          if (!isAllowed) {
+            notFound();
+          }
+          const wpDoc = (workspacePage.doc || {}) as Record<string, any>;
+          if (typeof wpDoc.ctaUrl === 'string' && wpDoc.ctaUrl.trim()) {
+            destinationUrl = wpDoc.ctaUrl.trim();
+          }
+        } else {
+          const link = await prisma.qrLink.findFirst({
+            where: {
+              OR: [{ id: pageId }, { shortCode: pageId }],
+            },
+          });
+          if (link?.destinationUrl) {
+            destinationUrl = link.destinationUrl;
+          }
         }
       }
     } catch (err) {
@@ -51,11 +76,42 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
   }
 
   // Construct initial V2 page representation or preserve existing V3 document
-  const rawSpec = landingPage?.spec as any;
+  const rawSpec = (landingPage?.spec || workspacePage?.doc) as any;
   let initialDoc: any = null;
 
   if (rawSpec && rawSpec.schemaVersion === 3 && rawSpec.nodes) {
     initialDoc = rawSpec;
+  } else if (workspacePage) {
+    const wpDoc = (workspacePage.doc || {}) as Record<string, any>;
+    const wpLinks = Array.isArray(wpDoc.blocks)
+      ? wpDoc.blocks
+          .filter((b: any) => b?.type === 'link' && b?.url)
+          .map((b: any) => ({ label: String(b.label || 'Visit link'), url: String(b.url) }))
+      : [];
+    const initialV2Page: Page = {
+      schemaVersion: 1,
+      template: 'creator',
+      brand: {
+        name: workspacePage.title || 'Untitled Page',
+        headline: typeof wpDoc.headline === 'string' && wpDoc.headline.trim() ? wpDoc.headline : workspacePage.title || 'Welcome',
+        tagline: typeof wpDoc.subtitle === 'string' ? wpDoc.subtitle : '',
+        palette: 'ink',
+      },
+      cta: {
+        label: typeof wpDoc.ctaLabel === 'string' && wpDoc.ctaLabel.trim() ? wpDoc.ctaLabel : 'Get Started',
+        url: destinationUrl,
+      },
+      links: wpLinks,
+      services: [],
+      contact: {
+        phone: '',
+        email: currentUser?.email || '',
+        whatsapp: '',
+        instagram: '',
+        address: '',
+      },
+    };
+    initialDoc = migrateV2(initialV2Page, destinationUrl);
   } else {
     const initialV2Page: Page = rawSpec && typeof rawSpec === 'object' && rawSpec.brand
       ? (rawSpec as Page)
@@ -92,10 +148,6 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
 
     initialDoc = migrateV2(initialV2Page, destinationUrl);
   }
-
-  const currentUser = await getCurrentUser().catch(() => null);
-  const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
-  const isAdmin = Boolean(currentUser?.email && currentUser.email.toLowerCase() === adminEmail);
 
   const handleSave = async (doc: any, publish: boolean = true) => {
     'use server';
@@ -157,6 +209,44 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
           data: { type: 'landing-page', published: publish },
         });
       } else {
+        const existingPage = await prisma.page.findFirst({
+          where: {
+            OR: [{ id: pageId }, { slug: pageId }],
+          },
+        });
+        if (existingPage) {
+          const canEdit =
+            userIsAdmin ||
+            existingPage.createdById === user.id ||
+            (user.activeWorkspaceId && existingPage.workspaceId === user.activeWorkspaceId);
+          if (!canEdit) {
+            throw new Error('Access denied.');
+          }
+          const nextState = publish
+            ? ['live_paid', 'live_extension'].includes(existingPage.publicationState)
+              ? existingPage.publicationState
+              : (user.tier || 'free').toLowerCase() === 'free'
+                ? 'live_free'
+                : 'live_paid'
+            : existingPage.publicationState;
+          await prisma.page.update({
+            where: { id: existingPage.id },
+            data: {
+              doc: doc as any,
+              docVersion: { increment: 1 },
+              docSchemaVersion: 3,
+              ...(publish
+                ? {
+                    publicationState: nextState,
+                    publishedDoc: doc as any,
+                    publishedAt: new Date(),
+                    firstPublishedAt: existingPage.firstPublishedAt || new Date(),
+                  }
+                : {}),
+            },
+          });
+          return;
+        }
         const link = await prisma.qrLink.findFirst({
           where: {
             OR: [{ id: pageId }, { shortCode: pageId }],

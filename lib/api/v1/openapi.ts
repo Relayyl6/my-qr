@@ -24,15 +24,51 @@ const IDEMPOTENCY_HEADER = {
   description: 'Optional client-generated UUID to make POST writes safely retryable.',
 };
 
+const METRIC_DIMENSION_ENUM = [
+  'summary',
+  'daily',
+  'countries',
+  'cities',
+  'devices',
+  'os',
+  'browsers',
+  'referrers',
+  'referring_domains',
+  'hours',
+];
+
+const METRIC_DIMENSION_PARAM = {
+  name: 'dimension',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', enum: METRIC_DIMENSION_ENUM },
+  description: 'Granular engagement breakdown dimension.',
+};
+
+const METRICS_QUERY_PARAMS = [
+  {
+    name: 'days',
+    in: 'query',
+    schema: { type: 'integer', minimum: 1, maximum: 365, default: 30 },
+    description: 'Rolling lookback window in days (1..365, further bounded by workspace plan history).',
+  },
+  {
+    name: 'limit',
+    in: 'query',
+    schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+    description: 'Maximum number of ranked buckets to return for categorical dimensions (1..100).',
+  },
+];
+
 export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
   const origin = baseUrl.replace(/\/$/, '');
   return {
     openapi: '3.1.0',
     info: {
       title: 'DynamicQR Public REST API',
-      version: '1.2.0',
+      version: '1.3.0',
       description:
-        `Programmatic REST API for DynamicQR short links, QR rendering and styles, back-half aliases, conditional routing rules, analytics rollups, pages, templates, publish-time Looks, Wi-Fi codes, bulk imports, custom domains, signed webhooks (DQR-Signature: t=<unix>,v1=<hex> with 24h dual-secret rotation overlap), AI agent proposals, and plan usage. Errors follow RFC 9457 (application/problem+json). Sandbox keys (dqr_test_) are strictly isolated from live data and cannot mutate live pages, webhooks, or Wi-Fi records. Remote MCP JSON-RPC 2.0 endpoint: POST ${origin}/api/mcp.`,
+        `Programmatic REST API for DynamicQR short links, QR rendering and styles, back-half aliases, conditional routing rules, granular engagement metrics, analytics rollups, pages with draft/live diff tracking, templates, publish-time Looks, Wi-Fi codes, bulk imports, custom domains, signed webhooks (DQR-Signature: t=<unix>,v1=<hex> with 24h dual-secret rotation overlap), AI agent proposals, and plan usage. Errors follow RFC 9457 (application/problem+json). Sandbox keys (dqr_test_) are strictly isolated from live data and cannot mutate live pages, webhooks, or Wi-Fi records. Remote MCP JSON-RPC 2.0 endpoint: POST ${origin}/api/mcp.`,
     },
     servers: [{ url: `${origin}/api/v1` }],
     components: {
@@ -122,6 +158,15 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
             expires_at: { type: 'string', format: 'date-time' },
           },
         },
+        MetricBucket: {
+          type: 'object',
+          required: ['value', 'count', 'share'],
+          properties: {
+            value: { type: 'string' },
+            count: { type: 'integer' },
+            share: { type: 'number', description: 'Percentage share (0..100).' },
+          },
+        },
         Page: {
           type: 'object',
           required: ['id', 'slug', 'title', 'kind', 'publication_state'],
@@ -130,9 +175,18 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
             slug: { type: 'string' },
             title: { type: 'string' },
             kind: { type: 'string', enum: ['link_in_bio', 'digital_card', 'business_profile', 'storefront', 'menu', 'event', 'landing'] },
-            look_id: { type: 'string' },
-            publication_state: { type: 'string' },
+            url: { type: 'string', format: 'uri' },
             public_url: { type: 'string' },
+            look_id: { type: 'string' },
+            publication_state: { type: 'string', enum: ['draft', 'live_free', 'live_extension', 'live_paid', 'paused', 'archived'] },
+            is_edited: { type: 'boolean', description: 'True when draft doc differs from the last published snapshot.' },
+            doc_version: { type: 'integer' },
+            content: { type: 'object' },
+            appearance: { type: 'object' },
+            created_at: { type: 'string', format: 'date-time' },
+            updated_at: { type: 'string', format: 'date-time' },
+            published_at: { type: ['string', 'null'], format: 'date-time' },
+            archived_at: { type: ['string', 'null'], format: 'date-time' },
           },
         },
         ImportJob: {
@@ -267,6 +321,38 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
         put: { summary: 'Replace ordered conditional routing rules', operationId: 'replaceRoutingRules', parameters: [ID_PARAM], responses: { '200': { description: 'Updated routing rules' }, ...ERROR_RESPONSES } },
         post: { summary: 'Simulate routing rule evaluation', operationId: 'simulateRoutingRules', parameters: [ID_PARAM], responses: { '200': { description: 'Simulated resolution' }, ...ERROR_RESPONSES } },
       },
+      '/links/{id}/metrics': {
+        get: {
+          summary: 'Get link engagement metrics overview (summary, daily series, countries, cities, devices)',
+          operationId: 'getLinkMetrics',
+          parameters: [ID_PARAM, ...METRICS_QUERY_PARAMS],
+          responses: { '200': { description: 'Link metrics overview' }, ...ERROR_RESPONSES },
+        },
+      },
+      '/links/{id}/metrics/{dimension}': {
+        get: {
+          summary: 'Get granular single-link metrics by dimension (summary, daily, countries, cities, devices, os, browsers, referrers, referring_domains, hours)',
+          operationId: 'getLinkMetricsByDimension',
+          parameters: [ID_PARAM, METRIC_DIMENSION_PARAM, ...METRICS_QUERY_PARAMS],
+          responses: {
+            '200': { description: 'Dimensional engagement breakdown' },
+            '400': { description: 'Unsupported dimension', content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/ProblemDetails' } } } },
+            ...ERROR_RESPONSES,
+          },
+        },
+      },
+      '/workspace/metrics/{dimension}': {
+        get: {
+          summary: 'Get workspace-wide engagement metrics by dimension across all links in the active environment',
+          operationId: 'getWorkspaceMetricsByDimension',
+          parameters: [METRIC_DIMENSION_PARAM, ...METRICS_QUERY_PARAMS],
+          responses: {
+            '200': { description: 'Workspace dimensional breakdown' },
+            '400': { description: 'Unsupported dimension', content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/ProblemDetails' } } } },
+            ...ERROR_RESPONSES,
+          },
+        },
+      },
       '/analytics/query': {
         post: {
           summary: 'Query daily scan rollups and breakdowns',
@@ -338,6 +424,41 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
             },
           },
           responses: { '201': { description: 'Draft page' }, ...ERROR_RESPONSES },
+        },
+      },
+      '/pages/{id}': {
+        get: {
+          summary: 'Get a single workspace page with draft/live is_edited status, content, and appearance',
+          operationId: 'getPage',
+          parameters: [ID_PARAM],
+          responses: { '200': { description: 'Page detail' }, ...ERROR_RESPONSES },
+        },
+        patch: {
+          summary: 'Update a page title, slug, doc, or look_id (preserves published snapshot so is_edited flips true)',
+          operationId: 'updatePage',
+          parameters: [ID_PARAM],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string' },
+                    slug: { type: 'string' },
+                    look_id: { type: 'string' },
+                    doc: { type: 'object' },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '200': { description: 'Updated page' }, '409': { description: 'Slug reserved or unavailable' }, ...ERROR_RESPONSES },
+        },
+        delete: {
+          summary: 'Archive a workspace page (sets publication_state to archived)',
+          operationId: 'deletePage',
+          parameters: [ID_PARAM],
+          responses: { '200': { description: 'Archived page' }, ...ERROR_RESPONSES },
         },
       },
       '/pages/{id}/publish': {
