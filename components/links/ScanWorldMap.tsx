@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
-import { Globe, Layers, Loader2, MapPin, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Globe, Loader2, MapPin, Minus, Plus, RotateCcw } from 'lucide-react';
 import {
   resolveCityCoords,
   resolveCountryPin,
@@ -18,7 +18,7 @@ const ScanOsmMap = dynamic(() => import('./ScanOsmMap'), {
   loading: () => (
     <div className="w-full h-[360px] sm:h-[420px] flex items-center justify-center gap-2 text-xs text-muted-foreground bg-[#EEF2EC] dark:bg-[#0B0F0C]">
       <Loader2 className="w-4 h-4 animate-spin text-brand" />
-      <span>Loading OpenStreetMap…</span>
+      <span>Loading street map…</span>
     </div>
   ),
 });
@@ -38,7 +38,7 @@ export interface CityScanStat {
 const WIDTH = 760;
 const HEIGHT = 380;
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 8;
+const MAX_ZOOM = 2.6;
 
 function clampCenter(cx: number, cy: number, zoom: number): { cx: number; cy: number } {
   const halfW = WIDTH / (2 * zoom);
@@ -68,6 +68,7 @@ export default function ScanWorldMap({
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [osmZoomInfo, setOsmZoomInfo] = useState<{ zoom: number; label: string }>({ zoom: 6, label: 'States' });
   const [osmFocus, setOsmFocus] = useState<{ lat: number; lng: number; zoom: number; nonce: number } | null>(null);
+  const [osmZoomCmd, setOsmZoomCmd] = useState<{ dir: 'in' | 'out'; nonce: number } | null>(null);
   const [hovered, setHovered] = useState<{
     label: string;
     code: string;
@@ -140,7 +141,6 @@ export default function ScanWorldMap({
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
   }, [locations, projection]);
 
-  // Build individual city pins (falling back to country pin when no city coords match) for OSM mode
   const resolvedCities = useMemo(() => {
     const out: Array<{
       id: string;
@@ -171,7 +171,6 @@ export default function ScanWorldMap({
       });
     }
 
-    // Also derive city pins from country `cities[]` when caller didn't supply explicit `CityScanStat[]`
     if (out.length === 0) {
       for (const pin of pins) {
         for (const cityName of pin.cities) {
@@ -223,12 +222,20 @@ export default function ScanWorldMap({
 
   const openOsmAt = (lat: number, lng: number, targetZoom: number) => {
     setMode('osm');
+    setOsmZoomInfo({ zoom: targetZoom, label: targetZoom >= 10 ? 'City' : 'States' });
     setOsmFocus({ lat, lng, zoom: targetZoom, nonce: Date.now() });
   };
 
-  const applyZoom = (nextZoomRaw: number, targetCx?: number, targetCy?: number) => {
-    // Seamlessly transition into real OpenStreetMap when zooming past the vector world cap
-    if (nextZoomRaw >= 3.2 && pins.length > 0) {
+  const resetToOverview = () => {
+    setMode('world');
+    setZoom(1);
+    setCenter({ cx: WIDTH / 2, cy: HEIGHT / 2 });
+    setSelectedCode(null);
+  };
+
+  const applyWorldZoom = (nextZoomRaw: number, targetCx?: number, targetCy?: number) => {
+    // Seamlessly continue zooming into OpenStreetMap once past the overview cap
+    if (nextZoomRaw >= MAX_ZOOM && pins.length > 0) {
       const target = (selectedCode ? pins.find((p) => p.code === selectedCode) : null) || pins[0];
       if (target) {
         setSelectedCode(target.code);
@@ -237,20 +244,8 @@ export default function ScanWorldMap({
       }
     }
     const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoomRaw));
-    const nextCenter = clampCenter(
-      targetCx ?? center.cx,
-      targetCy ?? center.cy,
-      nextZoom
-    );
     setZoom(nextZoom);
-    setCenter(nextCenter);
-  };
-
-  const resetView = () => {
-    setMode('world');
-    setZoom(1);
-    setCenter({ cx: WIDTH / 2, cy: HEIGHT / 2 });
-    setSelectedCode(null);
+    setCenter(clampCenter(targetCx ?? center.cx, targetCy ?? center.cy, nextZoom));
   };
 
   const focusCountryPin = (pin: (typeof pins)[number]) => {
@@ -277,30 +272,24 @@ export default function ScanWorldMap({
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
     if (zoom <= 1 && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.3 : 1 / 1.3;
-    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+    const factor = e.deltaY < 0 ? 1.35 : 1 / 1.35;
+    const nextZoom = zoom * factor;
     const pt = clientToSvg(e.clientX, e.clientY);
-    const ratio = zoom / nextZoom;
-    const nextCx = pt.x + (center.cx - pt.x) * ratio;
-    const nextCy = pt.y + (center.cy - pt.y) * ratio;
-    applyZoom(nextZoom, nextCx, nextCy);
+    const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
+    const ratio = zoom / clamped;
+    applyWorldZoom(nextZoom, pt.x + (center.cx - pt.x) * ratio, pt.y + (center.cy - pt.y) * ratio);
   };
 
   const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const pt = clientToSvg(e.clientX, e.clientY);
-    applyZoom(zoom * 1.9, pt.x, pt.y);
+    applyWorldZoom(zoom * 1.8, pt.x, pt.y);
   };
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (zoom <= 1 || e.button !== 0) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setIsDragging(true);
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      startCx: center.cx,
-      startCy: center.cy,
-    };
+    dragRef.current = { startX: e.clientX, startY: e.clientY, startCx: center.cx, startCy: center.cy };
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -326,38 +315,41 @@ export default function ScanWorldMap({
         <div className="flex items-center gap-2">
           <Globe className="w-4 h-4 text-brand" />
           <h3 className="text-sm font-semibold">Global Scan Map</h3>
-          <div className="inline-flex rounded-lg bg-surface-2 border border-border p-0.5 ml-1">
+          <div className="inline-flex rounded-lg bg-surface-2 border border-border p-0.5 ml-1" role="tablist" aria-label="Map view">
             <button
               type="button"
-              onClick={() => setMode('world')}
-              className={`h-6 px-2 rounded-md text-[10.5px] font-semibold cursor-pointer transition-colors ${
+              role="tab"
+              aria-selected={mode === 'world'}
+              onClick={resetToOverview}
+              className={`h-6 px-2.5 rounded-md text-[10.5px] font-semibold cursor-pointer transition-colors ${
                 mode === 'world' ? 'bg-surface-1 text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              World
+              Overview
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'osm'}
               onClick={() => {
                 if (mode === 'osm') return;
                 const first = (selectedCode ? pins.find((p) => p.code === selectedCode) : null) || pins[0];
                 if (first) openOsmAt(first.coords[1], first.coords[0], first.defaultZoom);
-                else openOsmAt(9.082, 8.6753, 3);
+                else openOsmAt(9.082, 8.6753, 5);
               }}
-              className={`h-6 px-2 rounded-md text-[10.5px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors ${
+              className={`h-6 px-2.5 rounded-md text-[10.5px] font-semibold cursor-pointer transition-colors ${
                 mode === 'osm' ? 'bg-surface-1 text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Layers className="w-3 h-3 text-brand" />
-              <span>Street (OSM)</span>
+              Street Map
             </button>
           </div>
         </div>
         <div className="flex items-center gap-2.5 text-[11px] font-mono text-muted-foreground">
           <span className="hidden sm:inline opacity-75">
             {mode === 'osm'
-              ? `OpenStreetMap · Z${osmZoomInfo.zoom} (${osmZoomInfo.label})`
-              : 'Click a pin or Street (OSM) for states & streets'}
+              ? `${osmZoomInfo.label} · Zoom out to return to Overview`
+              : 'Click a country or city to inspect states & streets'}
           </span>
           <span>
             {pins.length > 0
@@ -368,91 +360,57 @@ export default function ScanWorldMap({
       </div>
 
       <div className="relative rounded-xl border border-border bg-[#EEF2EC] dark:bg-[#0B0F0C] overflow-hidden">
+        {/* Single unified floating zoom bar — works seamlessly across both Overview and Street Map */}
+        <div className="absolute top-2.5 right-2.5 z-[450] flex items-center gap-0.5 rounded-lg bg-surface-1/90 backdrop-blur-sm border border-border p-0.5 shadow-sm">
+          <button
+            type="button"
+            onClick={() => {
+              if (mode === 'osm') setOsmZoomCmd({ dir: 'in', nonce: Date.now() });
+              else applyWorldZoom(zoom * 1.55);
+            }}
+            aria-label="Zoom in map"
+            className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (mode === 'osm') setOsmZoomCmd({ dir: 'out', nonce: Date.now() });
+              else applyWorldZoom(zoom / 1.55);
+            }}
+            disabled={mode === 'world' && zoom <= MIN_ZOOM + 0.01}
+            aria-label="Zoom out map"
+            className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 disabled:opacity-35 cursor-pointer"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <span className="px-1.5 font-mono text-[10px] text-muted-foreground tabular-nums select-none">
+            {mode === 'osm' ? osmZoomInfo.label : `${zoom.toFixed(1)}×`}
+          </span>
+          {(mode === 'osm' || zoom > 1.05) && (
+            <button
+              type="button"
+              onClick={resetToOverview}
+              aria-label="Reset map view"
+              title="Reset to Overview"
+              className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer text-brand"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+
         {mode === 'osm' ? (
-          <>
-            <div className="absolute top-2.5 right-2.5 z-[450] flex items-center gap-1 rounded-lg bg-surface-1/90 backdrop-blur-sm border border-border p-0.5 shadow-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  const base = osmFocus || { lat: pins[0]?.coords[1] ?? 9.082, lng: pins[0]?.coords[0] ?? 8.6753, zoom: osmZoomInfo.zoom, nonce: 0 };
-                  setOsmFocus({ ...base, zoom: Math.min(18, osmZoomInfo.zoom + 1), nonce: Date.now() });
-                }}
-                aria-label="Zoom in OpenStreetMap"
-                className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const base = osmFocus || { lat: pins[0]?.coords[1] ?? 9.082, lng: pins[0]?.coords[0] ?? 8.6753, zoom: osmZoomInfo.zoom, nonce: 0 };
-                  setOsmFocus({ ...base, zoom: Math.max(2, osmZoomInfo.zoom - 1), nonce: Date.now() });
-                }}
-                aria-label="Zoom out OpenStreetMap"
-                className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-1.5 font-mono text-[10px] text-muted-foreground tabular-nums select-none">
-                Z{osmZoomInfo.zoom}
-              </span>
-              <button
-                type="button"
-                onClick={resetView}
-                aria-label="Back to World view"
-                title="Back to World view"
-                className="h-7 px-2 rounded-md inline-flex items-center gap-1 hover:bg-surface-2 cursor-pointer text-[10.5px] font-semibold text-brand"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>World</span>
-              </button>
-            </div>
-            <ScanOsmMap
-              pins={osmPins}
-              focusTarget={osmFocus}
-              onZoomChange={(z, label) => setOsmZoomInfo({ zoom: z, label })}
-              onSelectPin={(pin) => {
-                setOsmFocus({ lat: pin.lat, lng: pin.lng, zoom: pin.defaultZoom, nonce: Date.now() });
-              }}
-            />
-          </>
+          <ScanOsmMap
+            pins={osmPins}
+            focusTarget={osmFocus}
+            zoomCommand={osmZoomCmd}
+            onZoomChange={(z, label) => setOsmZoomInfo({ zoom: z, label })}
+            onExitToWorld={resetToOverview}
+          />
         ) : (
           <>
-            {/* Zoom Controls */}
-            <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 rounded-lg bg-surface-1/90 backdrop-blur-sm border border-border p-0.5 shadow-sm">
-              <button
-                type="button"
-                onClick={() => applyZoom(zoom * 1.5)}
-                aria-label="Zoom in map"
-                className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => applyZoom(zoom / 1.5)}
-                disabled={zoom <= MIN_ZOOM + 0.01}
-                aria-label="Zoom out map"
-                className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 disabled:opacity-35 cursor-pointer"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-1.5 font-mono text-[10px] text-muted-foreground tabular-nums select-none">
-                {zoom.toFixed(1)}×
-              </span>
-              {zoom > 1.05 && (
-                <button
-                  type="button"
-                  onClick={resetView}
-                  aria-label="Reset map zoom"
-                  title="Reset view"
-                  className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer text-brand"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-
             <svg
               ref={svgRef}
               viewBox={`${viewX} ${viewY} ${viewW} ${viewH}`}
@@ -468,7 +426,7 @@ export default function ScanWorldMap({
               }`}
               style={{ touchAction: zoom > 1 ? 'none' : 'auto' }}
               role="img"
-              aria-label="Interactive zoomable world map showing QR scan locations"
+              aria-label="Interactive world scan map"
             >
               <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="transparent" />
               <g>
@@ -481,8 +439,6 @@ export default function ScanWorldMap({
                   />
                 ))}
               </g>
-
-              {/* Pulsing scan hotspot pins */}
               <g>
                 {pins.map((pin) => {
                   const rScaled = pin.r * pinScale;
@@ -558,7 +514,6 @@ export default function ScanWorldMap({
         )}
       </div>
 
-      {/* Quick Country & City Jump Chips — fly straight into OpenStreetMap states or streets */}
       {(pins.length > 0 || resolvedCities.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {pins.slice(0, 6).map((p) => {
@@ -572,7 +527,7 @@ export default function ScanWorldMap({
                 }}
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => focusCountryPin(p)}
-                title={`Zoom into ${p.label} states on OpenStreetMap`}
+                title={`Zoom into ${p.label} states`}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium cursor-pointer transition-colors ${
                   active
                     ? 'bg-brand/15 border-brand/40 text-brand'
@@ -595,7 +550,7 @@ export default function ScanWorldMap({
                   key={city.id}
                   type="button"
                   onClick={() => openOsmAt(city.lat, city.lng, 12)}
-                  title={`Zoom into ${city.label} streets on OpenStreetMap`}
+                  title={`Zoom into ${city.label} streets`}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface-1 hover:border-brand/40 hover:text-brand text-[11px] cursor-pointer transition-colors"
                 >
                   <MapPin className="w-2.5 h-2.5 text-brand" />

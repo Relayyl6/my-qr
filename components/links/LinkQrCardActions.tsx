@@ -1,18 +1,70 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, ExternalLink } from 'lucide-react';
+import StyledQrCode from '@/components/StyledQrCode';
+import type { QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
+
+export interface SavedQrStyle {
+  fgColor?: string;
+  bgColor?: string;
+  accentColor?: string;
+  cornerDotColor?: string;
+  gradientType?: 'none' | 'linear' | 'radial';
+  gradientColors?: [string, string];
+  errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H';
+  bodyShape?: QrShapeConfig['bodyShape'];
+  eyeFrameShape?: QrShapeConfig['eyeFrameShape'];
+  eyeBallShape?: QrShapeConfig['eyeBallShape'];
+  centerLogoSrc?: string | null;
+  centerCrop?: QrCenterImageCrop;
+  centerSizeFraction?: number;
+  transparentBg?: boolean;
+}
 
 export default function LinkQrCardActions({
   shortUrl,
   shortCode,
+  qrStyle,
 }: {
   shortUrl: string;
   shortCode: string;
+  qrStyle?: SavedQrStyle | null;
 }) {
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+
+  const size = 184;
+  const fgColor = qrStyle?.fgColor || '#11140F';
+  const bgColor = qrStyle?.transparentBg ? 'transparent' : qrStyle?.bgColor || '#FFFFFF';
+  const gradientColors =
+    qrStyle?.gradientType &&
+    qrStyle.gradientType !== 'none' &&
+    Array.isArray(qrStyle.gradientColors) &&
+    qrStyle.gradientColors.length >= 2 &&
+    qrStyle.gradientColors[0] !== qrStyle.gradientColors[1]
+      ? ([qrStyle.gradientColors[0], qrStyle.gradientColors[1]] as [string, string])
+      : null;
+
+  const shape: Partial<QrShapeConfig> | undefined =
+    qrStyle?.bodyShape || qrStyle?.eyeFrameShape || qrStyle?.eyeBallShape
+      ? {
+          ...(qrStyle.bodyShape ? { bodyShape: qrStyle.bodyShape } : {}),
+          ...(qrStyle.eyeFrameShape ? { eyeFrameShape: qrStyle.eyeFrameShape } : {}),
+          ...(qrStyle.eyeBallShape ? { eyeBallShape: qrStyle.eyeBallShape } : {}),
+        }
+      : undefined;
+
+  const logoSize = Math.round(size * Math.min(0.28, Math.max(0.16, qrStyle?.centerSizeFraction ?? 0.24)));
+  const imageSettings = qrStyle?.centerLogoSrc
+    ? {
+        src: qrStyle.centerLogoSrc,
+        width: logoSize,
+        height: logoSize,
+        excavate: true,
+        crop: qrStyle.centerCrop || 'square',
+      }
+    : undefined;
 
   const handleCopy = async () => {
     try {
@@ -43,15 +95,17 @@ export default function LinkQrCardActions({
     const svgBlob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
     const blobUrl = URL.createObjectURL(svgBlob);
     img.onload = () => {
-      const size = 1024;
+      const outSize = 1024;
       const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
+      canvas.width = outSize;
+      canvas.height = outSize;
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, size, size);
-        ctx.drawImage(img, 0, 0, size, size);
+        if (!qrStyle?.transparentBg) {
+          ctx.fillStyle = qrStyle?.bgColor || '#FFFFFF';
+          ctx.fillRect(0, 0, outSize, outSize);
+        }
+        ctx.drawImage(img, 0, 0, outSize, outSize);
         const pngUrl = canvas.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = pngUrl;
@@ -67,9 +121,22 @@ export default function LinkQrCardActions({
     <div className="space-y-3">
       <div
         ref={svgWrapRef}
-        className="p-4 rounded-xl bg-white flex items-center justify-center border border-border"
+        className="p-4 rounded-xl flex items-center justify-center border border-border"
+        style={{ backgroundColor: qrStyle?.transparentBg ? '#F7F8F5' : bgColor }}
       >
-        <QRCodeSVG value={shortUrl} size={184} level="M" includeMargin />
+        <StyledQrCode
+          value={shortUrl}
+          size={size}
+          level={qrStyle?.errorCorrectionLevel || (imageSettings ? 'H' : 'M')}
+          fgColor={fgColor}
+          eyeFrameColor={qrStyle?.accentColor || fgColor}
+          eyeBallColor={qrStyle?.cornerDotColor || fgColor}
+          gradientColors={gradientColors}
+          bgColor={bgColor}
+          includeMargin
+          shape={shape}
+          imageSettings={imageSettings}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-1.5">

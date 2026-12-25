@@ -28,42 +28,46 @@ function zoomStageLabel(zoom: number): string {
   if (zoom >= 13) return 'Streets';
   if (zoom >= 10) return 'City';
   if (zoom >= 6) return 'States';
-  if (zoom >= 4) return 'Region';
-  return 'World';
+  return 'Region';
 }
 
 export default function ScanOsmMap({
   pins,
   focusTarget,
+  zoomCommand,
   onZoomChange,
   onSelectPin,
+  onExitToWorld,
 }: {
   pins: OsmMapPin[];
   focusTarget: { lat: number; lng: number; zoom: number; nonce: number } | null;
+  zoomCommand?: { dir: 'in' | 'out'; nonce: number } | null;
   onZoomChange?: (zoom: number, label: string) => void;
   onSelectPin?: (pin: OsmMapPin) => void;
+  onExitToWorld?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const onZoomChangeRef = useRef(onZoomChange);
   const onSelectPinRef = useRef(onSelectPin);
+  const onExitToWorldRef = useRef(onExitToWorld);
   onZoomChangeRef.current = onZoomChange;
   onSelectPinRef.current = onSelectPin;
+  onExitToWorldRef.current = onExitToWorld;
 
-  // Initialize Leaflet + OpenStreetMap tile layer once on mount
   useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
     const initialLat = focusTarget?.lat ?? pins[0]?.lat ?? 9.082;
     const initialLng = focusTarget?.lng ?? pins[0]?.lng ?? 8.6753;
-    const initialZoom = focusTarget?.zoom ?? (pins.length > 0 ? 6 : 2);
+    const initialZoom = focusTarget?.zoom ?? (pins.length > 0 ? 6 : 4);
 
     const map = L.map(el, {
       center: [initialLat, initialLng],
       zoom: initialZoom,
-      minZoom: 2,
+      minZoom: 3,
       maxZoom: 18,
       zoomControl: false,
       attributionControl: true,
@@ -83,10 +87,13 @@ export default function ScanOsmMap({
     onZoomChangeRef.current?.(map.getZoom(), zoomStageLabel(map.getZoom()));
     map.on('zoomend', () => {
       const z = map.getZoom();
+      if (z <= 3) {
+        onExitToWorldRef.current?.();
+        return;
+      }
       onZoomChangeRef.current?.(z, zoomStageLabel(z));
     });
 
-    // Ensure proper tile layout when revealed inside dynamic containers / tabs
     const raf = window.requestAnimationFrame(() => map.invalidateSize());
     const t = window.setTimeout(() => map.invalidateSize(), 220);
 
@@ -100,17 +107,30 @@ export default function ScanOsmMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Fly smoothly whenever focusTarget changes (clicking a country/city chip or zoom trigger)
+  // Real imperative zoomIn / zoomOut so + / - buttons respond immediately
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !zoomCommand) return;
+    if (zoomCommand.dir === 'in') {
+      map.zoomIn(1);
+    } else if (map.getZoom() <= 4) {
+      onExitToWorldRef.current?.();
+    } else {
+      map.zoomOut(1);
+    }
+  }, [zoomCommand]);
+
+  // Smooth flyTo when a country or city chip is clicked
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusTarget) return;
-    map.flyTo([focusTarget.lat, focusTarget.lng], focusTarget.zoom, {
-      duration: 0.75,
+    map.flyTo([focusTarget.lat, focusTarget.lng], Math.max(4, focusTarget.zoom), {
+      duration: 0.7,
       easeLinearity: 0.25,
     });
   }, [focusTarget]);
 
-  // Render pulsing brand-green cluster/city pins matching DynamicQR's world map aesthetic
+  // Render crisp pulsing brand-green cluster/city pins
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
@@ -119,9 +139,9 @@ export default function ScanOsmMap({
     const maxCount = Math.max(1, ...pins.map((p) => p.count));
     for (const pin of pins) {
       const size = pin.kind === 'city'
-        ? Math.max(26, Math.min(40, 24 + Math.round((pin.count / maxCount) * 14)))
-        : Math.max(30, Math.min(48, 28 + Math.round((pin.count / maxCount) * 18)));
-      const halo = size + 16;
+        ? Math.max(22, Math.min(32, 20 + Math.round((pin.count / maxCount) * 10)))
+        : Math.max(28, Math.min(44, 26 + Math.round((pin.count / maxCount) * 16)));
+      const halo = size + 12;
 
       const icon = L.divIcon({
         className: 'dqr-osm-pin-wrap',
@@ -129,8 +149,8 @@ export default function ScanOsmMap({
         iconAnchor: [halo / 2, halo / 2],
         html: `
           <div style="position:relative;width:${halo}px;height:${halo}px;display:flex;align-items:center;justify-content:center;">
-            <span style="position:absolute;inset:0;border-radius:9999px;background:rgba(52,211,153,0.28);" class="animate-pulse"></span>
-            <span style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:#2F6B4F;border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(13,18,15,0.28);display:flex;align-items:center;justify-content:center;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:${size >= 38 ? 13 : 11}px;">
+            <span style="position:absolute;inset:0;border-radius:9999px;background:rgba(52,211,153,0.26);" class="animate-pulse"></span>
+            <span style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:#2F6B4F;border:2px solid #ffffff;box-shadow:0 3px 10px rgba(13,18,15,0.28);display:flex;align-items:center;justify-content:center;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:${size >= 34 ? 12 : 10.5}px;">
               ${escapeHtml(pin.count.toLocaleString())}
             </span>
           </div>
@@ -163,7 +183,7 @@ export default function ScanOsmMap({
         if (map) {
           const targetZoom = Math.max(map.getZoom(), pin.defaultZoom);
           const nextZoom = map.getZoom() >= pin.defaultZoom ? Math.min(16, map.getZoom() + 2) : targetZoom;
-          map.flyTo([pin.lat, pin.lng], nextZoom, { duration: 0.65 });
+          map.flyTo([pin.lat, pin.lng], nextZoom, { duration: 0.6 });
         }
       });
 

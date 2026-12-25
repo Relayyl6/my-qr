@@ -272,6 +272,10 @@ export default function QrArtStudio({
           bodyShape: qrShape.bodyShape,
           eyeFrameShape: qrShape.eyeFrameShape,
           eyeBallShape: qrShape.eyeBallShape,
+          centerLogoSrc: activeCenterUri || null,
+          centerCrop,
+          centerSizeFraction,
+          transparentBg,
         },
         scannability?.score || 96
       );

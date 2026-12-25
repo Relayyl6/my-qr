@@ -79,7 +79,7 @@ export async function generateQrArtSpecAction(
 export async function saveQrArtworkAction(
   linkId: string,
   promptText: string,
-  styleSpec: QrStyleSpec,
+  styleSpec: QrStyleSpec & Record<string, unknown>,
   scannabilityScore: number
 ) {
   const user = await getCurrentUser();
@@ -87,16 +87,32 @@ export async function saveQrArtworkAction(
     throw new Error("Unauthorized.");
   }
 
-  const artwork = await prisma.qrArtwork.create({
-    data: {
-      qrLinkId: linkId,
-      prompt: promptText,
-      styleSpec: styleSpec as any,
-      imageUrl: "",
-      compositeUrl: "",
-      scannabilityScore,
-    },
+  const link = await prisma.qrLink.findFirst({
+    where: { id: linkId, userId: user.id },
+    select: { id: true },
   });
+  if (!link) {
+    throw new Error("QR link not found.");
+  }
+
+  const [artwork] = await prisma.$transaction([
+    prisma.qrArtwork.create({
+      data: {
+        qrLinkId: linkId,
+        prompt: promptText,
+        styleSpec: styleSpec as any,
+        imageUrl: "",
+        compositeUrl: "",
+        scannabilityScore,
+      },
+    }),
+    prisma.qrLink.update({
+      where: { id: linkId },
+      data: {
+        qrStyle: styleSpec as any,
+      },
+    }),
+  ]);
 
   return { success: true, artworkId: artwork.id };
 }

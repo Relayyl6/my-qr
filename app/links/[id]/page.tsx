@@ -45,6 +45,7 @@ export default async function LinkDetailsPage({
         customDomain: true,
         aliases: { orderBy: { createdAt: 'desc' }, take: 10 },
         landingPage: true,
+        artworks: { orderBy: { createdAt: 'desc' }, take: 1, select: { styleSpec: true } },
       },
     }),
     prisma.qrLink.count({
@@ -158,12 +159,18 @@ export default async function LinkDetailsPage({
     { domain: link.customDomain?.domain || APP_URL }
   );
 
+  const rawQrStyle =
+    (link.qrStyle && typeof link.qrStyle === 'object' ? (link.qrStyle as Record<string, any>) : null) ||
+    (link.artworks[0]?.styleSpec && typeof link.artworks[0].styleSpec === 'object'
+      ? (link.artworks[0].styleSpec as Record<string, any>)
+      : null);
+
   const scanCheck = evaluateQrScannability({
-    fgHex: '#11140F',
-    bgHex: '#FFFFFF',
+    fgHex: typeof rawQrStyle?.fgColor === 'string' ? rawQrStyle.fgColor : '#11140F',
+    bgHex: typeof rawQrStyle?.bgColor === 'string' ? rawQrStyle.bgColor : '#FFFFFF',
     quietZoneModules: 4,
-    logoCoveragePct: 0,
-    errorCorrection: 'M',
+    logoCoveragePct: rawQrStyle?.centerLogoSrc ? 14 : 0,
+    errorCorrection: (rawQrStyle?.errorCorrectionLevel as 'L' | 'M' | 'Q' | 'H') || 'M',
   });
 
   const isAdmin =
@@ -445,7 +452,7 @@ export default async function LinkDetailsPage({
               </span>
             </div>
 
-            <LinkQrCardActions shortUrl={shortUrl} shortCode={link.shortCode} />
+            <LinkQrCardActions shortUrl={shortUrl} shortCode={link.shortCode} qrStyle={rawQrStyle} />
 
             <div className="text-[11px] text-muted-foreground space-y-1">
               <p>
