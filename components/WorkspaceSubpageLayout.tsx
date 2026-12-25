@@ -150,7 +150,7 @@ export function WorkspaceSubpageLayout({
       label: 'WORKSPACE',
       items: [
         { href: '/#workspace?section=overview', label: 'Home', icon: LayoutDashboard, active: false },
-        { href: '/#workspace?section=links', label: 'Links & QR', icon: QrCode, active: false, badge: String(activeLinksCount) },
+        { href: '/#workspace?section=links', label: 'Links & QR', icon: QrCode, active: pathname.startsWith('/links'), badge: String(activeLinksCount) },
         { href: '/#workspace?section=analyst', label: 'Insights', icon: Sparkles, active: false },
         { href: '/#workspace?section=domains', label: 'Branded Domains', icon: Globe, active: false },
       ],
@@ -275,14 +275,20 @@ export function WorkspaceSubpageLayout({
                         : 'w-full flex items-center gap-2.5 px-3 py-2'
                     } ${
                       item.active
-                        ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold shadow-xs'
+                        ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]'
                         : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0 opacity-75" />
+                    <Icon className={`w-4 h-4 shrink-0 ${item.active ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
                     {!compact && <span className="truncate flex-1">{item.label}</span>}
                     {!compact && item.badge && (
-                      <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded-full bg-[#11140F]/8 dark:bg-white/10">
+                      <span
+                        className={`text-[10.5px] font-mono px-1.5 py-0.5 rounded-full ${
+                          item.active
+                            ? 'bg-[#11140F]/10 dark:bg-white/15 text-[#11140F] dark:text-white'
+                            : 'bg-[#11140F]/8 dark:bg-white/10'
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     )}
@@ -302,36 +308,36 @@ export function WorkspaceSubpageLayout({
               href="/analytics"
               onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Analytics"
-              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/analytics') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/analytics') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <TrendingUp className="w-4 h-4 shrink-0 opacity-75" />
+              <TrendingUp className={`w-4 h-4 shrink-0 ${pathname.startsWith('/analytics') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
               {!compact && <span>Analytics</span>}
             </Link>
             <Link
               href="/pages"
               onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Pages"
-              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/pages') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/pages') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Layers className="w-4 h-4 shrink-0 opacity-75" />
+              <Layers className={`w-4 h-4 shrink-0 ${pathname.startsWith('/pages') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
               {!compact && <span>Pages</span>}
             </Link>
             <Link
               href="/integrations"
               onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Integrations"
-              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/integrations') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/integrations') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Compass className="w-4 h-4 shrink-0 opacity-75" />
+              <Compass className={`w-4 h-4 shrink-0 ${pathname.startsWith('/integrations') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
               {!compact && <span>Integrations</span>}
             </Link>
             <Link
               href="/settings"
               onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Settings"
-              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/settings') ? 'bg-[#11140F]/10 dark:bg-white/12 text-[#11140F] dark:text-white font-semibold' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
+              className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/settings') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Settings className="w-4 h-4 shrink-0 opacity-75" />
+              <Settings className={`w-4 h-4 shrink-0 ${pathname.startsWith('/settings') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
               {!compact && <span>Settings</span>}
             </Link>
             <Link

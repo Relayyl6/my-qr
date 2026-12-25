@@ -158,7 +158,7 @@ export default async function LinkDetailsPage({
       isAdmin={isAdmin}
       activeLinksCount={activeLinksCount}
     >
-      <div className="space-y-4 pb-12">
+      <div className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8 space-y-4 pb-12">
         <header className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-border">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link

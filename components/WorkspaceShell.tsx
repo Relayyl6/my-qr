@@ -820,18 +820,18 @@ export default function WorkspaceShell({
                           sidebarCollapsed
                             ? `w-10 h-10 flex items-center justify-center mx-auto ${
                                 isActive
-                                  ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
+                                  ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]'
                                   : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                               }`
                             : `flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2 ${
                                 isActive
-                                  ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-semibold shadow-xs'
+                                  ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]'
                                   : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                               }`
                         }`}
                         title={item.label}
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400 dark:text-[#2F6B4F]' : 'opacity-75'}`} />
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
                         {!sidebarCollapsed && (
                           <span className="truncate flex-1 text-left">{item.label}</span>
                         )}
@@ -839,7 +839,7 @@ export default function WorkspaceShell({
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-medium shrink-0 ${
                               isActive
-                                ? 'bg-white/15 dark:bg-black/15 text-white dark:text-[#11140F]'
+                                ? 'bg-[#11140F]/10 dark:bg-white/15 text-[#11140F] dark:text-white'
                                 : item.badgeColor
                             }`}
                           >
