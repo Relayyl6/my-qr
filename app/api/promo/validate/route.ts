@@ -27,38 +27,60 @@ function checkIpRateLimit(ip: string): { allowed: boolean; retryAfterSec: number
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function dbPromoToSpec(promo: {
-  id: string;
-  code: string;
-  type: string;
-  value: unknown;
-  appliesTo: string;
-  billingPeriod: string;
-  maxRedemptions: number | null;
-  redemptionsCount: number;
-  perUserLimit: number;
-  expiresAt: Date | null;
-  active: boolean;
-  stackableWithYearly: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}): PromoCodeSpec {
+function dbPromoToSpec(
+  promo: {
+    id: string;
+    code: string;
+    type: string;
+    value: unknown;
+    appliesTo: string;
+    billingPeriod: string;
+    expiresAt: Date | null;
+    startsAt?: Date | null;
+    endsAt?: Date | null;
+    offUsdCents?: number | null;
+    offNgnKobo?: number | null;
+    durationKind?: string | null;
+    durationCycles?: number | null;
+    eligiblePlans?: string[];
+    eligibleIntervals?: string[];
+    newSubscribersOnly?: boolean;
+    maxRedemptions: number | null;
+    redemptionsCount: number;
+    perUserLimit: number | null;
+    stackableWithYearly: boolean;
+    active: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  accountRedemptionsUsed = 0,
+  fxRateNgnPerUsd?: number
+): PromoCodeSpec {
   const numericVal = Number(promo.value || 0);
-  const expiresUtc = promo.expiresAt
-    ? promo.expiresAt.toISOString()
+  const expiresUtc = (promo.endsAt ?? promo.expiresAt)
+    ? (promo.endsAt ?? promo.expiresAt)!.toISOString()
     : lagosEndOfDayToUtcIso('2099-12-31');
 
   const eligiblePlans: PlanTier[] =
-    promo.appliesTo === 'all'
+    Array.isArray(promo.eligiblePlans) && promo.eligiblePlans.length > 0
+      ? (promo.eligiblePlans.map((p) => p.toLowerCase()) as PlanTier[])
+      : promo.appliesTo === 'all'
       ? ['pro', 'plus', 'ultra']
       : [promo.appliesTo.toLowerCase() as PlanTier];
 
   const eligibleIntervals: BillingInterval[] =
-    promo.billingPeriod === 'monthly'
+    Array.isArray(promo.eligibleIntervals) && promo.eligibleIntervals.length > 0
+      ? (promo.eligibleIntervals as BillingInterval[])
+      : promo.billingPeriod === 'monthly'
       ? ['monthly']
       : promo.billingPeriod === 'annual' || promo.billingPeriod === 'yearly'
       ? ['yearly']
       : ['monthly', 'yearly'];
+
+  const usdOffMinor = promo.offUsdCents ?? Math.round(numericVal * 100);
+  const ngnOffMinor =
+    promo.offNgnKobo ??
+    (fxRateNgnPerUsd ? Math.ceil((numericVal * fxRateNgnPerUsd) / 100) * 100 * 100 : undefined);
 
   return {
     id: promo.id,
@@ -66,19 +88,30 @@ function dbPromoToSpec(promo: {
     value:
       promo.type === 'percent'
         ? { kind: 'percent', percent: numericVal }
-        : { kind: 'fixed', offMinor: { USD: Math.round(numericVal * 100) } },
-    duration: { kind: 'once' },
+        : {
+            kind: 'fixed',
+            offMinor: {
+              USD: usdOffMinor,
+              ...(ngnOffMinor !== undefined ? { NGN: ngnOffMinor } : {}),
+            },
+          },
+    duration:
+      promo.durationKind === 'repeating' && promo.durationCycles
+        ? { kind: 'repeating', cycles: promo.durationCycles }
+        : promo.durationKind === 'forever'
+        ? { kind: 'forever' }
+        : { kind: 'once' },
     window: {
-      startsAt: promo.createdAt.toISOString(),
+      startsAt: (promo.startsAt ?? promo.createdAt).toISOString(),
       endsAt: expiresUtc,
     },
     eligiblePlans,
     eligibleIntervals,
     maxRedemptions: promo.maxRedemptions,
     redemptionsUsed: promo.redemptionsCount,
-    perAccountLimit: promo.perUserLimit || 1,
-    accountRedemptionsUsed: 0,
-    newSubscribersOnly: false,
+    perAccountLimit: promo.perUserLimit ?? 1,
+    accountRedemptionsUsed,
+    newSubscribersOnly: Boolean(promo.newSubscribersOnly),
     stackableWithYearly: promo.stackableWithYearly,
     status: promo.active ? 'active' : 'paused',
     version: Math.max(1, Math.floor(promo.updatedAt.getTime() / 1000)),
@@ -130,8 +163,22 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await getCurrentUser().catch(() => null);
-    const isExistingSubscriber = Boolean(user && user.tier && user.tier !== 'free');
-    const spec = dbPromoToSpec(promo);
+    const isExistingSubscriber = Boolean(user && user.tier && user.tier.toLowerCase() !== 'free');
+    const userUsedCount = user
+      ? await prisma.promoRedemption
+          .count({
+            where: {
+              promoId: promo.id,
+              userId: user.id,
+              OR: [
+                { state: 'applied' },
+                { state: 'reserved', reservedUntil: { gt: new Date() } },
+              ],
+            },
+          })
+          .catch(() => 0)
+      : 0;
+    const spec = dbPromoToSpec(promo, userUsedCount, fxRateNgnPerUsd);
     const quoteId = `qt_${crypto.randomBytes(6).toString('hex')}`;
 
     const result = quote({

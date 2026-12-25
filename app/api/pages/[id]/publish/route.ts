@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
+import { requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { FREE_TRIAL_DAYS } from '@/lib/lifecycle/publication';
+import { checkEntitlement, normalizeActorTier } from '@/lib/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,11 +24,16 @@ export async function POST(
   }
 
   const { id } = await params;
-  const tier = (user.tier || 'free').toLowerCase();
-  const isPaid = ['pro', 'plus', 'ultra'].includes(tier);
+  const perm = await requireWorkspacePermission(user.id, 'pages:write');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: perm.status });
+  }
+  const ws = perm.ctx;
+  const tier = normalizeActorTier(ws.ownerTier);
+  const ownerIsAdmin = isPlatformAdminEmail(user.email) && ws.ownerId === user.id;
+  const isPaid = ownerIsAdmin || ['pro', 'plus', 'ultra'].includes(tier);
   const now = new Date();
 
-  const ws = await ensureActiveWorkspace(user.id);
   const page = await prisma.page.findFirst({
     where: {
       id,
@@ -40,6 +46,29 @@ export async function POST(
   }
 
   if (isPaid) {
+    const liveCount = await prisma.page.count({
+      where: {
+        workspaceId: ws.workspaceId,
+        id: { not: page.id },
+        publicationState: { in: ['live_paid', 'live_free'] },
+      },
+    });
+    const entCheck = checkEntitlement(
+      { tier, isAdmin: ownerIsAdmin },
+      'pages_live',
+      liveCount + 1,
+      { mode: 'create' }
+    );
+    if (!entCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: `Your ${tier.toUpperCase()} plan allows up to ${entCheck.limit} live pages.`,
+          code: 'limit_reached',
+          limit: entCheck.limit,
+        },
+        { status: 402 }
+      );
+    }
     const updated = await prisma.page.update({
       where: { id: page.id },
       data: {
@@ -54,9 +83,9 @@ export async function POST(
     return NextResponse.json({ page: updated, mode: 'live_paid' });
   }
 
-  // Free account: check FreePublishLedger (1 free 30-day trial per account)
+  // Free account: check FreePublishLedger (1 free 30-day trial per workspace owner)
   const existingLedger = await prisma.freePublishLedger.findUnique({
-    where: { userId: user.id },
+    where: { userId: ws.ownerId },
   });
 
   if (existingLedger && existingLedger.trialItemId !== page.id) {
@@ -86,31 +115,46 @@ export async function POST(
     );
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    if (!existingLedger) {
-      await tx.freePublishLedger.create({
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      if (!existingLedger) {
+        await tx.freePublishLedger.create({
+          data: {
+            userId: ws.ownerId,
+            trialItemId: page.id,
+            trialItemKind: page.kind,
+            firstPublishedAt: now,
+            freeEndsAt,
+          },
+        });
+      }
+      return tx.page.update({
+        where: { id: page.id },
         data: {
-          userId: user.id,
-          trialItemId: page.id,
-          trialItemKind: page.kind,
-          firstPublishedAt: now,
+          publicationState: existingLedger?.extensionUsed ? 'live_extension' : 'live_free',
+          publishedDoc: page.doc as any,
+          pausedAt: null,
+          publishedAt: page.publishedAt ?? now,
+          firstPublishedAt: page.firstPublishedAt ?? now,
           freeEndsAt,
+          docVersion: { increment: 1 },
         },
       });
-    }
-    return tx.page.update({
-      where: { id: page.id },
-      data: {
-        publicationState: existingLedger?.extensionUsed ? 'live_extension' : 'live_free',
-        publishedDoc: page.doc as any,
-        pausedAt: null,
-        publishedAt: page.publishedAt ?? now,
-        firstPublishedAt: page.firstPublishedAt ?? now,
-        freeEndsAt,
-        docVersion: { increment: 1 },
-      },
     });
-  });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return NextResponse.json(
+        {
+          error: 'Your 30-day free business page trial has already been used. Upgrade to Pro to publish.',
+          code: 'trial_already_used',
+          upgradeUrl: '/pricing?plan=pro',
+        },
+        { status: 402 }
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({
     page: updated,

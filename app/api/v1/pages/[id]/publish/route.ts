@@ -109,30 +109,43 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
   }
 
   const freeEndsAt = existingLedger?.freeEndsAt ?? new Date(now.getTime() + FREE_TRIAL_DAYS * 86_400_000);
-  const updated = await prisma.$transaction(async (tx) => {
-    if (!existingLedger) {
-      await tx.freePublishLedger.create({
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      if (!existingLedger) {
+        await tx.freePublishLedger.create({
+          data: {
+            userId: auth.actor.workspaceOwnerId,
+            trialItemId: page.id,
+            trialItemKind: page.kind,
+            firstPublishedAt: now,
+            freeEndsAt,
+          },
+        });
+      }
+      return tx.page.update({
+        where: { id: page.id },
         data: {
-          userId: auth.actor.workspaceOwnerId,
-          trialItemId: page.id,
-          trialItemKind: page.kind,
-          firstPublishedAt: now,
+          publicationState: page.publicationState === 'live_extension' ? 'live_extension' : 'live_free',
+          publishedAt: page.publishedAt ?? now,
+          firstPublishedAt: page.firstPublishedAt ?? now,
           freeEndsAt,
+          publishedDoc: page.doc as any,
+          docVersion: { increment: 1 },
         },
       });
-    }
-    return tx.page.update({
-      where: { id: page.id },
-      data: {
-        publicationState: 'live_free',
-        publishedAt: page.publishedAt ?? now,
-        firstPublishedAt: page.firstPublishedAt ?? now,
-        freeEndsAt,
-        publishedDoc: page.doc as any,
-        docVersion: { increment: 1 },
-      },
     });
-  });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return problemResponse({
+        code: 'limit_reached',
+        title: 'Free business page trial already used',
+        status: 402,
+        detail: 'Upgrade to Pro to publish additional pages.',
+      });
+    }
+    throw err;
+  }
 
   emitWebhookEventAsync({
     workspaceId: auth.actor.workspaceId,

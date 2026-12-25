@@ -12,10 +12,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const nextMonth = new Date();
-    nextMonth.setMonth(nextMonth.getMonth() + 1);
-    nextMonth.setDate(1);
-    nextMonth.setHours(0, 0, 0, 0);
+    const now = new Date();
+    // Use Date.UTC(..., month + 1, 1) so Jan 31 never overflows Feb -> March 1
+    const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0));
 
     // Reset usedThisMonth to 0 for all active user AI credits
     const resetResult = await prisma.aiCredit.updateMany({

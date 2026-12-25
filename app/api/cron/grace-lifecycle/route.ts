@@ -79,14 +79,18 @@ export async function GET(req: NextRequest) {
         appUrl: APP_URL,
       });
       try {
-        await sendEmail({
+        const res = await sendEmail({
           to: gw.user.email,
           subject: emailPayload.subject,
           html: emailPayload.html,
           text: emailPayload.text,
         });
-        emailDelivered = true;
-        remindersSent += 1;
+        emailDelivered = Boolean(res?.success);
+        if (emailDelivered) {
+          remindersSent += 1;
+        } else {
+          console.warn('[grace-lifecycle] Reminder email returned failure:', res?.error);
+        }
       } catch (err) {
         console.warn('[grace-lifecycle] Failed sending reminder email:', err);
       }

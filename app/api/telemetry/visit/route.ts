@@ -43,7 +43,9 @@ function attachPrecisionGeoCookie(
       sameSite: 'lax',
       path: '/',
       maxAge: 60 * 60 * 24,
-      secure: process.env.NODE_ENV === 'production',
+      secure:
+        process.env.VERCEL === '1' ||
+        (process.env.NODE_ENV === 'production' && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(process.env.NEXT_PUBLIC_APP_URL?.replace(/^https?:\/\//i, '') || '')),
     }
   );
 }

@@ -39,14 +39,20 @@ async function sendNoticeOnce(params: {
     daysLeft: params.daysLeft,
   });
 
-  await sendEmail({
+  const res = await sendEmail({
     to: params.toEmail,
     subject: emailContent.subject,
     html: emailContent.html,
     text: emailContent.text,
   }).catch((err) => {
     console.error(`[publication-lifecycle] email error (${params.noticeKey}):`, err);
+    return { success: false as const };
   });
+
+  // Only mark notice sent when SMTP actually delivered it so transient errors retry next run
+  if (!res?.success) {
+    return false;
+  }
 
   await prisma.publicationNoticeLog
     .create({
@@ -84,13 +90,15 @@ export async function GET(req: NextRequest) {
   const ledgers = await prisma.freePublishLedger.findMany({
     where: {
       trialItemId: { not: null },
+      user: { tier: 'free', isDeactivated: false },
       OR: [
         { extensionUsed: false, freeEndsAt: { lte: tenDaysFromNow } },
         { extensionUsed: true, extensionEndsAt: { lte: now } },
       ],
     },
+    orderBy: { freeEndsAt: 'desc' },
     include: { user: { select: { id: true, email: true, tier: true, isDeactivated: true } } },
-    take: 200,
+    take: 500,
   });
 
   let remindersSent = 0;

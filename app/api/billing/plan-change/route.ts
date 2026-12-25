@@ -69,18 +69,24 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
   };
 
   const recentGraceCutoff = new Date(now.getTime() - GRACE_COOLDOWN_WINDOW_DAYS * 86_400_000);
-  const recentGrace = await prisma.graceWindow.findFirst({
-    where: { userId: owner.id, effectiveAt: { gte: recentGraceCutoff } },
-    orderBy: { effectiveAt: 'desc' },
+  const recentGraces = await prisma.graceWindow.findMany({
+    where: { userId: owner.id, graceEndsAt: { gte: recentGraceCutoff } },
+    select: { effectiveAt: true, graceEndsAt: true },
   });
+  const usedGraceDays = recentGraces.reduce((sum, gw) => {
+    const startMs = Math.max(gw.effectiveAt.getTime(), recentGraceCutoff.getTime());
+    const endMs = Math.min(gw.graceEndsAt.getTime(), now.getTime());
+    return endMs > startMs ? sum + Math.ceil((endMs - startMs) / 86_400_000) : sum;
+  }, 0);
+  const remainingGraceDays = Math.max(0, GRACE_DAYS - usedGraceDays);
 
   if (!body.confirm) {
     return NextResponse.json({
       preview: true,
       fromTier: currentTier,
       toTier: targetTier,
-      graceDays: recentGrace ? 0 : GRACE_DAYS,
-      antiCyclingActive: Boolean(recentGrace),
+      graceDays: remainingGraceDays,
+      antiCyclingActive: remainingGraceDays < GRACE_DAYS,
       overLimits,
       usage: {
         links: linksCount,
@@ -120,7 +126,18 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
     );
   }
 
-  const graceEndsAt = new Date(now.getTime() + (recentGrace ? 0 : GRACE_DAYS) * 86_400_000);
+  if (targetTier !== 'free' && TIER_RANK[targetTier] < TIER_RANK[currentTier]) {
+    return NextResponse.json(
+      {
+        error:
+          'Paid-to-paid plan changes must be completed through your billing portal so recurring charges update immediately.',
+        code: 'use_billing_portal',
+      },
+      { status: 409 }
+    );
+  }
+
+  const graceEndsAt = new Date(now.getTime() + remainingGraceDays * 86_400_000);
   const retentionEndsAt = new Date(graceEndsAt.getTime() + RETENTION_DAYS * 86_400_000);
   const newAiLimitUsd = Number((targetEnt.ai_credits_monthly_cents / 100).toFixed(2));
 
@@ -230,7 +247,7 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
           effectiveAt: now,
           graceEndsAt,
           retentionEndsAt,
-          status: recentGrace ? 'ended' : 'active',
+          status: remainingGraceDays === 0 ? 'ended' : 'active',
         },
       });
     }

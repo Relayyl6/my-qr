@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace, recordAuditEvent } from '@/lib/rbac/workspace';
+import { ensureActiveWorkspace, recordAuditEvent, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { normalizePageUrl } from '@/lib/pages/templateContent';
 
@@ -79,6 +79,9 @@ export async function PATCH(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const perm = await requireWorkspacePermission(user.id, 'pages:write');
+  if (!perm.ok) return NextResponse.json({ error: perm.error }, { status: perm.status });
 
   const { id } = await params;
   const { page, ws } = await findOwnedPage(id, user.id);
@@ -179,6 +182,9 @@ export async function DELETE(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const perm = await requireWorkspacePermission(user.id, 'pages:write');
+  if (!perm.ok) return NextResponse.json({ error: perm.error }, { status: perm.status });
 
   const { id } = await params;
   const { page, ws } = await findOwnedPage(id, user.id);

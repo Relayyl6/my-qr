@@ -13,7 +13,7 @@ export async function POST(
       where: { type_slug: { type: "vcard", slug } },
     });
 
-    if (!item) {
+    if (!item || !item.active) {
       return NextResponse.json({ error: "vCard not found" }, { status: 404 });
     }
 
