@@ -291,61 +291,64 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
 
         {/* CLEAN 2-COLUMN STAGE: 4 PHASE PILLARS LEFT | ONE HYPER-REALISTIC GROWING TREE RIGHT */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* LEFT: 4 clean phase cards + Neon CTA + Replay */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="space-y-2.5">
-              {TREE_PHASES.map((phase, idx) => {
-                const Icon = phase.icon;
-                const active = activeIdx === idx;
+          {/* LEFT: Pure bare editorial typography — ZERO cards, ZERO boxes, communicating the core intent */}
+          <div className="lg:col-span-5 flex flex-col justify-center space-y-10">
+            <div className="space-y-8">
+              {[
+                {
+                  title: 'One code, forever',
+                  body: 'Print once on packaging, menus, or flyers. Change where any scan lands anytime without reprinting.',
+                  phaseIdx: 0,
+                  target: 0.1,
+                },
+                {
+                  title: 'Route every visitor',
+                  body: 'Send iOS, Android, country, and time-of-day scans to the right destination, storefront, or vCard automatically.',
+                  phaseIdx: 1,
+                  target: 0.4,
+                },
+                {
+                  title: 'Own the outcome',
+                  body: 'Turn foot traffic into captured emails, WhatsApp orders, and live city-level analytics you actually control.',
+                  phaseIdx: 3,
+                  target: 1.0,
+                },
+              ].map((item) => {
+                const isLit =
+                  (item.phaseIdx === 0 && activeIdx === 0) ||
+                  (item.phaseIdx === 1 && (activeIdx === 1 || activeIdx === 2)) ||
+                  (item.phaseIdx === 3 && activeIdx === 3);
                 return (
                   <button
-                    key={phase.id}
+                    key={item.title}
                     type="button"
-                    onClick={() => animateTo(phase.targetProgress, undefined, 800)}
-                    className={`w-full text-left rounded-2xl p-4 transition-all duration-300 cursor-pointer border ${
-                      active
-                        ? 'bg-white dark:bg-white/[0.05] border-[#007A52]/30 dark:border-[#00E9A3]/35 shadow-sm'
-                        : 'border-transparent hover:bg-white/60 dark:hover:bg-white/[0.025]'
-                    }`}
+                    onClick={() => animateTo(item.target, undefined, 900)}
+                    className="block w-full text-left group cursor-pointer focus:outline-none"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            active
-                              ? 'text-[#007A52] dark:text-[#00E9A3]'
-                              : 'text-[#11140F]/40 dark:text-white/35'
-                          }`}
-                        />
-                        <span
-                          className={`text-[14.5px] font-semibold ${
-                            active
-                              ? 'text-[#11140F] dark:text-white'
-                              : 'text-[#11140F]/70 dark:text-white/65'
-                          }`}
-                        >
-                          {phase.title}
-                        </span>
-                      </div>
-                      <span
-                        className={`font-mono text-[10.5px] font-semibold ${
-                          active
-                            ? 'text-[#007A52] dark:text-[#00E9A3]'
-                            : 'text-[#11140F]/30 dark:text-white/25'
-                        }`}
-                      >
-                        {phase.num}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 pl-6.5 text-[12.5px] leading-relaxed text-[#11140F]/58 dark:text-white/52">
-                      {phase.description}
+                    <h3
+                      className={`text-[15.5px] font-semibold tracking-tight transition-colors duration-300 ${
+                        isLit
+                          ? 'text-[#11140F] dark:text-white'
+                          : 'text-[#11140F]/70 dark:text-white/70 group-hover:text-[#11140F] dark:group-hover:text-white'
+                      }`}
+                    >
+                      {item.title}
+                    </h3>
+                    <p
+                      className={`mt-2 max-w-[36ch] text-[13.5px] leading-[1.6] transition-colors duration-300 ${
+                        isLit
+                          ? 'text-[#11140F]/68 dark:text-white/62'
+                          : 'text-[#11140F]/45 dark:text-white/42 group-hover:text-[#11140F]/65 dark:group-hover:text-white/58'
+                      }`}
+                    >
+                      {item.body}
                     </p>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-5 pt-2">
               <button
                 type="button"
                 onClick={onOpenWorkspace}
@@ -357,7 +360,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
               <button
                 type="button"
                 onClick={() => animateTo(1, 0, 5200)}
-                className="h-10 px-4 rounded-lg border border-[#11140F]/14 dark:border-white/14 bg-white dark:bg-white/[0.05] hover:bg-[#EAEFE9] dark:hover:bg-white/[0.1] text-[#11140F] dark:text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#11140F]/55 dark:text-white/50 hover:text-[#007A52] dark:hover:text-[#00E9A3] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Replay growth</span>
