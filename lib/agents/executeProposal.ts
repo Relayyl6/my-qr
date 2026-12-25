@@ -1,9 +1,10 @@
-// lib/agents/executeProposal.ts — Safe, allowlisted, RBAC-gated, reversible execution runner for AI Proposals
+// lib/agents/executeProposal.ts — Real, allowlisted, RBAC-gated, reversible execution runner for all 8 AI Agents
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
 import { can, type WorkspaceRole } from '@/lib/rbac/can';
 import { checkEntitlement, type ActorTier } from '@/lib/entitlements';
+import crypto from 'node:crypto';
 
 export interface ProposalActionRecord {
   actionId?: string;
@@ -14,6 +15,8 @@ export interface ProposalActionRecord {
   targetId?: string;
   resourceId?: string;
   targetResource?: string;
+  targetHref?: string;
+  summary?: string;
   after?: Record<string, unknown>;
   params?: Record<string, unknown>;
   beforeSnapshot?: Record<string, unknown> | null;
@@ -35,19 +38,45 @@ function getTargetId(a: ProposalActionRecord): string {
   ).trim();
 }
 
-export function getRequiredPermissionForAction(kind: string): 'links:write' | 'links:delete' | 'members:manage' | null {
-  if (kind === 'archive_link') return 'links:delete';
+export function getRequiredPermissionForAction(
+  kind: string
+): 'links:write' | 'links:delete' | 'pages:write' | 'domains:manage' | 'members:manage' | null {
+  if (kind === 'archive_link' || kind === 'dismiss_failed_import_job') return 'links:delete';
   if (kind === 'update_workspace_instructions') return 'members:manage';
-  if (['update_link_destination', 'update_link_label', 'pause_link', 'resume_link', 'restore_link'].includes(kind)) {
+  if (kind === 'create_page_draft' || kind === 'update_page_meta') return 'pages:write';
+  if (kind === 'mark_domain_verified_hint') return 'domains:manage';
+  if (
+    [
+      'update_link_destination',
+      'update_link_label',
+      'pause_link',
+      'resume_link',
+      'restore_link',
+      'create_routing_rule',
+      'create_email_campaign_draft',
+      'save_wrapped_draft',
+    ].includes(kind)
+  ) {
     return 'links:write';
   }
   return null;
 }
 
+function sanitizeHrefSlug(base: string): string {
+  const cleaned = base
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 36);
+  const suffix = crypto.randomBytes(2).toString('hex');
+  return `${cleaned || 'draft-page'}-${suffix}`;
+}
+
 /**
- * Executes selected proposal actions against the workspace owner's live data
- * enforcing per-action RBAC & plan entitlements, and storing exact mutated
- * `beforeSnapshot` fields so `rollbackProposalActions()` restores cleanly without clobbering unrelated edits.
+ * Executes selected proposal actions against the workspace owner's live Postgres data
+ * with per-action RBAC & plan entitlements, saving exact `beforeSnapshot` state so
+ * `rollbackProposalActions()` cleanly reverts or deletes created drafts without clobbering unrelated edits.
  */
 export async function executeProposalActions(params: {
   workspaceId: string;
@@ -94,6 +123,7 @@ export async function executeProposalActions(params: {
     const targetId = getTargetId(raw);
     const payload = (raw.after || raw.params || {}) as Record<string, unknown>;
 
+    // 1. Live QrLink mutations (Link Doctor + Campaign Analyst quick-fixes)
     if (
       targetId &&
       ['update_link_destination', 'update_link_label', 'pause_link', 'resume_link', 'archive_link', 'restore_link'].includes(kind)
@@ -148,10 +178,265 @@ export async function executeProposalActions(params: {
 
       await prisma.qrLink.update({ where: { id: link.id }, data: updateData });
       executedCount += 1;
-      updatedActions.push({ ...raw, beforeSnapshot, executionStatus: 'applied', executionNote: 'Applied cleanly.' });
+      updatedActions.push({
+        ...raw,
+        targetHref: `/links/${link.id}`,
+        beforeSnapshot,
+        executionStatus: 'applied',
+        executionNote: 'Updated live QR link cleanly. Undo restores the previous value.',
+      });
       continue;
     }
 
+    // 2. Routing Designer: create a real RoutingRule row on an owned QrLink
+    if (kind === 'create_routing_rule' && targetId) {
+      const link = await prisma.qrLink.findFirst({
+        where: { id: targetId, userId: workspaceOwnerId, environment: 'live' },
+        select: { id: true, shortCode: true, destinationUrl: true },
+      });
+      if (!link) {
+        skippedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Target link not found.' });
+        continue;
+      }
+
+      const rawDest = String(payload.destination || link.destinationUrl);
+      const check = validateDestinationUrl(rawDest);
+      if (!check.ok) {
+        skippedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: `Invalid rule destination: ${check.message}` });
+        continue;
+      }
+
+      const conditions =
+        payload.conditions && typeof payload.conditions === 'object'
+          ? (payload.conditions as Prisma.InputJsonValue)
+          : ({ device: 'mobile' } as Prisma.InputJsonValue);
+
+      const priority = typeof payload.priority === 'number' ? Math.max(0, Math.min(100, Math.floor(payload.priority))) : 10;
+      const label = String(payload.label || 'Smart Mobile Route').slice(0, 80);
+
+      const rule = await prisma.routingRule.create({
+        data: {
+          qrLinkId: link.id,
+          priority,
+          conditions,
+          destination: check.url,
+          label,
+        },
+      });
+
+      executedCount += 1;
+      updatedActions.push({
+        ...raw,
+        targetHref: `/links/${link.id}`,
+        beforeSnapshot: { createdRuleId: rule.id },
+        executionStatus: 'applied',
+        executionNote: `Created live routing rule "${label}" on /${link.shortCode}. Undo deletes this rule.`,
+      });
+      continue;
+    }
+
+    // 3. Email Composer: create a real CustomerMailCampaign draft (never sends automatically!)
+    if (kind === 'create_email_campaign_draft') {
+      const listId = String(payload.listId || targetId || '').trim();
+      const list = listId
+        ? await prisma.customerMailList.findFirst({
+            where: { id: listId, userId: workspaceOwnerId },
+            include: { _count: { select: { contacts: true } } },
+          })
+        : await prisma.customerMailList.findFirst({
+            where: { userId: workspaceOwnerId },
+            include: { _count: { select: { contacts: true } } },
+          });
+
+      if (!list) {
+        skippedCount += 1;
+        updatedActions.push({
+          ...raw,
+          targetHref: '/#workspace?section=mailing',
+          executionStatus: 'skipped',
+          executionNote: 'No mailing list found yet. Create a list first.',
+        });
+        continue;
+      }
+
+      const subject = String(payload.subject || 'Quick update from our team').trim().slice(0, 140);
+      const bodyHtml = String(
+        payload.bodyHtml ||
+          '<p>Hi there,</p><p>Thanks for connecting with us via QR code. Here is our latest update.</p>'
+      );
+
+      const campaign = await prisma.customerMailCampaign.create({
+        data: {
+          userId: workspaceOwnerId,
+          listId: list.id,
+          subject,
+          bodyHtml,
+          status: 'draft',
+          recipientCount: list._count?.contacts || 0,
+        },
+      });
+
+      executedCount += 1;
+      updatedActions.push({
+        ...raw,
+        targetHref: '/#workspace?section=mailing',
+        beforeSnapshot: { createdCampaignId: campaign.id },
+        executionStatus: 'applied',
+        executionNote: `Saved draft campaign "${subject}" to "${list.name}" (${list._count?.contacts || 0} contacts). Open Mailing Lists to edit & send.`,
+      });
+      continue;
+    }
+
+    // 4. Page Builder: create a real unpublished draft Page OR polish existing draft title
+    if (kind === 'create_page_draft') {
+      const title = String(payload.title || 'New Brand Hub').trim().slice(0, 90);
+      const baseSlug = sanitizeHrefSlug(String(payload.slug || title));
+      const lookId = String(payload.lookId || 'look_signature');
+      const doc = (payload.doc && typeof payload.doc === 'object'
+        ? payload.doc
+        : {
+            version: 2,
+            headline: title,
+            subtitle: 'Scan-ready hub drafted by DynamicQR Page Builder.',
+            blocks: [],
+          }) as Prisma.InputJsonValue;
+
+      const created = await prisma.page.create({
+        data: {
+          workspaceId,
+          createdById: workspaceOwnerId,
+          kind: 'link_in_bio',
+          title,
+          slug: baseSlug,
+          slugFold: baseSlug.toLowerCase(),
+          publicationState: 'draft',
+          lookId,
+          doc,
+        },
+      });
+
+      executedCount += 1;
+      updatedActions.push({
+        ...raw,
+        targetHref: `/builder/${created.id}`,
+        beforeSnapshot: { createdPageId: created.id },
+        executionStatus: 'applied',
+        executionNote: `Created draft page "${title}" (/p/${created.slug}). Open Builder to customize & publish.`,
+      });
+      continue;
+    }
+
+    if (kind === 'update_page_meta' && targetId) {
+      const page = await prisma.page.findFirst({
+        where: { id: targetId, workspaceId },
+        select: { id: true, title: true, slug: true },
+      });
+      if (!page) {
+        skippedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Draft page not found.' });
+        continue;
+      }
+      const nextTitle = String(payload.title || '').trim().slice(0, 90);
+      if (!nextTitle) {
+        skippedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Missing page title.' });
+        continue;
+      }
+      await prisma.page.update({
+        where: { id: page.id },
+        data: { title: nextTitle, docVersion: { increment: 1 } },
+      });
+      executedCount += 1;
+      updatedActions.push({
+        ...raw,
+        targetHref: `/builder/${page.id}`,
+        beforeSnapshot: { pageId: page.id, title: page.title },
+        executionStatus: 'applied',
+        executionNote: `Updated page title to "${nextTitle}". Undo restores "${page.title}".`,
+      });
+      continue;
+    }
+
+    // 5. Wrapped Writer: persist a real draft WrappedDocument snapshot
+    if (kind === 'save_wrapped_draft') {
+      const periodKey = String(payload.periodKey || new Date().getUTCFullYear());
+      const periodLabel = String(payload.periodLabel || `${periodKey} Recap`);
+      const totalScans = Number(payload.totalScans || 0);
+      const uniqueVisitors = Number(payload.uniqueVisitors || 0);
+      const archetypeKey = typeof payload.archetypeKey === 'string' ? payload.archetypeKey : null;
+      const slidesJson = (payload.slidesJson || []) as Prisma.InputJsonValue;
+      const metricsSnapshotJson = (payload.metricsSnapshotJson || {}) as Prisma.InputJsonValue;
+      const sourceRollupHash = String(payload.sourceRollupHash || crypto.randomBytes(8).toString('hex'));
+
+      const latest = await prisma.wrappedDocument.findFirst({
+        where: { scope: 'workspace', workspaceId, periodKey },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const nextVersion = (latest?.version || 0) + 1;
+      const slug = `ws-${workspaceId.slice(-6)}-${periodKey}-v${nextVersion}-${crypto.randomBytes(2).toString('hex')}`;
+
+      const doc = await prisma.wrappedDocument.create({
+        data: {
+          scope: 'workspace',
+          workspaceId,
+          periodKey,
+          periodLabel,
+          periodStartLagos: `${periodKey}-01-01`,
+          periodEndLagos: `${periodKey}-12-31`,
+          version: nextVersion,
+          slug,
+          status: 'draft',
+          totalScans,
+          uniqueVisitors,
+          archetypeKey,
+          slidesJson,
+          metricsSnapshotJson,
+          sourceRollupHash,
+          createdById: workspaceOwnerId,
+        },
+      });
+
+      executedCount += 1;
+      updatedActions.push({
+        ...raw,
+        targetHref: '/wrapped/me',
+        beforeSnapshot: { createdWrappedId: doc.id },
+        executionStatus: 'applied',
+        executionNote: `Saved Wrapped draft v${nextVersion} (${totalScans.toLocaleString()} scans). Preview at /wrapped/me.`,
+      });
+      continue;
+    }
+
+    // 6. Import Mapper: mark a stale/failed ImportJob archived/dismissed
+    if (kind === 'dismiss_failed_import_job' && targetId) {
+      const job = await prisma.importJob.findFirst({
+        where: { id: targetId, workspaceId },
+        select: { id: true, status: true },
+      });
+      if (!job) {
+        skippedCount += 1;
+        updatedActions.push({ ...raw, executionStatus: 'skipped', executionNote: 'Import job not found.' });
+        continue;
+      }
+      await prisma.importJob.update({
+        where: { id: job.id },
+        data: { status: 'reverted' },
+      });
+      executedCount += 1;
+      updatedActions.push({
+        ...raw,
+        targetHref: '/settings?tab=imports',
+        beforeSnapshot: { importJobId: job.id, status: job.status },
+        executionStatus: 'applied',
+        executionNote: `Marked failed import job as cleared. Undo restores status "${job.status}".`,
+      });
+      continue;
+    }
+
+    // 7. Workspace AI instructions (Ultra)
     if (kind === 'update_workspace_instructions') {
       if (!checkEntitlement({ tier: ownerTier }, 'agents_workspace_instructions', 1).allowed) {
         skippedCount += 1;
@@ -195,11 +480,12 @@ export async function executeProposalActions(params: {
       continue;
     }
 
+    // Read-only diagnostic / report findings (live DNS checks, telemetry snapshot)
     skippedCount += 1;
     updatedActions.push({
       ...raw,
       executionStatus: 'skipped',
-      executionNote: 'Advisory action recorded; no automated mutation runner for this type.',
+      executionNote: raw.executionNote || 'Live diagnostic recorded in proposal history.',
     });
   }
 
@@ -207,7 +493,7 @@ export async function executeProposalActions(params: {
 }
 
 /**
- * Restores ONLY the fields mutated by each previously applied action, enforcing per-action RBAC.
+ * Restores ONLY the fields/rows mutated by each previously applied action, enforcing per-action RBAC.
  */
 export async function rollbackProposalActions(params: {
   workspaceId: string;
@@ -260,7 +546,63 @@ export async function rollbackProposalActions(params: {
         data: restoreData,
       });
       revertedCount += 1;
-      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Reverted to prior snapshot.' });
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Reverted link to prior snapshot.' });
+      continue;
+    }
+
+    if (kind === 'create_routing_rule' && typeof snap.createdRuleId === 'string') {
+      await prisma.routingRule.deleteMany({
+        where: { id: snap.createdRuleId, qrLink: { userId: workspaceOwnerId } },
+      });
+      revertedCount += 1;
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted created routing rule.' });
+      continue;
+    }
+
+    if (kind === 'create_email_campaign_draft' && typeof snap.createdCampaignId === 'string') {
+      await prisma.customerMailCampaign.deleteMany({
+        where: { id: snap.createdCampaignId, userId: workspaceOwnerId, status: 'draft' },
+      });
+      revertedCount += 1;
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted draft email campaign.' });
+      continue;
+    }
+
+    if (kind === 'create_page_draft' && typeof snap.createdPageId === 'string') {
+      await prisma.page.deleteMany({
+        where: { id: snap.createdPageId, workspaceId, publicationState: 'draft' },
+      });
+      revertedCount += 1;
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Deleted draft page.' });
+      continue;
+    }
+
+    if (kind === 'update_page_meta' && typeof snap.pageId === 'string' && typeof snap.title === 'string') {
+      await prisma.page.updateMany({
+        where: { id: snap.pageId, workspaceId },
+        data: { title: snap.title },
+      });
+      revertedCount += 1;
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Restored prior page title.' });
+      continue;
+    }
+
+    if (kind === 'save_wrapped_draft' && typeof snap.createdWrappedId === 'string') {
+      await prisma.wrappedDocument.deleteMany({
+        where: { id: snap.createdWrappedId, workspaceId, status: 'draft' },
+      });
+      revertedCount += 1;
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Removed draft Wrapped snapshot.' });
+      continue;
+    }
+
+    if (kind === 'dismiss_failed_import_job' && typeof snap.importJobId === 'string' && typeof snap.status === 'string') {
+      await prisma.importJob.updateMany({
+        where: { id: snap.importJobId, workspaceId },
+        data: { status: snap.status },
+      });
+      revertedCount += 1;
+      updatedActions.push({ ...raw, executionStatus: 'undone', executionNote: 'Restored import job status.' });
       continue;
     }
 

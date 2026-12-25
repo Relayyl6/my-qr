@@ -20,14 +20,35 @@ export function AgentsTab({
 }) {
   const [runningAgentId, setRunningAgentId] = useState<string | null>(null);
   const [expandedAgentId, setExpandedAgentId] = useState<string | null>(null);
+  const [agentInstruction, setAgentInstruction] = useState('');
 
   return (
     <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3.5">
       <div>
         <h2 className="text-sm font-bold">Registered In-App Agents &amp; Proposals</h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          All 8 agents create reviewable proposals with explicit approval and undo — never silent writes.
+          All 8 agents perform real workspace actions (drafts, rules, fixes, DNS probes) with explicit approval and 1-click undo.
         </p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <input
+          type="text"
+          value={agentInstruction}
+          onChange={(e) => setAgentInstruction(e.target.value)}
+          maxLength={240}
+          placeholder="Optional focus or topic for the next run (e.g. 'Weekend promo email', 'Clean old links')…"
+          className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-3 text-xs"
+        />
+        {agentInstruction && (
+          <button
+            type="button"
+            onClick={() => setAgentInstruction('')}
+            className="h-9 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium cursor-pointer shrink-0"
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       {/* items-start keeps neighbor cards from stretching when one card expands */}
@@ -63,7 +84,10 @@ export function AgentsTab({
                       const res = await fetch('/api/agents/proposals/run', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ agentId: ag.id }),
+                        body: JSON.stringify({
+                          agentId: ag.id,
+                          ...(agentInstruction.trim() ? { instruction: agentInstruction.trim() } : {}),
+                        }),
                       });
                       const d = await res.json().catch(() => ({}));
                       if (!res.ok) {

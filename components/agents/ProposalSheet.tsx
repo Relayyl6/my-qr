@@ -9,6 +9,7 @@ export interface ProposalActionItem {
   type?: string;
   toolName?: string;
   targetResource: string;
+  targetHref?: string;
   summary: string;
   irreversible?: boolean;
   estimatedCostUsd?: number;
@@ -152,7 +153,7 @@ export function ProposalSheet({
                                 : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                           }`}
                         >
-                          {action.executionStatus === 'skipped' ? 'Advisory only' : action.executionStatus}
+                          {action.executionStatus === 'skipped' ? 'Info only' : action.executionStatus}
                         </span>
                       )}
                       {action.irreversible && (
@@ -164,9 +165,20 @@ export function ProposalSheet({
                     </div>
                   </div>
                   <p className="text-sm font-medium text-foreground">{action.summary}</p>
-                  <p className="text-xs font-mono text-muted-foreground truncate">
-                    Target: {action.targetResource}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-mono text-muted-foreground truncate">
+                      Target: {action.targetResource}
+                    </p>
+                    {action.targetHref && (
+                      <a
+                        href={action.targetHref}
+                        className="text-[11px] font-semibold text-brand hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <span>Open</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
                   {action.executionNote && (
                     <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/60">
                       {action.executionNote}
