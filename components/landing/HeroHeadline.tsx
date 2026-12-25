@@ -169,7 +169,7 @@ export default function HeroHeadline() {
           <span>oute</span>
         </span>
       </span>
-      <span className="block sm:whitespace-nowrap mt-0.5">
+      <span className="block sm:whitespace-nowrap mt-1 text-[1.12em] sm:text-[1.18em] leading-[1.08]">
         every possible{' '}
         <span className="inline-flex items-baseline whitespace-nowrap gap-[0.14em]">
           <span

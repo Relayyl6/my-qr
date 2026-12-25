@@ -128,14 +128,22 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
       <div className="relative z-20 w-full mt-auto overflow-hidden shrink-0 pt-2">
         {/* Workspace Overview Screenshot (z-10, grows upward above mountain horizon without pushing hills down) */}
         <FluidReveal preset="sheet" className="relative z-10 max-w-[920px] xl:max-w-[1040px] mx-auto px-4 sm:px-6 md:px-8 pb-6 sm:pb-10 lg:pb-14">
-          <div className="hero-viewport-preview rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 bg-[#0A0C09] shadow-[0_32px_95px_-12px_rgba(17,20,15,0.42)] dark:shadow-[0_36px_110px_-10px_rgba(0,0,0,0.95)] overflow-hidden max-h-[210px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[385px] xl:max-h-[415px]">
+          <div className="hero-viewport-preview rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 bg-white dark:bg-[#080907] shadow-[0_32px_95px_-12px_rgba(17,20,15,0.42)] dark:shadow-[0_36px_110px_-10px_rgba(0,0,0,0.95)] overflow-hidden max-h-[210px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[385px] xl:max-h-[415px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/workspace-overview-real.jpg"
+              src="/images/dashboard-preview-light.jpg"
               alt="DynamicQR Sovereign Workspace Overview Dashboard"
               loading="eager"
               decoding="async"
-              className="w-full h-auto block object-cover object-top"
+              className="w-full h-auto block dark:hidden object-cover object-top"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/dashboard-preview-dark.jpg"
+              alt="DynamicQR Sovereign Workspace Overview Dashboard"
+              loading="eager"
+              decoding="async"
+              className="w-full h-auto hidden dark:block object-cover object-top"
             />
           </div>
         </FluidReveal>

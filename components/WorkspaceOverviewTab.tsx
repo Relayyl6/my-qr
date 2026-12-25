@@ -938,10 +938,10 @@ export default function WorkspaceOverviewTab({
         </div>
       )}
 
-      {/* 1.5. BREATHABLE KPI SNAPSHOT STRIP */}
+      {/* 1.5. BREATHABLE KPI SNAPSHOT STRIP (horizontal snap carousel on mobile, 4-col grid on desktop) */}
       <FluidReveal preset="fade" delayMs={40}>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
+        <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-1 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0">
+          <div className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
             <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               Total Scans
             </span>
@@ -966,7 +966,7 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onNavigateSection('links')}
-            className="text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
+            className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
           >
             <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               Active Fleet
@@ -981,7 +981,7 @@ export default function WorkspaceOverviewTab({
             </div>
           </button>
 
-          <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
+          <div className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
             <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               Routing Health
             </span>
@@ -998,7 +998,7 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onNavigateSection('mailing')}
-            className="text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
+            className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
           >
             <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               VIP Leads
@@ -1060,13 +1060,13 @@ export default function WorkspaceOverviewTab({
               </div>
             </div>
 
-            {/* Clean Chart Type + Time Filter Controls */}
-            <div className="flex items-center gap-1.5 self-start flex-wrap">
-              <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px]">
+            {/* Single-row Chart Type + Time Filter Controls (horizontally scrollable on narrow mobile) */}
+            <div className="flex items-center gap-2 self-start flex-nowrap overflow-x-auto max-w-full pb-0.5 sm:pb-0">
+              <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px] shrink-0">
                 <button
                   type="button"
                   onClick={() => setChartType('area')}
-                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
                     chartType === 'area'
                       ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] font-semibold'
                       : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
@@ -1079,7 +1079,7 @@ export default function WorkspaceOverviewTab({
                 <button
                   type="button"
                   onClick={() => setChartType('bar')}
-                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
                     chartType === 'bar'
                       ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] font-semibold'
                       : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
@@ -1091,7 +1091,7 @@ export default function WorkspaceOverviewTab({
                 </button>
               </div>
 
-              <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px]">
+              <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px] shrink-0">
                 {(['weekly', 'monthly', 'yearly', 'range'] as const).map((tab) => {
                   const needed = requiredTierForTimeFilter(tab);
                   const isLocked = needed !== 'free' && !hasRequiredTier(userTier, needed, isAdmin);
@@ -1100,7 +1100,7 @@ export default function WorkspaceOverviewTab({
                       key={tab}
                       type="button"
                       onClick={() => setTimeFilter(tab)}
-                      className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                      className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
                         timeFilter === tab
                           ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#080907] font-semibold shadow-2xs'
                           : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
