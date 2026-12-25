@@ -104,7 +104,7 @@ const PAGE_KIND_OPTIONS: ReadonlyArray<{ value: PageKindOption; label: string }>
 
 const QR_COLOR_SWATCHES: ReadonlyArray<{ name: string; hex: string }> = [
   { name: 'Classic Ink', hex: '#11140F' },
-  { name: 'Emerald', hex: '#2F6B4F' },
+  { name: 'Emerald', hex: '#007A52' },
   { name: 'Royal Blue', hex: '#1D4ED8' },
   { name: 'Crimson', hex: '#BE123C' },
   { name: 'Indigo', hex: '#4338CA' },
@@ -694,7 +694,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                   onClick={() => selectTool(tool.id)}
                   className={`min-h-[42px] px-3.5 sm:px-4 rounded-xl text-[13px] sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer disabled:opacity-60 ${
                     isActive
-                      ? 'bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs'
+                      ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] shadow-xs'
                       : 'bg-surface-2 text-muted-foreground hover:text-foreground hover:bg-surface-3'
                   }`}
                 >
@@ -728,12 +728,12 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                 placeholder={current.placeholder}
                 aria-label={current.inputLabel}
                 aria-invalid={errorMsg ? 'true' : undefined}
-                className="flex-1 h-12 sm:h-14 px-4 sm:px-5 rounded-2xl bg-surface-2 border border-border text-[15px] text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-[#2F6B4F] dark:focus:border-[#34D399] disabled:opacity-60"
+                className="flex-1 h-12 sm:h-14 px-4 sm:px-5 rounded-xl bg-surface-2 border border-border text-[15px] text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-[#007A52] dark:focus:border-[#00E9A3] disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-12 sm:h-14 px-6 rounded-2xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] text-sm sm:text-[15px] font-semibold inline-flex items-center justify-center gap-2 shrink-0 hover:opacity-92 transition-opacity cursor-pointer disabled:opacity-70 whitespace-nowrap"
+                className="group h-12 sm:h-14 px-6 rounded-xl bg-[#00E9A3] hover:bg-[#34D59A] text-[#05120C] text-sm sm:text-[15px] font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-[0_1px_0_rgba(255,255,255,0.4)_inset,0_10px_28px_-10px_rgba(0,233,163,0.65)] transition-all cursor-pointer disabled:opacity-70 whitespace-nowrap"
               >
                 {submitting ? (
                   <>
@@ -743,7 +743,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                 ) : (
                   <>
                     <span>{current.cta}</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
+                    <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </>
                 )}
               </button>
@@ -917,7 +917,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                         type="checkbox"
                         checked={vcardPublish}
                         onChange={(e) => setVcardPublish(e.target.checked)}
-                        className="w-3.5 h-3.5 accent-[#2F6B4F] rounded"
+                        className="w-3.5 h-3.5 accent-[#007A52] dark:accent-[#00E9A3] rounded"
                       />
                       <span>Publish live immediately (otherwise saved as draft)</span>
                     </label>
@@ -970,7 +970,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                           type="checkbox"
                           checked={wifiHidden}
                           onChange={(e) => setWifiHidden(e.target.checked)}
-                          className="w-3.5 h-3.5 accent-[#2F6B4F] rounded"
+                          className="w-3.5 h-3.5 accent-[#007A52] dark:accent-[#00E9A3] rounded"
                         />
                         <span>Hidden network</span>
                       </label>
@@ -979,7 +979,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                           type="checkbox"
                           checked={wifiPublish}
                           onChange={(e) => setWifiPublish(e.target.checked)}
-                          className="w-3.5 h-3.5 accent-[#2F6B4F] rounded"
+                          className="w-3.5 h-3.5 accent-[#007A52] dark:accent-[#00E9A3] rounded"
                         />
                         <span>Publish live immediately</span>
                       </label>
@@ -1066,7 +1066,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                       </p>
                       <div className="h-1 w-full rounded-full bg-brand/15 overflow-hidden">
                         <div
-                          className="h-full bg-[#2F6B4F] dark:bg-[#34D399] transition-[width] duration-1000 ease-linear"
+                          className="h-full bg-[#007A52] dark:bg-[#00E9A3] transition-[width] duration-1000 ease-linear"
                           style={{ width: `${Math.max(0, Math.min(100, ((5 - redirectCountdown) / 5) * 100))}%` }}
                         />
                       </div>
@@ -1085,7 +1085,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                   type="button"
                   onClick={() => setShowOptions((v) => !v)}
                   aria-expanded={showOptions}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-[#2F6B4F] dark:hover:text-[#34D399] transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-[#007A52] dark:hover:text-[#00E9A3] transition-colors cursor-pointer shrink-0"
                 >
                   <SlidersHorizontal className="w-3 h-3" />
                   <span>{showOptions ? 'Hide options' : 'More options'}</span>

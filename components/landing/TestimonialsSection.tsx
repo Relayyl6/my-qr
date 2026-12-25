@@ -67,7 +67,7 @@ function TestimonialCard({ item }: { item: Testimonial }) {
     <figure className="w-[300px] sm:w-[340px] shrink-0 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E100D] p-5 flex flex-col justify-between gap-4 shadow-xs">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-0.5 text-[#2F6B4F] dark:text-[#34D399]" aria-label="5 out of 5 stars">
+          <div className="flex items-center gap-0.5 text-[#007A52] dark:text-[#00E9A3]" aria-label="5 out of 5 stars">
             {Array.from({ length: 5 }).map((_, i) => (
               <Star key={i} className="w-3.5 h-3.5 fill-current" />
             ))}
@@ -105,7 +105,7 @@ export default function TestimonialsSection() {
       className="relative py-16 sm:py-20 overflow-hidden border-t border-[#11140F]/8 dark:border-white/8 bg-[#F7F8F5] dark:bg-[#080907]"
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-8 mb-10 text-center space-y-2.5">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#007A52] dark:text-[#00E9A3] font-semibold">
           Trusted in the real world
         </p>
         <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#11140F] dark:text-white">

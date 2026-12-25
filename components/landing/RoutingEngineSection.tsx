@@ -59,7 +59,7 @@ export default function RoutingEngineSection() {
       {/* Editorial Two-Column Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
         <div className="lg:col-span-7 space-y-2.5">
-          <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+          <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
             <Zap className="w-3.5 h-3.5" />
             <span>Dynamic Routing Engine</span>
           </div>
@@ -73,7 +73,7 @@ export default function RoutingEngineSection() {
 
         <div className="lg:col-span-5">
           <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-            Every link uses a permanent shortcode (<code className="font-mono text-[13px] text-[#2F6B4F] dark:text-[#34D399]">/id/code</code>) backed by HTTP 307 edge routing. Update URLs anytime, compile rules in plain English with AI, or import fleets via CSV.
+            Every link uses a permanent shortcode (<code className="font-mono text-[13px] text-[#007A52] dark:text-[#00E9A3]">/id/code</code>) backed by HTTP 307 edge routing. Update URLs anytime, compile rules in plain English with AI, or import fleets via CSV.
           </p>
         </div>
       </div>
@@ -368,7 +368,7 @@ export default function RoutingEngineSection() {
         {/* Right 6 Cols: Sticky within #routing on desktop — Compact Controls, Live 307 Console & Concise Routing Capabilities */}
         <div className="lg:col-span-6 lg:sticky lg:top-24 lg:self-start p-0 flex flex-col gap-5">
           <div className="space-y-2.5 flex flex-col items-center lg:items-start text-center lg:text-left">
-            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#2F6B4F] dark:text-[#34D399] block">
+            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#007A52] dark:text-[#00E9A3] block">
               Simulate Incoming Scan Device
             </span>
             <Tabs
@@ -417,7 +417,7 @@ export default function RoutingEngineSection() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[12px] sm:text-[12.5px] font-bold text-[#11140F] dark:text-white">
-                <Sparkles className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
+                <Sparkles className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
                 <span>AI Rule Composer</span>
               </div>
               <p className="text-[11.5px] text-[#11140F]/60 dark:text-white/55 leading-snug">
@@ -427,7 +427,7 @@ export default function RoutingEngineSection() {
 
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[12px] sm:text-[12.5px] font-bold text-[#11140F] dark:text-white">
-                <Clock className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
+                <Clock className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
                 <span>24/7 Dayparting</span>
               </div>
               <p className="text-[11.5px] text-[#11140F]/60 dark:text-white/55 leading-snug">
@@ -437,7 +437,7 @@ export default function RoutingEngineSection() {
 
             <div className="col-span-2 sm:col-span-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[12px] sm:text-[12.5px] font-bold text-[#11140F] dark:text-white">
-                <FileSpreadsheet className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
                 <span>Bulk CSV Import</span>
               </div>
               <p className="text-[11.5px] text-[#11140F]/60 dark:text-white/55 leading-snug">

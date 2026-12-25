@@ -245,7 +245,7 @@ export function WorkspaceSubpageLayout({
             onClick={saveSidebarScroll}
             className={`rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] font-bold hover:opacity-90 transition-all flex items-center justify-center shadow-xs ${compact ? 'w-10 h-10 p-0' : 'w-full min-h-[40px] py-2 px-3.5 text-xs gap-2'}`}
           >
-            <Plus className="w-4 h-4 shrink-0 text-emerald-400 dark:text-[#2F6B4F]" />
+            <Plus className="w-4 h-4 shrink-0 text-[#00E9A3] dark:text-[#007A52]" />
             {!compact && <span>Create</span>}
           </Link>
         </div>
@@ -302,7 +302,7 @@ export function WorkspaceSubpageLayout({
                             : 'text-[#11140F]/70 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
                         }`}
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${item.active ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
+                        <Icon className={`w-4 h-4 shrink-0 ${item.active ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-75'}`} />
                         {!compact && <span className="truncate flex-1">{item.label}</span>}
                         {!compact && item.badge && (
                           <span
@@ -391,7 +391,7 @@ export function WorkspaceSubpageLayout({
               title="Analytics"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/analytics') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <TrendingUp className={`w-4 h-4 shrink-0 ${pathname.startsWith('/analytics') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
+              <TrendingUp className={`w-4 h-4 shrink-0 ${pathname.startsWith('/analytics') ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-75'}`} />
               {!compact && <span>Analytics</span>}
             </Link>
             <Link
@@ -400,7 +400,7 @@ export function WorkspaceSubpageLayout({
               title="Pages"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/pages') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Layers className={`w-4 h-4 shrink-0 ${pathname.startsWith('/pages') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
+              <Layers className={`w-4 h-4 shrink-0 ${pathname.startsWith('/pages') ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-75'}`} />
               {!compact && <span>Pages</span>}
             </Link>
             <Link
@@ -409,7 +409,7 @@ export function WorkspaceSubpageLayout({
               title="Integrations"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/integrations') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Compass className={`w-4 h-4 shrink-0 ${pathname.startsWith('/integrations') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
+              <Compass className={`w-4 h-4 shrink-0 ${pathname.startsWith('/integrations') ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-75'}`} />
               {!compact && <span>Integrations</span>}
             </Link>
             <Link
@@ -418,7 +418,7 @@ export function WorkspaceSubpageLayout({
               title="Settings"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} ${pathname.startsWith('/settings') ? 'bg-[#11140F]/[0.075] dark:bg-white/[0.11] text-[#11140F] dark:text-white font-semibold ring-1 ring-inset ring-[#11140F]/[0.09] dark:ring-white/[0.12]' : 'text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5'}`}
             >
-              <Settings className={`w-4 h-4 shrink-0 ${pathname.startsWith('/settings') ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
+              <Settings className={`w-4 h-4 shrink-0 ${pathname.startsWith('/settings') ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-75'}`} />
               {!compact && <span>Settings</span>}
             </Link>
             <Link

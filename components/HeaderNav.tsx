@@ -293,7 +293,7 @@ export default function HeaderNav({
                 }}
                 className="flex items-center gap-1.5 sm:gap-2.5 group cursor-pointer"
               >
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#11140F] dark:bg-white/10 text-white group-hover:bg-[#2F6B4F] dark:group-hover:bg-[#34D399]/20 transition-colors shadow-2xs shrink-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#11140F] dark:bg-white/10 text-white group-hover:bg-[#007A52] dark:group-hover:bg-[#00E9A3]/20 transition-colors shadow-2xs shrink-0">
                   <QrMark className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="#FFFFFF" />
                 </div>
                 <span className="hidden xxs:inline font-bold tracking-tight text-[13.5px] min-[380px]:text-[14.5px] sm:text-[17.5px] text-[#11140F] dark:text-white whitespace-nowrap">
@@ -320,7 +320,7 @@ export default function HeaderNav({
                 {user && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      activeTab === 'workspace' ? 'bg-[#34D399]' : 'bg-[#2F6B4F] dark:bg-[#34D399]'
+                      activeTab === 'workspace' ? 'bg-[#00E9A3]' : 'bg-[#007A52] dark:bg-[#00E9A3]'
                     }`}
                   />
                 )}
@@ -362,7 +362,7 @@ export default function HeaderNav({
                 title="Quick Search & Command Palette (⌘K / Ctrl+K)"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <Search className="w-[18px] h-[18px] md:w-4 md:h-4 text-[#2F6B4F] dark:text-[#34D399] group-hover:scale-105 transition-transform shrink-0 stroke-[2.2]" />
+                  <Search className="w-[18px] h-[18px] md:w-4 md:h-4 text-[#007A52] dark:text-[#00E9A3] group-hover:scale-105 transition-transform shrink-0 stroke-[2.2]" />
                   <span className="hidden md:inline text-[12.5px] font-medium text-[#11140F]/55 dark:text-white/55 group-hover:text-[#11140F] dark:group-hover:text-white truncate">
                     Search platform...
                   </span>
@@ -385,7 +385,7 @@ export default function HeaderNav({
                     aria-haspopup="true"
                     title={displayName}
                   >
-                    <div className="w-8 h-8 sm:w-7 sm:h-7 rounded-full overflow-hidden bg-gradient-to-tr from-[#2F6B4F] via-emerald-500 to-[#34D399] text-white font-bold text-xs flex items-center justify-center ring-1 ring-[#11140F]/10 dark:ring-white/20 shrink-0">
+                    <div className="w-8 h-8 sm:w-7 sm:h-7 rounded-full overflow-hidden bg-gradient-to-tr from-[#007A52] via-[#00A876] to-[#00E9A3] text-[#05120C] font-bold text-xs flex items-center justify-center ring-1 ring-[#11140F]/10 dark:ring-white/20 shrink-0">
                       {avatarUrl && !avatarError ? (
                         <img
                           src={getOptimizedStorageUrl(avatarUrl)}
@@ -407,7 +407,7 @@ export default function HeaderNav({
                     <ChevronDown
                       className={`hidden sm:inline w-3.5 h-3.5 transition-transform duration-200 ${
                         userMenuOpen
-                          ? 'rotate-180 text-[#2F6B4F] dark:text-[#34D399]'
+                          ? 'rotate-180 text-[#007A52] dark:text-[#00E9A3]'
                           : 'text-[#11140F]/50 dark:text-white/50'
                       }`}
                     />
@@ -418,7 +418,7 @@ export default function HeaderNav({
                     <div className="absolute right-0 top-full mt-2 w-[272px] rounded-2xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#10130E] text-[#11140F] dark:text-white shadow-[0_24px_60px_-10px_rgba(0,0,0,0.45)] p-2 z-[100]">
                       {/* Identity Header */}
                       <div className="relative rounded-xl overflow-hidden mb-1.5 bg-[#11140F] border border-white/10 p-3 text-white">
-                        <div className="absolute inset-0 bg-gradient-to-br from-[#2F6B4F]/45 via-[#11140F] to-[#080907] pointer-events-none" />
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#007A52]/45 via-[#11140F] to-[#080907] pointer-events-none" />
                         <div className="relative z-10 flex items-center gap-2.5">
                           <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-[#34D399] bg-[#161B13] text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {avatarUrl && !avatarError ? (
@@ -467,12 +467,12 @@ export default function HeaderNav({
                           className="w-full flex items-center justify-between p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
                         >
                           <span className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/15 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-[#007A52]/12 dark:bg-[#00E9A3]/15 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3] shrink-0">
                               <CreditCard className="w-3.5 h-3.5" />
                             </div>
                             <span className="text-[12.5px] font-semibold">Plan &amp; Billing</span>
                           </span>
-                          <span className="text-[10px] font-mono uppercase text-[#2F6B4F] dark:text-[#34D399] font-semibold">
+                          <span className="text-[10px] font-mono uppercase text-[#007A52] dark:text-[#00E9A3] font-semibold">
                             {userTier}
                           </span>
                         </Link>
@@ -482,7 +482,7 @@ export default function HeaderNav({
                           onClick={() => setUserMenuOpen(false)}
                           className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all"
                         >
-                          <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/15 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-[#007A52]/12 dark:bg-[#00E9A3]/15 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3] shrink-0">
                             <SlidersHorizontal className="w-3.5 h-3.5" />
                           </div>
                           <span className="text-[12.5px] font-semibold">Workspace Settings</span>
@@ -532,7 +532,7 @@ export default function HeaderNav({
                             }}
                             className="flex-1 flex items-center gap-2.5 p-2 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] hover:bg-[#EAECE6] dark:hover:bg-[#1D2419] transition-all cursor-pointer text-left"
                           >
-                            <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/15 dark:bg-[#34D399]/15 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-[#007A52]/12 dark:bg-[#00E9A3]/15 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3] shrink-0">
                               <Settings className="w-3.5 h-3.5" />
                             </div>
                             <span className="text-[12.5px] font-semibold">Settings</span>
@@ -546,7 +546,7 @@ export default function HeaderNav({
                             aria-pressed={soundEnabled}
                             className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
                               soundEnabled
-                                ? 'border-[#2F6B4F]/45 dark:border-[#34D399]/50 bg-[#2F6B4F]/15 dark:bg-[#34D399]/20 text-[#2F6B4F] dark:text-[#34D399]'
+                                ? 'border-[#007A52]/45 dark:border-[#00E9A3]/50 bg-[#007A52]/12 dark:bg-[#00E9A3]/20 text-[#007A52] dark:text-[#00E9A3]'
                                 : 'border-[#11140F]/10 dark:border-white/10 bg-[#F4F6F2] dark:bg-[#161B13] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
                             }`}
                           >

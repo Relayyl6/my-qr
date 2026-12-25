@@ -21,11 +21,13 @@ export function FluidReveal({
   children,
   preset = 'slideUp',
   threshold = 0.03,
+  delayMs = 0,
   className = '',
 }: {
   children: React.ReactNode;
   preset?: MotionPreset;
   threshold?: number;
+  delayMs?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -36,22 +38,26 @@ export function FluidReveal({
     if (prefersReducedMotion()) {
       el.style.opacity = '1';
       el.style.transform = '';
+      el.style.filter = '';
+      el.style.clipPath = '';
       return;
     }
 
     const rect = el.getBoundingClientRect();
     const alreadyInView = rect.top < window.innerHeight * 0.96 && rect.bottom > 0;
     if (alreadyInView) {
-      const handle = enter(el, preset);
+      const handle = enter(el, preset, delayMs);
       handle.finished.then(() => {
-        if (el.style.transform) el.style.transform = '';
+        el.style.transform = '';
+        el.style.filter = '';
+        el.style.clipPath = '';
       });
       return () => handle.cancel();
     }
 
     el.style.opacity = '0';
-    return scrollReveal(el, preset, threshold);
-  }, [preset, threshold]);
+    return scrollReveal(el, preset, threshold, delayMs);
+  }, [preset, threshold, delayMs]);
 
   return (
     <div ref={ref} className={className}>

@@ -192,7 +192,7 @@ export default function StudioAndAnalyticsSection() {
       {/* Editorial Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
             <Layers className="w-3.5 h-3.5" />
             <span>Studio &amp; Telemetry</span>
           </div>

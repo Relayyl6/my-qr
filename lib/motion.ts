@@ -6,7 +6,19 @@
  * - expand()/collapse() animate `grid-template-rows: 0fr <-> 1fr` (never pixel height hacks).
  */
 
-export type MotionPreset = 'fade' | 'dialog' | 'sheet' | 'slideUp' | 'pop';
+export type MotionPreset =
+  | 'fade'
+  | 'dialog'
+  | 'sheet'
+  | 'slideUp'
+  | 'slideDown'
+  | 'slideLeft'
+  | 'slideRight'
+  | 'scaleIn'
+  | 'blurIn'
+  | 'clipUp'
+  | 'tiltIn'
+  | 'pop';
 
 export interface MotionHandle {
   cancel: () => void;
@@ -96,40 +108,63 @@ function applyInstantStyles(el: HTMLElement | SVGElement, styles: Partial<CSSSty
   }
 }
 
-export function enter(el: HTMLElement | null, preset: MotionPreset = 'fade'): MotionHandle {
+export function enter(
+  el: HTMLElement | null,
+  preset: MotionPreset = 'fade',
+  delayMs = 0
+): MotionHandle {
   if (!el) return NOOP_HANDLE;
   if (prefersReducedMotion()) {
     cancelElementMotion(el);
-    applyInstantStyles(el, { opacity: '1', transform: 'none' });
+    applyInstantStyles(el, { opacity: '1', transform: 'none', filter: 'none', clipPath: 'none' });
     return NOOP_HANDLE;
   }
 
   let cancelled = false;
   let animInstance: { cancel?: () => void } | null = null;
-  const duration = readDurationTokenMs(preset === 'dialog' ? '--motion-base' : '--motion-fast', 200);
+  const duration = readDurationTokenMs(
+    preset === 'dialog' || preset === 'blurIn' || preset === 'clipUp' || preset === 'tiltIn'
+      ? '--motion-slow'
+      : '--motion-base',
+    380
+  );
 
   const fromMap: Record<MotionPreset, Record<string, unknown>> = {
     fade: { opacity: [0, 1] },
-    dialog: { opacity: [0, 1], translateY: [12, 0], scale: [0.98, 1] },
-    sheet: { opacity: [0, 1], translateY: [28, 0] },
-    slideUp: { opacity: [0, 1], translateY: [14, 0] },
-    pop: { opacity: [0, 1], scale: [0.94, 1] },
+    dialog: { opacity: [0, 1], translateY: [14, 0], scale: [0.97, 1] },
+    sheet: { opacity: [0, 1], translateY: [32, 0] },
+    slideUp: { opacity: [0, 1], translateY: [24, 0] },
+    slideDown: { opacity: [0, 1], translateY: [-20, 0] },
+    slideLeft: { opacity: [0, 1], translateX: [30, 0] },
+    slideRight: { opacity: [0, 1], translateX: [-30, 0] },
+    scaleIn: { opacity: [0, 1], scale: [0.92, 1] },
+    blurIn: { opacity: [0, 1], filter: ['blur(10px)', 'blur(0px)'], translateY: [10, 0] },
+    clipUp: { opacity: [0, 1], clipPath: ['inset(14% 0% 0% 0% round 16px)', 'inset(0% 0% 0% 0% round 16px)'], translateY: [14, 0] },
+    tiltIn: { opacity: [0, 1], rotate: [-1.4, 0], translateY: [18, 0], scale: [0.98, 1] },
+    pop: { opacity: [0, 1], scale: [0.92, 1] },
   };
+
+  const ease = preset === 'pop' ? 'outBack' : 'outExpo';
 
   const finished = loadAnime()
     .then((mod) => {
       if (cancelled) return;
       const inst = mod.animate(el, {
         ...fromMap[preset],
-        duration,
-        ease: 'outCubic',
+        duration: Math.max(duration, preset === 'fade' ? 420 : 480),
+        delay: delayMs,
+        ease,
         loop: false,
       });
       animInstance = inst;
-      return inst.then?.(() => undefined);
+      return inst.then?.(() => {
+        if (!cancelled) {
+          applyInstantStyles(el, { opacity: '1', transform: '', filter: '', clipPath: '' });
+        }
+      });
     })
     .catch(() => {
-      applyInstantStyles(el, { opacity: '1', transform: 'none' });
+      applyInstantStyles(el, { opacity: '1', transform: 'none', filter: 'none', clipPath: 'none' });
     });
 
   return registerActive(el, {
@@ -158,6 +193,13 @@ export function exit(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mot
     dialog: { opacity: [1, 0], translateY: [0, 8], scale: [1, 0.98] },
     sheet: { opacity: [1, 0], translateY: [0, 24] },
     slideUp: { opacity: [1, 0], translateY: [0, 10] },
+    slideDown: { opacity: [1, 0], translateY: [0, -10] },
+    slideLeft: { opacity: [1, 0], translateX: [0, -16] },
+    slideRight: { opacity: [1, 0], translateX: [0, 16] },
+    scaleIn: { opacity: [1, 0], scale: [1, 0.95] },
+    blurIn: { opacity: [1, 0], filter: ['blur(0px)', 'blur(6px)'] },
+    clipUp: { opacity: [1, 0], translateY: [0, 10] },
+    tiltIn: { opacity: [1, 0], scale: [1, 0.97] },
     pop: { opacity: [1, 0], scale: [1, 0.95] },
   };
 
@@ -424,11 +466,12 @@ export function spring(
 export function scrollReveal(
   el: HTMLElement | null,
   preset: MotionPreset = 'slideUp',
-  threshold = 0.15
+  threshold = 0.15,
+  delayMs = 0
 ): () => void {
   if (!el || typeof window === 'undefined') return () => {};
   if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
-    applyInstantStyles(el, { opacity: '1', transform: 'none' });
+    applyInstantStyles(el, { opacity: '1', transform: 'none', filter: 'none', clipPath: 'none' });
     return () => {};
   }
 
@@ -437,7 +480,7 @@ export function scrollReveal(
     (entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          activeHandle = enter(el, preset);
+          activeHandle = enter(el, preset, delayMs);
           observer.disconnect();
           break;
         }

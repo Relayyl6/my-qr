@@ -29,6 +29,21 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
+import { FluidReveal } from '@/components/motion/FluidReveal';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 
 interface WorkspaceOverviewTabProps {
   user: {
@@ -212,6 +227,25 @@ export default function WorkspaceOverviewTab({
 
   // Filter tabs & interactive state
   const [timeFilter, setTimeFilter] = useState<'weekly' | 'monthly' | 'yearly' | 'range'>('yearly');
+  const [chartType, setChartType] = useState<'area' | 'bar'>('area');
+  const [chartMounted, setChartMounted] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    setChartMounted(true);
+    const root = document.documentElement;
+    const syncTheme = () => setIsDark(root.classList.contains('dark') || root.classList.contains('saas-dark'));
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  const brandStroke = isDark ? '#00E9A3' : '#007A52';
+  const brandAccent = isDark ? '#34D59A' : '#00A876';
+  const gridStroke = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(17,20,15,0.08)';
+  const axisTickColor = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(17,20,15,0.48)';
+  const mutedBarFill = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(17,20,15,0.12)';
 
   // Adaptive bar distribution based on active time filter (Weekly, Monthly, Yearly, Range) across QR Links + Micro-SaaS
   const displayedBars = useMemo(() => {
@@ -394,10 +428,10 @@ export default function WorkspaceOverviewTab({
     const qrLinkScans = links.reduce((sum, l) => sum + (l.scanCount || 0), 0);
 
     const items = [
-      { name: 'Dynamic QR Links', count: qrLinkScans || links.length, rawCount: links.length, scans: qrLinkScans, color: '#4E82EE', code: 'links', icon: QrCode },
+      { name: 'Dynamic QR Links', count: qrLinkScans || links.length, rawCount: links.length, scans: qrLinkScans, color: '#3B82F6', code: 'links', icon: QrCode },
       { name: 'Branded Shorteners', count: shortenerScans || shorteners.length, rawCount: shorteners.length, scans: shortenerScans, color: '#F5B938', code: 'shortener', icon: Link2 },
-      { name: 'vCard Contacts', count: vcardScans || vcards.length, rawCount: vcards.length, scans: vcardScans, color: '#2EC4B6', code: 'vcard', icon: Contact },
-      { name: 'VIP Mailing Lists', count: totalSubscribers || mailLists.length, rawCount: mailLists.length, scans: totalSubscribers, color: '#34D399', code: 'mailing', icon: Mail },
+      { name: 'vCard Contacts', count: vcardScans || vcards.length, rawCount: vcards.length, scans: vcardScans, color: '#14B8A6', code: 'vcard', icon: Contact },
+      { name: 'VIP Mailing Lists', count: totalSubscribers || mailLists.length, rawCount: mailLists.length, scans: totalSubscribers, color: isDark ? '#00E9A3' : '#007A52', code: 'mailing', icon: Mail },
       { name: 'Business Profiles', count: menuScans || menus.length, rawCount: menus.length, scans: menuScans, color: '#A259FF', code: 'menu', icon: Store },
       { name: 'Guest Wi-Fi', count: wifiScans || wifis.length, rawCount: wifis.length, scans: wifiScans, color: '#FF7849', code: 'wifi', icon: Wifi },
     ];
@@ -407,32 +441,108 @@ export default function WorkspaceOverviewTab({
       ...i,
       percentage: i.count > 0 ? Math.max(1, Math.round((i.count / grandTotal) * 100)) : 0,
     }));
-  }, [links, vcards, shorteners, menus, wifis, mailLists, totalSubscribers]);
+  }, [links, vcards, shorteners, menus, wifis, mailLists, totalSubscribers, isDark]);
 
   const topService = useMemo(() => {
     return [...distributionData].sort((a, b) => b.percentage - a.percentage)[0] || distributionData[0];
   }, [distributionData]);
 
-  // Dynamically compute SVG donut stroke dasharrays from exact percentages
-  const donutArcs = useMemo(() => {
-    const radius = 36;
-    const circumference = 2 * Math.PI * radius; // ~226.195
-    let accumulatedLength = 0;
-
-    return distributionData
-      .filter((item) => item.percentage > 0)
-      .map((item) => {
-        const arcLength = (item.percentage / 100) * circumference;
-        const dashArray = `${arcLength.toFixed(1)} ${(circumference - arcLength).toFixed(1)}`;
-        const dashOffset = (-accumulatedLength).toFixed(1);
-        accumulatedLength += arcLength;
-        return {
-          ...item,
-          dashArray,
-          dashOffset,
-        };
-      });
+  const pieData = useMemo(() => {
+    return distributionData.filter((item) => item.count > 0);
   }, [distributionData]);
+
+  // Top performing routes across QR links & Micro-SaaS items (strictly real DB counts)
+  const topRoutesData = useMemo(() => {
+    const combined: Array<{
+      id: string;
+      name: string;
+      fullName: string;
+      type: string;
+      section: string;
+      scans: number;
+    }> = [];
+
+    links.forEach((l: any) => {
+      const scans = Number(l.scanCount || 0);
+      if (scans > 0) {
+        const full = l.label || l.shortCode || 'QR Link';
+        combined.push({
+          id: `link-${l.id}`,
+          name: full.length > 18 ? `${full.slice(0, 17)}…` : full,
+          fullName: full,
+          type: 'Dynamic QR',
+          section: 'links',
+          scans,
+        });
+      }
+    });
+
+    microSaasItems.forEach((m: any) => {
+      const scans = Number(m.scansCount || 0);
+      if (scans > 0) {
+        const full = m.title || m.slug || m.type;
+        const typeLabel =
+          m.type === 'vcard'
+            ? 'vCard'
+            : m.type === 'menu'
+            ? 'Business Profile'
+            : m.type === 'shortener'
+            ? 'Shortener'
+            : 'Wi-Fi';
+        combined.push({
+          id: `ms-${m.id}`,
+          name: full.length > 18 ? `${full.slice(0, 17)}…` : full,
+          fullName: full,
+          type: typeLabel,
+          section: m.type,
+          scans,
+        });
+      }
+    });
+
+    return combined.sort((a, b) => b.scans - a.scans).slice(0, 6);
+  }, [links, microSaasItems]);
+
+  // Real device breakdown computed from recentScans + normalizedMicroEvents
+  const deviceMixData = useMemo(() => {
+    const buckets: Record<string, number> = {
+      iOS: 0,
+      Android: 0,
+      Desktop: 0,
+      Other: 0,
+    };
+
+    const tallyDevice = (raw: string | null | undefined) => {
+      const val = (raw || '').toLowerCase();
+      if (val.includes('ios') || val.includes('iphone') || val.includes('ipad')) buckets.iOS += 1;
+      else if (val.includes('android')) buckets.Android += 1;
+      else if (val.includes('desk') || val.includes('win') || val.includes('mac') || val.includes('linux')) buckets.Desktop += 1;
+      else buckets.Other += 1;
+    };
+
+    recentScans.forEach((s: any) => tallyDevice(s.device));
+    normalizedMicroEvents.forEach((ev) => tallyDevice(ev.device));
+
+    const totalEvents = Object.values(buckets).reduce((a, b) => a + b, 0);
+    if (totalEvents === 0) return [];
+
+    return [
+      { device: 'iOS', count: buckets.iOS, share: Math.round((buckets.iOS / totalEvents) * 100), fill: isDark ? '#00E9A3' : '#007A52' },
+      { device: 'Android', count: buckets.Android, share: Math.round((buckets.Android / totalEvents) * 100), fill: isDark ? '#34D59A' : '#00A876' },
+      { device: 'Desktop', count: buckets.Desktop, share: Math.round((buckets.Desktop / totalEvents) * 100), fill: '#3B82F6' },
+      { device: 'Other', count: buckets.Other, share: Math.round((buckets.Other / totalEvents) * 100), fill: '#14B8A6' },
+    ].filter((d) => d.count > 0);
+  }, [recentScans, normalizedMicroEvents, isDark]);
+
+  const totalDeviceEvents = useMemo(
+    () => deviceMixData.reduce((sum, d) => sum + d.count, 0),
+    [deviceMixData]
+  );
+
+  const displayedTotal = useMemo(
+    () => displayedBars.reduce((sum, b) => sum + b.value, 0) || 1,
+    [displayedBars]
+  );
 
   const topTwoServicesPct = useMemo(() => {
     return distributionData
@@ -727,7 +837,7 @@ export default function WorkspaceOverviewTab({
     <div className="w-full flex flex-col gap-3 sm:gap-4 text-[#11140F] dark:text-white font-sans max-w-[1680px] mx-auto bg-[#F7F8F5] dark:bg-[#080907] px-1 sm:px-2 py-1 transition-colors duration-200">
       
       {/* 1. TOP HEADER ISLAND: DASHBOARD TITLE + OPERATIONAL SEARCH + USER PROFILE */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
+      <FluidReveal preset="slideDown" className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0 px-1 pt-1">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#11140F] dark:text-white truncate">
             Dashboard
@@ -746,7 +856,7 @@ export default function WorkspaceOverviewTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search links, leads..."
-              className="w-32 sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 text-[#11140F] dark:text-white placeholder:text-[#11140F]/40 dark:placeholder:text-white/40 focus:outline-none focus:border-[#2F6B4F] dark:focus:border-[#34D399] transition-all shadow-2xs"
+              className="w-32 sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 text-[#11140F] dark:text-white placeholder:text-[#11140F]/40 dark:placeholder:text-white/40 focus:outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3] transition-all shadow-2xs"
             />
           </div>
 
@@ -754,10 +864,10 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onOpenUpgradeModal && onOpenUpgradeModal()}
-            className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 hover:border-[#2F6B4F]/40 dark:hover:border-white/20 transition-all cursor-pointer text-left shadow-2xs"
+            className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/30 transition-all cursor-pointer text-left shadow-2xs"
             title="Profile & Sovereign Tier"
           >
-            <div className="w-6 h-6 rounded-full overflow-hidden bg-gradient-to-tr from-[#2F6B4F] to-[#34D399] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+            <div className="w-6 h-6 rounded-full overflow-hidden bg-gradient-to-tr from-[#007A52] to-[#00E9A3] text-[#05120C] flex items-center justify-center text-[11px] font-bold shrink-0">
               {userAvatar ? (
                 <img
                   src={getOptimizedStorageUrl(userAvatar)}
@@ -773,7 +883,7 @@ export default function WorkspaceOverviewTab({
                 <span className="text-[11.5px] font-semibold text-[#11140F] dark:text-white block leading-tight truncate max-w-[110px]">
                   {displayName}
                 </span>
-                <span className="text-[8.5px] font-mono uppercase px-1 py-0.5 rounded bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] font-bold border border-[#2F6B4F]/20 dark:border-[#34D399]/30">
+                <span className="text-[8.5px] font-mono uppercase px-1 py-0.5 rounded bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] font-bold border border-[#007A52]/20 dark:border-[#00E9A3]/30">
                   {userTier}
                 </span>
               </div>
@@ -788,14 +898,14 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onNavigateSection('mailing')}
-            className="w-8 h-8 rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 hover:border-[#2F6B4F]/40 dark:hover:border-white/20 flex items-center justify-center text-[#11140F]/65 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white transition-all relative cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full bg-white dark:bg-[#11140F] border border-[#11140F]/12 dark:border-white/10 hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/30 flex items-center justify-center text-[#11140F]/65 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white transition-all relative cursor-pointer shrink-0"
             title="Captured Leads & Updates"
           >
             <Bell className="w-3.5 h-3.5" />
-            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#34D399] ring-2 ring-white dark:ring-[#11140F]" />
+            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#00E9A3] ring-2 ring-white dark:ring-[#11140F]" />
           </button>
         </div>
-      </div>
+      </FluidReveal>
 
       {/* Workstream AC: Needs Attention Strip (hidden when 0 issues) */}
       {draftLinksCount > 0 && (
@@ -817,7 +927,8 @@ export default function WorkspaceOverviewTab({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 flex-1 min-h-0">
         
         {/* CARD A: REAL SCAN VELOCITY & MONTHLY AGGREGATION (8 COLS) */}
-        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative transition-colors">
+        <FluidReveal preset="clipUp" delayMs={60} className="lg:col-span-8 flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative transition-colors">
           
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 shrink-0">
@@ -826,8 +937,8 @@ export default function WorkspaceOverviewTab({
                 <span className="text-xs font-semibold text-[#11140F]/75 dark:text-white/75 tracking-tight">
                   Scan Velocity &amp; Traffic
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#2F6B4F] dark:text-[#34D399]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#2F6B4F] dark:bg-[#34D399]" />
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3] animate-pulse" />
                   Live
                 </span>
               </div>
@@ -844,7 +955,7 @@ export default function WorkspaceOverviewTab({
                     scanGrowth.isNeutral
                       ? 'bg-[#11140F]/8 dark:bg-white/10 text-[#11140F]/60 dark:text-white/60'
                       : scanGrowth.isPositive
-                      ? 'bg-[#34D399]/15 text-[#1F563C] dark:text-[#34D399]'
+                      ? 'bg-[#00E9A3]/20 text-[#006644] dark:text-[#00E9A3]'
                       : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                   }`}
                   title="Period-over-period scan growth"
@@ -857,8 +968,37 @@ export default function WorkspaceOverviewTab({
               </div>
             </div>
 
-            {/* Clean Time Filter Segmented Control */}
-            <div className="flex items-center gap-1.5 self-start">
+            {/* Clean Chart Type + Time Filter Controls */}
+            <div className="flex items-center gap-1.5 self-start flex-wrap">
+              <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setChartType('area')}
+                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                    chartType === 'area'
+                      ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] font-semibold'
+                      : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+                  }`}
+                  title="Area chart"
+                >
+                  <TrendingUp className="w-3 h-3" />
+                  <span className="hidden sm:inline">Area</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartType('bar')}
+                  className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                    chartType === 'bar'
+                      ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] font-semibold'
+                      : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+                  }`}
+                  title="Bar chart"
+                >
+                  <BarChart3 className="w-3 h-3" />
+                  <span className="hidden sm:inline">Bar</span>
+                </button>
+              </div>
+
               <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px]">
                 {(['weekly', 'monthly', 'yearly', 'range'] as const).map((tab) => (
                   <button
@@ -878,91 +1018,160 @@ export default function WorkspaceOverviewTab({
             </div>
           </div>
 
-          {/* Precision Column Chart */}
-          <div className="flex items-stretch gap-3 pt-8 pb-1 flex-1 min-h-[155px]">
-            {/* Y-Axis Labels */}
-            <div className="flex flex-col justify-between text-[10px] font-mono text-[#11140F]/45 dark:text-white/35 select-none pr-1 pb-5 shrink-0 text-right min-w-[26px]">
-              {ySteps.map((step, idx) => (
-                <span key={idx} className="leading-none">{step}</span>
-              ))}
-            </div>
-
-            {/* Columns + Guide Lines */}
-            <div className="flex-1 flex flex-col justify-end relative">
-              <div className="flex-1 relative flex items-end justify-between gap-2 sm:gap-3 px-1">
-                <div className="absolute inset-x-0 top-0 border-b border-dashed border-[#11140F]/8 dark:border-white/[0.06] pointer-events-none" />
-                <div className="absolute inset-x-0 top-1/4 border-b border-dashed border-[#11140F]/6 dark:border-white/[0.05] pointer-events-none" />
-                <div className="absolute inset-x-0 top-2/4 border-b border-dashed border-[#11140F]/6 dark:border-white/[0.05] pointer-events-none" />
-                <div className="absolute inset-x-0 top-3/4 border-b border-dashed border-[#11140F]/6 dark:border-white/[0.05] pointer-events-none" />
-                <div className="absolute inset-x-0 bottom-0 border-b border-[#11140F]/12 dark:border-white/[0.1] pointer-events-none" />
-
-                {displayedBars.map((bar, idx) => {
-                  const isActive = selectedBarIndex === idx;
-                  const hasValue = bar.value > 0;
-                  const heightPct = hasValue
-                    ? Math.min(96, Math.max(8, Math.round((bar.value / peakMonthlyScans) * 92)))
-                    : 0;
-
-                  return (
-                    <div
-                      key={bar.month}
-                      onClick={() => setSelectedBarIndex(idx)}
-                      className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer relative"
-                    >
-                      {hasValue ? (
-                        <div
-                          style={{ height: `${heightPct}%` }}
-                          className={`w-full max-w-[28px] sm:max-w-[34px] rounded-t-md relative transition-all duration-200 ${
-                            isActive
-                              ? 'bg-gradient-to-t from-[#2F6B4F] to-[#34D399] shadow-[0_0_20px_rgba(52,211,153,0.3)]'
-                              : 'bg-[#11140F]/12 dark:bg-white/[0.12] border-t border-[#11140F]/20 dark:border-white/25 group-hover:bg-[#2F6B4F]/30 dark:group-hover:bg-white/[0.22]'
-                          }`}
-                        >
-                          {isActive && (
-                            <div
-                              style={{ bottom: 'calc(100% + 6px)' }}
-                              className="absolute left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#11140F] dark:bg-white text-white dark:text-[#080907] text-[10px] font-bold font-mono shadow-lg whitespace-nowrap z-20 pointer-events-none"
-                            >
-                              {bar.value.toLocaleString()}
-                              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-[#11140F] dark:border-t-white" />
+          {/* Interactive Recharts Velocity Visualization */}
+          <div className="pt-5 pb-1 flex-1 min-h-[210px] w-full min-w-0">
+            {chartMounted ? (
+              <ResponsiveContainer width="100%" height={210}>
+                {chartType === 'area' ? (
+                  <AreaChart
+                    data={displayedBars}
+                    margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                    onClick={(state: any) => {
+                      if (typeof state?.activeTooltipIndex === 'number') {
+                        setSelectedBarIndex(state.activeTooltipIndex);
+                      }
+                    }}
+                  >
+                    <defs>
+                      <linearGradient id="dqrEmeraldArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={brandStroke} stopOpacity={isDark ? 0.34 : 0.24} />
+                        <stop offset="95%" stopColor={brandStroke} stopOpacity={0.01} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: axisTickColor, fontSize: 10, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                      dy={6}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      domain={[0, peakMonthlyScans]}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: axisTickColor, fontSize: 10, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                    />
+                    <Tooltip
+                      cursor={{ stroke: brandStroke, strokeWidth: 1, strokeDasharray: '4 4', strokeOpacity: 0.6 }}
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload?.length) return null;
+                        const val = Number(payload[0]?.value || 0);
+                        const pct = Math.round((val / displayedTotal) * 100);
+                        return (
+                          <div className="rounded-xl border border-[#11140F]/12 dark:border-[#00E9A3]/30 bg-white/95 dark:bg-[#0A120E]/95 px-3 py-2 shadow-lg backdrop-blur-md">
+                            <div className="text-[10px] font-mono uppercase tracking-wider text-[#11140F]/55 dark:text-white/55">
+                              {label}
                             </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="w-full max-w-[28px] sm:max-w-[34px] h-[2px] rounded-full bg-[#11140F]/12 dark:bg-white/[0.12] group-hover:bg-[#11140F]/25 dark:group-hover:bg-white/25 transition-colors" />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* X-Axis Month Labels */}
-              <div className="flex items-center justify-between gap-2 sm:gap-3 px-1 pt-2 h-5 shrink-0">
-                {displayedBars.map((bar, idx) => {
-                  const isActive = selectedBarIndex === idx;
-                  return (
-                    <button
-                      key={bar.month}
-                      type="button"
-                      onClick={() => setSelectedBarIndex(idx)}
-                      className={`flex-1 text-center text-[10px] font-mono transition-colors cursor-pointer ${
-                        isActive
-                          ? 'text-[#11140F] dark:text-white font-bold'
-                          : 'text-[#11140F]/45 dark:text-white/40 hover:text-[#11140F] dark:hover:text-white/75'
-                      }`}
-                    >
-                      {bar.month}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                            <div className="mt-0.5 flex items-baseline gap-2">
+                              <span className="text-sm font-bold font-mono text-[#11140F] dark:text-white tabular-nums">
+                                {val.toLocaleString()} {val === 1 ? 'scan' : 'scans'}
+                              </span>
+                              {val > 0 && (
+                                <span className="text-[10px] font-mono font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                                  {pct}%
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      stroke={brandStroke}
+                      strokeWidth={2.25}
+                      fillOpacity={1}
+                      fill="url(#dqrEmeraldArea)"
+                      activeDot={{
+                        r: 5,
+                        fill: brandStroke,
+                        stroke: isDark ? '#05120C' : '#FFFFFF',
+                        strokeWidth: 2,
+                      }}
+                    />
+                  </AreaChart>
+                ) : (
+                  <BarChart
+                    data={displayedBars}
+                    margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                    onClick={(state: any) => {
+                      if (typeof state?.activeTooltipIndex === 'number') {
+                        setSelectedBarIndex(state.activeTooltipIndex);
+                      }
+                    }}
+                  >
+                    <defs>
+                      <linearGradient id="dqrEmeraldBar" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={isDark ? '#00E9A3' : '#00A876'} />
+                        <stop offset="100%" stopColor={isDark ? '#007A52' : '#007A52'} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: axisTickColor, fontSize: 10, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                      dy={6}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      domain={[0, peakMonthlyScans]}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: axisTickColor, fontSize: 10, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                    />
+                    <Tooltip
+                      cursor={{ fill: isDark ? 'rgba(0,233,163,0.06)' : 'rgba(0,122,82,0.06)' }}
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload?.length) return null;
+                        const val = Number(payload[0]?.value || 0);
+                        const pct = Math.round((val / displayedTotal) * 100);
+                        return (
+                          <div className="rounded-xl border border-[#11140F]/12 dark:border-[#00E9A3]/30 bg-white/95 dark:bg-[#0A120E]/95 px-3 py-2 shadow-lg backdrop-blur-md">
+                            <div className="text-[10px] font-mono uppercase tracking-wider text-[#11140F]/55 dark:text-white/55">
+                              {label}
+                            </div>
+                            <div className="mt-0.5 flex items-baseline gap-2">
+                              <span className="text-sm font-bold font-mono text-[#11140F] dark:text-white tabular-nums">
+                                {val.toLocaleString()} {val === 1 ? 'scan' : 'scans'}
+                              </span>
+                              {val > 0 && (
+                                <span className="text-[10px] font-mono font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                                  {pct}%
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar dataKey="value" radius={[6, 6, 2, 2]} maxBarSize={36}>
+                      {displayedBars.map((entry, idx) => (
+                        <Cell
+                          key={entry.month}
+                          fill={idx === selectedBarIndex ? 'url(#dqrEmeraldBar)' : mutedBarFill}
+                          className="cursor-pointer transition-opacity hover:opacity-90"
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                )}
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[210px] w-full rounded-xl bg-[#F4F6F2]/60 dark:bg-white/[0.02] animate-pulse" />
+            )}
           </div>
 
         </div>
+        </FluidReveal>
 
         {/* CARD B: FULLY OPERATIONAL REAL CALENDAR WIDGET (4 COLS) */}
-        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <FluidReveal preset="slideLeft" delayMs={130} className="lg:col-span-4 flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[250px] lg:min-h-0 relative overflow-hidden transition-colors">
           
           {/* Calendar Month Header */}
           <div className="flex items-center justify-between shrink-0">
@@ -1020,10 +1229,10 @@ export default function WorkspaceOverviewTab({
                   return (
                     <div
                       key={d.dateStr}
-                      className="h-5 sm:h-6 rounded-lg bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#080907] flex flex-col items-center justify-center font-bold text-[10px] shadow-sm cursor-pointer transition-all scale-105"
+                      className="h-5 sm:h-6 rounded-lg bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] flex flex-col items-center justify-center font-bold text-[10px] shadow-sm cursor-pointer transition-all scale-105"
                     >
                       <span>{d.day}</span>
-                      <span className="w-1 h-1 bg-white dark:bg-[#080907] rounded-full mt-0.5" />
+                      <span className="w-1 h-1 bg-white dark:bg-[#05120C] rounded-full mt-0.5" />
                     </div>
                   );
                 }
@@ -1042,7 +1251,7 @@ export default function WorkspaceOverviewTab({
                   >
                     <span>{d.day}</span>
                     {hasScans && (
-                      <span className="w-1 h-1 bg-[#2F6B4F] dark:bg-[#34D399] rounded-full mt-0.5" />
+                      <span className="w-1 h-1 bg-[#007A52] dark:bg-[#00E9A3] rounded-full mt-0.5" />
                     )}
                   </div>
                 );
@@ -1062,7 +1271,7 @@ export default function WorkspaceOverviewTab({
           {/* Bottom Inset Stat Box */}
           <div className="p-2 sm:p-2.5 rounded-xl bg-[#F4F6F2] dark:bg-[#161B13] border border-[#11140F]/8 dark:border-white/[0.07] flex items-center justify-between shrink-0 mt-1">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/25 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399] shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-[#007A52]/10 dark:bg-[#00E9A3]/15 border border-[#007A52]/20 dark:border-[#00E9A3]/25 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3] shrink-0">
                 <BarChart3 className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
@@ -1079,12 +1288,13 @@ export default function WorkspaceOverviewTab({
                 )}
               </div>
             </div>
-            <span className="text-[10.5px] font-mono text-[#2F6B4F] dark:text-[#34D399] font-bold shrink-0">
+            <span className="text-[10.5px] font-mono text-[#007A52] dark:text-[#00E9A3] font-bold shrink-0">
               ▲ {selectedDayTelemetry.count > 0 ? '+100%' : '0%'}
             </span>
           </div>
 
         </div>
+        </FluidReveal>
 
       </div>
 
@@ -1092,17 +1302,18 @@ export default function WorkspaceOverviewTab({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 flex-1 min-h-0">
         
         {/* CARD 1: WORKSPACE INSIGHTS (Structured synthesis — actions via ⌘K Command Bar) */}
-        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <FluidReveal preset="blurIn" delayMs={40} className="flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           <div className="flex items-center justify-between shrink-0 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/25 flex items-center justify-center text-[#2F6B4F] dark:text-[#34D399]">
+              <div className="w-6 h-6 rounded-lg bg-[#007A52]/10 dark:bg-[#00E9A3]/15 border border-[#007A52]/20 dark:border-[#00E9A3]/25 flex items-center justify-center text-[#007A52] dark:text-[#00E9A3]">
                 <Sparkles className="w-3.5 h-3.5" />
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
                   Workspace Insights
                 </h3>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" title="Live from workspace data" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00E9A3]" title="Live from workspace data" />
               </div>
             </div>
 
@@ -1159,9 +1370,11 @@ export default function WorkspaceOverviewTab({
             </button>
           </div>
         </div>
+        </FluidReveal>
 
         {/* CARD 2: ECOSYSTEM SERVICE DISTRIBUTION */}
-        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <FluidReveal preset="scaleIn" delayMs={100} className="flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           
           <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <div className="flex items-center gap-2">
@@ -1178,46 +1391,60 @@ export default function WorkspaceOverviewTab({
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 py-1 flex-1 min-h-0">
-            <div className="relative w-26 h-26 sm:w-32 sm:h-32 shrink-0 flex items-center justify-center my-0.5 sm:my-0">
-              <div className="absolute -top-1 right-0 z-10 px-2 py-0.5 rounded-full bg-[#11140F] dark:bg-[#1A2018] border border-white/10 text-[8.5px] font-semibold text-white shadow-md whitespace-nowrap flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: topService.color }} />
-                <span>{topService.name} ({topService.percentage}%)</span>
-              </div>
-
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                {donutArcs.length === 0 ? (
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="36"
-                    stroke="currentColor"
-                    className="text-[#11140F]/10 dark:text-white/10"
-                    strokeWidth="11"
-                    fill="none"
-                  />
-                ) : (
-                  donutArcs.map((arc) => (
-                    <circle
-                      key={arc.code}
-                      cx="50"
-                      cy="50"
-                      r="36"
-                      stroke={arc.color}
-                      strokeWidth="11"
-                      strokeDasharray={arc.dashArray}
-                      strokeDashoffset={arc.dashOffset}
-                      fill="none"
-                      className="transition-all duration-500"
+            <div className="relative w-32 h-32 sm:w-36 sm:h-36 shrink-0 flex items-center justify-center my-0.5 sm:my-0">
+              {chartMounted && pieData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      dataKey="count"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius="64%"
+                      outerRadius="88%"
+                      paddingAngle={pieData.length > 1 ? 3 : 0}
+                      strokeWidth={0}
+                      cornerRadius={4}
+                    >
+                      {pieData.map((entry) => (
+                        <Cell
+                          key={entry.code}
+                          fill={entry.color}
+                          className="cursor-pointer outline-none"
+                          onClick={() => onNavigateSection(entry.code)}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const item = payload[0]?.payload;
+                        if (!item) return null;
+                        return (
+                          <div className="rounded-xl border border-[#11140F]/12 dark:border-[#00E9A3]/30 bg-white/95 dark:bg-[#0A120E]/95 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
+                            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#11140F] dark:text-white whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: item.color }} />
+                              <span>{item.name}</span>
+                            </div>
+                            <div className="text-[10px] font-mono text-[#11140F]/65 dark:text-white/65 mt-0.5">
+                              {item.percentage}% · {item.rawCount} {item.rawCount === 1 ? 'asset' : 'assets'} · {item.scans} scans
+                            </div>
+                          </div>
+                        );
+                      }}
                     />
-                  ))
-                )}
-              </svg>
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="w-28 h-28 rounded-full border-[11px] border-[#11140F]/10 dark:border-white/10" />
+              )}
 
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-sm sm:text-base font-extrabold text-[#11140F] dark:text-white tracking-tight leading-none font-mono">
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-sm sm:text-base font-extrabold text-[#11140F] dark:text-white tracking-tight leading-none font-mono tabular-nums">
                   {totalAssetsCount}
                 </span>
-                <span className="text-[8px] font-mono text-[#11140F]/50 dark:text-white/40 uppercase mt-0.5">
+                <span className="text-[7.5px] font-mono text-[#11140F]/50 dark:text-white/40 uppercase mt-0.5">
                   TOTAL ASSETS
                 </span>
               </div>
@@ -1254,15 +1481,17 @@ export default function WorkspaceOverviewTab({
           </div>
 
         </div>
+        </FluidReveal>
 
         {/* CARD 3: REAL LIVE TELEMETRY & SUBSCRIBER STREAM */}
-        <div className="rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
+        <FluidReveal preset="slideRight" delayMs={160} className="flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-3.5 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[220px] lg:min-h-0 relative overflow-hidden transition-colors">
           
           <div className="flex items-center justify-between shrink-0 pb-1.5 border-b border-[#11140F]/8 dark:border-white/[0.06]">
             <button
               type="button"
               onClick={() => onNavigateSection('analyst')}
-              className="flex items-center gap-1.5 text-xs font-bold text-[#11140F] dark:text-white hover:text-[#2F6B4F] dark:hover:text-[#34D399] tracking-tight transition-colors cursor-pointer text-left"
+              className="flex items-center gap-1.5 text-xs font-bold text-[#11140F] dark:text-white hover:text-[#007A52] dark:hover:text-[#00E9A3] tracking-tight transition-colors cursor-pointer text-left"
               title="Open full Telemetry Hub & Campaign Analytics"
             >
               <span>Live Routing Telemetry &amp; Leads</span>
@@ -1271,7 +1500,7 @@ export default function WorkspaceOverviewTab({
             <button
               type="button"
               onClick={() => onNavigateSection('analyst')}
-              className="px-2 py-0.5 rounded-md bg-[#F4F6F2] dark:bg-white/5 hover:bg-[#34D399]/20 text-[#11140F]/70 dark:text-white/60 hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 transition-colors cursor-pointer text-[10px] font-mono"
+              className="px-2 py-0.5 rounded-md bg-[#F4F6F2] dark:bg-white/5 hover:bg-[#00E9A3]/20 text-[#11140F]/70 dark:text-white/60 hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 transition-colors cursor-pointer text-[10px] font-mono"
               title="Launch full telemetry hub"
             >
               <span>Open Hub</span>
@@ -1286,11 +1515,11 @@ export default function WorkspaceOverviewTab({
             <div className="flex items-center gap-2 flex-1 max-w-[140px]">
               <div className="w-full h-1.5 rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full bg-[#2F6B4F] dark:bg-[#34D399] rounded-full transition-all duration-500"
+                  className="h-full bg-[#007A52] dark:bg-[#00E9A3] rounded-full transition-all duration-500"
                   style={{ width: `${healthScore}%` }}
                 />
               </div>
-              <span className="text-xs font-bold text-[#2F6B4F] dark:text-[#34D399] font-mono shrink-0">
+              <span className="text-xs font-bold text-[#007A52] dark:text-[#00E9A3] font-mono shrink-0">
                 {healthScore}%
               </span>
             </div>
@@ -1342,53 +1571,227 @@ export default function WorkspaceOverviewTab({
             <button
               type="button"
               onClick={() => onNavigateSection('analyst')}
-              className="text-[10.5px] text-[#2F6B4F] dark:text-[#34D399] hover:underline font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[10.5px] text-[#007A52] dark:text-[#00E9A3] hover:underline font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <span>View all telemetry logs &amp; leads</span>
               <ArrowUpRight className="w-3 h-3" />
             </button>
 
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#2F6B4F]/12 dark:bg-[#34D399]/15 text-[#2F6B4F] dark:text-[#34D399] font-bold border border-[#2F6B4F]/20 dark:border-[#34D399]/30">
+            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] font-bold border border-[#007A52]/20 dark:border-[#00E9A3]/30">
               {userTier.toUpperCase()} TELEMETRY
             </span>
           </div>
 
         </div>
+        </FluidReveal>
 
       </div>
 
+      {/* 3.5. PERFORMANCE ANALYTICS ROW: TOP ROUTES & DEVICE MIX (RECHARTS) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5">
+        {/* TOP PERFORMING ROUTES */}
+        <FluidReveal preset="tiltIn" delayMs={70} className="lg:col-span-7 flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[240px] transition-colors">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
+            <div>
+              <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
+                Top Performing Routes
+              </h3>
+              <p className="text-[10.5px] text-[#11140F]/50 dark:text-white/45">
+                Ranked by real scan &amp; click volume across links and tools
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateSection('links')}
+              className="text-[10.5px] font-mono text-[#007A52] dark:text-[#00E9A3] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <span>All routes</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          <div className="pt-3 flex-1 min-h-[185px] w-full min-w-0">
+            {topRoutesData.length === 0 ? (
+              <div className="h-[185px] flex flex-col items-center justify-center text-center gap-2 rounded-xl border border-dashed border-[#11140F]/12 dark:border-white/10 bg-[#F4F6F2]/50 dark:bg-white/[0.02] px-4">
+                <BarChart3 className="w-5 h-5 text-[#11140F]/35 dark:text-white/30" />
+                <p className="text-xs text-[#11140F]/60 dark:text-white/55">
+                  No scans recorded yet. Share a link or QR code to populate route rankings.
+                </p>
+              </div>
+            ) : chartMounted ? (
+              <ResponsiveContainer width="100%" height={185}>
+                <BarChart
+                  data={topRoutesData}
+                  layout="vertical"
+                  margin={{ top: 4, right: 18, left: 6, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="dqrRouteBar" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor={isDark ? '#007A52' : '#007A52'} />
+                      <stop offset="100%" stopColor={isDark ? '#00E9A3' : '#00A876'} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} horizontal={false} />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: axisTickColor, fontSize: 10, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={116}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: isDark ? 'rgba(255,255,255,0.75)' : 'rgba(17,20,15,0.75)', fontSize: 10.5 }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: isDark ? 'rgba(0,233,163,0.06)' : 'rgba(0,122,82,0.05)' }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const row = payload[0]?.payload;
+                      if (!row) return null;
+                      return (
+                        <div className="rounded-xl border border-[#11140F]/12 dark:border-[#00E9A3]/30 bg-white/95 dark:bg-[#0A120E]/95 px-3 py-2 shadow-lg backdrop-blur-md">
+                          <div className="text-[11px] font-semibold text-[#11140F] dark:text-white">
+                            {row.fullName}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#11140F]/55 dark:text-white/55 mt-0.5">
+                            {row.type} · <span className="font-bold text-[#007A52] dark:text-[#00E9A3]">{row.scans.toLocaleString()} scans</span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar
+                    dataKey="scans"
+                    fill="url(#dqrRouteBar)"
+                    radius={[0, 6, 6, 0]}
+                    barSize={18}
+                    className="cursor-pointer"
+                    onClick={(entry: any) => {
+                      if (entry?.section) onNavigateSection(entry.section);
+                    }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[185px] w-full rounded-xl bg-[#F4F6F2]/60 dark:bg-white/[0.02] animate-pulse" />
+            )}
+          </div>
+        </div>
+        </FluidReveal>
+
+        {/* DEVICE & PLATFORM MIX */}
+        <FluidReveal preset="pop" delayMs={140} className="lg:col-span-5 flex flex-col min-w-0">
+        <div className="flex-1 rounded-2xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between shadow-sm dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[240px] transition-colors">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#11140F]/8 dark:border-white/[0.06]">
+            <div>
+              <h3 className="text-xs font-bold text-[#11140F] dark:text-white tracking-tight">
+                Device Breakdown
+              </h3>
+              <p className="text-[10.5px] text-[#11140F]/50 dark:text-white/45">
+                {totalDeviceEvents.toLocaleString()} logged scan events by platform
+              </p>
+            </div>
+            <span className="text-[9.5px] font-mono px-2 py-0.5 rounded-full bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] font-semibold">
+              Telemetry
+            </span>
+          </div>
+
+          <div className="pt-3 flex-1 min-h-[185px] w-full min-w-0">
+            {deviceMixData.length === 0 ? (
+              <div className="h-[185px] flex flex-col items-center justify-center text-center gap-2 rounded-xl border border-dashed border-[#11140F]/12 dark:border-white/10 bg-[#F4F6F2]/50 dark:bg-white/[0.02] px-4">
+                <Activity className="w-5 h-5 text-[#11140F]/35 dark:text-white/30" />
+                <p className="text-xs text-[#11140F]/60 dark:text-white/55">
+                  Platform breakdown appears once visitors scan your links or micro-sites.
+                </p>
+              </div>
+            ) : chartMounted ? (
+              <ResponsiveContainer width="100%" height={185}>
+                <BarChart data={deviceMixData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                  <XAxis
+                    dataKey="device"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: axisTickColor, fontSize: 10.5, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: axisTickColor, fontSize: 10, fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: isDark ? 'rgba(0,233,163,0.06)' : 'rgba(0,122,82,0.05)' }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const row = payload[0]?.payload;
+                      if (!row) return null;
+                      return (
+                        <div className="rounded-xl border border-[#11140F]/12 dark:border-[#00E9A3]/30 bg-white/95 dark:bg-[#0A120E]/95 px-3 py-2 shadow-lg backdrop-blur-md">
+                          <div className="text-[11px] font-semibold text-[#11140F] dark:text-white">
+                            {row.device}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#11140F]/60 dark:text-white/60 mt-0.5">
+                            {row.count.toLocaleString()} events · <span className="font-bold text-[#007A52] dark:text-[#00E9A3]">{row.share}%</span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar dataKey="count" radius={[6, 6, 2, 2]} maxBarSize={44}>
+                    {deviceMixData.map((entry) => (
+                      <Cell key={entry.device} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[185px] w-full rounded-xl bg-[#F4F6F2]/60 dark:bg-white/[0.02] animate-pulse" />
+            )}
+          </div>
+        </div>
+        </FluidReveal>
+      </div>
+
       {/* 4. FLEET QUICK-ACCESS STRIP */}
+      <FluidReveal preset="fade" delayMs={90}>
       <div className="hidden xl:flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#11140F] border border-[#11140F]/10 dark:border-white/[0.06] text-[10px] text-[#11140F]/65 dark:text-white/55 shrink-0">
         <div className="flex items-center gap-4">
           <span className="font-mono text-[#11140F]/45 dark:text-white/35 uppercase tracking-wider font-semibold">Active Fleet:</span>
-          <button type="button" onClick={() => onNavigateSection('vcard')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
+          <button type="button" onClick={() => onNavigateSection('vcard')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00E9A3]" />
             <span>vCards ({vcards.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('links')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => onNavigateSection('links')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
             <span>Dynamic QR ({links.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('shortener')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => onNavigateSection('shortener')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
             <span>Shorteners ({shorteners.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('mailing')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => onNavigateSection('mailing')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
             <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
             <span>VIP Leads ({totalSubscribers})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('menu')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => onNavigateSection('menu')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
             <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
             <span>Menus ({menus.length})</span>
           </button>
-          <button type="button" onClick={() => onNavigateSection('wifi')} className="hover:text-[#2F6B4F] dark:hover:text-[#34D399] flex items-center gap-1 cursor-pointer">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+          <button type="button" onClick={() => onNavigateSection('wifi')} className="hover:text-[#007A52] dark:hover:text-[#00E9A3] flex items-center gap-1 cursor-pointer">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#34D59A]" />
             <span>Wi-Fi ({wifis.length})</span>
           </button>
         </div>
 
         <div className="flex items-center gap-3 font-mono text-[9.5px]">
-          <span className="flex items-center gap-1 text-[#2F6B4F] dark:text-[#34D399]">
+          <span className="flex items-center gap-1 text-[#007A52] dark:text-[#00E9A3]">
             <Database className="w-3 h-3" />
             <span>Neon S3 Edge: 0ms</span>
           </span>
@@ -1396,6 +1799,7 @@ export default function WorkspaceOverviewTab({
           <span className="text-[#11140F] dark:text-white font-bold uppercase">Tier: {userTier}</span>
         </div>
       </div>
+      </FluidReveal>
 
     </div>
   );

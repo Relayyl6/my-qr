@@ -801,7 +801,7 @@ export default function WorkspaceShell({
             }`}
             title="Create"
           >
-            <Plus className="w-4 h-4 shrink-0 text-emerald-400 dark:text-[#2F6B4F]" />
+            <Plus className="w-4 h-4 shrink-0 text-[#00E9A3] dark:text-[#007A52]" />
             {!sidebarCollapsed && <span>Create</span>}
           </button>
         </div>
@@ -859,7 +859,7 @@ export default function WorkspaceShell({
                         }`}
                         title={item.label}
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-75'}`} />
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-75'}`} />
                         {!sidebarCollapsed && (
                           <span className="truncate flex-1 text-left">{item.label}</span>
                         )}
@@ -925,7 +925,7 @@ export default function WorkspaceShell({
                           <button
                             type="button"
                             onClick={() => handleSelectSection('links')}
-                            className="w-full text-left px-2 py-1 text-[10.5px] font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline cursor-pointer"
+                            className="w-full text-left px-2 py-1 text-[10.5px] font-semibold text-[#007A52] dark:text-[#00E9A3] hover:underline cursor-pointer"
                           >
                             View all {activeDropdownLinks.length} links →
                           </button>
@@ -1140,7 +1140,7 @@ export default function WorkspaceShell({
                       <span className="text-xs font-bold text-[#11140F] dark:text-white truncate group-hover:text-[#34D399] transition-colors">
                         {userName}
                       </span>
-                      <span className="text-[9px] font-mono font-bold uppercase text-[#2F6B4F] dark:text-[#34D399]">
+                      <span className="text-[9px] font-mono font-bold uppercase text-[#007A52] dark:text-[#00E9A3]">
                         {tierName}
                       </span>
                     </div>
@@ -1238,7 +1238,7 @@ export default function WorkspaceShell({
                 onClick={handleCreateNewClick}
                 className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs"
               >
-                <Plus className="w-4 h-4 text-emerald-400 dark:text-[#2F6B4F]" />
+                <Plus className="w-4 h-4 text-[#00E9A3] dark:text-[#007A52]" />
                 <span>Create</span>
               </button>
 
@@ -1263,7 +1263,7 @@ export default function WorkspaceShell({
                                 : 'text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5'
                             }`}
                           >
-                            <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#2F6B4F] dark:text-[#34D399]' : 'opacity-85'}`} />
+                            <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#007A52] dark:text-[#00E9A3]' : 'opacity-85'}`} />
                             <span className="truncate flex-1 text-left">{item.label}</span>
                             {item.badge && (
                               <span className="text-[11px] px-2 py-0.5 rounded-md font-mono font-medium opacity-75">

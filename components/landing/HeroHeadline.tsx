@@ -10,7 +10,7 @@ const MORPH_WORDS: ReadonlyArray<{
 }> = [
   {
     word: 'fastest',
-    className: 'italic font-semibold text-[#1F5E43] dark:text-[#34D399]',
+    className: 'italic font-semibold text-[#007A52] dark:text-[#00E9A3]',
     style: { fontFamily: 'var(--font-playfair), Georgia, serif' },
   },
   {
@@ -20,7 +20,7 @@ const MORPH_WORDS: ReadonlyArray<{
   },
   {
     word: 'simplest',
-    className: 'italic font-medium text-[#2F6B4F] dark:text-[#6EE7B7]',
+    className: 'italic font-medium text-[#065F46] dark:text-[#34D59A]',
     style: { fontFamily: 'var(--font-editorial), Georgia, serif', fontSize: '1.06em' },
   },
   {
@@ -30,7 +30,7 @@ const MORPH_WORDS: ReadonlyArray<{
   },
   {
     word: 'quickest',
-    className: 'font-bold text-[#1F5E43] dark:text-[#34D399]',
+    className: 'font-bold text-[#007A52] dark:text-[#00E9A3]',
     style: { fontFamily: 'var(--font-display), sans-serif' },
   },
 ];
@@ -65,11 +65,11 @@ function InlineQrMark() {
           width="10.4"
           height="10.4"
           rx="2.6"
-          className="fill-[#2F6B4F] dark:fill-[#34D399]"
+          className="fill-[#00A876] dark:fill-[#00E9A3]"
         />
         <path
           d="M21 22l7.2 7.2"
-          className="stroke-[#2F6B4F] dark:stroke-[#34D399]"
+          className="stroke-[#00A876] dark:stroke-[#00E9A3]"
           strokeWidth="3.4"
           strokeLinecap="round"
         />
@@ -88,7 +88,7 @@ function InlineQrMark() {
           width="5.2"
           height="5.2"
           rx="1.2"
-          className="fill-[#2F6B4F] dark:fill-[#34D399]"
+          className="fill-[#00A876] dark:fill-[#00E9A3]"
         />
       </svg>
     </span>
@@ -100,7 +100,7 @@ function InlineQrMark() {
  */
 function InlineCodeGlyphO() {
   return (
-    <span className="inline-flex items-center align-[-0.04em] mx-[0.02em] text-[#2F6B4F] dark:text-[#34D399] select-none">
+    <span className="inline-flex items-center align-[-0.04em] mx-[0.02em] text-[#00A876] dark:text-[#00E9A3] select-none">
       <span className="sr-only">o</span>
       <svg
         viewBox="0 0 28 20"
@@ -161,7 +161,7 @@ export default function HeroHeadline() {
         <span> platform to </span>
         <span className="inline-flex items-baseline whitespace-nowrap">
           <span
-            className="inline-block text-[1.1em] leading-none italic font-semibold text-[#1F5E43] dark:text-[#34D399] pr-[0.02em]"
+            className="inline-block text-[1.1em] leading-none italic font-semibold text-[#007A52] dark:text-[#00E9A3] pr-[0.02em]"
             style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
           >
             R
@@ -173,7 +173,7 @@ export default function HeroHeadline() {
         every possible{' '}
         <span className="inline-flex items-baseline whitespace-nowrap gap-[0.14em]">
           <span
-            className="font-bold tracking-[0.01em] text-[#1F5E43] dark:text-[#34D399]"
+            className="font-bold tracking-[0.01em] text-[#007A52] dark:text-[#00E9A3]"
             style={{ fontFamily: 'var(--font-display), sans-serif' }}
           >
             DYNAMIC

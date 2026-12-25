@@ -155,7 +155,7 @@ export default function ComparisonSection() {
     <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-10 w-full border-t border-[#11140F]/10 dark:border-white/10 font-sans">
       <div className="max-w-[1600px] mx-auto">
       <div className="max-w-3xl space-y-2.5 mb-10">
-        <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#2F6B4F] dark:text-[#34D399]">
+        <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Full Ecosystem Comparison</span>
         </div>
@@ -177,7 +177,7 @@ export default function ComparisonSection() {
               <TableHead className="text-[#11140F]/65 dark:text-white/65 font-mono text-[10.5px] uppercase tracking-wider min-w-[210px]">
                 Platform Tool
               </TableHead>
-              <TableHead className="text-[#2F6B4F] dark:text-[#34D399] font-mono text-[10.5px] uppercase tracking-wider min-w-[165px] bg-[#34D399]/10">
+              <TableHead className="text-[#007A52] dark:text-[#00E9A3] font-mono text-[10.5px] uppercase tracking-wider min-w-[165px] bg-[#00E9A3]/12">
                 DynamicQR
               </TableHead>
               <TableHead className="text-[#11140F]/60 dark:text-white/60 font-mono text-[10.5px] uppercase tracking-wider min-w-[125px]">
@@ -213,7 +213,7 @@ export default function ComparisonSection() {
                 </TableCell>
                 <TableCell className="align-middle bg-[#34D399]/[0.06]">
                   <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1F563C] dark:text-[#34D399]">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
                     <span>{row.dynamicQr}</span>
                   </span>
                 </TableCell>
@@ -229,14 +229,14 @@ export default function ComparisonSection() {
 
         <div className="p-4 sm:px-6 bg-[#F4F6F2] dark:bg-[#161B13] border-t border-[#11140F]/10 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-[#11140F]/65 dark:text-white/65">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
             <span>
               One unified dashboard replaces $140+/mo in fragmented link, vCard, menu, email, and domain tooling.
             </span>
           </div>
           <a
             href="#workspace?section=namelaunch"
-            className="font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+            className="font-semibold text-[#007A52] dark:text-[#00E9A3] hover:underline shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>Explore Domains &amp; Tools</span>
             <ArrowRight className="w-3.5 h-3.5" />

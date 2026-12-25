@@ -10,7 +10,7 @@ interface ClosingCtaSectionProps {
 }
 
 export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSectionProps) {
-  const [cursor, setCursor] = useState({ x: 50, y: 50, active: false, hue: 152 });
+  const [cursor, setCursor] = useState({ x: 50, y: 50, active: false, hue: 162 });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -27,7 +27,7 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
         onMouseMove={handleMouseMove}
         onMouseEnter={() => setCursor((prev) => ({ ...prev, active: true }))}
         onMouseLeave={() => setCursor((prev) => ({ ...prev, active: false }))}
-        className="relative rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-gradient-to-br from-[#E7F3EC] via-white to-[#EEF0EA] dark:from-[#101812] dark:via-[#11140F] dark:to-[#0A0D09] p-10 sm:p-14 lg:p-20 text-center overflow-hidden shadow-sm transition-shadow duration-300"
+        className="relative rounded-3xl border border-[#007A52]/20 dark:border-[#00E9A3]/20 bg-gradient-to-br from-[#E4F7F0] via-white to-[#EEF5F2] dark:from-[#071510] dark:via-[#0A0E0C] dark:to-[#060908] p-10 sm:p-14 lg:p-20 text-center overflow-hidden shadow-sm transition-shadow duration-300"
       >
         {/* Dynamic Mouse-Following Hue-Shifting Spotlight */}
         <div
@@ -67,16 +67,16 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
                 playAudioClick();
                 onOpenWorkspace();
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#34D399] hover:bg-[#29C58D] text-[#080907] font-semibold text-[14.5px] px-7 py-3.5 shadow-md transition-all cursor-pointer"
+              className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#00E9A3] hover:bg-[#34D59A] text-[#05120C] font-semibold text-[14.5px] tracking-[-0.01em] px-7 py-3.5 border border-[#00C489]/60 shadow-[0_1px_0_rgba(255,255,255,0.45)_inset,0_10px_28px_-8px_rgba(0,233,163,0.55)] hover:shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_14px_34px_-6px_rgba(0,233,163,0.7)] transition-all duration-200 cursor-pointer"
             >
               <span>Launch Your Workspace</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 
             <Link
               href="/pricing"
               onClick={() => playAudioClick()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#11140F] dark:bg-white text-white dark:text-[#080907] hover:bg-[#23281F] dark:hover:bg-[#EEF0EA] font-semibold text-[14.5px] px-7 py-3.5 transition-all"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0A0F0D] dark:bg-white/[0.06] text-[#E4F1EB] hover:bg-[#141E1A] dark:hover:bg-white/[0.12] border border-[#0A0F0D]/20 dark:border-white/15 font-semibold text-[14.5px] tracking-[-0.01em] px-7 py-3.5 transition-all duration-200"
             >
               <span>View Pricing Plans</span>
               <ArrowUpRight className="w-4 h-4" />

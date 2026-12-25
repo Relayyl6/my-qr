@@ -99,24 +99,24 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
             DynamicQR turns physical prints, menus, packaging, and badges into live programmable destinations—with AI routing, hosted micro-sites, vCards, and zero-cookie analytics.
           </p>
 
-          {/* Dual Pill CTAs matching Reference UI Guide */}
-          <div data-fluid-item className="pt-1 sm:pt-1.5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          {/* Neon-style High-Contrast Dual CTAs */}
+          <div data-fluid-item className="pt-2 sm:pt-2.5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => {
                 playAudioClick();
                 onOpenWorkspace();
               }}
-              className="h-[clamp(2.75rem,2.65rem+0.25vw,3rem)] inline-flex items-center justify-center gap-2 rounded-full bg-brand hover:opacity-90 text-brand-foreground font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 shadow-md transition-all cursor-pointer"
+              className="group relative h-[clamp(2.75rem,2.65rem+0.25vw,3rem)] inline-flex items-center justify-center gap-2 rounded-lg bg-[#00E9A3] hover:bg-[#34D59A] text-[#05120C] font-semibold text-[13.5px] sm:text-[14.5px] tracking-[-0.01em] px-6 sm:px-7 border border-[#00C489]/60 shadow-[0_1px_0_rgba(255,255,255,0.45)_inset,0_10px_28px_-8px_rgba(0,233,163,0.55)] hover:shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_14px_34px_-6px_rgba(0,233,163,0.7)] transition-all duration-200 cursor-pointer"
             >
               <span>Start for free</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 
             <a
               href="#tools"
               onClick={() => playAudioClick()}
-              className="h-[clamp(2.75rem,2.65rem+0.25vw,3rem)] inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground hover:opacity-90 font-semibold text-[13.5px] sm:text-[14.5px] px-5 sm:px-6 shadow-md transition-all cursor-pointer"
+              className="h-[clamp(2.75rem,2.65rem+0.25vw,3rem)] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0A0F0D] dark:bg-white/[0.06] text-[#E4F1EB] hover:bg-[#141E1A] dark:hover:bg-white/[0.12] border border-[#0A0F0D]/20 dark:border-white/15 font-semibold text-[13.5px] sm:text-[14.5px] tracking-[-0.01em] px-6 sm:px-7 shadow-sm transition-all duration-200 cursor-pointer"
             >
               <span>Explore all tools</span>
             </a>

@@ -1,6 +1,7 @@
 'use client';
 
 import HeroSection from './landing/HeroSection';
+import GrowthTreeShowcase from './landing/GrowthTreeShowcase';
 import RoutingEngineSection from './landing/RoutingEngineSection';
 import PlatformToolsSection from './landing/PlatformToolsSection';
 import StudioAndAnalyticsSection from './landing/StudioAndAnalyticsSection';
@@ -35,25 +36,26 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
   return (
     <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-x-clip transition-colors duration-200 font-sans selection:bg-[#34D399] selection:text-[#080907]">
       <HeroSection onOpenWorkspace={handleOpenWorkspace} />
-      <FluidReveal preset="fade">
+      <GrowthTreeShowcase onOpenWorkspace={handleOpenWorkspace} />
+      <FluidReveal preset="blurIn">
         <RoutingEngineSection />
       </FluidReveal>
-      <FluidReveal preset="fade">
+      <FluidReveal preset="slideLeft" delayMs={60}>
         <PlatformToolsSection onOpenWorkspace={handleOpenWorkspace} />
       </FluidReveal>
-      <FluidReveal preset="slideUp">
+      <FluidReveal preset="clipUp" delayMs={50}>
         <StudioAndAnalyticsSection />
       </FluidReveal>
-      <FluidReveal preset="slideUp">
+      <FluidReveal preset="scaleIn" delayMs={60}>
         <IndustryPlaybooksSection />
       </FluidReveal>
-      <FluidReveal preset="fade">
+      <FluidReveal preset="slideRight" delayMs={40}>
         <TestimonialsSection />
       </FluidReveal>
-      <FluidReveal preset="slideUp">
+      <FluidReveal preset="tiltIn" delayMs={70}>
         <ComparisonSection />
       </FluidReveal>
-      <FluidReveal preset="pop">
+      <FluidReveal preset="pop" delayMs={60}>
         <ClosingCtaSection onOpenWorkspace={handleOpenWorkspace} />
       </FluidReveal>
     </div>
