@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { APP_URL } from "@/lib/config";
 import { recordMicroSaasScan } from "@/lib/analytics/microSaasScan";
+import { getCurrentUser, isPlatformAdminEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,16 @@ export async function GET(
       return NextResponse.redirect(new URL("/?error=link_not_found", req.url));
     }
 
+    let isOwnerDraftPreview = false;
     if (!item.active) {
-      return NextResponse.redirect(new URL("/preview-required", req.url));
+      const viewer = await getCurrentUser().catch(() => null);
+      const canPreview = Boolean(
+        viewer && (viewer.id === item.userId || isPlatformAdminEmail(viewer.email))
+      );
+      if (!canPreview) {
+        return NextResponse.redirect(new URL("/preview-required", req.url));
+      }
+      isOwnerDraftPreview = true;
     }
 
     const spec = (item.spec as any) || {};
@@ -114,11 +123,13 @@ export async function GET(
     // Record click/scan telemetry (awaited so serverless never drops it; ignores bots & prefetches)
     const userAgent = (req.headers.get("user-agent") || "").toLowerCase();
     const isCrawler = /bot|crawler|spider|crawling|facebookexternalhit|twitterbot|whatsapp|telegrambot|slackbot|linkedinbot|discordbot|applebot|googlebot|bingbot|yahoo|duckduckbot|baiduspider|yandex/i.test(userAgent);
-    await recordMicroSaasScan(
-      item,
-      req.headers,
-      req.nextUrl.searchParams.get('preview') === 'true'
-    ).catch(() => {});
+    if (!isOwnerDraftPreview) {
+      await recordMicroSaasScan(
+        item,
+        req.headers,
+        req.nextUrl.searchParams.get('preview') === 'true'
+      ).catch(() => {});
+    }
 
     // 4. Device OS Conditional Routing
     const isIos = /iphone|ipad|ipod/.test(userAgent);
@@ -174,7 +185,7 @@ export async function GET(
           </head>
           <body style="font-family: sans-serif; background: #0c0f0d; color: #fff; padding: 40px; text-align: center;">
             <p>Redirecting to <a href="${safeTarget}" style="color: #10b981;">${safeTarget}</a>...</p>
-            <script>window.location.replace(${JSON.stringify(target)});</script>
+            <script>window.location.replace(${JSON.stringify(target).replace(/</g, '\\u003c')});</script>
           </body>
         </html>`,
         {

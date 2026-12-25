@@ -1,6 +1,7 @@
 import { buildMenuPageMetadata, loadMenuPageData } from '@/lib/catalog/loadMenuPage';
 import MenuInteractiveView from '@/components/MenuInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
+import DraftPreviewBanner from '@/components/DraftPreviewBanner';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -29,6 +30,14 @@ export default async function MenuPublicPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
+      {!item.active && isOwner && (
+        <DraftPreviewBanner
+          label="Draft Preview"
+          message={`Only you can see /m/${slug} until you publish it.`}
+          manageHref="/#workspace?section=menu"
+          manageLabel="Manage Profile"
+        />
+      )}
       <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <MenuInteractiveView
         itemId={item.id}

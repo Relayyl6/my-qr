@@ -6,6 +6,7 @@ import { APP_URL } from '@/lib/config';
 import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
 import WifiInteractiveView from '@/components/WifiInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
+import DraftPreviewBanner from '@/components/DraftPreviewBanner';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -110,6 +111,14 @@ export default async function WifiPublicPage({
 
   return (
     <>
+      {!item.active && isOwner && (
+        <DraftPreviewBanner
+          label="Draft Preview"
+          message={`Only you can see /w/${slug} until you publish it.`}
+          manageHref="/#workspace?section=wifi"
+          manageLabel="Manage Wi-Fi"
+        />
+      )}
       <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <WifiInteractiveView
         ssid={spec.ssid || item.title}

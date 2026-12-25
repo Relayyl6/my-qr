@@ -731,9 +731,10 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
                         </button>
                         <Link
                           href={`/p/${p.slug}`}
+                          title={p.publicationState === 'draft' ? 'Preview your draft page' : 'Open live page'}
                           className="h-8 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1"
                         >
-                          <span>Open</span>
+                          <span>{p.publicationState === 'draft' ? 'View draft' : 'Open'}</span>
                           <ExternalLink className="w-3 h-3" />
                         </Link>
                         <button

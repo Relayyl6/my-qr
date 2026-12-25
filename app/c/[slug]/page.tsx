@@ -8,6 +8,7 @@ import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytic
 import { isMicroSaasExpiredForVisitor, type MicroSaasLifecycle } from '@/lib/lifecycle/publication';
 import VCardInteractiveView from '@/components/VCardInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
+import DraftPreviewBanner from '@/components/DraftPreviewBanner';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -189,6 +190,14 @@ export default async function VCardPublicPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
+      {!item.active && isOwner && (
+        <DraftPreviewBanner
+          label="Draft Preview"
+          message={`Only you can see /c/${slug} until you publish it.`}
+          manageHref="/#workspace?section=vcard"
+          manageLabel="Manage vCard"
+        />
+      )}
       <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <VCardInteractiveView
       itemId={item.id}

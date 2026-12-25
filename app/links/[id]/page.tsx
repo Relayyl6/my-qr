@@ -313,12 +313,12 @@ export default async function LinkDetailsPage({
                   {shortUrl}
                 </span>
                 <a
-                  href={shortUrl}
+                  href={link.published ? shortUrl : `/id/${encodeURIComponent(link.shortCode)}?preview=true`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="h-7 px-2.5 rounded-md bg-surface-1 border border-border hover:bg-surface-3 text-[11px] font-medium inline-flex items-center gap-1 shrink-0"
                 >
-                  <span>Open</span>
+                  <span>{link.published ? 'Open' : 'View draft'}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>

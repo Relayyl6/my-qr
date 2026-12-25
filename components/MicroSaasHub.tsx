@@ -1554,10 +1554,10 @@ export default function MicroSaasHub({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#11140F]/8 dark:border-white/10"
-                          title="Open Live Card"
+                          title={card.active ? 'Open Live Card' : 'Preview Draft Card'}
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
-                          <span>View</span>
+                          <span>{card.active ? 'View' : 'View draft'}</span>
                         </a>
                         <button
                           type="button"
@@ -1779,14 +1779,26 @@ export default function MicroSaasHub({
                         </div>
                         <div className="flex items-center gap-1.5">
                           {!link.active && (
-                            <button
-                              type="button"
-                              disabled={publishingItemId === link.id}
-                              onClick={() => publishExistingItem(link)}
-                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
-                            >
-                              {publishingItemId === link.id ? 'Publishing…' : 'Publish'}
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                disabled={publishingItemId === link.id}
+                                onClick={() => publishExistingItem(link)}
+                                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#09110D] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                              >
+                                {publishingItemId === link.id ? 'Publishing…' : 'Publish'}
+                              </button>
+                              <a
+                                href={shortPath}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-transparent hover:bg-[#F4F6F2] dark:hover:bg-white/[0.06] text-[#11140F]/80 dark:text-white/80 text-xs font-semibold flex items-center justify-center gap-1 border border-[#11140F]/12 dark:border-white/12 whitespace-nowrap"
+                                title="Preview Draft Redirect"
+                              >
+                                <Eye className="w-3.5 h-3.5 shrink-0 text-[#2F6B4F] dark:text-[#34D399]" />
+                                <span>Draft</span>
+                              </a>
+                            </>
                           )}
                           <button
                             type="button"
@@ -2092,10 +2104,10 @@ export default function MicroSaasHub({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#11140F]/8 dark:border-white/10"
-                          title="Open Live Page"
+                          title={menu.active ? 'Open Live Page' : 'Preview Draft Page'}
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
-                          <span>View</span>
+                          <span>{menu.active ? 'View' : 'View draft'}</span>
                         </a>
                         <button
                           type="button"
@@ -2312,10 +2324,10 @@ export default function MicroSaasHub({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-[#11140F]/8 dark:border-white/10"
-                          title="Open Wi-Fi Page"
+                          title={wifi.active ? 'Open Wi-Fi Page' : 'Preview Draft Wi-Fi Page'}
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0" />
-                          <span>View</span>
+                          <span>{wifi.active ? 'View' : 'View draft'}</span>
                         </a>
                         <button
                           type="button"

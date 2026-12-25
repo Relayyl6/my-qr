@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { evaluateRules } from '@/lib/routing/evaluate';
 import { recordQrLinkScan, shouldIgnoreHit } from '@/lib/analytics/microSaasScan';
 import { normalizePlanTier } from '@/lib/plans';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -62,9 +63,17 @@ export async function GET(
     return NextResponse.redirect(new URL('/expired', request.url));
   }
 
-  // Drafts / unpublished QR codes stay inactive until published
+  // Drafts / unpublished QR codes stay inactive for visitors, while the signed-in owner/admin can preview them
+  let isOwnerDraftPreview = false;
   if (!link.published) {
-    return NextResponse.redirect(new URL('/preview-required', request.url));
+    const viewer = await getCurrentUser().catch(() => null);
+    const canPreview = Boolean(
+      viewer && (viewer.id === link.userId || isPlatformAdminEmail(viewer.email))
+    );
+    if (!canPreview) {
+      return NextResponse.redirect(new URL('/preview-required', request.url));
+    }
+    isOwnerDraftPreview = true;
   }
 
   // If the owner archived the link, send to the graceful paused page
@@ -73,13 +82,17 @@ export async function GET(
   }
 
   // Check if link is a prompt-to-page mobile landing page
-  const isLandingPage = link.type === 'landing-page' && Boolean(link.landingPage?.published);
+  const isLandingPage =
+    link.type === 'landing-page' &&
+    (Boolean(link.landingPage?.published) || isOwnerDraftPreview);
 
-  // 2. Ignore camera background prefetch, browser prerender, and link-preview bots/crawlers
-  const isIgnoredTelemetry = shouldIgnoreHit(
-    request.headers,
-    request.nextUrl.searchParams.get('preview') === 'true'
-  );
+  // 2. Ignore camera background prefetch, browser prerender, bots, and owner draft previews
+  const isIgnoredTelemetry =
+    isOwnerDraftPreview ||
+    shouldIgnoreHit(
+      request.headers,
+      request.nextUrl.searchParams.get('preview') === 'true'
+    );
 
   // Extract contextual headers for condition evaluation
   const userAgent = request.headers.get('user-agent') || '';

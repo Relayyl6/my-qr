@@ -8,6 +8,7 @@ import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { extractPageCustomContent } from '@/lib/pages/templateContent';
 import { PublishedPageView } from '@/components/pages/PublishedPageView';
 import { ExpiredFallbackView } from '@/components/ExpiredFallbackView';
+import DraftPreviewBanner from '@/components/DraftPreviewBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,7 +79,9 @@ export default async function CanonicalPublicPage({
 
   const isLive = ['live_free', 'live_extension', 'live_paid'].includes(page.publicationState);
 
-  if (!isLive) {
+  const isDraftOwnerPreview = !isLive && isOwner && page.publicationState === 'draft';
+
+  if (!isLive && !isDraftOwnerPreview) {
     if (isOwner) {
       const isDraft = page.publicationState === 'draft';
       const canExtend = page.publicationState === 'paused_paywall' && !page.extensionUsed;
@@ -178,8 +181,8 @@ export default async function CanonicalPublicPage({
     return <ExpiredFallbackView kind="page" showOwnerHint />;
   }
 
-  // Record page view asynchronously (non-blocking)
-  if (!isOwner) {
+  // Record page view asynchronously (non-blocking) — never count owner or draft previews
+  if (!isOwner && !isDraftOwnerPreview) {
     prisma.page
       .update({
         where: { id: page.id },
@@ -188,7 +191,7 @@ export default async function CanonicalPublicPage({
       .catch(() => {});
   }
 
-  const doc = ((page.publishedDoc || page.doc) as Record<string, unknown>) || {};
+  const doc = ((isDraftOwnerPreview ? page.doc : page.publishedDoc || page.doc) as Record<string, unknown>) || {};
   const blocks = Array.isArray(doc.blocks)
     ? (doc.blocks as Array<{ id: string; type: string; props?: Record<string, unknown> }>)
     : [];
@@ -201,19 +204,31 @@ export default async function CanonicalPublicPage({
   const customContent = extractPageCustomContent(doc);
 
   return (
-    <PublishedPageView
-      pageId={page.id}
-      slug={page.slug}
-      title={page.title}
-      subtitle={subtitle}
-      kind={page.kind}
-      lookId={page.lookId}
-      template={matchedTemplate}
-      ctaLabel={ctaLabel}
-      ctaUrl={ctaUrl}
-      customContent={customContent}
-      blocks={blocks}
-      isOwner={isOwner}
-    />
+    <>
+      {isDraftOwnerPreview && (
+        <DraftPreviewBanner
+          label="Draft Preview"
+          message={`Only you can see /p/${page.slug} until you publish it.`}
+          editHref={`/builder/${page.id}`}
+          editLabel="Edit in Builder"
+          manageHref="/pages"
+          manageLabel="Publish in Pages"
+        />
+      )}
+      <PublishedPageView
+        pageId={page.id}
+        slug={page.slug}
+        title={page.title}
+        subtitle={subtitle}
+        kind={page.kind}
+        lookId={page.lookId}
+        template={matchedTemplate}
+        ctaLabel={ctaLabel}
+        ctaUrl={ctaUrl}
+        customContent={customContent}
+        blocks={blocks}
+        isOwner={isOwner}
+      />
+    </>
   );
 }
