@@ -120,7 +120,7 @@ export default function LinkToolsGrid({
         </Link>
 
         {canExportCsv ? (
-          <a href={`/api/links/${linkId}/export`} download className={tileBase}>
+          <a href={`/api/links/${encodeURIComponent(linkId)}/export`} download className={tileBase}>
             <Download className="w-3.5 h-3.5 text-foreground shrink-0" />
             <span className="text-[11.5px] font-semibold truncate">Export CSV</span>
             <span className="text-[10px] text-muted-foreground truncate">Raw scan logs</span>

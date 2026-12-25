@@ -114,6 +114,9 @@ export default function LinkQrCardActions({
       }
       URL.revokeObjectURL(blobUrl);
     };
+    img.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+    };
     img.src = blobUrl;
   };
 

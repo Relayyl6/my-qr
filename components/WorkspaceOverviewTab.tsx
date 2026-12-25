@@ -92,7 +92,8 @@ export default function WorkspaceOverviewTab({
   const shorteners = useMemo(() => microSaasItems.filter((i) => i.type === 'shortener'), [microSaasItems]);
 
   const totalSubscribers = useMemo(() => {
-    return customerContacts.length || mailLists.reduce((sum, list) => sum + (list._count?.contacts || 0), 0);
+    const listTotal = mailLists.reduce((sum, list) => sum + (list._count?.contacts || 0), 0);
+    return listTotal || customerContacts.length;
   }, [customerContacts, mailLists]);
 
   const totalAssetsCount = useMemo(() => {
@@ -354,6 +355,9 @@ export default function WorkspaceOverviewTab({
 
   // Filter tabs & interactive state
   const [selectedBarIndex, setSelectedBarIndex] = useState<number>(peakMonthIndex);
+  useEffect(() => {
+    setSelectedBarIndex(peakMonthIndex);
+  }, [timeFilter, peakMonthIndex]);
   const [searchQuery, setSearchQuery] = useState('');
   const [userAvatar, setUserAvatar] = useState<string | null>(user?.avatarUrl || null);
 

@@ -17,6 +17,7 @@ import {
   ExternalLink,
   BarChart3,
   ShieldCheck,
+  ShieldAlert,
   GitBranch,
   Clock,
   QrCode,
@@ -446,10 +447,20 @@ export default async function LinkDetailsPage({
                 <QrCode className="w-3.5 h-3.5 text-brand" />
                 <span>Live QR Code</span>
               </h2>
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-brand">
-                <ShieldCheck className="w-3 h-3" />
-                <span>OK ({scanCheck.contrastRatio}:1)</span>
-              </span>
+              {scanCheck.grade === 'risky' ? (
+                <span
+                  title={scanCheck.issues.join(' ')}
+                  className="inline-flex items-center gap-1 text-[10.5px] font-medium text-amber-600 dark:text-amber-400"
+                >
+                  <ShieldAlert className="w-3 h-3" />
+                  <span>Risky ({scanCheck.contrastRatio}:1)</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-brand">
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>OK ({scanCheck.contrastRatio}:1)</span>
+                </span>
+              )}
             </div>
 
             <LinkQrCardActions shortUrl={shortUrl} shortCode={link.shortCode} qrStyle={rawQrStyle} />

@@ -430,6 +430,11 @@ export default function SettingsPage() {
   }, [section, memberSearchDebounced, activityActorFilter, ownerTier, profile?.tier, role]);
 
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
   const showToast = (msg: string) => {
     setNotice(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -950,17 +955,22 @@ export default function SettingsPage() {
           const d = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(d.detail || d.error || 'Could not undo proposal.');
           const nextActions = Array.isArray(d.proposal?.actionsJson) ? d.proposal.actionsJson : undefined;
+          const nextStatus = d.proposal?.status || 'undone';
           setProposals((prev) =>
             prev.map((x) =>
               x.id === proposalId
-                ? { ...x, status: 'undone', ...(nextActions ? { actions: nextActions } : {}) }
+                ? { ...x, status: nextStatus, ...(nextActions ? { actions: nextActions } : {}) }
                 : x
             )
           );
           setActiveProposal((prev) =>
-            prev ? { ...prev, status: 'undone', ...(nextActions ? { actions: nextActions } : {}) } : null
+            prev ? { ...prev, status: nextStatus, ...(nextActions ? { actions: nextActions } : {}) } : null
           );
-          showToast('Proposal undone.');
+          showToast(
+            nextStatus === 'partially_applied'
+              ? 'Partially undone — some actions remain applied.'
+              : 'Proposal undone.'
+          );
         }}
       />
     </div>

@@ -220,11 +220,25 @@ export default function WorkspaceShell({
       });
       const data = await res.json().catch(() => ({}));
 
-      if (keep && (!res.ok || (data.claimedCount === 0 && data.remainingUnclaimed > 0))) {
+      if (!res.ok) {
         setDeviceClaimError(
           data.error ||
-            'Could not save your quick links right now. Please try again or discard them.'
+            (keep
+              ? 'Could not save your quick links right now. Please try again or discard them.'
+              : 'Could not discard your quick links right now. Please try again.')
         );
+        return;
+      }
+
+      if (keep && data.remainingUnclaimed > 0) {
+        setDeviceClaimError(
+          data.claimedCount > 0
+            ? `Saved ${data.claimedCount} link${data.claimedCount === 1 ? '' : 's'}, but ${data.remainingUnclaimed} could not be claimed due to your plan limit.`
+            : data.error || 'Could not save your quick links due to your plan limit.'
+        );
+        if (data.claimedCount > 0) {
+          setDeviceClaimLinks((prev) => prev.slice(data.claimedCount));
+        }
         return;
       }
 

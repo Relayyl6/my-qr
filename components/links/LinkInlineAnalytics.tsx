@@ -91,7 +91,15 @@ export default function LinkInlineAnalytics({
     recentScans,
   });
 
+  const rangeAbortRef = React.useRef<AbortController | null>(null);
+  React.useEffect(() => {
+    return () => {
+      rangeAbortRef.current?.abort();
+    };
+  }, []);
+
   const handleRangeChange = async (nextDays: number) => {
+    rangeAbortRef.current?.abort();
     setRangeDays(nextDays);
     setErrorMsg(null);
 
@@ -104,6 +112,8 @@ export default function LinkInlineAnalytics({
 
     if (!linkId) return;
 
+    const controller = new AbortController();
+    rangeAbortRef.current = controller;
     setLoading(true);
     try {
       const res = await fetch('/api/analytics/query', {
@@ -111,6 +121,7 @@ export default function LinkInlineAnalytics({
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         cache: 'no-store',
+        signal: controller.signal,
         body: JSON.stringify({ rangeDays: nextDays, linkId }),
       });
       if (!res.ok) {
@@ -166,10 +177,13 @@ export default function LinkInlineAnalytics({
         referrers: nextReferrers,
         recentScans: nextRecent,
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setErrorMsg('Network error updating date range.');
     } finally {
-      setLoading(false);
+      if (rangeAbortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
@@ -432,7 +446,7 @@ export default function LinkInlineAnalytics({
               <tbody className="divide-y divide-border">
                 {state.recentScans.map((row) => (
                   <tr key={row.id} className="hover:bg-surface-2/60 transition-colors">
-                    <td className="py-2.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
+                    <td suppressHydrationWarning className="py-2.5 px-4 font-mono text-muted-foreground whitespace-nowrap">
                       {new Date(row.scannedAt).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-4 font-medium whitespace-nowrap">

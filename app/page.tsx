@@ -80,7 +80,7 @@ export default async function Home() {
     if (user) {
       const [fetchedLinks, fetchedDomains, scanCount, creditRecord, fetchedMicroItems, fetchedMailLists, fetchedScans, fetchedContacts] = await Promise.all([
         prisma.qrLink.findMany({
-          where: { userId: user.id },
+          where: { userId: user.id, environment: 'live', isArchived: false },
           include: { landingPage: true, customDomain: true, routingRules: true },
           orderBy: { createdAt: 'desc' },
         }),
@@ -99,7 +99,7 @@ export default async function Home() {
           where: { userId: user.id },
         }),
         prisma.microSaasItem.findMany({
-          where: { userId: user.id },
+          where: { userId: user.id, isArchived: false },
           select: { id: true, type: true, slug: true, title: true, scansCount: true, createdAt: true, updatedAt: true, active: true, spec: true },
         }),
         prisma.customerMailList.findMany({
@@ -171,7 +171,7 @@ export default async function Home() {
     ultra: null,
   };
 
-  const activeLinksCount = links.filter((l) => !l.isArchived).length;
+  const activeLinksCount = links.filter((l) => !l.isArchived && l.published).length;
   const maxLinks = isAdmin ? null : (tier in linkLimits ? linkLimits[tier] : 5);
   const maxScans = isAdmin ? null : (tier in scanLimits ? scanLimits[tier] : 1000);
   const aiUsedUsd = aiCredit?.usedThisMonth ? Number(aiCredit.usedThisMonth) : 0;

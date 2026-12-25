@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { escapeCsvCell } from '@/lib/url/validateAndTrack';
 import { getCurrentUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -59,16 +60,16 @@ export async function GET(
   const maxRows: number | null = isAdmin || userTier === 'ultra' ? null : userTier === 'plus' ? 1000 : 100;
   const scansToExport = maxRows === null ? link.scans : link.scans.slice(0, maxRows);
 
-  // Build CSV content
+  // Build formula-safe, properly quoted CSV content (CWE-1236)
   const headers = ['Scanned At (UTC)', 'Device OS', 'Country', 'City', 'Rule Matched', 'Referrer', 'User Agent'];
   const rows = scansToExport.map((s) => [
-    s.scannedAt.toISOString(),
-    s.device || 'Unknown',
-    s.country || 'Unknown',
-    s.city || 'Unknown',
-    s.ruleFiredId || 'Default Destination',
-    s.referrer ? `"${s.referrer.replace(/"/g, '""')}"` : 'Direct / Camera App',
-    s.userAgent ? `"${s.userAgent.replace(/"/g, '""')}"` : 'Unknown',
+    escapeCsvCell(s.scannedAt.toISOString()),
+    escapeCsvCell(s.device || 'Unknown'),
+    escapeCsvCell(s.country || 'Unknown'),
+    escapeCsvCell(s.city || 'Unknown'),
+    escapeCsvCell(s.ruleFiredId || 'Default Destination'),
+    escapeCsvCell(s.referrer || 'Direct / Camera App'),
+    escapeCsvCell(s.userAgent || 'Unknown'),
   ]);
 
   const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');

@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
         ? Promise.resolve([])
         : prisma.microSaasItem
             .findMany({
-              where: { userId: user.id },
+              where: { userId: user.id, isArchived: false },
               select: { type: true, scansCount: true },
             })
             .catch(() => []),

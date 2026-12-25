@@ -130,11 +130,12 @@ export class DynamicQR {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
+    const onAbort = () => controller.abort();
     if (init.signal) {
       if (init.signal.aborted) {
         controller.abort();
       } else {
-        init.signal.addEventListener('abort', () => controller.abort(), { once: true });
+        init.signal.addEventListener('abort', onAbort, { once: true });
       }
     }
 
@@ -168,6 +169,7 @@ export class DynamicQR {
       });
     } finally {
       clearTimeout(timer);
+      init.signal?.removeEventListener('abort', onAbort);
     }
 
     const requestIdHeader = res.headers.get('x-request-id') || undefined;
@@ -228,7 +230,7 @@ export class DynamicQR {
     get: (id: string) =>
       this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}`),
     create: (input: CreateLinkInput) =>
-      this.request<{ data: unknown }>('/api/v1/links', {
+      this.request<Record<string, unknown>>('/api/v1/links', {
         method: 'POST',
         headers: input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : undefined,
         body: JSON.stringify({

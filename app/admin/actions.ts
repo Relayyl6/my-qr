@@ -108,6 +108,9 @@ export async function adminUpdateUserTier(userId: string, newTier: string) {
 
 export async function adminSetUserAiLimit(userId: string, monthlyLimitUsd: number) {
   const admin = await verifyAdmin();
+  if (!Number.isFinite(monthlyLimitUsd) || monthlyLimitUsd < 0) {
+    throw new Error('Monthly AI limit must be a non-negative finite number.');
+  }
 
   await prisma.aiCredit.upsert({
     where: { userId },
@@ -410,7 +413,22 @@ export async function adminCreatePromoCode(payload: {
   const admin = await verifyAdmin();
   const cleanCode = (payload.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
   if (!cleanCode) throw new Error('Valid promo code string is required.');
-  if (isNaN(payload.value) || payload.value <= 0) throw new Error('Discount value must be greater than 0.');
+  if (!Number.isFinite(payload.value) || payload.value <= 0) {
+    throw new Error('Discount value must be a finite number greater than 0.');
+  }
+  if ((payload.type || 'percent') === 'percent' && payload.value > 100) {
+    throw new Error('Percentage discount cannot exceed 100%.');
+  }
+  const parsedExpires = payload.expiresAt
+    ? new Date(payload.expiresAt.includes('T') ? payload.expiresAt : `${payload.expiresAt}T23:59:59+01:00`)
+    : null;
+  if (parsedExpires && Number.isNaN(parsedExpires.getTime())) {
+    throw new Error('Invalid expiration date.');
+  }
+  const parsedMaxRedemptions = payload.maxRedemptions ? Math.floor(Number(payload.maxRedemptions)) : null;
+  if (parsedMaxRedemptions !== null && (!Number.isFinite(parsedMaxRedemptions) || parsedMaxRedemptions < 1)) {
+    throw new Error('Max redemptions must be a positive integer.');
+  }
 
   const existing = await prisma.promoCode.findUnique({ where: { code: cleanCode } });
   if (existing) throw new Error(`Promo code "${cleanCode}" already exists.`);
@@ -423,9 +441,9 @@ export async function adminCreatePromoCode(payload: {
       offUsdCents: payload.type === 'fixed' ? Math.round(Number(payload.value) * 100) : null,
       appliesTo: payload.appliesTo || 'all',
       billingPeriod: payload.billingPeriod || 'both',
-      maxRedemptions: payload.maxRedemptions ? Number(payload.maxRedemptions) : null,
-      expiresAt: payload.expiresAt ? new Date(`${payload.expiresAt}T23:59:59+01:00`) : null,
-      endsAt: payload.expiresAt ? new Date(`${payload.expiresAt}T23:59:59+01:00`) : null,
+      maxRedemptions: parsedMaxRedemptions,
+      expiresAt: parsedExpires,
+      endsAt: parsedExpires,
       active: true,
     },
   });

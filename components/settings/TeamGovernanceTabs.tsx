@@ -170,17 +170,21 @@ export function MembersTab({
                       aria-label={`Role for ${m.email}`}
                       onChange={async (e) => {
                         const nextRole = e.target.value;
-                        const res = await fetch('/api/settings/members', {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ memberId: m.id, role: nextRole }),
-                        });
-                        if (res.ok) {
-                          setMembers((prev) => prev.map((x) => (x.id === m.id ? { ...x, role: nextRole } : x)));
-                          showToast(`Updated ${m.email} to ${nextRole}.`);
-                        } else {
-                          const d = await res.json().catch(() => ({}));
-                          setError(d.detail || 'Could not update role.');
+                        try {
+                          const res = await fetch('/api/settings/members', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ memberId: m.id, role: nextRole }),
+                          });
+                          if (res.ok) {
+                            setMembers((prev) => prev.map((x) => (x.id === m.id ? { ...x, role: nextRole } : x)));
+                            showToast(`Updated ${m.email} to ${nextRole}.`);
+                          } else {
+                            const d = await res.json().catch(() => ({}));
+                            setError(d.detail || 'Could not update role.');
+                          }
+                        } catch {
+                          setError('Network error while updating role.');
                         }
                       }}
                       className="h-7 rounded-md bg-surface-2 border border-border px-2 text-[11px] font-mono uppercase"
@@ -198,18 +202,22 @@ export function MembersTab({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/settings/members', {
-                          method: 'DELETE',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ memberId: m.id }),
-                        });
-                        if (res.ok) {
-                          setMembers((prev) => prev.filter((x) => x.id !== m.id));
-                          setSeatsUsed((n) => Math.max(1, n - 1));
-                          showToast(`Removed ${m.email}.`);
-                        } else {
-                          const d = await res.json().catch(() => ({}));
-                          setError(d.detail || 'Could not remove member.');
+                        try {
+                          const res = await fetch('/api/settings/members', {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ memberId: m.id }),
+                          });
+                          if (res.ok) {
+                            setMembers((prev) => prev.filter((x) => x.id !== m.id));
+                            setSeatsUsed((n) => Math.max(1, n - 1));
+                            showToast(`Removed ${m.email}.`);
+                          } else {
+                            const d = await res.json().catch(() => ({}));
+                            setError(d.detail || 'Could not remove member.');
+                          }
+                        } catch {
+                          setError('Network error while removing member.');
                         }
                       }}
                       className="h-7 px-2 rounded-md text-[11px] font-semibold text-destructive hover:bg-destructive/10 cursor-pointer"
