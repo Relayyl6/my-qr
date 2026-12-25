@@ -385,20 +385,23 @@ export default function ScanWorldMap({
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
-          <span className="px-1.5 font-mono text-[10px] text-muted-foreground tabular-nums select-none">
+          <span className="w-[52px] text-center font-mono text-[10px] text-muted-foreground tabular-nums select-none whitespace-nowrap">
             {mode === 'osm' ? osmZoomInfo.label : `${zoom.toFixed(1)}×`}
           </span>
-          {(mode === 'osm' || zoom > 1.05) && (
-            <button
-              type="button"
-              onClick={resetToOverview}
-              aria-label="Reset map view"
-              title="Reset to Overview"
-              className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-surface-2 cursor-pointer text-brand"
-            >
-              <RotateCcw className="w-3 h-3" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={resetToOverview}
+            disabled={mode === 'world' && zoom <= 1.05}
+            aria-label={mode === 'osm' || zoom > 1.05 ? 'Reset map view' : 'Already at overview'}
+            title={mode === 'osm' || zoom > 1.05 ? 'Reset to Overview' : 'Already at Overview'}
+            className={`w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors duration-200 ${
+              mode === 'osm' || zoom > 1.05
+                ? 'text-brand hover:bg-surface-2 cursor-pointer'
+                : 'text-muted-foreground/30 cursor-default'
+            }`}
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
         </div>
 
         {mode === 'osm' ? (
