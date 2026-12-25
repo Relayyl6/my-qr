@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { FluidReveal } from '@/components/motion/FluidReveal';
 import { prefersReducedMotion } from '@/lib/motion';
+import GrowingTreeCanvas from '@/components/landing/GrowingTreeCanvas';
 
 interface GrowthTreeShowcaseProps {
   onOpenWorkspace: () => void;
@@ -139,10 +140,10 @@ function easeOutCubic(t: number) {
 export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowcaseProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const rafRef = useRef<number | null>(null);
-  const [growth, setGrowth] = useState(0.28); // Starts as a delicate sapling
+  const [growth, setGrowth] = useState(0); // 0 = seed -> 1 = full fruiting tree
   const [isReplaying, setIsReplaying] = useState(false);
 
-  // Smooth scroll-driven growth from sapling (0.18) -> full fruiting tree (1.0)
+  // Smooth scroll-driven growth across all 6 phases from seed (0) -> full fruiting tree (1.0)
   useEffect(() => {
     if (prefersReducedMotion()) {
       setGrowth(1);
@@ -155,10 +156,10 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      const start = vh * 0.9;
-      const end = vh * 0.14;
+      const start = vh * 0.92;
+      const end = vh * 0.08;
       const raw = clamp01((start - rect.top) / Math.max(1, start - end));
-      setGrowth(0.18 + raw * 0.82);
+      setGrowth(raw);
     };
 
     handleScroll();
@@ -166,7 +167,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
     return () => window.removeEventListener('scroll', handleScroll);
   }, [isReplaying]);
 
-  const animateGrowth = (target: number, from = 0.08) => {
+  const animateGrowth = (target: number, from = 0) => {
     if (prefersReducedMotion()) {
       setGrowth(target);
       return;
@@ -174,7 +175,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     setIsReplaying(true);
     const startTime = performance.now();
-    const duration = Math.max(900, Math.abs(target - from) * 2800);
+    const duration = Math.max(1200, Math.abs(target - from) * 5200);
 
     const tick = (now: number) => {
       const t = clamp01((now - startTime) / duration);
@@ -196,16 +197,16 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
     };
   }, []);
 
-  const easedGrowth = easeOutCubic(clamp01(growth));
-  // Tree rises from roots upward via clip-path while scaling gracefully from sapling to adult tree
-  const revealTopPct = Math.max(0, Math.round((1 - easedGrowth) * 68));
-  const treeScale = 0.56 + easedGrowth * 0.44;
-  const activePillarId = growth < 0.45 ? 'seed' : growth < 0.8 ? 'branch' : 'harvest';
+  const easedGrowth = clamp01(growth);
+  const activePillarId = growth < 0.36 ? 'seed' : growth < 0.72 ? 'branch' : 'harvest';
 
   const stageLabel = useMemo(() => {
-    if (growth < 0.42) return 'Sapling';
-    if (growth < 0.78) return 'Branching';
-    return 'Full Canopy';
+    if (growth < 0.14) return 'Seed & Roots';
+    if (growth < 0.28) return 'Sprouting';
+    if (growth < 0.48) return 'Rising Sapling';
+    if (growth < 0.68) return 'Branching Out';
+    if (growth < 0.84) return 'Blooming Canopy';
+    return 'Blossoms & Fruits';
   }, [growth]);
 
   return (
@@ -295,39 +296,43 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
             </FluidReveal>
           </div>
 
-          {/* RIGHT: ONE SINGLE UNCLUTTERED GROWING BOTANICAL TREE */}
+          {/* RIGHT: ONE SINGLE UNCLUTTERED PROCEDURAL GROWING TREE (6 CONTINUOUS PHASES) */}
           <FluidReveal preset="scaleIn" delayMs={100} className="lg:col-span-6">
-            <div className="relative w-full max-w-[540px] mx-auto lg:ml-auto aspect-square rounded-3xl bg-[#000000] dark:bg-transparent overflow-hidden border border-[#11140F]/12 dark:border-transparent flex items-end justify-center shadow-[0_24px_70px_-18px_rgba(0,0,0,0.45)] dark:shadow-none">
-              {/* Soft emerald crown ambient glow */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 bottom-[22%] -translate-x-1/2 w-[72%] h-[60%] rounded-full blur-3xl transition-opacity duration-500"
-                style={{
-                  background: 'radial-gradient(circle, rgba(0,233,163,0.22) 0%, transparent 70%)',
-                  opacity: Math.max(0.15, easedGrowth * 0.9),
-                }}
-              />
+            <div className="w-full max-w-[540px] mx-auto lg:ml-auto space-y-3">
+              <div className="relative w-full aspect-square rounded-3xl bg-[#040806] dark:bg-transparent overflow-hidden border border-[#11140F]/12 dark:border-white/[0.08] flex items-center justify-center shadow-[0_24px_70px_-18px_rgba(0,0,0,0.45)] dark:shadow-none">
+                <GrowingTreeCanvas progress={easedGrowth} className="w-full h-full block" />
 
-              {/* Real generated botanical tree image growing seamlessly from sapling -> full adult tree */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/growth-tree.jpg"
-                alt="Minimalist emerald tree growing from sapling into full canopy"
-                loading="lazy"
-                decoding="async"
-                className="relative z-10 w-full h-full object-contain object-bottom mix-blend-screen select-none pointer-events-none will-change-transform"
-                style={{
-                  transformOrigin: 'bottom center',
-                  transform: `scale(${treeScale})`,
-                  clipPath: `inset(${revealTopPct}% 0% 0% 0%)`,
-                  transition: isReplaying ? 'none' : 'transform 120ms linear, clip-path 120ms linear',
-                }}
-              />
+                {/* Quiet minimal live phase indicator */}
+                <div className="absolute bottom-4 right-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 border border-[#00E9A3]/30 backdrop-blur-md text-[10.5px] font-mono text-[#E4F1EB]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00E9A3] animate-pulse" />
+                  <span>{stageLabel} · {Math.round(easedGrowth * 100)}%</span>
+                </div>
+              </div>
 
-              {/* Quiet minimal stage label */}
-              <div className="absolute bottom-4 right-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 border border-[#00E9A3]/30 backdrop-blur-md text-[10.5px] font-mono text-[#E4F1EB]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00E9A3]" />
-                <span>{stageLabel} · {Math.round(easedGrowth * 100)}%</span>
+              {/* Clean continuous growth scrubber so visitors can inspect every phase smoothly */}
+              <div className="px-2 flex items-center gap-3">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45 shrink-0">
+                  Seed
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(easedGrowth * 100)}
+                  aria-label="Scrub tree growth phase"
+                  onChange={(e) => {
+                    if (rafRef.current) {
+                      cancelAnimationFrame(rafRef.current);
+                      rafRef.current = null;
+                    }
+                    setIsReplaying(true);
+                    setGrowth(Number(e.target.value) / 100);
+                  }}
+                  className="flex-1 h-1.5 accent-[#007A52] dark:accent-[#00E9A3] cursor-pointer"
+                />
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45 shrink-0">
+                  Fruit
+                </span>
               </div>
             </div>
           </FluidReveal>
