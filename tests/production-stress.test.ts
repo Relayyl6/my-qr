@@ -14,6 +14,19 @@ function read(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
+function readSettingsBundle(): string {
+  const dir = path.join(ROOT, 'components/settings');
+  const parts = [read('app/settings/page.tsx')];
+  if (fs.existsSync(dir)) {
+    for (const file of fs.readdirSync(dir)) {
+      if (file.endsWith('.ts') || file.endsWith('.tsx')) {
+        parts.push(fs.readFileSync(path.join(dir, file), 'utf8'));
+      }
+    }
+  }
+  return parts.join('\n');
+}
+
 describe('Round-2 Production Stress Audit — RBAC & ABAC Matrix', () => {
   it('maps API & MCP scopes strictly to WorkspacePermission and fails closed on unknown scopes', () => {
     assert.equal(scopeToWorkspacePermission('links:read'), 'links:read');
@@ -154,7 +167,7 @@ describe('Round-2 Production Stress Audit — Source Hardening Invariants', () =
   });
 
   it('keeps webhook event options in Settings UI synced with SUPPORTED_WEBHOOK_EVENTS', () => {
-    const settingsSrc = read('app/settings/page.tsx');
+    const settingsSrc = readSettingsBundle();
     for (const evt of SUPPORTED_WEBHOOK_EVENTS) {
       assert.match(settingsSrc, new RegExp(evt.replace('.', '\\.')));
     }
@@ -275,7 +288,7 @@ describe('Round-3 Production Stress Audit — Rotation, SSRF, Crons, Billing & S
     assert.match(nextCfg, /Strict-Transport-Security/);
     assert.match(nextCfg, /no-referrer/);
 
-    const settings = read('app/settings/page.tsx');
+    const settings = readSettingsBundle();
     assert.match(settings, /d\?\.limits/);
     assert.match(settings, /busyWebhookId/);
   });
@@ -465,7 +478,7 @@ describe('Round-4 Architectural Follow-Ups', () => {
     assert.match(cmd, /\/api\/agents\/proposals\/run/);
     assert.doesNotMatch(cmd, /toolName: 'links\.update_or_create'/);
 
-    const settings = read('app/settings/page.tsx');
+    const settings = readSettingsBundle();
     assert.match(settings, /\/api\/agents\/proposals\/run/);
     assert.match(settings, /runningAgentId/);
 

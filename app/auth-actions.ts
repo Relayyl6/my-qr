@@ -15,6 +15,8 @@ const authSchema = z.object({
 
 export type AuthState = {
   success?: boolean;
+  code?: 'EMAIL_EXISTS' | 'ACCOUNT_DEACTIVATED';
+  email?: string;
   errors?: {
     email?: string[];
     password?: string[];
@@ -41,10 +43,23 @@ export async function signUp(prevState: AuthState, formData: FormData): Promise<
 
     const existing = await prisma.user.findFirst({
       where: { email: { equals: email, mode: 'insensitive' } },
-      select: { id: true },
+      select: { id: true, email: true, isDeactivated: true },
     });
     if (existing) {
-      return { errors: { email: ['An account with this email already exists'] } };
+      if (existing.isDeactivated) {
+        return {
+          code: 'ACCOUNT_DEACTIVATED',
+          email: existing.email,
+          message: 'An account with this email already exists and is deactivated. Enter your password on Log in to continue.',
+          errors: { email: ['Account already exists (deactivated)'] },
+        };
+      }
+      return {
+        code: 'EMAIL_EXISTS',
+        email: existing.email,
+        message: 'An account with this email already exists. Enter your password to sign in.',
+        errors: { email: ['An account with this email already exists'] },
+      };
     }
 
     const hashedPassword = await hashPassword(password);

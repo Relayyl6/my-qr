@@ -12,6 +12,18 @@ import { maskPiiForLlm } from '../lib/ai/tool-registry';
 
 const ROOT = process.cwd();
 const readSrc = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const readSettingsBundle = () => {
+  const dir = path.join(ROOT, 'components/settings');
+  const parts = [readSrc('app/settings/page.tsx')];
+  if (fs.existsSync(dir)) {
+    for (const file of fs.readdirSync(dir)) {
+      if (file.endsWith('.ts') || file.endsWith('.tsx')) {
+        parts.push(fs.readFileSync(path.join(dir, file), 'utf8'));
+      }
+    }
+  }
+  return parts.join('\n');
+};
 
 test('Wave 6: AGENT_REGISTRY exposes exact 8 canonical agent IDs', () => {
   assert.deepEqual(
@@ -66,7 +78,7 @@ test('Wave 6: MCP exposes 8 tools with McpDailyWriteCounter enforcement and Sett
   const json = (await res.json()) as { result: { tools: unknown[] } };
   assert.equal(json.result.tools.length, 8);
   const mcpSrc = readSrc('app/api/mcp/route.ts');
-  const settingsSrc = readSrc('app/settings/page.tsx');
+  const settingsSrc = readSettingsBundle();
 
   assert.match(mcpSrc, /mcpDailyWriteCounter/);
   assert.doesNotMatch(settingsSrc, /ships with Migration Batch M6|wired in Migration Batch M6/);

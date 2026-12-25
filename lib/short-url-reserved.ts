@@ -32,6 +32,7 @@ export const APP_ROUTE_SEGMENTS = [
   'q',
   'r',
   'guides',
+  'reset-password',
   'refund',
   'acceptable-use',
   'security',

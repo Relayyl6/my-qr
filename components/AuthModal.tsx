@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import { signIn, signUp } from '@/app/auth-actions';
 import { buildAnonHeaders, clearStoredAnonDevice } from '@/lib/anon/deviceStore';
@@ -18,7 +18,7 @@ function SubmitBtn({ isLogin }: { isLogin: boolean }) {
     <button
       type="submit"
       disabled={pending}
-      className="w-full rounded-xl bg-[#11140F] dark:bg-[#34D399] px-4 py-3 text-[14px] font-semibold text-white dark:text-[#09110D] transition-colors hover:bg-[#2A2E25] dark:hover:bg-[#2EC28A] disabled:opacity-50"
+      className="w-full rounded-xl bg-[#11140F] dark:bg-[#34D399] px-4 py-3 text-[14px] font-semibold text-white dark:text-[#09110D] transition-colors hover:bg-[#2A2E25] dark:hover:bg-[#2EC28A] disabled:opacity-50 cursor-pointer"
     >
       {pending ? (isLogin ? 'Signing in…' : 'Creating account…') : isLogin ? 'Sign in' : 'Create account'}
     </button>
@@ -26,7 +26,14 @@ function SubmitBtn({ isLogin }: { isLogin: boolean }) {
 }
 
 export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextUrl = null }: Props) {
-  const [tab, setTab] = useState<'login' | 'signup'>(defaultTab);
+  const [tab, setTab] = useState<'login' | 'signup' | 'forgot'>(defaultTab);
+  const [email, setEmail] = useState('');
+  const [redirectBanner, setRedirectBanner] = useState<string | null>(null);
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotMsg, setForgotMsg] = useState<string | null>(null);
+  const [forgotErr, setForgotErr] = useState<string | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+
   const [loginState, loginAction] = useFormState(signIn, {});
   const [signupState, signupAction] = useFormState(signUp, {});
   const [pendingClaimLinks, setPendingClaimLinks] = useState<
@@ -37,7 +44,27 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
 
   useEffect(() => {
     setTab(defaultTab);
-  }, [defaultTab]);
+    setRedirectBanner(null);
+    setForgotMsg(null);
+    setForgotErr(null);
+  }, [defaultTab, isOpen]);
+
+  // Auto-route duplicate email signups directly to the Login view with email prefilled & password focused
+  useEffect(() => {
+    if (
+      (signupState.code === 'EMAIL_EXISTS' || signupState.code === 'ACCOUNT_DEACTIVATED') &&
+      signupState.email
+    ) {
+      setEmail(signupState.email);
+      setRedirectBanner(
+        signupState.code === 'ACCOUNT_DEACTIVATED'
+          ? 'This account exists and is currently deactivated. Enter your password to continue.'
+          : 'Welcome back — an account with this email already exists. Enter your password to sign in.'
+      );
+      setTab('login');
+      window.setTimeout(() => passwordInputRef.current?.focus(), 60);
+    }
+  }, [signupState]);
 
   // Workstream Q5: Explicit Claim Dialog instead of silent claim
   useEffect(() => {
@@ -64,6 +91,37 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
         });
     }
   }, [loginState.success, signupState.success, onClose, nextUrl]);
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotErr(null);
+    setForgotMsg(null);
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) {
+      setForgotErr('Please enter your email address.');
+      return;
+    }
+    setForgotBusy(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmed }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setForgotErr(json.detail || json.error || 'Could not send reset link right now.');
+        return;
+      }
+      setForgotMsg(
+        json.message || 'If an account matches that email, we have sent a password reset link.'
+      );
+    } catch {
+      setForgotErr('Network error while sending reset link. Please try again.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
 
   const handleClaimAction = async (keep: boolean) => {
     setClaiming(true);
@@ -194,92 +252,178 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
         className="relative w-full max-w-sm rounded-3xl border border-[#11140F]/15 dark:border-white/12 bg-white dark:bg-[#101211] p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 text-[#11140F] dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Tab switcher */}
-        <div className="flex rounded-2xl bg-[#11140F]/5 dark:bg-white/[0.05] p-1 border border-transparent dark:border-white/[0.06]">
-          <button
-            type="button"
-            onClick={() => setTab('login')}
-            className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors cursor-pointer ${
-              tab === 'login' ? 'bg-white dark:bg-[#1A1E1C] text-[#11140F] dark:text-white shadow-sm' : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
-            }`}
-          >
-            Log in
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('signup')}
-            className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors cursor-pointer ${
-              tab === 'signup' ? 'bg-white dark:bg-[#1A1E1C] text-[#11140F] dark:text-white shadow-sm' : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
-            }`}
-          >
-            Create account
-          </button>
-        </div>
+        {tab !== 'forgot' && (
+          <div className="flex rounded-2xl bg-[#11140F]/5 dark:bg-white/[0.05] p-1 border border-transparent dark:border-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('login');
+                setRedirectBanner(null);
+              }}
+              className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                tab === 'login' ? 'bg-white dark:bg-[#1A1E1C] text-[#11140F] dark:text-white shadow-sm' : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+            >
+              Log in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('signup');
+                setRedirectBanner(null);
+              }}
+              className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                tab === 'signup' ? 'bg-white dark:bg-[#1A1E1C] text-[#11140F] dark:text-white shadow-sm' : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
+              }`}
+            >
+              Create account
+            </button>
+          </div>
+        )}
 
         <div>
           <h3 className="text-xl font-bold tracking-tight text-[#11140F] dark:text-white">
-            {tab === 'login' ? 'Welcome back' : 'Start your DynamicQR workspace'}
+            {tab === 'login'
+              ? 'Welcome back'
+              : tab === 'signup'
+                ? 'Start your DynamicQR workspace'
+                : 'Reset your password'}
           </h3>
           <p className="text-xs text-[#11140F]/55 dark:text-white/55 mt-1">
             {tab === 'login'
               ? 'Sign in to access your personal QR codes.'
-              : 'Create a private account to manage your dynamic links.'}
+              : tab === 'signup'
+                ? 'Create a private account to manage your dynamic links.'
+                : 'Enter your account email and we will send a single-use reset link.'}
           </p>
         </div>
 
-        {activeState.message && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 font-medium">
-            {activeState.message}
-          </div>
-        )}
-
-        <form action={tab === 'login' ? loginAction : signupAction} className="space-y-3.5">
-          {tab === 'signup' && (
+        {tab === 'forgot' ? (
+          <form onSubmit={handleForgotSubmit} className="space-y-3.5">
+            {forgotErr && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {forgotErr}
+              </div>
+            )}
+            {forgotMsg && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                {forgotMsg}
+              </div>
+            )}
             <div>
-              <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75 mb-1">Name</label>
+              <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75 mb-1">
+                Email address
+              </label>
               <input
-                type="text"
-                name="name"
-                placeholder="Alex Morgan"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="alex@example.com"
                 className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 px-3.5 py-2.5 text-sm text-[#11140F] dark:text-white placeholder:text-[#11140F]/30 dark:placeholder:text-white/35 outline-none focus:border-[#34D399]"
               />
             </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75 mb-1">Email address</label>
-            <input
-              type="email"
-              name="email"
-              required
-              placeholder="alex@example.com"
-              className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 px-3.5 py-2.5 text-sm text-[#11140F] dark:text-white placeholder:text-[#11140F]/30 dark:placeholder:text-white/35 outline-none focus:border-[#34D399]"
-            />
-            {signupState.errors?.email && (
-              <p className="mt-1 text-xs text-rose-500">{signupState.errors.email[0]}</p>
+            <button
+              type="submit"
+              disabled={forgotBusy}
+              className="w-full rounded-xl bg-[#11140F] dark:bg-[#34D399] px-4 py-3 text-[14px] font-semibold text-white dark:text-[#09110D] transition-colors hover:bg-[#2A2E25] dark:hover:bg-[#2EC28A] disabled:opacity-50 cursor-pointer"
+            >
+              {forgotBusy ? 'Sending reset link…' : 'Send reset link'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('login');
+                setForgotErr(null);
+                setForgotMsg(null);
+              }}
+              className="w-full text-center text-xs font-medium text-[#2F6B4F] dark:text-[#34D399] hover:underline cursor-pointer"
+            >
+              ← Back to Log in
+            </button>
+          </form>
+        ) : (
+          <>
+            {redirectBanner && tab === 'login' && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+                {redirectBanner}
+              </div>
             )}
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75 mb-1">Password</label>
-            <input
-              type="password"
-              name="password"
-              required
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 px-3.5 py-2.5 text-sm text-[#11140F] dark:text-white placeholder:text-[#11140F]/30 dark:placeholder:text-white/35 outline-none focus:border-[#34D399]"
-            />
-            {signupState.errors?.password && (
-              <p className="mt-1 text-xs text-rose-500">{signupState.errors.password[0]}</p>
+            {activeState.message && !(tab === 'login' && redirectBanner) && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                {activeState.message}
+              </div>
             )}
-          </div>
 
-          <div className="pt-1">
-            <SubmitBtn isLogin={tab === 'login'} />
-          </div>
-        </form>
+            <form action={tab === 'login' ? loginAction : signupAction} className="space-y-3.5">
+              {tab === 'signup' && (
+                <div>
+                  <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75 mb-1">Name</label>
+                  <input
+                    type="text"
+                    name="name"
+                    placeholder="Alex Morgan"
+                    className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 px-3.5 py-2.5 text-sm text-[#11140F] dark:text-white placeholder:text-[#11140F]/30 dark:placeholder:text-white/35 outline-none focus:border-[#34D399]"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75 mb-1">Email address</label>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="alex@example.com"
+                  className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 px-3.5 py-2.5 text-sm text-[#11140F] dark:text-white placeholder:text-[#11140F]/30 dark:placeholder:text-white/35 outline-none focus:border-[#34D399]"
+                />
+                {tab === 'signup' && signupState.errors?.email && (
+                  <p className="mt-1 text-xs text-rose-500">{signupState.errors.email[0]}</p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-[#11140F]/70 dark:text-white/75">Password</label>
+                  {tab === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab('forgot');
+                        setForgotErr(null);
+                        setForgotMsg(null);
+                      }}
+                      className="text-[11px] font-medium text-[#2F6B4F] dark:text-[#34D399] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input
+                  ref={passwordInputRef}
+                  type="password"
+                  name="password"
+                  required
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-black/40 px-3.5 py-2.5 text-sm text-[#11140F] dark:text-white placeholder:text-[#11140F]/30 dark:placeholder:text-white/35 outline-none focus:border-[#34D399]"
+                />
+                {tab === 'signup' && signupState.errors?.password && (
+                  <p className="mt-1 text-xs text-rose-500">{signupState.errors.password[0]}</p>
+                )}
+              </div>
+
+              <div className="pt-1">
+                <SubmitBtn isLogin={tab === 'login'} />
+              </div>
+            </form>
+          </>
+        )}
 
         <button
+          type="button"
           onClick={onClose}
           className="w-full text-center text-xs text-[#11140F]/50 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white transition-colors cursor-pointer"
         >

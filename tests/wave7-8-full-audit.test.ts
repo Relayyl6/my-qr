@@ -7,6 +7,18 @@ import { generateOpenApiSpec } from '../lib/api/v1/openapi';
 
 const ROOT = process.cwd();
 const readSrc = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const readSettingsBundle = () => {
+  const dir = path.join(ROOT, 'components/settings');
+  const parts = [readSrc('app/settings/page.tsx')];
+  if (fs.existsSync(dir)) {
+    for (const file of fs.readdirSync(dir)) {
+      if (file.endsWith('.ts') || file.endsWith('.tsx')) {
+        parts.push(fs.readFileSync(path.join(dir, file), 'utf8'));
+      }
+    }
+  }
+  return parts.join('\n');
+};
 
 describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
   it('locks confirmed tightened AI budget caps ($0.25 / $1.50 / $4.50 / $9.00) with zero drift', () => {
@@ -159,7 +171,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(llmsSrc.includes('create_link'));
     assert.ok(!llmsSrc.includes('create_short_link'));
 
-    const settingsSrc = readSrc('app/settings/page.tsx');
+    const settingsSrc = readSettingsBundle();
     assert.ok(!settingsSrc.includes('(Workstream Z)'));
     assert.ok(settingsSrc.includes('Import History'));
     assert.ok(settingsSrc.includes('Always on'));
@@ -242,7 +254,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(subShell.includes('PLATFORM'));
     assert.ok(subShell.includes('Bulk Import'));
 
-    const settingsSrc = readSrc('app/settings/page.tsx');
+    const settingsSrc = readSettingsBundle();
     assert.ok(settingsSrc.includes('lg:sticky lg:top-4'));
 
     const docsSrc = readSrc('app/docs/page.tsx');
@@ -270,7 +282,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(pageIdRoute.includes('export async function DELETE'));
     assert.ok(pageIdRoute.includes('export async function PATCH'));
 
-    const settingsSrc = readSrc('app/settings/page.tsx');
+    const settingsSrc = readSettingsBundle();
     assert.ok(!settingsSrc.includes('TotpCredential'));
     assert.ok(!settingsSrc.includes('ENABLE_ENTERPRISE_SSO'));
     assert.ok(settingsSrc.includes('/api/v1/webhooks/'));
