@@ -89,7 +89,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
 
       {/* Vertically & Horizontally Centered Headline + Dual Pill CTA Lockup */}
       <div className="hero-viewport-copy relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
-        <FluidStaggerGroup stepMs={65} className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
+        <FluidStaggerGroup stepMs={65} className="max-w-5xl mx-auto space-y-3.5 sm:space-y-4">
           <HeroHeadline />
 
           <p

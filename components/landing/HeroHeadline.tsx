@@ -86,6 +86,32 @@ function InlineQrMark() {
   );
 }
 
+/**
+ * Subtle inline code tag symbol (`</>`) placed after the word "code".
+ */
+function InlineCodeTag() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex items-center align-[-0.06em] ml-[0.14em] text-[#2F6B4F] dark:text-[#34D399] select-none"
+    >
+      <svg
+        viewBox="0 0 28 20"
+        fill="none"
+        className="w-[0.98em] h-[0.72em]"
+      >
+        <path
+          d="M8.5 4.5 2.5 10l6 5.5M19.5 4.5l6 5.5-6 5.5M15.8 2.5l-3.6 15"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
 export default function HeroHeadline() {
   const [wordIdx, setWordIdx] = useState(0);
 
@@ -102,39 +128,41 @@ export default function HeroHeadline() {
   return (
     <h1
       data-fluid-item
-      className="text-[clamp(1.75rem,0.95rem+3.65vw,3.3rem)] font-bold tracking-[-0.035em] leading-[1.12] text-foreground"
+      className="text-[clamp(1.45rem,0.85rem+2.95vw,3.1rem)] font-bold tracking-[-0.035em] leading-[1.15] text-foreground"
       style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
     >
-      <span>The </span>
-      {/* Whole-word font + text morph inside a reserved inline-grid slot (zero layout shift) */}
-      <span className="inline-grid place-items-center align-baseline">
-        <span
-          aria-hidden="true"
-          className="invisible col-start-1 row-start-1 font-semibold uppercase tracking-[0.02em]"
-          style={{ fontFamily: 'var(--font-legal-display), sans-serif' }}
-        >
-          smartest
+      <span className="block sm:whitespace-nowrap">
+        <span>The </span>
+        {/* Whole-word font + text morph inside a reserved inline-grid slot (zero layout shift) */}
+        <span className="inline-grid place-items-center align-baseline">
+          <span
+            aria-hidden="true"
+            className="invisible col-start-1 row-start-1 font-semibold italic px-[0.06em]"
+            style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
+          >
+            smartest
+          </span>
+          <span
+            key={wordIdx}
+            className={`col-start-1 row-start-1 whitespace-nowrap transition-opacity duration-300 ${current.className}`}
+            style={current.style}
+          >
+            {current.word}
+          </span>
         </span>
-        <span
-          key={wordIdx}
-          className={`col-start-1 row-start-1 whitespace-nowrap transition-opacity duration-300 ${current.className}`}
-          style={current.style}
-        >
-          {current.word}
+        <span> platform to </span>
+        <span className="inline-flex items-baseline whitespace-nowrap">
+          <span
+            className="inline-block text-[1.1em] leading-none italic font-semibold text-[#1F5E43] dark:text-[#34D399] pr-[0.02em]"
+            style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
+          >
+            R
+          </span>
+          <span>oute</span>
         </span>
       </span>
-      <span> platform to </span>
-      <span className="inline-flex items-baseline whitespace-nowrap">
-        <span
-          className="inline-block text-[1.12em] leading-none italic font-semibold text-[#1F5E43] dark:text-[#34D399] pr-[0.02em]"
-          style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
-        >
-          R
-        </span>
-        <span>oute</span>
-      </span>{' '}
-      <span className="inline sm:block">
-        every printed{' '}
+      <span className="block sm:whitespace-nowrap mt-0.5">
+        every possible{' '}
         <span className="inline-flex items-baseline whitespace-nowrap gap-[0.14em]">
           <span
             className="font-bold tracking-[0.01em] text-[#1F5E43] dark:text-[#34D399]"
@@ -144,7 +172,10 @@ export default function HeroHeadline() {
           </span>
           <InlineQrMark />
         </span>{' '}
-        code
+        <span className="inline-flex items-baseline whitespace-nowrap">
+          <span>code</span>
+          <InlineCodeTag />
+        </span>
       </span>
     </h1>
   );
