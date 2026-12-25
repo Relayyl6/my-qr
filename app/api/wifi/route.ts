@@ -88,7 +88,8 @@ export async function POST(req: NextRequest) {
 
     const ssid = (body.ssid || "").toString().trim();
     const password = (body.password || "").toString().trim();
-    const authType = (body.authType || "WPA").toString().trim().toUpperCase(); // 'WPA' | 'WEP' | 'nopass'
+    const rawAuth = (body.authType || "WPA").toString().trim();
+    const authType = rawAuth.toLowerCase() === "nopass" ? "nopass" : rawAuth.toUpperCase() === "WEP" ? "WEP" : "WPA";
     const isHidden = Boolean(body.isHidden);
     const location = (body.location || "").toString().trim();
     const welcomeMessage = (body.welcomeMessage || "").toString().trim();
