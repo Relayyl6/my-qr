@@ -38,8 +38,17 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
         },
         include: { qrLink: true },
       });
-      if (landingPage?.qrLink?.destinationUrl) {
-        destinationUrl = landingPage.qrLink.destinationUrl;
+      if (landingPage) {
+        const canViewDraft =
+          landingPage.published ||
+          isAdmin ||
+          Boolean(currentUser && landingPage.qrLink?.userId === currentUser.id);
+        if (!canViewDraft) {
+          notFound();
+        }
+        if (landingPage.qrLink?.destinationUrl) {
+          destinationUrl = landingPage.qrLink.destinationUrl;
+        }
       } else {
         workspacePage = await prisma.page.findFirst({
           where: {
@@ -65,8 +74,15 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
               OR: [{ id: pageId }, { shortCode: pageId }],
             },
           });
-          if (link?.destinationUrl) {
-            destinationUrl = link.destinationUrl;
+          if (link) {
+            const canViewLink =
+              isAdmin || Boolean(currentUser && link.userId === currentUser.id);
+            if (!canViewLink) {
+              notFound();
+            }
+            if (link.destinationUrl) {
+              destinationUrl = link.destinationUrl;
+            }
           }
         }
       }
@@ -181,7 +197,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
       });
 
       if (existing) {
-        if (existing.qrLink.userId && existing.qrLink.userId !== user.id && !userIsAdmin) {
+        if (existing.qrLink.userId !== user.id && !userIsAdmin) {
           throw new Error('Access denied.');
         }
         if (publish && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
@@ -253,8 +269,20 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
           },
         });
         if (link) {
-          if (link.userId && link.userId !== user.id && !userIsAdmin) {
+          if (link.userId !== user.id && !userIsAdmin) {
             throw new Error('Access denied.');
+          }
+          if (publish && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
+            const allowedPages = PLANS[(user.tier || 'free').toLowerCase() as PlanTier]?.microsaas.landing_page ?? 1;
+            const publishedCount = await prisma.landingPage.count({
+              where: {
+                qrLink: { userId: user.id },
+                published: true,
+              },
+            });
+            if (publishedCount >= allowedPages) {
+              throw new Error(`Published landing page limit reached (${allowedPages}). Save as draft or upgrade.`);
+            }
           }
           await prisma.landingPage.create({
             data: {

@@ -1,8 +1,17 @@
+import { notFound } from 'next/navigation';
 import { buildMenuPageMetadata, loadMenuPageData } from '@/lib/catalog/loadMenuPage';
 import MenuInteractiveView from '@/components/MenuInteractiveView';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+function safeDecodeOrderRef(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
 
 export async function generateMetadata({
   params,
@@ -10,7 +19,9 @@ export async function generateMetadata({
   params: { slug: string; orderRef: string } | Promise<{ slug: string; orderRef: string }>;
 }) {
   const { slug, orderRef } = await Promise.resolve(params);
-  return buildMenuPageMetadata(slug, decodeURIComponent(orderRef));
+  const decoded = safeDecodeOrderRef(orderRef);
+  if (!decoded) return { title: 'Order Not Found | DynamicQR' };
+  return buildMenuPageMetadata(slug, decoded);
 }
 
 export default async function MenuOrderDetailRoutePage({
@@ -19,7 +30,8 @@ export default async function MenuOrderDetailRoutePage({
   params: { slug: string; orderRef: string } | Promise<{ slug: string; orderRef: string }>;
 }) {
   const { slug, orderRef } = await Promise.resolve(params);
-  const decodedRef = decodeURIComponent(orderRef);
+  const decodedRef = safeDecodeOrderRef(orderRef);
+  if (!decodedRef) notFound();
 
   const { item, isOwner, isSignedIn, safeSections, spec, ownerOrders, jsonLd } =
     await loadMenuPageData(slug, { skipScan: true });
@@ -28,7 +40,7 @@ export default async function MenuOrderDetailRoutePage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <MenuInteractiveView
         itemId={item.id}

@@ -113,8 +113,9 @@ export async function POST(req: NextRequest) {
 
     const finalSlug = slugResult.slug;
 
-    // Standard Wi-Fi connection string: WIFI:T:WPA;S:MySSID;P:MyPassword;H:false;;
-    const wifiQrString = `WIFI:T:${authType};S:${ssid};P:${password};H:${isHidden ? "true" : "false"};;`;
+    // Standard Wi-Fi connection string with RFC escaping: WIFI:T:WPA;S:MySSID;P:MyPassword;H:false;;
+    const escWifi = (v: string) => v.replace(/([\\;,:"])/g, '\\$1');
+    const wifiQrString = `WIFI:T:${authType};S:${escWifi(ssid)};P:${escWifi(password)};H:${isHidden ? "true" : "false"};;`;
 
     const specPayload = {
       ssid,

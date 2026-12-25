@@ -30,9 +30,14 @@ export async function generateMetadata({
 
   const spec = (item.spec as any) || {};
   const ssid = spec.ssid || item.title;
-  const security = spec.encryption || 'WPA2/WPA3';
+  const security =
+    spec.authType === 'nopass'
+      ? 'Open'
+      : spec.authType || spec.encryption || 'WPA2/WPA3';
   const pageTitle = `Connect to ${item.title} — Instant Contactless Wi-Fi | DynamicQR`;
-  const pageDesc = spec.notes ||
+  const pageDesc =
+    spec.welcomeMessage ||
+    spec.notes ||
     `One-tap Wi-Fi connection for ${item.title}. SSID: "${ssid}" (${security} Secured). Scan QR code or tap to connect without typing long passwords.`;
   const canonicalUrl = `${APP_URL}/w/${slug}`;
 
@@ -114,7 +119,10 @@ export default async function WifiPublicPage({
         location={spec.location}
         bannerUrl={spec.bannerUrl || ''}
         logoUrl={spec.logoUrl || ''}
-        wifiQrString={spec.wifiQrString || `WIFI:T:${spec.authType || 'WPA'};S:${spec.ssid || item.title};P:${spec.password || ''};;`}
+        wifiQrString={
+          spec.wifiQrString ||
+          `WIFI:T:${spec.authType || 'WPA'};S:${String(spec.ssid || item.title).replace(/([\\;,:"])/g, '\\$1')};P:${String(spec.password || '').replace(/([\\;,:"])/g, '\\$1')};;`
+        }
         showBranding={spec.showBranding !== false}
       />
     </>

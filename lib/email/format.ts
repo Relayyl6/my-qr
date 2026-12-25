@@ -39,7 +39,12 @@ function escapeBasicHtml(raw: string): string {
 function sanitizeInlineHref(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (trimmed === '#' || /^\{\{\s*[a-zA-Z0-9_]+(?:\s*\|\s*[^}]*?)?\s*\}\}$/.test(trimmed)) {
+  if (trimmed === '#') return trimmed;
+  if (/^\{\{\s*[a-zA-Z0-9_]+(?:\s*\|\s*[^}]*?)?\s*\}\}$/.test(trimmed)) {
+    // Reject dangerous schemes inside merge-tag fallbacks (e.g. {{url|javascript:alert(1)}})
+    if (/(?:javascript|vbscript|data)\s*:/i.test(trimmed)) {
+      return null;
+    }
     return trimmed;
   }
   try {
@@ -67,8 +72,9 @@ function applyInlineFormatting(input: string): string {
           /\[([^\]]+)\]\(([^)\s]+)\)/g,
           (_match, label: string, url: string) => {
             const safe = sanitizeInlineHref(url);
-            if (!safe) return label;
-            return `<a href="${safe}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${label}</a>`;
+            const safeLabel = escapeBasicHtml(label);
+            if (!safe) return safeLabel;
+            return `<a href="${escapeBasicHtml(safe)}" style="color:#2F6B4F;font-weight:600;text-decoration:underline;">${safeLabel}</a>`;
           }
         )
         .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -92,8 +98,14 @@ export function compileRichEmailBody(raw: string): string {
 
   // If the author pasted a complete block HTML document/template, apply only inline
   // markdown outside HTML tags + preserve block markup directly.
+  // Strip active/dangerous tags and inline event handlers even in rich HTML bodies
   if (/<(table|div|p|h[1-6]|ul|ol|blockquote)\b/i.test(normalized)) {
-    return applyInlineFormatting(normalized);
+    const scrubbed = normalized
+      .replace(/<\s*(script|style|iframe|object|embed|form|input|button|meta|link|base)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+      .replace(/<\s*(script|style|iframe|object|embed|form|input|button|meta|link|base)\b[^>]*\/?>/gi, '')
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript|data)\s*:[^"']*\2/gi, '$1="#"');
+    return applyInlineFormatting(scrubbed);
   }
 
   const lines = normalized.split('\n');

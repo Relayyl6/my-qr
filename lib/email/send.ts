@@ -755,7 +755,7 @@ export async function broadcastCustomerMailCampaign({
     isCustomerBroadcast: true,
   });
   const plainText = sampleHtml.replace(/<[^>]*>?/gm, " ").replace(/\s+/g, " ").trim();
-  const contentHash = crypto.createHash("sha256").update(`${subject}\n${sampleHtml}`).digest("hex");
+  const contentHash = crypto.createHash("sha256").update(`${subject}\n${sampleHtml}\n${plainText}`).digest("hex");
 
   await prisma.customerMailCampaign.update({
     where: { id: campaign.id },

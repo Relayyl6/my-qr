@@ -1109,9 +1109,9 @@ export function generateStyledVectorSvg(
     descEl +
     defs +
     bgRect +
-    (paths.bodyPath ? `<path d="${paths.bodyPath}" fill="${bodyFill}"/>` : '') +
-    (paths.eyeFramePath ? `<path d="${paths.eyeFramePath}" fill="${frameFill}" fill-rule="evenodd"/>` : '') +
-    (paths.eyeBallPath ? `<path d="${paths.eyeBallPath}" fill="${ballFill}" fill-rule="evenodd"/>` : '') +
+    (paths.bodyPath ? `<path d="${paths.bodyPath}" fill="${esc(bodyFill)}"/>` : '') +
+    (paths.eyeFramePath ? `<path d="${paths.eyeFramePath}" fill="${esc(frameFill)}" fill-rule="evenodd"/>` : '') +
+    (paths.eyeBallPath ? `<path d="${paths.eyeBallPath}" fill="${esc(ballFill)}" fill-rule="evenodd"/>` : '') +
     imageEl +
     `</svg>`
   );

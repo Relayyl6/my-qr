@@ -95,8 +95,25 @@ export async function POST(req: NextRequest) {
     const expiresAt = body.expiresAt ? new Date(body.expiresAt) : undefined;
     const password = (body.password || "").toString().trim();
 
-    if (!destinationUrl || !destinationUrl.startsWith("http")) {
+    const isValidHttpUrl = (raw: string) => {
+      try {
+        const parsed = new URL(raw);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    };
+    if (!destinationUrl || !isValidHttpUrl(destinationUrl)) {
       return NextResponse.json({ error: "Please enter a valid HTTP/HTTPS destination URL" }, { status: 400 });
+    }
+    if (iosUrl && !isValidHttpUrl(iosUrl)) {
+      return NextResponse.json({ error: "iOS deep link URL must be a valid HTTP/HTTPS URL" }, { status: 400 });
+    }
+    if (androidUrl && !isValidHttpUrl(androidUrl)) {
+      return NextResponse.json({ error: "Android deep link URL must be a valid HTTP/HTTPS URL" }, { status: 400 });
+    }
+    if (ogImage && !isValidHttpUrl(ogImage)) {
+      return NextResponse.json({ error: "OG image URL must be a valid HTTP/HTTPS URL" }, { status: 400 });
     }
 
     const slugResult = await resolveUniqueMicroSaasSlug({
@@ -184,8 +201,25 @@ export async function PUT(req: NextRequest) {
     const expiresAt = body.expiresAt ? new Date(body.expiresAt) : undefined;
     const password = (body.password || "").toString().trim();
 
-    if (destinationUrl && !destinationUrl.startsWith("http")) {
+    const isValidHttpUrlPatch = (raw: string) => {
+      try {
+        const parsed = new URL(raw);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    };
+    if (destinationUrl && !isValidHttpUrlPatch(destinationUrl)) {
       return NextResponse.json({ error: "Please enter a valid HTTP/HTTPS destination URL" }, { status: 400 });
+    }
+    if (iosUrl && !isValidHttpUrlPatch(iosUrl)) {
+      return NextResponse.json({ error: "iOS deep link URL must be a valid HTTP/HTTPS URL" }, { status: 400 });
+    }
+    if (androidUrl && !isValidHttpUrlPatch(androidUrl)) {
+      return NextResponse.json({ error: "Android deep link URL must be a valid HTTP/HTTPS URL" }, { status: 400 });
+    }
+    if (ogImage && !isValidHttpUrlPatch(ogImage)) {
+      return NextResponse.json({ error: "OG image URL must be a valid HTTP/HTTPS URL" }, { status: 400 });
     }
 
     const prevSpec = (existing.spec as any) || {};

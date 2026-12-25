@@ -275,7 +275,12 @@ export function renderServerQrPdfBuffer(options: ServerQrRenderOptions): Buffer 
     bytePos += b.length;
   };
 
-  pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  pushBuf(
+    Buffer.from([
+      0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a,
+      0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a,
+    ])
+  );
 
   offsets.push(bytePos);
   pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');

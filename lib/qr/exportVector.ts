@@ -53,7 +53,13 @@ export async function generateCleanVectorSvg(
   });
 
   if (title && !svg.includes("<title>")) {
-    svg = svg.replace(/<svg([^>]*)>/, `<svg$1><title>${title}</title>`);
+    const safeTitle = title
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+    svg = svg.replace(/<svg([^>]*)>/, `<svg$1><title>${safeTitle}</title>`);
   }
 
   return svg;

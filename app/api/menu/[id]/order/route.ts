@@ -92,19 +92,38 @@ export async function POST(
 
     const orderRecord = normalizeOrderRecord(rawRecord, spec, currency);
 
-    const existingOrders = Array.isArray(spec.orders) ? spec.orders : [];
-    const nextOrders = [orderRecord, ...existingOrders].slice(0, 500);
-
+    // Atomic prepend prevents dropping concurrent customer orders
     await prisma.$executeRaw`
       UPDATE "MicroSaasItem"
-      SET "spec" = jsonb_set(COALESCE("spec"::jsonb, '{}'::jsonb), '{orders}', ${JSON.stringify(nextOrders)}::jsonb, true),
-          "updatedAt" = NOW()
+      SET "spec" = jsonb_set(
+        COALESCE("spec"::jsonb, '{}'::jsonb),
+        '{orders}',
+        (
+          SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb)
+          FROM (
+            SELECT elem
+            FROM jsonb_array_elements(
+              jsonb_build_array(${JSON.stringify(orderRecord)}::jsonb) ||
+              CASE
+                WHEN jsonb_typeof(COALESCE("spec"::jsonb->'orders', '[]'::jsonb)) = 'array'
+                THEN "spec"::jsonb->'orders'
+                ELSE '[]'::jsonb
+              END
+            ) WITH ORDINALITY AS t(elem, ord)
+            ORDER BY ord
+            LIMIT 500
+          ) sub
+        ),
+        true
+      ),
+      "updatedAt" = NOW()
       WHERE "id" = ${item.id}
     `;
 
-    const origin = `${req.headers.get('x-forwarded-proto') || 'https'}://${req.headers.get('host') || new URL(APP_URL).host}`;
-    const profileUrl = `${origin}/m/${item.slug}`;
-    const orderUrl = `${profileUrl}/${orderId}`;
+    // Use authoritative APP_URL (never trust spoofable Host/X-Forwarded-Proto headers in merchant emails)
+    const origin = APP_URL.replace(/\/+$/, '');
+    const profileUrl = `${origin}/m/${encodeURIComponent(item.slug)}`;
+    const orderUrl = `${profileUrl}/${encodeURIComponent(orderId)}`;
 
     let emailSent = false;
     let emailError: string | null = null;
