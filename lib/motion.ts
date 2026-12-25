@@ -19,11 +19,12 @@ export type MotionPreset =
   | 'clipUp'
   | 'tiltIn'
   | 'pop'
-  | 'animeDashLeft'
-  | 'animeDashRight'
-  | 'animeArcBottom'
-  | 'animeFlipSnap'
-  | 'animeZoomImpact';
+  | 'ghostTrail'
+  | 'blurRise'
+  | 'curtainReveal'
+  | 'glideLeft'
+  | 'glideRight'
+  | 'springBloom';
 
 export interface MotionHandle {
   cancel: () => void;
@@ -147,50 +148,16 @@ export function enter(
     clipUp: { opacity: [0, 1], clipPath: ['inset(14% 0% 0% 0% round 16px)', 'inset(0% 0% 0% 0% round 16px)'], translateY: [14, 0] },
     tiltIn: { opacity: [0, 1], rotate: [-1.4, 0], translateY: [18, 0], scale: [0.98, 1] },
     pop: { opacity: [0, 1], scale: [0.92, 1] },
-    animeDashLeft: {
-      opacity: [0, 1],
-      translateX: [-120, 0],
-      translateY: [60, 0],
-      skewX: [-16, 0],
-      rotate: [-7, 0],
-      scale: [0.82, 1],
-    },
-    animeDashRight: {
-      opacity: [0, 1],
-      translateX: [120, 0],
-      translateY: [-48, 0],
-      skewX: [16, 0],
-      rotate: [7, 0],
-      scale: [0.84, 1],
-    },
-    animeArcBottom: {
-      opacity: [0, 1],
-      translateX: [-48, 0],
-      translateY: [96, 0],
-      skewY: [-6, 0],
-      rotate: [9, 0],
-      scale: [0.86, 1],
-    },
-    animeFlipSnap: {
-      opacity: [0, 1],
-      translateX: [44, 0],
-      translateY: [36, 0],
-      rotate: [4, 0],
-      skewX: [-8, 0],
-      scale: [0.84, 1],
-    },
-    animeZoomImpact: {
-      opacity: [0, 1],
-      translateX: [-28, 0],
-      translateY: [-32, 0],
-      rotate: [-5, 0],
-      scale: [1.22, 1],
-    },
+    ghostTrail: { opacity: [0, 1], translateX: [-42, 0], translateY: [22, 0], scale: [0.94, 1] },
+    blurRise: { opacity: [0, 1], filter: ['blur(12px)', 'blur(0px)'], translateY: [28, 0] },
+    curtainReveal: { opacity: [0, 1], clipPath: ['inset(22% 0% 0% 0% round 16px)', 'inset(0% 0% 0% 0% round 16px)'], translateY: [20, 0] },
+    glideLeft: { opacity: [0, 1], translateX: [40, 0] },
+    glideRight: { opacity: [0, 1], translateX: [-40, 0] },
+    springBloom: { opacity: [0, 1], scale: [0.91, 1], translateY: [16, 0] },
   };
 
-  const isAnime = preset.startsWith('anime');
-  const ease = isAnime ? 'outExpo' : preset === 'pop' ? 'outBack' : 'outExpo';
-  const targetDuration = isAnime ? 860 : Math.max(duration, preset === 'fade' ? 460 : 540);
+  const ease = preset === 'pop' || preset === 'springBloom' ? 'outBack' : 'outExpo';
+  const targetDuration = Math.max(duration, preset === 'fade' ? 460 : 540);
 
   const finished = loadAnime()
     .then((mod) => {
@@ -247,11 +214,12 @@ export function exit(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mot
     clipUp: { opacity: [1, 0], translateY: [0, 10] },
     tiltIn: { opacity: [1, 0], scale: [1, 0.97] },
     pop: { opacity: [1, 0], scale: [1, 0.95] },
-    animeDashLeft: { opacity: [1, 0], translateX: [0, -32], skewX: [0, -8] },
-    animeDashRight: { opacity: [1, 0], translateX: [0, 32], skewX: [0, 8] },
-    animeArcBottom: { opacity: [1, 0], translateY: [0, 28], rotate: [0, 5] },
-    animeFlipSnap: { opacity: [1, 0], scale: [1, 0.92], skewX: [0, 6] },
-    animeZoomImpact: { opacity: [1, 0], scale: [1, 1.08] },
+    ghostTrail: { opacity: [1, 0], translateX: [0, -18] },
+    blurRise: { opacity: [1, 0], filter: ['blur(0px)', 'blur(8px)'] },
+    curtainReveal: { opacity: [1, 0], translateY: [0, 12] },
+    glideLeft: { opacity: [1, 0], translateX: [0, -18] },
+    glideRight: { opacity: [1, 0], translateX: [0, 18] },
+    springBloom: { opacity: [1, 0], scale: [1, 0.94] },
   };
 
   const finished = loadAnime()

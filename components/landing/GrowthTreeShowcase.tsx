@@ -142,11 +142,11 @@ interface ShowcaseCard {
   imageAlt: string;
   offsetClass: string;
   revealPreset:
-    | 'animeDashLeft'
-    | 'animeDashRight'
-    | 'animeArcBottom'
-    | 'animeFlipSnap'
-    | 'animeZoomImpact';
+    | 'ghostTrail'
+    | 'blurRise'
+    | 'curtainReveal'
+    | 'glideLeft'
+    | 'springBloom';
   revealDelay: number;
   stageBg: string;
 }
@@ -161,7 +161,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/tool-shortener.png',
     imageAlt: 'Dynamic QR shortcode studio',
     offsetClass: 'lg:mt-0',
-    revealPreset: 'animeDashLeft',
+    revealPreset: 'ghostTrail',
     revealDelay: 0,
     stageBg: 'bg-[#0B0F0D]',
   },
@@ -174,8 +174,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/mock-iphone.png',
     imageAlt: 'Smart device routing preview',
     offsetClass: 'lg:mt-6',
-    revealPreset: 'animeArcBottom',
-    revealDelay: 90,
+    revealPreset: 'blurRise',
+    revealDelay: 80,
     stageBg: 'bg-transparent',
   },
   {
@@ -187,8 +187,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/tool-storefront.jpg',
     imageAlt: 'Business profiles and digital menu storefront',
     offsetClass: 'lg:mt-12',
-    revealPreset: 'animeFlipSnap',
-    revealDelay: 150,
+    revealPreset: 'curtainReveal',
+    revealDelay: 140,
     stageBg: 'bg-[#F6F5F2] dark:bg-[#101311]',
   },
   {
@@ -200,7 +200,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/tool-vcard.jpg',
     imageAlt: 'Digital vCard and bio hub preview',
     offsetClass: 'lg:mt-6',
-    revealPreset: 'animeDashRight',
+    revealPreset: 'glideLeft',
     revealDelay: 110,
     stageBg: 'bg-[#0B0D0C]',
   },
@@ -213,8 +213,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/dashboard-preview-dark.jpg',
     imageAlt: 'DynamicQR live Recharts analytics dashboard',
     offsetClass: 'lg:mt-0',
-    revealPreset: 'animeZoomImpact',
-    revealDelay: 180,
+    revealPreset: 'springBloom',
+    revealDelay: 170,
     stageBg: 'bg-white dark:bg-[#080907]',
   },
 ];

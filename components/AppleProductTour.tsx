@@ -38,26 +38,26 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
     <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-x-clip transition-colors duration-200 font-sans selection:bg-[#34D399] selection:text-[#080907]">
       <HeroSection onOpenWorkspace={handleOpenWorkspace} />
       <GrowthTreeShowcase onOpenWorkspace={handleOpenWorkspace} />
-      <FluidReveal preset="animeArcBottom" threshold={0.08} rootMargin="0px 0px -22% 0px">
+      <FluidReveal preset="blurRise" threshold={0.08} rootMargin="0px 0px -18% 0px">
         <RoutingEngineSection />
       </FluidReveal>
-      <FluidReveal preset="animeDashRight" threshold={0.08} rootMargin="0px 0px -22% 0px" delayMs={40}>
+      <FluidReveal preset="curtainReveal" threshold={0.08} rootMargin="0px 0px -18% 0px" delayMs={40}>
         <PlatformToolsSection onOpenWorkspace={handleOpenWorkspace} />
       </FluidReveal>
-      <FluidReveal preset="clipUp" threshold={0.08} rootMargin="0px 0px -22% 0px" delayMs={40}>
+      <FluidReveal preset="glideRight" threshold={0.08} rootMargin="0px 0px -18% 0px" delayMs={40}>
         <StudioAndAnalyticsSection />
       </FluidReveal>
-      <FluidReveal preset="animeDashLeft" threshold={0.08} rootMargin="0px 0px -22% 0px" delayMs={40}>
+      <FluidReveal preset="ghostTrail" threshold={0.08} rootMargin="0px 0px -18% 0px" delayMs={40}>
         <IndustryPlaybooksSection />
       </FluidReveal>
-      <FluidReveal preset="blurIn" threshold={0.1} rootMargin="0px 0px -22% 0px" delayMs={40}>
+      <FluidReveal preset="blurRise" threshold={0.1} rootMargin="0px 0px -18% 0px" delayMs={40}>
         <TestimonialsSection />
       </FluidReveal>
-      <FluidReveal preset="animeFlipSnap" threshold={0.08} rootMargin="0px 0px -22% 0px" delayMs={40}>
+      <FluidReveal preset="glideLeft" threshold={0.08} rootMargin="0px 0px -18% 0px" delayMs={40}>
         <ComparisonSection />
       </FluidReveal>
       <LockscreenChangelogStack />
-      <FluidReveal preset="animeZoomImpact" threshold={0.12} rootMargin="0px 0px -18% 0px" delayMs={40}>
+      <FluidReveal preset="springBloom" threshold={0.12} rootMargin="0px 0px -16% 0px" delayMs={40}>
         <ClosingCtaSection onOpenWorkspace={handleOpenWorkspace} />
       </FluidReveal>
     </div>
