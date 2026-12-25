@@ -152,7 +152,7 @@ function renderCompetitorCell(state: CellState) {
 
 export default function ComparisonSection() {
   return (
-    <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-10 w-full border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-10 w-full font-sans">
       <div className="max-w-[1600px] mx-auto">
       <div className="max-w-3xl space-y-2.5 mb-10">
         <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">

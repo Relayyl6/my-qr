@@ -105,7 +105,7 @@ export default function IndustryPlaybooksSection() {
   return (
     <section
       id="industries"
-      className="py-12 lg:py-20 px-4 sm:px-6 md:px-10 max-w-[1280px] mx-auto border-t border-border font-sans space-y-6"
+      className="py-12 lg:py-20 px-4 sm:px-6 md:px-10 max-w-[1280px] mx-auto font-sans space-y-6"
     >
       {/* Icon + label only chips (snap-scrollable on mobile) */}
       <div

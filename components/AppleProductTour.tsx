@@ -38,26 +38,26 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
     <div className="w-full bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] overflow-x-clip transition-colors duration-200 font-sans selection:bg-[#34D399] selection:text-[#080907]">
       <HeroSection onOpenWorkspace={handleOpenWorkspace} />
       <GrowthTreeShowcase onOpenWorkspace={handleOpenWorkspace} />
-      <FluidReveal preset="blurIn">
+      <FluidReveal preset="animeArcBottom">
         <RoutingEngineSection />
       </FluidReveal>
-      <FluidReveal preset="slideLeft" delayMs={60}>
+      <FluidReveal preset="animeDashRight" delayMs={60}>
         <PlatformToolsSection onOpenWorkspace={handleOpenWorkspace} />
       </FluidReveal>
       <FluidReveal preset="clipUp" delayMs={50}>
         <StudioAndAnalyticsSection />
       </FluidReveal>
-      <FluidReveal preset="scaleIn" delayMs={60}>
+      <FluidReveal preset="animeDashLeft" delayMs={60}>
         <IndustryPlaybooksSection />
       </FluidReveal>
-      <FluidReveal preset="slideRight" delayMs={40}>
+      <FluidReveal preset="blurIn" delayMs={40}>
         <TestimonialsSection />
       </FluidReveal>
-      <FluidReveal preset="tiltIn" delayMs={70}>
+      <FluidReveal preset="animeFlipSnap" delayMs={70}>
         <ComparisonSection />
       </FluidReveal>
       <LockscreenChangelogStack />
-      <FluidReveal preset="pop" delayMs={60}>
+      <FluidReveal preset="animeZoomImpact" delayMs={60}>
         <ClosingCtaSection onOpenWorkspace={handleOpenWorkspace} />
       </FluidReveal>
     </div>

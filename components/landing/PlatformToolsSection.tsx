@@ -243,7 +243,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   return (
     <section
       id="tools"
-      className="py-12 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-border font-sans"
+      className="py-12 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto font-sans"
     >
       {/* Desktop Header + Expanding-Panel Gallery (>= lg) */}
       <div className="hidden lg:block space-y-8">

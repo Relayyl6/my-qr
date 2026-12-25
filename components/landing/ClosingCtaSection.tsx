@@ -22,7 +22,7 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
   };
 
   return (
-    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto font-sans">
       <div
         onMouseMove={handleMouseMove}
         onMouseEnter={() => setCursor((prev) => ({ ...prev, active: true }))}

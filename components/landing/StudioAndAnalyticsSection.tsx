@@ -187,7 +187,7 @@ export default function StudioAndAnalyticsSection() {
   return (
     <section
       id="studio"
-      className="py-12 lg:py-16 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto border-t border-[#11140F]/10 dark:border-white/10 font-sans"
+      className="py-12 lg:py-16 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto font-sans"
     >
       {/* Editorial Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">

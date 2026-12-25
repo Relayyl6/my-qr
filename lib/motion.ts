@@ -18,7 +18,12 @@ export type MotionPreset =
   | 'blurIn'
   | 'clipUp'
   | 'tiltIn'
-  | 'pop';
+  | 'pop'
+  | 'animeDashLeft'
+  | 'animeDashRight'
+  | 'animeArcBottom'
+  | 'animeFlipSnap'
+  | 'animeZoomImpact';
 
 export interface MotionHandle {
   cancel: () => void;
@@ -142,16 +147,57 @@ export function enter(
     clipUp: { opacity: [0, 1], clipPath: ['inset(14% 0% 0% 0% round 16px)', 'inset(0% 0% 0% 0% round 16px)'], translateY: [14, 0] },
     tiltIn: { opacity: [0, 1], rotate: [-1.4, 0], translateY: [18, 0], scale: [0.98, 1] },
     pop: { opacity: [0, 1], scale: [0.92, 1] },
+    animeDashLeft: {
+      opacity: [0, 1],
+      translateX: [-120, 0],
+      translateY: [60, 0],
+      skewX: [-16, 0],
+      rotate: [-7, 0],
+      scale: [0.82, 1],
+    },
+    animeDashRight: {
+      opacity: [0, 1],
+      translateX: [120, 0],
+      translateY: [-48, 0],
+      skewX: [16, 0],
+      rotate: [7, 0],
+      scale: [0.84, 1],
+    },
+    animeArcBottom: {
+      opacity: [0, 1],
+      translateX: [-48, 0],
+      translateY: [96, 0],
+      skewY: [-6, 0],
+      rotate: [9, 0],
+      scale: [0.86, 1],
+    },
+    animeFlipSnap: {
+      opacity: [0, 1],
+      translateX: [44, 0],
+      translateY: [36, 0],
+      rotate: [4, 0],
+      skewX: [-8, 0],
+      scale: [0.84, 1],
+    },
+    animeZoomImpact: {
+      opacity: [0, 1],
+      translateX: [-28, 0],
+      translateY: [-32, 0],
+      rotate: [-5, 0],
+      scale: [1.22, 1],
+    },
   };
 
-  const ease = preset === 'pop' ? 'outBack' : 'outExpo';
+  const isAnime = preset.startsWith('anime');
+  const ease = isAnime || preset === 'pop' ? 'outBack' : 'outExpo';
+  const targetDuration = isAnime ? 680 : Math.max(duration, preset === 'fade' ? 420 : 480);
 
   const finished = loadAnime()
     .then((mod) => {
       if (cancelled) return;
       const inst = mod.animate(el, {
         ...fromMap[preset],
-        duration: Math.max(duration, preset === 'fade' ? 420 : 480),
+        duration: targetDuration,
         delay: delayMs,
         ease,
         loop: false,
@@ -201,6 +247,11 @@ export function exit(el: HTMLElement | null, preset: MotionPreset = 'fade'): Mot
     clipUp: { opacity: [1, 0], translateY: [0, 10] },
     tiltIn: { opacity: [1, 0], scale: [1, 0.97] },
     pop: { opacity: [1, 0], scale: [1, 0.95] },
+    animeDashLeft: { opacity: [1, 0], translateX: [0, -32], skewX: [0, -8] },
+    animeDashRight: { opacity: [1, 0], translateX: [0, 32], skewX: [0, 8] },
+    animeArcBottom: { opacity: [1, 0], translateY: [0, 28], rotate: [0, 5] },
+    animeFlipSnap: { opacity: [1, 0], scale: [1, 0.92], skewX: [0, 6] },
+    animeZoomImpact: { opacity: [1, 0], scale: [1, 1.08] },
   };
 
   const finished = loadAnime()

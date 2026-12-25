@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   collapse,
   createMotionScope,
@@ -12,6 +12,61 @@ import {
   staggerIn,
   type MotionPreset,
 } from '@/lib/motion';
+
+function isAnimePreset(preset: MotionPreset): boolean {
+  return (
+    preset === 'animeDashLeft' ||
+    preset === 'animeDashRight' ||
+    preset === 'animeArcBottom' ||
+    preset === 'animeFlipSnap' ||
+    preset === 'animeZoomImpact'
+  );
+}
+
+/**
+ * Brief manga/anime streaming speed-lines + curved energy slash rendered only
+ * while an `anime*` entrance plays, fading to 0 once settled so cards stay clean.
+ */
+function AnimeSpeedLines({ preset, active }: { preset: MotionPreset; active: boolean }) {
+  if (!active) return null;
+
+  const isFromRight = preset === 'animeDashRight' || preset === 'animeFlipSnap';
+  const isZoom = preset === 'animeZoomImpact';
+  const isArc = preset === 'animeArcBottom';
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 240 180"
+      fill="none"
+      className="pointer-events-none absolute -inset-6 w-[calc(100%+3rem)] h-[calc(100%+3rem)] z-20 overflow-visible animate-[animeStreak_720ms_cubic-bezier(0.16,1,0.3,1)_forwards]"
+      style={isFromRight ? { transform: 'scaleX(-1)' } : undefined}
+    >
+      {isZoom ? (
+        <>
+          <line x1="120" y1="90" x2="12" y2="10" stroke="#00E9A3" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+          <line x1="120" y1="90" x2="228" y2="14" stroke="#00E9A3" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
+          <line x1="120" y1="90" x2="8" y2="146" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.35" />
+          <line x1="120" y1="90" x2="232" y2="162" stroke="#00E9A3" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+          <circle cx="120" cy="90" r="68" stroke="#00E9A3" strokeWidth="1.2" strokeDasharray="18 24" opacity="0.45" />
+        </>
+      ) : isArc ? (
+        <>
+          <path d="M 10 175 Q 72 82 224 22" stroke="#00E9A3" strokeWidth="2.4" strokeLinecap="round" opacity="0.78" />
+          <path d="M 30 182 Q 92 98 232 48" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.3" />
+          <path d="M -2 152 Q 48 64 196 10" stroke="#00E9A3" strokeWidth="1.3" strokeLinecap="round" opacity="0.48" />
+        </>
+      ) : (
+        <>
+          <line x1="-18" y1="168" x2="118" y2="86" stroke="#00E9A3" strokeWidth="2.6" strokeLinecap="round" opacity="0.8" />
+          <line x1="-8" y1="142" x2="152" y2="52" stroke="#00E9A3" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
+          <line x1="8" y1="176" x2="176" y2="96" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.3" />
+          <path d="M -12 126 Q 58 76 168 38" stroke="#00E9A3" strokeWidth="1.2" strokeLinecap="round" opacity="0.45" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 /**
  * Viewport scroll-reveal wrapper powered by `@/lib/motion` (anime.js v5).
@@ -31,6 +86,8 @@ export function FluidReveal({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [burstActive, setBurstActive] = useState(false);
+  const anime = isAnimePreset(preset);
 
   useEffect(() => {
     const el = ref.current;
@@ -43,24 +100,61 @@ export function FluidReveal({
       return;
     }
 
+    let burstTimer: number | null = null;
+    const triggerBurst = () => {
+      if (!anime) return;
+      setBurstActive(true);
+      burstTimer = window.setTimeout(() => setBurstActive(false), 780 + delayMs);
+    };
+
     const rect = el.getBoundingClientRect();
     const alreadyInView = rect.top < window.innerHeight * 0.96 && rect.bottom > 0;
     if (alreadyInView) {
+      triggerBurst();
       const handle = enter(el, preset, delayMs);
       handle.finished.then(() => {
         el.style.transform = '';
         el.style.filter = '';
         el.style.clipPath = '';
       });
-      return () => handle.cancel();
+      return () => {
+        handle.cancel();
+        if (burstTimer) window.clearTimeout(burstTimer);
+      };
     }
 
     el.style.opacity = '0';
-    return scrollReveal(el, preset, threshold, delayMs);
-  }, [preset, threshold, delayMs]);
+    if (!anime || typeof IntersectionObserver === 'undefined') {
+      return scrollReveal(el, preset, threshold, delayMs);
+    }
+
+    let cleanupReveal: (() => void) | null = null;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            triggerBurst();
+            const handle = enter(el, preset, delayMs);
+            cleanupReveal = () => handle.cancel();
+            obs.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold }
+    );
+    obs.observe(el);
+
+    return () => {
+      obs.disconnect();
+      cleanupReveal?.();
+      if (burstTimer) window.clearTimeout(burstTimer);
+    };
+  }, [preset, threshold, delayMs, anime]);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} className={`${anime ? 'relative ' : ''}${className}`}>
+      {anime && <AnimeSpeedLines preset={preset} active={burstActive} />}
       {children}
     </div>
   );

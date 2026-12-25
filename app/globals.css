@@ -231,9 +231,27 @@ body,
   animation: dqr-scan-beam 2.8s ease-in-out infinite;
 }
 
+@keyframes animeStreak {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translate3d(-16px, 14px, 0);
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) translate3d(18px, -14px, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-dqr-scan-beam {
     animation: none;
     opacity: 0;
+  }
+  [class*="animeStreak"] {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }

@@ -141,9 +141,13 @@ interface ShowcaseCard {
   imageDark: string;
   imageAlt: string;
   offsetClass: string;
-  revealPreset: 'slideUp' | 'blurIn' | 'clipUp' | 'slideLeft' | 'slideRight';
+  revealPreset:
+    | 'animeDashLeft'
+    | 'animeDashRight'
+    | 'animeArcBottom'
+    | 'animeFlipSnap'
+    | 'animeZoomImpact';
   revealDelay: number;
-  caption: string;
   stageBg: string;
 }
 
@@ -157,9 +161,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/tool-shortener.png',
     imageAlt: 'Dynamic QR shortcode studio',
     offsetClass: 'lg:mt-16',
-    revealPreset: 'slideUp',
+    revealPreset: 'animeDashLeft',
     revealDelay: 0,
-    caption: 'Swap destinations · 0 reprints',
     stageBg: 'bg-[#0B0F0D]',
   },
   {
@@ -171,9 +174,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/mock-iphone.png',
     imageAlt: 'Smart device routing preview',
     offsetClass: 'lg:mt-28',
-    revealPreset: 'blurIn',
-    revealDelay: 70,
-    caption: 'iOS · Android · Geo · Time slots',
+    revealPreset: 'animeArcBottom',
+    revealDelay: 90,
     stageBg: 'bg-[#F0F4F1] dark:bg-[#0D1310]',
   },
   {
@@ -185,9 +187,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/tool-storefront.jpg',
     imageAlt: 'Business profiles and digital menu storefront',
     offsetClass: 'lg:mt-40',
-    revealPreset: 'clipUp',
-    revealDelay: 120,
-    caption: 'Visual cards & live orders',
+    revealPreset: 'animeFlipSnap',
+    revealDelay: 150,
     stageBg: 'bg-[#F6F5F2] dark:bg-[#101311]',
   },
   {
@@ -199,9 +200,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/tool-vcard.jpg',
     imageAlt: 'Digital vCard and bio hub preview',
     offsetClass: 'lg:mt-2',
-    revealPreset: 'slideLeft',
-    revealDelay: 50,
-    caption: 'RFC vCard · Bio Hub · Guest Wi-Fi',
+    revealPreset: 'animeDashRight',
+    revealDelay: 60,
     stageBg: 'bg-[#0B0D0C]',
   },
   {
@@ -213,9 +213,8 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageDark: '/images/dashboard-preview-dark.jpg',
     imageAlt: 'DynamicQR live Recharts analytics dashboard',
     offsetClass: 'lg:mt-44',
-    revealPreset: 'slideRight',
-    revealDelay: 160,
-    caption: 'Real-time charts & street map',
+    revealPreset: 'animeZoomImpact',
+    revealDelay: 180,
     stageBg: 'bg-white dark:bg-[#080907]',
   },
 ];
@@ -444,7 +443,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
   return (
     <section
       id="growth-ecosystem"
-      className="relative w-full bg-[#F7F8F5] dark:bg-[#080907] border-y border-[#11140F]/8 dark:border-white/[0.06] overflow-x-clip transition-colors duration-200"
+      className="relative w-full bg-[#F7F8F5] dark:bg-[#080907] overflow-x-clip transition-colors duration-200"
     >
       {/* SCROLL-DRIVEN 66-FRAME STICKY THEATER — tree sprouts automatically as you scroll! */}
       <div
@@ -463,16 +462,24 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
             }}
           />
 
-          <div className="relative z-10 max-w-[1340px] w-full mx-auto space-y-8 sm:space-y-10">
-            {/* Compact Architectural Eyebrow */}
-            <div className="flex items-center justify-between gap-4">
-              <div className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#007A52] dark:text-[#00E9A3] font-semibold">
-                <span className="text-[9px]">▸</span>
-                <span>From Seed to Ecosystem</span>
+          <div className="relative z-10 max-w-[1340px] w-full mx-auto space-y-6 sm:space-y-8">
+            {/* Restored top heading text ONLY (no old 01 box clutter) + live frame readout */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#007A52] dark:text-[#00E9A3] font-semibold">
+                  <span className="text-[9px]">▸</span>
+                  <span>From Seed to Ecosystem</span>
+                </div>
+                <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#11140F]/45 dark:text-white/40 tabular-nums">
+                  FRAME {String(frame + 1).padStart(2, '0')} / {TOTAL_FRAMES}
+                </span>
               </div>
-              <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#11140F]/45 dark:text-white/40 tabular-nums">
-                FRAME {String(frame + 1).padStart(2, '0')} / {TOTAL_FRAMES}
-              </span>
+              <h2 className="text-2xl sm:text-3xl lg:text-[40px] font-semibold tracking-tight leading-[1.1] text-[#11140F] dark:text-white max-w-4xl">
+                From one seed link.{' '}
+                <span className="text-[#11140F]/45 dark:text-white/45 font-medium">
+                  Grow every QR code, short URL, profile, and audience channel into a living ecosystem.
+                </span>
+              </h2>
             </div>
 
             {/* 2-Column Open Canvas: Dynamic Editorial Act LEFT | Naked Transparent Tree RIGHT */}
@@ -693,8 +700,8 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
         </div>
       </div>
 
-      {/* BOTTOM STAGGERED 5-COLUMN PRODUCT SHOWCASE (CLEAN, BRIGHT, CRISP SCREENSHOTS) */}
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 pb-20 sm:pb-28 pt-14 border-t border-[#11140F]/8 dark:border-white/[0.06]">
+      {/* BOTTOM STAGGERED 5-COLUMN PRODUCT SHOWCASE — CLEAN, FRAMELESS, ANIME-STYLE ENTRANCES */}
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 pb-20 sm:pb-28 pt-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 lg:gap-5 items-start">
           {SHOWCASE_CARDS.map((card) => (
             <FluidReveal
@@ -715,44 +722,37 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                   <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </span>
 
-                <div className={`mt-4 rounded-2xl overflow-hidden border border-[#11140F]/12 dark:border-white/[0.12] shadow-sm group-hover:shadow-lg group-hover:border-[#007A52]/35 dark:group-hover:border-[#00E9A3]/35 transition-all duration-300 ${card.stageBg}`}>
-                  <div className="relative w-full aspect-[4/3] overflow-hidden">
-                    {card.imageLight !== card.imageDark ? (
-                      <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={card.imageLight}
-                          alt={card.imageAlt}
-                          loading="lazy"
-                          className="w-full h-full object-cover object-top dark:hidden transition-transform duration-700 ease-out group-hover:scale-105"
-                        />
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={card.imageDark}
-                          alt={card.imageAlt}
-                          loading="lazy"
-                          className="w-full h-full object-cover object-top hidden dark:block transition-transform duration-700 ease-out group-hover:scale-105"
-                        />
-                      </>
-                    ) : (
-                      /* eslint-disable-next-line @next/next/no-img-element */
+                <div
+                  className={`mt-4 relative w-full aspect-[4/3] rounded-2xl overflow-hidden shadow-[0_12px_34px_-16px_rgba(17,20,15,0.28)] dark:shadow-[0_16px_40px_-14px_rgba(0,0,0,0.75)] ring-1 ring-[#11140F]/10 dark:ring-white/[0.12] group-hover:ring-[#007A52]/45 dark:group-hover:ring-[#00E9A3]/45 group-hover:-translate-y-1 transition-all duration-300 ${card.stageBg}`}
+                >
+                  {card.imageLight !== card.imageDark ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={card.imageLight}
                         alt={card.imageAlt}
                         loading="lazy"
-                        className={`w-full h-full transition-transform duration-700 ease-out group-hover:scale-105 ${
-                          card.id === 'smart-routing' ? 'object-contain p-3' : 'object-cover object-top'
-                        }`}
+                        className="w-full h-full object-cover object-top dark:hidden transition-transform duration-700 ease-out group-hover:scale-105"
                       />
-                    )}
-                  </div>
-
-                  <div className="px-3 py-2 border-t border-[#11140F]/8 dark:border-white/[0.08] bg-white dark:bg-[#0B0F0D] flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10.5px] text-[#11140F]/65 dark:text-white/65 truncate">
-                      {card.caption}
-                    </span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3] shrink-0" />
-                  </div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={card.imageDark}
+                        alt={card.imageAlt}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top hidden dark:block transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                    </>
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={card.imageLight}
+                      alt={card.imageAlt}
+                      loading="lazy"
+                      className={`w-full h-full transition-transform duration-700 ease-out group-hover:scale-105 ${
+                        card.id === 'smart-routing' ? 'object-contain p-3' : 'object-cover object-top'
+                      }`}
+                    />
+                  )}
                 </div>
               </Link>
             </FluidReveal>
