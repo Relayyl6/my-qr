@@ -1024,7 +1024,7 @@ export default function WorkspaceOverviewTab({
           
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 shrink-0">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-[#11140F]/75 dark:text-white/75 tracking-tight">
                   Scan Velocity &amp; Traffic
@@ -1054,14 +1054,14 @@ export default function WorkspaceOverviewTab({
                 >
                   {scanGrowth.percentText}
                 </span>
-                <span className="text-[11px] text-[#11140F]/50 dark:text-white/45 hidden md:inline whitespace-nowrap">
+                <span className="text-[11px] text-[#11140F]/50 dark:text-white/45 hidden xl:inline whitespace-nowrap">
                   across {links.length} links &amp; {microSaasItems.length} active tools
                 </span>
               </div>
             </div>
 
-            {/* Single-row Chart Type + Time Filter Controls (horizontally scrollable on narrow mobile) */}
-            <div className="flex items-center gap-2 self-start flex-nowrap overflow-x-auto max-w-full pb-0.5 sm:pb-0">
+            {/* Single-row Chart Type + Time Filter Controls (never clips Range!) */}
+            <div className="flex items-center gap-1.5 self-start shrink-0 max-w-full overflow-x-auto pb-0.5 sm:pb-0">
               <div className="flex items-center p-0.5 rounded-lg bg-[#F4F6F2] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/[0.08] text-[11px] shrink-0">
                 <button
                   type="button"
@@ -1072,9 +1072,10 @@ export default function WorkspaceOverviewTab({
                       : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
                   }`}
                   title="Area chart"
+                  aria-label="Area chart"
                 >
-                  <TrendingUp className="w-3 h-3" />
-                  <span className="hidden sm:inline">Area</span>
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Area</span>
                 </button>
                 <button
                   type="button"
@@ -1085,9 +1086,10 @@ export default function WorkspaceOverviewTab({
                       : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'
                   }`}
                   title="Bar chart"
+                  aria-label="Bar chart"
                 >
-                  <BarChart3 className="w-3 h-3" />
-                  <span className="hidden sm:inline">Bar</span>
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Bar</span>
                 </button>
               </div>
 
@@ -1100,7 +1102,7 @@ export default function WorkspaceOverviewTab({
                       key={tab}
                       type="button"
                       onClick={() => setTimeFilter(tab)}
-                      className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
+                      className={`px-2 py-1 rounded-md font-medium capitalize transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
                         timeFilter === tab
                           ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#080907] font-semibold shadow-2xs'
                           : 'text-[#11140F]/60 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white'

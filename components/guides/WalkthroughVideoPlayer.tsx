@@ -99,7 +99,7 @@ const CHAPTERS: WalkthroughChapter[] = [
     durationSec: 7,
     caption:
       'Inspect every QR code on its dedicated page with inline daily charts, an interactive world scan map, and shareable Wrapped stories.',
-    imageSrc: '/images/workspace-overview-real.jpg',
+    imageSrc: '/images/dashboard-preview-dark.jpg',
     imageAlt: 'DynamicQR analytics dashboard and workspace overview',
     stageBg: '#0A0B0C',
     ctaLabel: 'Open Analytics',
@@ -161,8 +161,8 @@ export default function WalkthroughVideoPlayer() {
           : 'space-y-6'
       }
     >
-      <div className={expanded ? 'w-full max-w-6xl mx-auto space-y-4' : 'space-y-4'}>
-        {/* Pure, borderless video stage — zero overlays smothering the screen */}
+      <div className={expanded ? 'w-full max-w-6xl mx-auto space-y-4' : 'space-y-6'}>
+        {/* Edge-to-edge full-screen video stage on desktop/landscape (lg+); clean 16:9 on mobile & portrait tablet */}
         <div
           role="button"
           tabIndex={0}
@@ -174,7 +174,11 @@ export default function WalkthroughVideoPlayer() {
             }
           }}
           aria-label={playing ? 'Pause walkthrough' : 'Play walkthrough'}
-          className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden cursor-pointer select-none transition-colors duration-500"
+          className={
+            expanded
+              ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden cursor-pointer select-none transition-colors duration-500'
+              : 'relative w-full px-0 aspect-[16/9] lg:aspect-auto lg:h-[100dvh] lg:min-h-[540px] rounded-none overflow-hidden cursor-pointer select-none transition-colors duration-500'
+          }
           style={{ backgroundColor: chapter.stageBg }}
         >
           {CHAPTERS.map((c, idx) => {
@@ -213,7 +217,7 @@ export default function WalkthroughVideoPlayer() {
         </div>
 
         {/* Sleek scrubber & minimal playback bar */}
-        <div className="space-y-3">
+        <div className={expanded ? 'space-y-3' : 'max-w-6xl mx-auto px-4 sm:px-6 space-y-3'}>
           <div className="grid grid-cols-6 gap-1.5">
             {CHAPTERS.map((c, idx) => {
               const fill =
@@ -231,7 +235,7 @@ export default function WalkthroughVideoPlayer() {
                   }`}
                 >
                   <div
-                    className="h-full bg-[#2F6B4F] dark:bg-[#34D399] transition-all duration-100"
+                    className="h-full bg-[#007A52] dark:bg-[#00E9A3] transition-all duration-100"
                     style={{ width: `${fill}%` }}
                   />
                 </button>
@@ -341,7 +345,7 @@ export default function WalkthroughVideoPlayer() {
 
         {/* Calm caption row directly below the player */}
         <div
-          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t ${
+          className={`${expanded ? '' : 'max-w-6xl mx-auto px-4 sm:px-6 '}flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t ${
             expanded
               ? 'border-white/10'
               : 'border-[#11140F]/10 dark:border-white/10'
@@ -353,7 +357,7 @@ export default function WalkthroughVideoPlayer() {
                 expanded ? 'text-white' : 'text-[#11140F] dark:text-white'
               }`}
             >
-              <span className="font-mono text-xs text-[#2F6B4F] dark:text-[#34D399] mr-2">
+              <span className="font-mono text-xs text-[#007A52] dark:text-[#00E9A3] mr-2">
                 {chapter.number}
               </span>
               {chapter.title}
@@ -369,7 +373,7 @@ export default function WalkthroughVideoPlayer() {
 
           <Link
             href={chapter.ctaHref}
-            className="self-start sm:self-center h-9 px-4 rounded-lg bg-[#2F6B4F] dark:bg-[#34D399] text-white dark:text-[#06110C] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 shrink-0"
+            className="self-start sm:self-center h-9 px-4 rounded-lg bg-[#00E9A3] hover:bg-[#34D59A] text-[#05120C] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
           >
             <span>{chapter.ctaLabel}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -379,7 +383,7 @@ export default function WalkthroughVideoPlayer() {
 
       {/* Uncluttered chapter playlist */}
       {!expanded && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
           {CHAPTERS.map((c, idx) => {
             const active = idx === chapterIdx;
             return (
@@ -389,7 +393,7 @@ export default function WalkthroughVideoPlayer() {
                 onClick={() => jumpToChapter(idx)}
                 className={`text-left rounded-xl p-2.5 transition-colors cursor-pointer flex gap-3 items-center ${
                   active
-                    ? 'bg-[#2F6B4F]/10 dark:bg-[#34D399]/12'
+                    ? 'bg-[#007A52]/10 dark:bg-[#00E9A3]/12'
                     : 'hover:bg-[#11140F]/[0.04] dark:hover:bg-white/[0.05]'
                 }`}
               >
@@ -408,7 +412,7 @@ export default function WalkthroughVideoPlayer() {
                   <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     <span
                       className={
-                        active ? 'text-[#2F6B4F] dark:text-[#34D399] font-bold' : ''
+                        active ? 'text-[#007A52] dark:text-[#00E9A3] font-bold' : ''
                       }
                     >
                       {c.number}
