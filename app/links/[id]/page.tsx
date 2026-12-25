@@ -36,7 +36,7 @@ export default async function LinkDetailsPage({
   }
 
   const { id } = await params;
-  const [link, activeLinksCount] = await Promise.all([
+  const [link, activeLinksCount, rawSidebarLinks] = await Promise.all([
     prisma.qrLink.findFirst({
       where: { id, userId: user.id },
       include: {
@@ -48,6 +48,19 @@ export default async function LinkDetailsPage({
     }),
     prisma.qrLink.count({
       where: { userId: user.id, isArchived: false, environment: 'live' },
+    }),
+    prisma.qrLink.findMany({
+      where: { userId: user.id, isArchived: false, environment: 'live' },
+      select: {
+        id: true,
+        shortCode: true,
+        label: true,
+        published: true,
+        isArchived: true,
+        scanCount: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 12,
     }),
   ]);
 
@@ -146,6 +159,20 @@ export default async function LinkDetailsPage({
   const canExportCsv =
     ['pro', 'plus', 'ultra', 'enterprise'].includes((user.tier || '').toLowerCase()) || isAdmin;
 
+  const sidebarLinks = rawSidebarLinks.some((l) => l.id === link.id)
+    ? rawSidebarLinks
+    : [
+        {
+          id: link.id,
+          shortCode: link.shortCode,
+          label: link.label,
+          published: link.published,
+          isArchived: link.isArchived,
+          scanCount: link.scanCount,
+        },
+        ...rawSidebarLinks.slice(0, 11),
+      ];
+
   return (
     <WorkspaceSubpageLayout
       user={{
@@ -157,6 +184,7 @@ export default async function LinkDetailsPage({
       }}
       isAdmin={isAdmin}
       activeLinksCount={activeLinksCount}
+      sidebarLinks={sidebarLinks}
     >
       <div className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8 space-y-4 pb-12">
         <header className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-border">

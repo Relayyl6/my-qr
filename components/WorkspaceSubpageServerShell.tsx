@@ -10,11 +10,28 @@ export async function WorkspaceSubpageServerShell({
 }) {
   const user = await getCurrentUser().catch(() => null);
   const isAdmin = Boolean(user && isPlatformAdminEmail(user.email));
-  const activeLinksCount = user
-    ? await prisma.qrLink
-        .count({ where: { userId: user.id, isArchived: false } })
-        .catch(() => 0)
-    : 0;
+  const [activeLinksCount, sidebarLinks] = user
+    ? await Promise.all([
+        prisma.qrLink
+          .count({ where: { userId: user.id, isArchived: false } })
+          .catch(() => 0),
+        prisma.qrLink
+          .findMany({
+            where: { userId: user.id, isArchived: false, environment: 'live' },
+            select: {
+              id: true,
+              shortCode: true,
+              label: true,
+              published: true,
+              isArchived: true,
+              scanCount: true,
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 12,
+          })
+          .catch(() => []),
+      ])
+    : [0, []];
 
   return (
     <WorkspaceSubpageLayout
@@ -31,6 +48,7 @@ export async function WorkspaceSubpageServerShell({
       }
       isAdmin={isAdmin}
       activeLinksCount={activeLinksCount}
+      sidebarLinks={sidebarLinks}
     >
       {children}
     </WorkspaceSubpageLayout>
