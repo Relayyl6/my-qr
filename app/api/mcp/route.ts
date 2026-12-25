@@ -285,7 +285,7 @@ export async function POST(req: NextRequest) {
                 tier: auth.actor.tier,
                 environment: auth.actor.environment,
                 links_used: linksCount,
-                links_limit: ENTITLEMENTS[auth.actor.tier]?.links_total ?? 5,
+                links_limit: ENTITLEMENTS[auth.actor.tier]?.links_total === undefined ? 5 : ENTITLEMENTS[auth.actor.tier].links_total,
                 mcp_writes_per_day: ENTITLEMENTS[auth.actor.tier]?.mcp_writes_per_day ?? 5,
               }),
             },

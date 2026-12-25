@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ACTOR_TIER_ORDER,
   ENTITLEMENTS,
@@ -59,4 +61,32 @@ test('checkEntitlement honors downgrade grace in use mode only, never in create 
 
   const afterGrace = new Date('2027-01-02T00:00:00Z');
   assert.equal(checkEntitlement(actor, 'custom_domains', 1, { mode: 'use', now: afterGrace }).allowed, false);
+});
+
+test('No route or lib uses nullish coalescing (??) on nullable unlimited ENTITLEMENTS fields', () => {
+  const nullablePattern =
+    /ENTITLEMENTS\[[^\]]+\]\?\.(links_total|scans_monthly|routing_time_slots|analytics_csv_export_rows|pages_live|custom_domains|mailing_subscribers)\s*\?\?\s*\d+/;
+  const violations: string[] = [];
+
+  function walk(dir: string) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|tsx)$/.test(entry.name)) {
+        const src = fs.readFileSync(full, 'utf8');
+        if (nullablePattern.test(src)) {
+          violations.push(path.relative(process.cwd(), full));
+        }
+      }
+    }
+  }
+
+  walk(path.join(process.cwd(), 'app'));
+  walk(path.join(process.cwd(), 'lib'));
+  walk(path.join(process.cwd(), 'components'));
+  assert.deepEqual(
+    violations,
+    [],
+    `Found \`null ?? number\` bug(s) overriding Unlimited entitlements in: ${violations.join(', ')}`
+  );
 });

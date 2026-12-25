@@ -129,7 +129,8 @@ export async function POST(req: NextRequest) {
   const secretHash = hashAnonSecret(sessionId);
   const tier = normalizeActorTier(user.tier);
   const isAdmin = isEffectiveAdminEmail(user.email);
-  const maxLinks = isAdmin ? null : (ENTITLEMENTS[tier]?.links_total ?? 5);
+  const entLinks = ENTITLEMENTS[tier]?.links_total;
+  const maxLinks = isAdmin ? null : (entLinks === undefined ? 5 : entLinks);
 
   const result = await prisma.$transaction(async (tx) => {
     const owner = await tx.anonymousOwner.findUnique({

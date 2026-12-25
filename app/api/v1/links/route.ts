@@ -88,7 +88,9 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
   }
 
   const tier = auth.actor.tier;
-  const maxLinks = ENTITLEMENTS[tier]?.links_total ?? 5;
+  // Preserve `null` (unlimited) — never use `?? 5` because `null ?? 5 === 5`.
+  const entLinks = ENTITLEMENTS[tier]?.links_total;
+  const maxLinks = entLinks === undefined ? 5 : entLinks;
   const currentCount = await prisma.qrLink.count({
     where: {
       userId: auth.actor.workspaceOwnerId,

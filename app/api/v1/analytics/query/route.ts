@@ -33,7 +33,8 @@ export const POST = withProblemHandler('v1/analytics/query POST', async (req: Ne
     };
 
     const maxDays = ENTITLEMENTS[auth.actor.tier]?.analytics_range_days ?? 30;
-    const csvMaxRows = ENTITLEMENTS[auth.actor.tier]?.analytics_csv_export_rows ?? 100;
+    const entCsvRows = ENTITLEMENTS[auth.actor.tier]?.analytics_csv_export_rows;
+    const csvMaxRows = entCsvRows === undefined ? 100 : entCsvRows;
     const requestedDays = Math.max(
       1,
       Math.min(3650, Math.floor(Number(body.rangeDays ?? body.range_days) || 30))

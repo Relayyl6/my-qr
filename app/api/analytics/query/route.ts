@@ -47,7 +47,8 @@ export async function POST(req: NextRequest) {
 
     const tier = normalizeActorTier(user.tier);
     const maxDays = ENTITLEMENTS[tier]?.analytics_range_days ?? 30;
-    const csvMaxRows = ENTITLEMENTS[tier]?.analytics_csv_export_rows ?? 100;
+    const entCsvRows = ENTITLEMENTS[tier]?.analytics_csv_export_rows;
+    const csvMaxRows = entCsvRows === undefined ? 100 : entCsvRows;
     const requestedDays = Math.max(1, Math.min(3650, Math.floor(Number(body.rangeDays) || 30)));
     const clampedDays =
       maxDays === null ? requestedDays : Math.max(1, Math.min(requestedDays, maxDays));
