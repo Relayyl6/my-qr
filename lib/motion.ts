@@ -189,8 +189,8 @@ export function enter(
   };
 
   const isAnime = preset.startsWith('anime');
-  const ease = isAnime || preset === 'pop' ? 'outBack' : 'outExpo';
-  const targetDuration = isAnime ? 680 : Math.max(duration, preset === 'fade' ? 420 : 480);
+  const ease = isAnime ? 'outExpo' : preset === 'pop' ? 'outBack' : 'outExpo';
+  const targetDuration = isAnime ? 860 : Math.max(duration, preset === 'fade' ? 460 : 540);
 
   const finished = loadAnime()
     .then((mod) => {
@@ -517,8 +517,9 @@ export function spring(
 export function scrollReveal(
   el: HTMLElement | null,
   preset: MotionPreset = 'slideUp',
-  threshold = 0.15,
-  delayMs = 0
+  threshold = 0.16,
+  delayMs = 0,
+  rootMargin = '0px 0px -16% 0px'
 ): () => void {
   if (!el || typeof window === 'undefined') return () => {};
   if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
@@ -537,7 +538,7 @@ export function scrollReveal(
         }
       }
     },
-    { threshold }
+    { threshold, rootMargin }
   );
   observer.observe(el);
 

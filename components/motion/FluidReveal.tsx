@@ -39,7 +39,7 @@ function AnimeSpeedLines({ preset, active }: { preset: MotionPreset; active: boo
       aria-hidden="true"
       viewBox="0 0 240 180"
       fill="none"
-      className="pointer-events-none absolute -inset-6 w-[calc(100%+3rem)] h-[calc(100%+3rem)] z-20 overflow-visible animate-[animeStreak_720ms_cubic-bezier(0.16,1,0.3,1)_forwards]"
+      className="pointer-events-none absolute -inset-6 w-[calc(100%+3rem)] h-[calc(100%+3rem)] z-20 overflow-visible animate-[animeStreak_880ms_cubic-bezier(0.16,1,0.3,1)_forwards]"
       style={isFromRight ? { transform: 'scaleX(-1)' } : undefined}
     >
       {isZoom ? (
@@ -75,14 +75,16 @@ function AnimeSpeedLines({ preset, active }: { preset: MotionPreset; active: boo
 export function FluidReveal({
   children,
   preset = 'slideUp',
-  threshold = 0.03,
+  threshold = 0.16,
   delayMs = 0,
+  rootMargin = '0px 0px -16% 0px',
   className = '',
 }: {
   children: React.ReactNode;
   preset?: MotionPreset;
   threshold?: number;
   delayMs?: number;
+  rootMargin?: string;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -104,11 +106,14 @@ export function FluidReveal({
     const triggerBurst = () => {
       if (!anime) return;
       setBurstActive(true);
-      burstTimer = window.setTimeout(() => setBurstActive(false), 780 + delayMs);
+      burstTimer = window.setTimeout(() => setBurstActive(false), 920 + delayMs);
     };
 
     const rect = el.getBoundingClientRect();
-    const alreadyInView = rect.top < window.innerHeight * 0.96 && rect.bottom > 0;
+    // Only animate immediately on mount when the element is genuinely well inside the viewport,
+    // never when it barely grazes the bottom edge (which made animations finish before scrolling onto them).
+    const alreadyInView =
+      rect.top < window.innerHeight * 0.78 && rect.bottom > window.innerHeight * 0.1;
     if (alreadyInView) {
       triggerBurst();
       const handle = enter(el, preset, delayMs);
@@ -125,7 +130,7 @@ export function FluidReveal({
 
     el.style.opacity = '0';
     if (!anime || typeof IntersectionObserver === 'undefined') {
-      return scrollReveal(el, preset, threshold, delayMs);
+      return scrollReveal(el, preset, threshold, delayMs, rootMargin);
     }
 
     let cleanupReveal: (() => void) | null = null;
@@ -141,7 +146,7 @@ export function FluidReveal({
           }
         }
       },
-      { threshold }
+      { threshold, rootMargin }
     );
     obs.observe(el);
 
@@ -150,7 +155,7 @@ export function FluidReveal({
       cleanupReveal?.();
       if (burstTimer) window.clearTimeout(burstTimer);
     };
-  }, [preset, threshold, delayMs, anime]);
+  }, [preset, threshold, delayMs, rootMargin, anime]);
 
   return (
     <div ref={ref} className={`${anime ? 'relative ' : ''}${className}`}>
