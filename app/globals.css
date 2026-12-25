@@ -215,3 +215,25 @@ body,
 .dqr-osm-map .leaflet-control-attribution a {
   color: inherit !important;
 }
+
+@keyframes dqr-scan-beam {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(23px);
+    opacity: 0.92;
+  }
+}
+
+.animate-dqr-scan-beam {
+  animation: dqr-scan-beam 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dqr-scan-beam {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -3,6 +3,7 @@
 import { ArrowRight } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
 import { FluidStaggerGroup, FluidReveal } from '@/components/motion/FluidReveal';
+import HeroHeadline from './HeroHeadline';
 
 interface HeroSectionProps {
   onOpenWorkspace: () => void;
@@ -89,13 +90,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
       {/* Vertically & Horizontally Centered Headline + Dual Pill CTA Lockup */}
       <div className="hero-viewport-copy relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
         <FluidStaggerGroup stepMs={65} className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
-          <h1
-            data-fluid-item
-            className="text-[clamp(1.75rem,0.97rem+3.75vw,3.25rem)] font-bold tracking-[-0.035em] leading-[1.06] text-foreground"
-            style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
-          >
-            The fastest platform to route every printed QR code
-          </h1>
+          <HeroHeadline />
 
           <p
             data-fluid-item

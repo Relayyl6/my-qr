@@ -29,7 +29,6 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { getOptimizedStorageUrl } from '@/lib/media';
-import CreateHub from './home/CreateHub';
 
 interface WorkspaceOverviewTabProps {
   user: {
@@ -793,13 +792,6 @@ export default function WorkspaceOverviewTab({
           </button>
         </div>
       </div>
-
-      {/* Workstream AC / W1: Unified 5-Tool Create Hub at Top of Home */}
-      <CreateHub
-        onQuickCreateUrl={(_url, tool) => {
-          onNavigateSection(tool === 'short_link' ? 'shortener' : 'links');
-        }}
-      />
 
       {/* Workstream AC: Needs Attention Strip (hidden when 0 issues) */}
       {draftLinksCount > 0 && (

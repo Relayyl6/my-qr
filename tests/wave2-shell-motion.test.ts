@@ -35,7 +35,8 @@ test('Wave 2: WorkspaceShell removes All Tools, Preview Promo, and duplicate The
   assert.doesNotMatch(shell, /Preview Promo|Test Promo Modal/);
   assert.doesNotMatch(shell, /ThemeSoundControls/);
   assert.doesNotMatch(overview, /ThemeSoundControls/);
-  assert.match(overview, /<CreateHub/);
+  assert.doesNotMatch(overview, /<CreateHub/);
+  assert.match(shell, /<WorkspaceHomeLaunchpad/);
 });
 
 test('Wave 2: lib/motion.ts exports spring, scrollReveal, createMotionScope and honors SSR reduced motion', () => {

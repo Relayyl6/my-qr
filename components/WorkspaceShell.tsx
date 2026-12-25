@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  LayoutDashboard,
+  Home,
   LayoutGrid,
   QrCode,
   Link2,
@@ -514,7 +514,7 @@ export default function WorkspaceShell({
         {
           id: 'overview' as WorkspaceSection,
           label: 'Home',
-          icon: LayoutDashboard,
+          icon: Home,
         },
         {
           id: 'dashboard' as WorkspaceSection,
