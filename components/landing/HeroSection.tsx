@@ -2,6 +2,7 @@
 
 import { ArrowRight } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
+import { FluidStaggerGroup, FluidReveal } from '@/components/motion/FluidReveal';
 
 interface HeroSectionProps {
   onOpenWorkspace: () => void;
@@ -87,20 +88,24 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
 
       {/* Vertically & Horizontally Centered Headline + Dual Pill CTA Lockup */}
       <div className="hero-viewport-copy relative z-30 flex-1 flex items-center justify-center w-full max-w-[1080px] mx-auto px-4 sm:px-6 md:px-8 text-center py-6 sm:py-8">
-        <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
+        <FluidStaggerGroup stepMs={65} className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
           <h1
+            data-fluid-item
             className="text-[clamp(1.75rem,0.97rem+3.75vw,3.25rem)] font-bold tracking-[-0.035em] leading-[1.06] text-foreground"
             style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
             The fastest platform to route every printed QR code
           </h1>
 
-          <p className="text-[clamp(0.875rem,0.71rem+0.83vw,1.0625rem)] text-muted-foreground max-w-[54ch] mx-auto leading-relaxed">
+          <p
+            data-fluid-item
+            className="text-[clamp(0.875rem,0.71rem+0.83vw,1.0625rem)] text-muted-foreground max-w-[54ch] mx-auto leading-relaxed"
+          >
             DynamicQR turns physical prints, menus, packaging, and badges into live programmable destinations—with AI routing, hosted micro-sites, vCards, and zero-cookie analytics.
           </p>
 
           {/* Dual Pill CTAs matching Reference UI Guide */}
-          <div className="pt-1 sm:pt-1.5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <div data-fluid-item className="pt-1 sm:pt-1.5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => {
@@ -121,13 +126,13 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
               <span>Explore all tools</span>
             </a>
           </div>
-        </div>
+        </FluidStaggerGroup>
       </div>
 
       {/* Bottom Composition anchored to viewport base: Dashboard Tucked Inside Lush Rolling Green Hills */}
       <div className="relative z-20 w-full mt-auto overflow-hidden shrink-0 pt-2">
         {/* Workspace Overview Screenshot (z-10, grows upward above mountain horizon without pushing hills down) */}
-        <div className="relative z-10 max-w-[920px] xl:max-w-[1040px] mx-auto px-4 sm:px-6 md:px-8 pb-6 sm:pb-10 lg:pb-14">
+        <FluidReveal preset="sheet" className="relative z-10 max-w-[920px] xl:max-w-[1040px] mx-auto px-4 sm:px-6 md:px-8 pb-6 sm:pb-10 lg:pb-14">
           <div className="hero-viewport-preview rounded-t-2xl sm:rounded-t-3xl border border-b-0 border-[#11140F]/15 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 bg-[#0A0C09] shadow-[0_32px_95px_-12px_rgba(17,20,15,0.42)] dark:shadow-[0_36px_110px_-10px_rgba(0,0,0,0.95)] overflow-hidden max-h-[210px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[385px] xl:max-h-[415px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -138,7 +143,7 @@ export default function HeroSection({ onOpenWorkspace }: HeroSectionProps) {
               className="w-full h-auto block object-cover object-top"
             />
           </div>
-        </div>
+        </FluidReveal>
 
         {/* Lush Rolling Green Hills PNG Pinned to Viewport Bottom + Seamless Linear Fade */}
         <div className="pointer-events-none select-none absolute inset-x-0 bottom-0 z-20 leading-none">

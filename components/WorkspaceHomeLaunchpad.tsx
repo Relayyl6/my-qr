@@ -23,6 +23,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { APP_URL } from '@/lib/config';
+import { enter } from '@/lib/motion';
+import { FluidExpand, FluidSpringPop, FluidStaggerGroup } from '@/components/motion/FluidReveal';
 
 type LaunchToolId = 'short_link' | 'qr_code' | 'page' | 'vcard' | 'wifi';
 type PageKindOption =
@@ -195,6 +197,8 @@ interface WorkspaceHomeLaunchpadProps {
 export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHomeLaunchpadProps) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const tabContentRef = useRef<HTMLDivElement | null>(null);
+  const didMountRef = useRef(false);
 
   const [activeTool, setActiveTool] = useState<LaunchToolId>('short_link');
   const [inputVal, setInputVal] = useState('');
@@ -251,6 +255,17 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
   useEffect(() => {
     if (user?.email && !vcardEmail) setVcardEmail(user.email);
   }, [user?.email, vcardEmail]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const el = tabContentRef.current;
+    if (!el) return;
+    const handle = enter(el, 'fade');
+    return () => handle.cancel();
+  }, [activeTool]);
 
   const current = LAUNCH_TOOLS.find((t) => t.id === activeTool) || LAUNCH_TOOLS[0];
   const firstName = user?.name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || '';
@@ -530,9 +545,9 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
 
   return (
     <div className="w-full flex-1 min-h-[calc(100dvh-7rem)] flex flex-col items-center justify-center px-3 sm:px-6 py-8 sm:py-14">
-      <div className="w-full max-w-3xl flex flex-col items-center gap-6 sm:gap-7">
+      <FluidStaggerGroup stepMs={60} className="w-full max-w-3xl flex flex-col items-center gap-6 sm:gap-7">
         {/* Warm, uncluttered headline */}
-        <div className="text-center space-y-2 max-w-xl">
+        <div data-fluid-item className="text-center space-y-2 max-w-xl">
           {firstName && (
             <p className="text-xs sm:text-[13px] font-medium text-muted-foreground tracking-wide">
               Welcome back, {firstName}
@@ -545,6 +560,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
 
         {/* Elevated Quick-Create Launchpad Card */}
         <section
+          data-fluid-item
           aria-label="Quick-Create Launchpad"
           className="w-full rounded-3xl bg-surface-1 border border-border p-5 sm:p-7 shadow-[0_12px_40px_rgba(17,20,15,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5"
         >
@@ -581,6 +597,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
 
           {/* Primary Input & Enter-to-Create Submit */}
           <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+            <div ref={tabContentRef} className="space-y-3.5">
             <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
               <input
                 ref={inputRef}
@@ -623,8 +640,8 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
             </div>
 
             {/* Structured Mode-Specific Fields (optional — pressing Enter on main input still works instantly) */}
-            {showOptions && (
-              <div className="rounded-2xl bg-surface-2/60 border border-border/80 p-3.5 sm:p-4 space-y-3">
+            <FluidExpand open={showOptions} className="!mt-0">
+              <div className="mt-3.5 rounded-2xl bg-surface-2/60 border border-border/80 p-3.5 sm:p-4 space-y-3">
                 {activeTool === 'short_link' && (
                   <div className="grid sm:grid-cols-2 gap-2.5">
                     <label className="space-y-1 text-xs">
@@ -866,58 +883,62 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                   <span className="hidden sm:inline opacity-70 shrink-0">Press Enter to create</span>
                 </div>
               </div>
-            )}
+            </FluidExpand>
 
             {errorMsg && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium text-rose-700 dark:text-rose-300"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <span>{errorMsg}</span>
-                  {showUpgradeLink && (
-                    <Link
-                      href="/pricing"
-                      className="ml-2 font-semibold underline underline-offset-2 hover:opacity-80"
-                    >
-                      View plans →
-                    </Link>
-                  )}
+              <FluidSpringPop>
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium text-rose-700 dark:text-rose-300"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <span>{errorMsg}</span>
+                    {showUpgradeLink && (
+                      <Link
+                        href="/pricing"
+                        className="ml-2 font-semibold underline underline-offset-2 hover:opacity-80"
+                      >
+                        View plans →
+                      </Link>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </FluidSpringPop>
             )}
 
             {noticeMsg && createdCard && (
-              <div
-                role="status"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-xs sm:text-[13px] text-foreground"
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
-                  <span>{noticeMsg}</span>
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  {createdCard.published && (
-                    <a
-                      href={createdCard.liveUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-brand-foreground text-xs font-semibold"
+              <FluidSpringPop>
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-xs sm:text-[13px] text-foreground"
+                >
+                  <span className="inline-flex items-center gap-2 font-medium">
+                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
+                    <span>{noticeMsg}</span>
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {createdCard.published && (
+                      <a
+                        href={createdCard.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-brand-foreground text-xs font-semibold"
+                      >
+                        <span>Open live</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSection(createdCard.manageSection)}
+                      className="px-2.5 py-1 rounded-lg bg-surface-1 border border-border text-xs font-semibold cursor-pointer hover:bg-surface-2"
                     >
-                      <span>Open live</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onNavigateSection(createdCard.manageSection)}
-                    className="px-2.5 py-1 rounded-lg bg-surface-1 border border-border text-xs font-semibold cursor-pointer hover:bg-surface-2"
-                  >
-                    Manage →
-                  </button>
+                      Manage →
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </FluidSpringPop>
             )}
 
             {!errorMsg && !noticeMsg && (
@@ -936,11 +957,15 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                 </button>
               </div>
             )}
+            </div>
           </form>
         </section>
 
         {/* Quiet tool shortcuts + analytics dashboard link */}
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-[13px] text-muted-foreground">
+        <div
+          data-fluid-item
+          className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-[13px] text-muted-foreground"
+        >
           <button
             type="button"
             onClick={() => onNavigateSection('menu')}
@@ -975,7 +1000,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
             <span>View analytics dashboard →</span>
           </button>
         </div>
-      </div>
+      </FluidStaggerGroup>
     </div>
   );
 }
