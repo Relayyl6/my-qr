@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Clock, Compass, Globe, Loader2, Lock, Smartphone } from 'lucide-react';
+import { BarChart3, Clock, Compass, Globe, Loader2, Lock, Smartphone, Sparkles } from 'lucide-react';
 import ScanWorldMap, { type CityScanStat, type CountryScanStat } from './ScanWorldMap';
+import TierBlurPreview, { hasRequiredTier } from '@/components/TierBlurPreview';
 
 interface DailyBucket {
   date: string;
@@ -58,6 +59,9 @@ export default function LinkInlineAnalytics({
   cities = [],
   referrers,
   recentScans,
+  userTier = 'ultra',
+  isAdmin = false,
+  olderScansCount = 0,
 }: {
   linkId?: string;
   totalScans: number;
@@ -67,7 +71,11 @@ export default function LinkInlineAnalytics({
   cities?: CityScanStat[];
   referrers: NamedCount[];
   recentScans: RecentScanRow[];
+  userTier?: string;
+  isAdmin?: boolean;
+  olderScansCount?: number;
 }) {
+  const isProOrAbove = hasRequiredTier(userTier, 'pro', isAdmin);
   const [rangeDays, setRangeDays] = useState(30);
   const [loading, setLoading] = useState(false);
   const [clampedDays, setClampedDays] = useState<number | null>(null);
@@ -284,11 +292,53 @@ export default function LinkInlineAnalytics({
         <p className="text-xs text-destructive font-medium">{errorMsg}</p>
       )}
 
+      {/* Real-data Upgrade Nudges for Free Users (zero fake locks) */}
+      {!isProOrAbove && (() => {
+        const hasIos = state.devices.some((d) => d.label.toLowerCase().includes('ios') && d.count > 0);
+        const hasAndroid = state.devices.some((d) => d.label.toLowerCase().includes('android') && d.count > 0);
+        const multiCountry = state.countries.length >= 2;
+        if (!hasIos || !hasAndroid) {
+          if (olderScansCount <= 0 && !multiCountry) return null;
+        }
+        return (
+          <div className="space-y-2">
+            {hasIos && hasAndroid && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-[#00E9A3]/10 border border-[#007A52]/25 dark:border-[#00E9A3]/30 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="inline-flex items-center gap-2 text-foreground">
+                  <Sparkles className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
+                  <span>
+                    Scanned on <strong>both iOS and Android</strong> — auto-route them to separate App Stores with Pro.
+                  </span>
+                </span>
+                <Link href="/pricing?highlight=pro" className="text-[#007A52] dark:text-[#00E9A3] font-semibold hover:underline shrink-0">
+                  Unlock Pro →
+                </Link>
+              </div>
+            )}
+            {olderScansCount > 0 && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-surface-1 border border-border flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="inline-flex items-center gap-2 text-muted-foreground">
+                  <Lock className="w-3.5 h-3.5 text-brand shrink-0" />
+                  <span>
+                    You have <strong className="text-foreground">{olderScansCount.toLocaleString()} older scans</strong> waiting past your 7-day history window.
+                  </span>
+                </span>
+                <Link href="/pricing?highlight=pro" className="text-[#007A52] dark:text-[#00E9A3] font-semibold hover:underline shrink-0">
+                  Unlock 30 days →
+                </Link>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Hybrid Vector World + OpenStreetMap State/Street Map */}
       <ScanWorldMap
         locations={state.countries}
         cities={state.cities}
         totalScans={state.totalScans}
+        userTier={userTier}
+        isAdmin={isAdmin}
       />
 
       {/* Daily Activity Bar Chart */}
@@ -395,8 +445,17 @@ export default function LinkInlineAnalytics({
           )}
         </div>
 
-        {/* Top Referrers */}
-        <div className="rounded-xl border border-border bg-surface-1 p-4 space-y-2.5">
+        {/* Top Referrers (Plus+ attribution preview on lower tiers) */}
+        <TierBlurPreview
+          userTier={userTier}
+          isAdmin={isAdmin}
+          requiredTier="plus"
+          title="Referrer attribution"
+          description="See which websites, socials, and campaigns drive scans to this link."
+          compact
+          className="rounded-xl border border-border"
+        >
+        <div className="h-full rounded-xl border border-border bg-surface-1 p-4 space-y-2.5">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Compass className="w-4 h-4 text-brand" />
             <span>Referrers</span>
@@ -414,6 +473,7 @@ export default function LinkInlineAnalytics({
             </ul>
           )}
         </div>
+        </TierBlurPreview>
       </div>
 
       {/* Recent Scan Log Table (zero raw IPs) */}

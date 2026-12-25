@@ -75,7 +75,7 @@ export default async function LinkDetailsPage({
   const thirtyDaysAgo = new Date(now.getTime() - 29 * 86_400_000);
   thirtyDaysAgo.setUTCHours(0, 0, 0, 0);
 
-  const [scans30d, recentScans] = await Promise.all([
+  const [scans30d, recentScans, olderScansCount] = await Promise.all([
     prisma.scan.findMany({
       where: { qrLinkId: link.id, scannedAt: { gte: thirtyDaysAgo } },
       select: { scannedAt: true, country: true, city: true, device: true, referrer: true },
@@ -87,6 +87,12 @@ export default async function LinkDetailsPage({
       select: { id: true, scannedAt: true, country: true, city: true, device: true, referrer: true },
       orderBy: { scannedAt: 'desc' },
       take: 20,
+    }),
+    prisma.scan.count({
+      where: {
+        qrLinkId: link.id,
+        scannedAt: { lt: new Date(now.getTime() - 7 * 86_400_000) },
+      },
     }),
   ]);
 
@@ -487,6 +493,9 @@ export default async function LinkDetailsPage({
           countries={countries}
           cities={cities}
           referrers={referrers}
+          userTier={user.tier || 'free'}
+          isAdmin={isAdmin}
+          olderScansCount={olderScansCount}
           recentScans={recentScans.map((r) => ({
             id: r.id,
             scannedAt: r.scannedAt.toISOString(),

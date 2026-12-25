@@ -315,6 +315,11 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
                   </Link>
                 </li>
                 <li>
+                  <Link href="/changelog" className="hover:text-white transition-colors">
+                    Changelog
+                  </Link>
+                </li>
+                <li>
                   <Link href="/product-tour#testimonials" className="hover:text-white transition-colors">
                     Community
                   </Link>

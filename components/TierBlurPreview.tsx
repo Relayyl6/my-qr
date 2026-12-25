@@ -116,6 +116,10 @@ export default function TierBlurPreview({
               <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           )}
+
+          <p className="text-[10px] font-mono text-[#11140F]/50 dark:text-white/45">
+            or ${tierInfo.yearlyMonthlyUsd}/mo billed yearly · <span className="text-[#007A52] dark:text-[#00E9A3] font-semibold">Save 20%</span>
+          </p>
         </div>
       </div>
     </div>

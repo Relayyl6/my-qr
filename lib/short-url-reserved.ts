@@ -11,6 +11,7 @@ export const APP_ROUTE_SEGMENTS = [
   'bio',
   'builder',
   'c',
+  'changelog',
   'dashboard',
   'dev',
   'docs',

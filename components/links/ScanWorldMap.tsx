@@ -5,7 +5,8 @@ import dynamic from 'next/dynamic';
 import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
-import { Globe, Loader2, MapPin, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Globe, Loader2, Lock, MapPin, Minus, Plus, RotateCcw } from 'lucide-react';
+import TierBlurPreview, { hasRequiredTier } from '@/components/TierBlurPreview';
 import {
   resolveCityCoords,
   resolveCountryPin,
@@ -53,11 +54,16 @@ export default function ScanWorldMap({
   locations,
   cities = [],
   totalScans,
+  userTier = 'ultra',
+  isAdmin = false,
 }: {
   locations: CountryScanStat[];
   cities?: CityScanStat[];
   totalScans: number;
+  userTier?: string;
+  isAdmin?: boolean;
 }) {
+  const streetMapUnlocked = hasRequiredTier(userTier, 'pro', isAdmin);
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; startCx: number; startCy: number } | null>(null);
 
@@ -337,11 +343,12 @@ export default function ScanWorldMap({
                 if (first) openOsmAt(first.coords[1], first.coords[0], first.defaultZoom);
                 else openOsmAt(9.082, 8.6753, 5);
               }}
-              className={`h-6 px-2.5 rounded-md text-[10.5px] font-semibold cursor-pointer transition-colors ${
+              className={`h-6 px-2.5 rounded-md text-[10.5px] font-semibold cursor-pointer transition-colors inline-flex items-center gap-1 ${
                 mode === 'osm' ? 'bg-surface-1 text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Street Map
+              <span>Street Map</span>
+              {!streetMapUnlocked && <Lock className="w-2.5 h-2.5 opacity-60" />}
             </button>
           </div>
         </div>
@@ -405,13 +412,23 @@ export default function ScanWorldMap({
         </div>
 
         {mode === 'osm' ? (
-          <ScanOsmMap
-            pins={osmPins}
-            focusTarget={osmFocus}
-            zoomCommand={osmZoomCmd}
-            onZoomChange={(z, label) => setOsmZoomInfo({ zoom: z, label })}
-            onExitToWorld={resetToOverview}
-          />
+          <TierBlurPreview
+            userTier={userTier}
+            isAdmin={isAdmin}
+            requiredTier="pro"
+            title="See which neighborhood scanned your QR"
+            description="World overview is free. Upgrade to Pro for city & street-level pin drilldowns."
+            compact
+            className="w-full"
+          >
+            <ScanOsmMap
+              pins={osmPins}
+              focusTarget={osmFocus}
+              zoomCommand={osmZoomCmd}
+              onZoomChange={(z, label) => setOsmZoomInfo({ zoom: z, label })}
+              onExitToWorld={resetToOverview}
+            />
+          </TierBlurPreview>
         ) : (
           <>
             <svg

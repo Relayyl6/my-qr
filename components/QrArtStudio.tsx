@@ -957,6 +957,21 @@ export default function QrArtStudio({
               returnTo="/#workspace?section=links"
             />
 
+            {!canPublishArt && (
+              <div className="rounded-xl border border-[#007A52]/25 dark:border-[#00E9A3]/30 bg-[#00E9A3]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                <span className="text-[#11140F]/85 dark:text-white/85">
+                  <strong>Preview &amp; design freely.</strong> Unlock 1080px PNG, PDF &amp; vector SVG downloads on Plus.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setUpgradeModalFeatures(['ai_qr_art', 'svg_export'])}
+                  className="font-semibold text-[#007A52] dark:text-[#00E9A3] hover:underline cursor-pointer shrink-0"
+                >
+                  Unlock Plus →
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 pt-1 flex-wrap">
               <button
                 type="button"

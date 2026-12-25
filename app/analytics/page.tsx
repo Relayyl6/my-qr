@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import ScanWorldMap, { type CountryScanStat } from '@/components/links/ScanWorldMap';
+import TierBlurPreview from '@/components/TierBlurPreview';
 import {
   Activity,
   ArrowLeft,
@@ -262,6 +263,14 @@ export default function AnalyticsHubPage() {
   };
 
   const display = data || { ...EMPTY_DATA, rangeDays };
+  const derivedTier: 'free' | 'pro' | 'plus' | 'ultra' =
+    display.maxAllowedDays === null || (display.maxAllowedDays ?? 0) >= 365
+      ? 'ultra'
+      : (display.maxAllowedDays ?? 0) >= 90
+      ? 'plus'
+      : (display.maxAllowedDays ?? 0) >= 30
+      ? 'pro'
+      : 'free';
   const isEmpty = !loading && (!data || data.totalScans === 0);
   const visibleSeries = display.dailySeries.slice(-30);
   const maxVisibleScans = Math.max(1, ...visibleSeries.map((d) => d.scans));
@@ -384,6 +393,16 @@ export default function AnalyticsHubPage() {
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
             </button>
+            {display.csvMaxRows !== null && display.csvMaxRows !== undefined && display.csvMaxRows <= 100 && (
+              <Link
+                href="/pricing?highlight=plus"
+                className="h-8 px-2.5 rounded-lg border border-[#007A52]/25 dark:border-[#00E9A3]/30 bg-[#00E9A3]/10 text-[#007A52] dark:text-[#00E9A3] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-[#00E9A3]/18 transition-colors"
+                title="Upgrade to Plus for 1,000+ row CSV exports"
+              >
+                <Lock className="w-3 h-3" />
+                <span>1,000+ rows on Plus</span>
+              </Link>
+            )}
           </div>
         </header>
 
@@ -567,11 +586,12 @@ export default function AnalyticsHubPage() {
                 {/* TAB 1: OVERVIEW & GLOBAL MAP */}
                 {tab === 'overview' && (
                   <div className="space-y-4">
-                    {/* Interactive World Scan Map */}
+                    {/* Interactive World Scan Map (World open, Street Map blurred for Free) */}
                     <ScanWorldMap
                       locations={mapLocations}
                       cities={display.topCities}
                       totalScans={display.totalScans}
+                      userTier={derivedTier}
                     />
 
                     {/* Daily Series Chart / Table */}
@@ -736,7 +756,15 @@ export default function AnalyticsHubPage() {
                         )}
                       </div>
 
-                      <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                      <TierBlurPreview
+                        userTier={derivedTier}
+                        requiredTier="plus"
+                        title="Traffic referrers & UTM export"
+                        description="See full referring sources and export 1,000+ scan rows on Plus."
+                        compact
+                        className="rounded-xl border border-border"
+                      >
+                      <div className="h-full rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
                         <h3 className="text-xs font-semibold flex items-center gap-1.5">
                           <ExternalLink className="w-3.5 h-3.5 text-brand" />
                           <span>Traffic Referrers</span>
@@ -754,6 +782,7 @@ export default function AnalyticsHubPage() {
                           </ul>
                         )}
                       </div>
+                      </TierBlurPreview>
                     </section>
 
                     {/* 24-Hour & Day-of-Week Activity Patterns */}
