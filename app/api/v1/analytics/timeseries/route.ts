@@ -26,14 +26,16 @@ export const GET = withProblemHandler('v1/analytics/timeseries GET', async (req:
   const rawDays = Number(req.nextUrl.searchParams.get('days') || 30);
   const safeReqDays = Number.isFinite(rawDays) ? Math.floor(rawDays) : 30;
   const days =
-    maxDays === null || maxDays === undefined
+    maxDays === 0
+      ? 0
+      : maxDays === null || maxDays === undefined
       ? Math.max(1, Math.min(safeReqDays, 3650))
       : Math.max(1, Math.min(safeReqDays, maxDays));
   const sinceDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
-  // Enforce strict sandbox isolation: never leak live rollups to dqr_test_ keys
+  // Enforce strict sandbox isolation & anonymous 0-day analytics cap
   const rollups =
-    auth.actor.environment === 'live'
+    days > 0 && auth.actor.environment === 'live'
       ? await prisma.dailyScanRollup.findMany({
           where: {
             workspaceId: auth.actor.workspaceId,

@@ -383,7 +383,7 @@ export function calculateDomainPrice(
   // a) Check per-TLD margin override first, else fall back to single-source tier default
   const customMargin = config.tldMargins?.[cleanTld];
   const targetMargin =
-    typeof customMargin === 'number' && customMargin > 0
+    typeof customMargin === 'number' && customMargin >= 0
       ? customMargin
       : getTierDefaultMargin(cleanTld, config);
 

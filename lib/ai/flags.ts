@@ -116,8 +116,9 @@ export async function assertFeatureAccess(
     };
   }
 
-  // Free tier features are accessible to everyone
-  if (config.tier === "free") {
+  // Free tier features are accessible to everyone — still resolve the real tier/budget
+  // for authenticated users so Pro/Plus/Ultra aren't capped to Free ($0.25 / 10 rpm).
+  if (config.tier === "free" && !userId) {
     return { allowed: true, userTier: "free", tierConfig: TIER_CONFIGS.free };
   }
 
@@ -146,7 +147,7 @@ export async function assertFeatureAccess(
     const tierConfig = TIER_CONFIGS[userTierKey] || TIER_CONFIGS.free;
     const requiredConfig = TIER_CONFIGS[config.tier] || TIER_CONFIGS.pro;
 
-    if (tierConfig.level < requiredConfig.level) {
+    if (config.tier !== "free" && tierConfig.level < requiredConfig.level) {
       return {
         allowed: false,
         userTier: userTierKey as UserTier,

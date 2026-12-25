@@ -458,6 +458,7 @@ export interface EntitlementCheckResult {
 
 export function normalizeActorTier(tier?: string | null): ActorTier {
   const clean = String(tier || 'free').toLowerCase();
+  if (clean === 'premium') return 'plus';
   if (clean === 'anonymous' || clean === 'free' || clean === 'pro' || clean === 'plus' || clean === 'ultra') {
     return clean;
   }

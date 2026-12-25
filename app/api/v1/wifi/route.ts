@@ -6,7 +6,7 @@ import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { generateBase62Code } from '@/lib/short-url';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
-import { ENTITLEMENTS } from '@/lib/entitlements';
+import { getPlanEntitlements } from '@/lib/plans';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
@@ -83,17 +83,17 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
     });
   }
 
-  const maxLinks = ENTITLEMENTS[auth.actor.tier]?.links_total;
-  if (maxLinks !== null && maxLinks !== undefined) {
+  const maxWifi = getPlanEntitlements(auth.actor.tier).microsaas.wifi;
+  if (maxWifi !== null && maxWifi !== undefined) {
     const existingCount = await prisma.microSaasItem.count({
-      where: { userId: auth.actor.workspaceOwnerId, type: 'wifi' },
+      where: { userId: auth.actor.workspaceOwnerId, type: 'wifi', active: true },
     });
-    if (existingCount >= maxLinks) {
+    if (existingCount >= maxWifi) {
       return problemResponse({
         code: 'limit_reached',
         title: 'Wi-Fi QR limit reached',
         status: 402,
-        detail: `Your ${auth.actor.tier} plan allows up to ${maxLinks} Wi-Fi QR items.`,
+        detail: `Your ${auth.actor.tier} plan allows up to ${maxWifi} active Wi-Fi QR items.`,
       });
     }
   }

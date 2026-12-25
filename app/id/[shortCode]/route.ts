@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { evaluateRules } from '@/lib/routing/evaluate';
 import { recordQrLinkScan, shouldIgnoreHit } from '@/lib/analytics/microSaasScan';
+import { normalizePlanTier } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -90,8 +91,8 @@ export async function GET(
   const referrer = request.headers.get('referer') || null;
   const acceptLanguage = request.headers.get('accept-language') || null;
 
-  // Enforce tier entitlement per /pricing matrix
-  const userTier = (link.user?.tier || 'free').toLowerCase();
+  // Enforce tier entitlement per /pricing matrix (normalize legacy/unknown tiers fail-closed)
+  const userTier = normalizePlanTier(link.user?.tier);
   let activeRoutingRules = link.routingRules;
 
   if (userTier === 'free') {
@@ -108,6 +109,8 @@ export async function GET(
   } else if (userTier === 'plus') {
     // Plus plan: up to 10 rules
     activeRoutingRules = link.routingRules.slice(0, 10);
+  } else if (userTier !== 'ultra') {
+    activeRoutingRules = [];
   }
 
   // 3. Evaluate conditional rules (Smart Destination Router)

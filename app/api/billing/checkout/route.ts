@@ -227,7 +227,12 @@ export async function POST(req: NextRequest) {
           promoVersion: appliedPromoRecord?.version ?? null,
           promoCodeSnapshot: appliedPromoRecord?.code ?? null,
           offMinor: Math.max(0, q.listMinor - q.dueNowMinor),
-          cyclesDiscounted: promoSpec?.duration.kind === "repeating" ? promoSpec.duration.cycles : 1,
+          cyclesDiscounted:
+            promoSpec?.duration.kind === "repeating"
+              ? promoSpec.duration.cycles
+              : promoSpec?.duration.kind === "forever"
+              ? null
+              : 1,
           dueNowMinor: q.dueNowMinor,
           nextChargeMinor: q.nextChargeMinor,
           nextChargeAt: new Date(q.nextChargeAt),

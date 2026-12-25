@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ENTITLEMENTS, type ActorTier } from '@/lib/entitlements';
+import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 import { isPlatformAdminEmail } from '@/lib/auth';
 import { sendEmail } from '@/lib/email/send';
 import { APP_URL } from '@/lib/config';
@@ -68,6 +68,7 @@ export async function GET(req: NextRequest) {
 
     // Send only the latest due notice in a single run so users never receive duplicate backlogged blasts
     const latestKey = dueKeys[dueKeys.length - 1];
+    let emailDelivered = false;
     if (gw.user?.email) {
       const emailPayload = buildGraceNoticeEmail({
         recipientName: gw.user.name,
@@ -77,17 +78,22 @@ export async function GET(req: NextRequest) {
         graceEndsAt: gw.graceEndsAt,
         appUrl: APP_URL,
       });
-      await sendEmail({
-        to: gw.user.email,
-        subject: emailPayload.subject,
-        html: emailPayload.html,
-        text: emailPayload.text,
-      }).catch((err) => {
+      try {
+        await sendEmail({
+          to: gw.user.email,
+          subject: emailPayload.subject,
+          html: emailPayload.html,
+          text: emailPayload.text,
+        });
+        emailDelivered = true;
+        remindersSent += 1;
+      } catch (err) {
         console.warn('[grace-lifecycle] Failed sending reminder email:', err);
-      });
-      remindersSent += 1;
+      }
     }
 
+    // Only persist notice keys once delivery succeeds (so transient SMTP failures retry next run)
+    if (!emailDelivered && gw.user?.email) continue;
     const updatedNotices = [
       ...existingNotices,
       ...dueKeys.map((key) => ({ key, at: now.toISOString() })),
@@ -107,8 +113,8 @@ export async function GET(req: NextRequest) {
 
   let endedCount = 0;
   for (const gw of expiredWindows) {
-    const toTier = (gw.toPlan as ActorTier) || 'free';
-    const targetEnt = ENTITLEMENTS[toTier] ?? ENTITLEMENTS.free;
+    const toTier = normalizeActorTier(gw.toPlan);
+    const targetEnt = ENTITLEMENTS[toTier];
 
     const ended = await prisma.$transaction(async (tx) => {
       const claim = await tx.graceWindow.updateMany({
@@ -130,42 +136,42 @@ export async function GET(req: NextRequest) {
           where: { userId: gw.userId, status: { in: ['past_due', 'trialing'] } },
           data: { status: 'canceled', cancelAtPeriodEnd: false },
         });
-      }
 
-      // Freeze excess custom domains beyond target plan limit (keep earliest)
-      if (targetEnt.custom_domains !== null) {
-        const domains = await tx.customDomain.findMany({
-          where: { userId: gw.userId, frozenAt: null },
-          orderBy: { createdAt: 'asc' },
-          select: { id: true },
-        });
-        const excess = domains.slice(targetEnt.custom_domains).map((d) => d.id);
-        if (excess.length > 0) {
-          await tx.customDomain.updateMany({
-            where: { id: { in: excess } },
-            data: { frozenAt: now },
+        // Freeze excess custom domains beyond target plan limit (keep earliest)
+        if (targetEnt.custom_domains !== null) {
+          const domains = await tx.customDomain.findMany({
+            where: { userId: gw.userId, frozenAt: null },
+            orderBy: { createdAt: 'asc' },
+            select: { id: true },
           });
+          const excess = domains.slice(targetEnt.custom_domains).map((d) => d.id);
+          if (excess.length > 0) {
+            await tx.customDomain.updateMany({
+              where: { id: { in: excess } },
+              data: { frozenAt: now },
+            });
+          }
         }
-      }
 
-      // Freeze excess non-owner workspace members beyond target seat cap
-      const ownedWorkspaces = await tx.workspace.findMany({
-        where: { ownerId: gw.userId },
-        select: { id: true },
-      });
-      for (const ws of ownedWorkspaces) {
-        const activeMembers = await tx.workspaceMember.findMany({
-          where: { workspaceId: ws.id, frozenAt: null, role: { not: 'owner' } },
-          orderBy: { joinedAt: 'asc' },
+        // Freeze excess non-owner workspace members beyond target seat cap
+        const ownedWorkspaces = await tx.workspace.findMany({
+          where: { ownerId: gw.userId },
           select: { id: true },
         });
-        const allowedNonOwners = Math.max(0, targetEnt.workspace_seats - 1);
-        const excessMembers = activeMembers.slice(allowedNonOwners).map((m) => m.id);
-        if (excessMembers.length > 0) {
-          await tx.workspaceMember.updateMany({
-            where: { id: { in: excessMembers } },
-            data: { frozenAt: now },
+        for (const ws of ownedWorkspaces) {
+          const activeMembers = await tx.workspaceMember.findMany({
+            where: { workspaceId: ws.id, frozenAt: null, role: { not: 'owner' } },
+            orderBy: { joinedAt: 'asc' },
+            select: { id: true },
           });
+          const allowedNonOwners = Math.max(0, targetEnt.workspace_seats - 1);
+          const excessMembers = activeMembers.slice(allowedNonOwners).map((m) => m.id);
+          if (excessMembers.length > 0) {
+            await tx.workspaceMember.updateMany({
+              where: { id: { in: excessMembers } },
+              data: { frozenAt: now },
+            });
+          }
         }
       }
 

@@ -36,13 +36,19 @@ export async function POST(req: Request) {
       if (existing.status !== 'PENDING_PAYMENT') {
         return NextResponse.json({ error: 'This order is already paid or active.' }, { status: 400 });
       }
-      if (
-        existing.userId &&
-        user &&
-        existing.userId !== user.id &&
-        existing.userEmail !== user.email.toLowerCase()
-      ) {
-        return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
+      const ownerEmailMatch = Boolean(
+        user && existing.userEmail.toLowerCase() === user.email.toLowerCase()
+      );
+      if (existing.userId) {
+        if (!user || (existing.userId !== user.id && !ownerEmailMatch)) {
+          return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
+        }
+      } else if (!ownerEmailMatch) {
+        // Guest pending orders can only be resumed by the matching signed-in email
+        const suppliedEmail = String(body.userEmail || '').trim().toLowerCase();
+        if (!suppliedEmail || suppliedEmail !== existing.userEmail.toLowerCase()) {
+          return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
+        }
       }
 
       const tld = (existing.domainName.split('.').pop() || 'com').toLowerCase();
@@ -51,17 +57,16 @@ export async function POST(req: Request) {
         pricingConfig.mode === 'manual_override'
           ? pricingConfig.manualOverrideRate
           : pricingConfig.bufferedRate;
-      const wholesaleUsd =
-        existing.wholesaleUsd ||
-        ((pricingConfig as any).tldWholesaleOverrides?.[tld]) ||
-        WHOLESALE_USD_PRICING[tld] ||
-        10.5;
-
       const periodYears = ([1, 2, 3].includes(existing.registrationYears)
         ? existing.registrationYears
         : 1) as 1 | 2 | 3;
+      // Resolve the 1-year base wholesale price (existing.wholesaleUsd already stores 1yr * periodYears)
+      const baseWholesaleUsd =
+        ((pricingConfig as any).tldWholesaleOverrides?.[tld]) ??
+        WHOLESALE_USD_PRICING[tld] ??
+        (existing.wholesaleUsd ? existing.wholesaleUsd / periodYears : 10.5);
       const multiYear = calculateMultiYearDomainPrice(
-        wholesaleUsd,
+        baseWholesaleUsd,
         tld,
         pricingConfig,
         periodYears
@@ -78,7 +83,7 @@ export async function POST(req: Request) {
         where: { id: existing.id },
         data: {
           paystackRef: reference,
-          userId: user?.id || existing.userId,
+          userId: existing.userId || (ownerEmailMatch ? user?.id ?? null : null),
           wholesaleUsd: multiYear.wholesaleUsd,
           exchangeRate: effectiveRate,
           platformMarkupNgn: finalMarkupNgn,

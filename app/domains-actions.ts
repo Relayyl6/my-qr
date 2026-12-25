@@ -240,7 +240,10 @@ export async function linkDomainToQrWorkspace(orderId: string) {
   const order = await prisma.domainOrder.findUnique({ where: { id: orderId } });
   if (!order) return { success: false, message: 'Order not found' };
 
-  if (order.userId && order.userId !== user.id && order.userEmail !== user.email.toLowerCase()) {
+  const isOwner = order.userId
+    ? order.userId === user.id
+    : order.userEmail.toLowerCase() === user.email.toLowerCase();
+  if (!isOwner) {
     return { success: false, message: 'Access denied' };
   }
 
@@ -274,7 +277,10 @@ export async function cancelPendingDomainOrder(orderId: string) {
   const order = await prisma.domainOrder.findUnique({ where: { id: orderId } });
   if (!order) return { success: false, message: 'Order not found' };
 
-  if (order.userId && order.userId !== user.id && order.userEmail !== user.email.toLowerCase()) {
+  const isOwner = order.userId
+    ? order.userId === user.id
+    : order.userEmail.toLowerCase() === user.email.toLowerCase();
+  if (!isOwner) {
     return { success: false, message: 'Access denied' };
   }
 
@@ -930,7 +936,10 @@ export async function renewCustomDomainOrder(orderId: string, years: number = 1)
 
   const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
   const isAdmin = user && user.email.toLowerCase() === adminEmail;
-  if (!isAdmin && order.userId && order.userId !== user.id && order.userEmail.toLowerCase() !== user.email.toLowerCase()) {
+  const isOwner = order.userId
+    ? order.userId === user.id
+    : order.userEmail.toLowerCase() === user.email.toLowerCase();
+  if (!isAdmin && !isOwner) {
     return { success: false, message: 'Unauthorized to renew this domain.' };
   }
 
@@ -940,13 +949,14 @@ export async function renewCustomDomainOrder(orderId: string, years: number = 1)
     effectiveConfig.mode === 'manual_override'
       ? effectiveConfig.manualOverrideRate
       : effectiveConfig.bufferedRate;
-  const wholesaleUsd =
-    order.wholesaleUsd ||
-    ((effectiveConfig as any).tldWholesaleOverrides?.[tld]) ||
-    (WHOLESALE_USD_PRICING as any)[tld] ||
-    10.5;
+  const origYears = Math.max(1, order.registrationYears || 1);
+  // Resolve 1-year base wholesale price (order.wholesaleUsd already stores 1yr * registrationYears)
+  const baseWholesaleUsd =
+    ((effectiveConfig as any).tldWholesaleOverrides?.[tld]) ??
+    (WHOLESALE_USD_PRICING as any)[tld] ??
+    (order.wholesaleUsd ? order.wholesaleUsd / origYears : 10.5);
   const periodYears = ([1, 2, 3].includes(years) ? years : 1) as 1 | 2 | 3;
-  const multiYear = calculateMultiYearDomainPrice(wholesaleUsd, tld, effectiveConfig, periodYears);
+  const multiYear = calculateMultiYearDomainPrice(baseWholesaleUsd, tld, effectiveConfig, periodYears);
 
   const finalPriceNgn = multiYear.finalPriceNgn;
   const amountKobo = finalPriceNgn * 100;

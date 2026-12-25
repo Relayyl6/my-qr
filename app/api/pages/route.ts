@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
+import { checkEntitlement, normalizeActorTier } from '@/lib/entitlements';
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { isReservedRootSlug } from '@/lib/short-url-reserved';
@@ -176,7 +177,8 @@ export async function POST(req: NextRequest) {
     blocks: initialBlocks,
   };
 
-  const tier = (user.tier || 'free').toLowerCase();
+  const tier = normalizeActorTier(user.tier);
+  const isAdmin = isPlatformAdminEmail(user.email);
   const now = new Date();
   let publicationState: 'draft' | 'live_free' | 'live_paid' = 'draft';
   let firstPublishedAt: Date | null = null;
@@ -184,7 +186,29 @@ export async function POST(req: NextRequest) {
   let trialUsedSavedAsDraft = false;
 
   if (parsed.data.publishNow) {
-    if (tier !== 'free') {
+    if (tier !== 'free' || isAdmin) {
+      const liveCount = await prisma.page.count({
+        where: {
+          workspaceId: ws.workspaceId,
+          publicationState: { in: ['live_paid', 'live_free'] },
+        },
+      });
+      const entCheck = checkEntitlement(
+        { tier, isAdmin },
+        'pages_live',
+        liveCount + 1,
+        { mode: 'create' }
+      );
+      if (!entCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: `Your ${tier.toUpperCase()} plan allows up to ${entCheck.limit} live pages.`,
+            code: 'limit_reached',
+            limit: entCheck.limit,
+          },
+          { status: 402 }
+        );
+      }
       publicationState = 'live_paid';
       firstPublishedAt = now;
     } else {

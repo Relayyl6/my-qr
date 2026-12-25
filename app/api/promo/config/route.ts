@@ -49,7 +49,7 @@ export async function GET() {
           eligibleIntervals: ["monthly", "yearly"],
           maxRedemptions: p.maxRedemptions,
           redemptionsUsed: p.redemptionsCount,
-          perAccountLimit: p.perUserLimit || 1,
+          perAccountLimit: p.perUserLimit ?? 1,
           accountRedemptionsUsed: 0,
           newSubscribersOnly: p.newSubscribersOnly,
           stackableWithYearly: p.stackableWithYearly,

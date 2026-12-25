@@ -109,8 +109,8 @@ export const POST = withProblemHandler('import/jobs POST', async (req: NextReque
     return NextResponse.json({ dryRun: true, summary });
   }
 
-  // Enforce total active links cap
-  const activeCount = await prisma.qrLink.count({ where: { userId: ws.ownerId, isArchived: false } });
+  // Enforce total active links cap (live environment only — never let sandbox links consume live quota)
+  const activeCount = await prisma.qrLink.count({ where: { userId: ws.ownerId, environment: 'live', isArchived: false } });
   const totalCheck = checkEntitlement({ tier: ws.ownerTier }, 'links_total', activeCount + summary.validCount);
   if (!totalCheck.allowed) {
     return NextResponse.json(

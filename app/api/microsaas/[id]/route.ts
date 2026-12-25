@@ -193,7 +193,7 @@ export async function PATCH(
 
       const evalResult = evaluatePublishRequirements({
         userTier: effectiveTier,
-        isAdmin,
+        isAdmin: ownerIsAdmin,
         features: featuresUsed,
         quotas,
       });

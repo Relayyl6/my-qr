@@ -77,7 +77,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
     // Plan gating applies ONLY when publishing; anyone can Save to Draft freely
     if (shouldPublish) {
       const publishedActiveCount = await prisma.qrLink.count({
-        where: { userId: user.id, isArchived: false, published: true },
+        where: { userId: user.id, environment: 'live', isArchived: false, published: true },
       });
 
       const featuresUsed: GatedFeatureKey[] = [];
@@ -155,7 +155,7 @@ export async function createLink(prevState: ActionState, formData: FormData): Pr
 
     if (shouldPublish && !isAdmin && user.email && entitlements.link_slots !== null) {
       const newActiveCount = await prisma.qrLink.count({
-        where: { userId: user.id, isArchived: false, published: true },
+        where: { userId: user.id, environment: 'live', isArchived: false, published: true },
       });
       const percent = Math.round((newActiveCount / entitlements.link_slots) * 100);
       if (percent >= 80) {
@@ -197,7 +197,7 @@ export async function updateLink(id: string, formData: FormData): Promise<Action
       where: { id },
       include: { routingRules: true, landingPage: true },
     });
-    if (!link || (link.userId && link.userId !== user.id)) {
+    if (!link || link.userId !== user.id) {
       return { message: 'Link not found or access denied.' };
     }
 
@@ -214,7 +214,7 @@ export async function updateLink(id: string, formData: FormData): Promise<Action
       if (link.type === 'landing-page' || link.landingPage?.published) featuresUsed.push('landing_page');
 
       const publishedOtherCount = await prisma.qrLink.count({
-        where: { userId: user.id, isArchived: false, published: true, id: { not: id } },
+        where: { userId: user.id, environment: 'live', isArchived: false, published: true, id: { not: id } },
       });
       const evalResult = evaluatePublishRequirements({
         userTier: user.tier,
@@ -263,7 +263,7 @@ export async function publishQrLink(id: string): Promise<ActionState> {
       where: { id },
       include: { routingRules: true, landingPage: true },
     });
-    if (!link || (link.userId && link.userId !== user.id)) {
+    if (!link || link.userId !== user.id) {
       return { message: 'Link not found or access denied.' };
     }
 
@@ -275,7 +275,7 @@ export async function publishQrLink(id: string): Promise<ActionState> {
     if (link.type === 'landing-page' || link.landingPage?.published) featuresUsed.push('landing_page');
 
     const publishedOtherCount = await prisma.qrLink.count({
-      where: { userId: user.id, isArchived: false, published: true, id: { not: id } },
+      where: { userId: user.id, environment: 'live', isArchived: false, published: true, id: { not: id } },
     });
 
     const evalResult = evaluatePublishRequirements({
@@ -319,7 +319,7 @@ export async function unpublishQrLink(id: string): Promise<ActionState> {
   }
   try {
     const link = await prisma.qrLink.findUnique({ where: { id } });
-    if (!link || (link.userId && link.userId !== user.id)) {
+    if (!link || link.userId !== user.id) {
       return { message: 'Link not found or access denied.' };
     }
     await prisma.qrLink.update({ where: { id }, data: { published: false } });
@@ -339,7 +339,7 @@ export async function toggleArchiveLink(id: string): Promise<ActionState> {
 
   try {
     const link = await prisma.qrLink.findUnique({ where: { id } });
-    if (!link || (link.userId && link.userId !== user.id)) {
+    if (!link || link.userId !== user.id) {
       return { message: 'Link not found or access denied.' };
     }
 
@@ -363,7 +363,7 @@ export async function deleteLink(id: string): Promise<ActionState> {
 
   try {
     const link = await prisma.qrLink.findUnique({ where: { id } });
-    if (!link || (link.userId && link.userId !== user.id)) {
+    if (!link || link.userId !== user.id) {
       return { message: 'Link not found or access denied.' };
     }
 

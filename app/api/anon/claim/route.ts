@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
     }
 
     const currentUserCount = await tx.qrLink.count({
-      where: { userId: user.id, isArchived: false },
+      where: { userId: user.id, environment: 'live', isArchived: false },
     });
 
     const availableSlots =

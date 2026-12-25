@@ -72,7 +72,15 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
   } | null;
 
   const ent = ENTITLEMENTS[auth.actor.tier];
-  const maxRows = Math.min(500, ent.bulk_import_rows_per_job || 500);
+  const maxRows = ent?.bulk_import_rows_per_job ?? 0;
+  if (maxRows <= 0) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Bulk import requires a paid plan',
+      status: 403,
+      detail: 'Upgrade to Pro, Plus, or Ultra to run bulk imports.',
+    });
+  }
 
   if (!body || !Array.isArray(body.rows) || body.rows.length === 0) {
     return problemResponse({
