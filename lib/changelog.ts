@@ -16,9 +16,78 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
-    id: 'conversion-blur-suite',
+    id: 'transparent-66-frame-tree',
     date: 'Dec 25, 2026',
     timeAgo: 'Just now',
+    version: 'v3.2',
+    category: 'Design',
+    title: 'Transparent 66-Frame Scroll-Driven Tree & Focus Ruler',
+    summary:
+      'A pure transparent botanical growth sequence plays automatically across 66 frames as you scroll — zero box, zero backdrop.',
+    details: [
+      'Extracted 6 studio Hasselblad photographs (cracking seed → sprout → seedling → sapling → blooming crown → mature fruit) into crisp RGBA transparent WebP plates (472 KB total, 73% smaller than the old opaque JPEGs).',
+      'Built a sticky scroll-driven 66-frame playback theater with spring-damped rAF lerp, bottom-to-top emergence masking, widening ground horizon line, subtle canopy breeze sway, and sunlight motes.',
+      'Redesigned the left column into a single-focus morphing Act I–VI narrative paired with an interactive 66-tick botanical aperture ruler you can click or arrow-key to scrub.',
+    ],
+    href: '/#growth-ecosystem',
+    ctaLabel: 'Watch it grow',
+    badge: 'New',
+  },
+  {
+    id: 'analytics-recharts-suite',
+    date: 'Dec 25, 2026',
+    timeAgo: '8m ago',
+    version: 'v3.1',
+    category: 'Feature',
+    title: 'Dense Interactive Recharts Suite on /analytics',
+    summary:
+      'Replaced sparse static bars with a full multi-chart Recharts hub featuring continuous series, cumulative curves, and weekday radar.',
+    details: [
+      'Added EngagementsOverTimeChart (ComposedChart with Peak Day highlight, dashed daily average line, secondary cumulative curve, and toggleable smooth AreaChart mode).',
+      'Continuous date filling covers every day up to 90d and automatically aggregates weekly buckets across 12-month windows so older scans are never clipped.',
+      'Added DevicesDonutChart, TopCitiesBarChart, 24h UTC HourlyActivityChart, and Day-of-Week WeekdayRadarChart with matched hairline card borders and highlighted peak pills.',
+    ],
+    href: '/analytics',
+    ctaLabel: 'Open Analytics',
+  },
+  {
+    id: 'guides-fullscreen-theater',
+    date: 'Dec 25, 2026',
+    timeAgo: '20m ago',
+    version: 'v3.0',
+    category: 'Design',
+    title: 'Edge-to-Edge Walkthrough Theater & Collapsed-Sidebar Polish',
+    summary:
+      'The Product Walkthrough video now plays edge-to-edge on desktop under a floating glass header, plus Dashboard range pills never clip.',
+    details: [
+      'Expanded /guides Product Walkthrough to fill 100dvh edge-to-edge on desktop and landscape viewports with a translucent glass header floating cleanly over the player.',
+      'Updated walkthrough Chapter 06 to showcase the latest dark Dashboard preview screenshot.',
+      'Fixed Range pill clipping inside Dashboard Scan Velocity when the sidebar is collapsed by adding min-w-0 flex rules and compact icon-only Area/Bar toggles below xl.',
+    ],
+    href: '/guides',
+    ctaLabel: 'Watch walkthrough',
+  },
+  {
+    id: 'changelog-stack-and-hero-polish',
+    date: 'Dec 25, 2026',
+    timeAgo: '28m ago',
+    version: 'v2.9.1',
+    category: 'Fix',
+    title: 'Animated Lockscreen Changelog Stack & Clean Hero Preview',
+    summary:
+      'Repositioned What’s New with smooth fan-out animations, click-outside dismissal, and theme-reactive Dashboard hero previews.',
+    details: [
+      'Moved the Lockscreen Changelog Stack between Comparison and the Closing CTA and added staggered grid-template-rows expand/collapse plus click-outside and Escape close.',
+      'Swapped the hero preview to crisp theme-reactive light and dark Dashboard screenshots and removed the muddy outer drop-shadow halo.',
+      'Updated the Product Tour stack to display the 4 latest drops at once while keeping the full history at /changelog.',
+    ],
+    href: '/changelog',
+    ctaLabel: 'View full changelog',
+  },
+  {
+    id: 'conversion-blur-suite',
+    date: 'Dec 25, 2026',
+    timeAgo: '35m ago',
     version: 'v2.9',
     category: 'Conversion',
     title: 'Real-Data Blurred Tier Previews & Smart Upgrade Nudges',
@@ -31,7 +100,6 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     ],
     href: '/pricing',
     ctaLabel: 'Compare plans',
-    badge: 'New',
   },
   {
     id: 'qr-canvas-club-logo',

@@ -14,7 +14,7 @@ import { CHANGELOG_ENTRIES } from '@/lib/changelog';
 export default function LockscreenChangelogStack() {
   const [expanded, setExpanded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const items = CHANGELOG_ENTRIES.slice(0, 5);
+  const items = CHANGELOG_ENTRIES.slice(0, 4);
 
   // Intuitive close: click anywhere outside the stack or press Escape
   useEffect(() => {
