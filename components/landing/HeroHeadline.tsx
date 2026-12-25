@@ -36,50 +36,59 @@ const MORPH_WORDS: ReadonlyArray<{
 ];
 
 /**
- * Clean, frameless miniature QR code matrix replacing the letters "QR" right after "DYNAMIC".
- * Renders directly on the sky/dark canvas with crisp finder eyes + emerald timing dots.
+ * Crisp geometric QR monogram rendered in the same clean emerald stroke language as `</>`.
+ * Unmistakably reads "QR" while carrying real QR finder-eye geometry.
  */
 function InlineQrMark() {
   return (
-    <span className="inline-flex items-center align-[-0.1em] mx-[0.06em] relative select-none">
+    <span className="inline-flex items-center align-[-0.08em] mx-[0.06em] relative select-none">
       <span className="sr-only">QR</span>
       <svg
-        viewBox="0 0 36 36"
+        viewBox="0 0 60 32"
         fill="none"
         aria-hidden="true"
-        className="w-[0.86em] h-[0.86em] overflow-visible"
+        className="w-[1.58em] h-[0.84em] overflow-visible"
       >
-        {/* Top-left finder eye */}
-        <rect x="1.5" y="1.5" width="12.5" height="12.5" rx="2.5" className="stroke-foreground" strokeWidth="2.8" />
-        <rect x="5.4" y="5.4" width="4.7" height="4.7" rx="1" className="fill-[#2F6B4F] dark:fill-[#34D399]" />
-
-        {/* Top-right finder eye */}
-        <rect x="22" y="1.5" width="12.5" height="12.5" rx="2.5" className="stroke-foreground" strokeWidth="2.8" />
-        <rect x="25.9" y="5.4" width="4.7" height="4.7" rx="1" className="fill-foreground" />
-
-        {/* Bottom-left finder eye */}
-        <rect x="1.5" y="22" width="12.5" height="12.5" rx="2.5" className="stroke-foreground" strokeWidth="2.8" />
-        <rect x="5.4" y="25.9" width="4.7" height="4.7" rx="1" className="fill-foreground" />
-
-        {/* Center/bottom-right crisp QR matrix modules */}
-        <rect x="17.2" y="17.2" width="4" height="4" rx="0.8" className="fill-[#2F6B4F] dark:fill-[#34D399]" />
-        <rect x="22.8" y="17.2" width="4" height="4" rx="0.8" className="fill-foreground" />
-        <rect x="30" y="17.2" width="4.5" height="4" rx="0.8" className="fill-foreground" />
-        <rect x="17.2" y="23.2" width="4" height="4" rx="0.8" className="fill-foreground" />
-        <rect x="24.2" y="24.2" width="4.6" height="4.6" rx="1" className="fill-[#2F6B4F] dark:fill-[#34D399]" />
-        <rect x="30" y="23.2" width="4.5" height="4.5" rx="0.8" className="fill-foreground" />
-        <rect x="17.2" y="29.8" width="4" height="4.7" rx="0.8" className="fill-foreground" />
-        <rect x="22.8" y="30.5" width="4.2" height="4" rx="0.8" className="fill-foreground" />
-        <rect x="29.5" y="29.8" width="5" height="4.7" rx="1" className="fill-[#2F6B4F] dark:fill-[#34D399]" />
-
-        {/* Subtle animated scan beam across the QR square */}
+        {/* Q: rounded QR finder eye + emerald diagonal tail */}
         <rect
-          x="0.5"
+          x="2.2"
           y="3"
-          width="35"
-          height="2.2"
-          rx="1.1"
-          className="animate-dqr-scan-beam fill-[#2F6B4F] dark:fill-[#34D399]"
+          width="25"
+          height="25"
+          rx="5.5"
+          className="stroke-foreground"
+          strokeWidth="3.2"
+        />
+        <rect
+          x="9.5"
+          y="10.3"
+          width="10.4"
+          height="10.4"
+          rx="2.6"
+          className="fill-[#2F6B4F] dark:fill-[#34D399]"
+        />
+        <path
+          d="M21 22l7.2 7.2"
+          className="stroke-[#2F6B4F] dark:stroke-[#34D399]"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+        />
+
+        {/* R: clean stroke glyph echoing the Q finder weight + emerald dot accent */}
+        <path
+          d="M36.5 28V5.5h10.8a7.4 7.4 0 0 1 0 14.8H36.5M46.5 20.3 55 28.2"
+          className="stroke-foreground"
+          strokeWidth="3.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <rect
+          x="52.2"
+          y="4.2"
+          width="5.2"
+          height="5.2"
+          rx="1.2"
+          className="fill-[#2F6B4F] dark:fill-[#34D399]"
         />
       </svg>
     </span>
@@ -87,23 +96,22 @@ function InlineQrMark() {
 }
 
 /**
- * Subtle inline code tag symbol (`</>`) placed after the word "code".
+ * Clean inline `</>` stroke mark sized to replace the letter "o" in "code".
  */
-function InlineCodeTag() {
+function InlineCodeGlyphO() {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex items-center align-[-0.06em] ml-[0.14em] text-[#2F6B4F] dark:text-[#34D399] select-none"
-    >
+    <span className="inline-flex items-center align-[-0.04em] mx-[0.02em] text-[#2F6B4F] dark:text-[#34D399] select-none">
+      <span className="sr-only">o</span>
       <svg
         viewBox="0 0 28 20"
         fill="none"
-        className="w-[0.98em] h-[0.72em]"
+        aria-hidden="true"
+        className="w-[0.76em] h-[0.58em]"
       >
         <path
-          d="M8.5 4.5 2.5 10l6 5.5M19.5 4.5l6 5.5-6 5.5M15.8 2.5l-3.6 15"
+          d="M8.5 4.2 2.2 10l6.3 5.8M19.5 4.2l6.3 5.8-6.3 5.8M15.8 2.2l-3.6 15.6"
           stroke="currentColor"
-          strokeWidth="2.6"
+          strokeWidth="2.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -173,8 +181,9 @@ export default function HeroHeadline() {
           <InlineQrMark />
         </span>{' '}
         <span className="inline-flex items-baseline whitespace-nowrap">
-          <span>code</span>
-          <InlineCodeTag />
+          <span>c</span>
+          <InlineCodeGlyphO />
+          <span>de</span>
         </span>
       </span>
     </h1>
