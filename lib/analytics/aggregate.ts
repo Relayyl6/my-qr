@@ -88,7 +88,7 @@ export async function aggregateUserScans(
   const [links, microItems, mailLists, activeSubscribersCount, sentCampaignsCount, customDomains] =
     await Promise.all([
       prisma.qrLink.findMany({
-        where: { userId, isArchived: false },
+        where: { userId, environment: "live", isArchived: false },
         include: {
           customDomain: { select: { domain: true, status: true } },
           _count: { select: { routingRules: true } },

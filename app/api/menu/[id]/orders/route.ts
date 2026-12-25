@@ -207,26 +207,28 @@ export async function PATCH(
         status: body.status !== undefined ? normalizeOrderStatus(body.status) : current.status,
         customerName:
           body.customerName !== undefined
-            ? String(body.customerName).trim().slice(0, 120) || current.customerName
+            ? (typeof body.customerName === 'string' ? body.customerName.trim().slice(0, 120) : '') || current.customerName
             : current.customerName,
         customerPhone:
           body.customerPhone !== undefined
-            ? String(body.customerPhone).trim().slice(0, 60)
+            ? typeof body.customerPhone === 'string'
+              ? body.customerPhone.trim().slice(0, 60)
+              : ''
             : current.customerPhone,
         customerEmail:
           body.customerEmail !== undefined
-            ? String(body.customerEmail).trim().slice(0, 160) || null
+            ? (typeof body.customerEmail === 'string' ? body.customerEmail.trim().slice(0, 160) : '') || null
             : current.customerEmail,
         fulfillmentType: nextFulfillment,
         deliveryAddress:
           nextFulfillment === 'pickup'
             ? null
             : body.deliveryAddress !== undefined
-            ? String(body.deliveryAddress).trim().slice(0, 300) || null
+            ? (typeof body.deliveryAddress === 'string' ? body.deliveryAddress.trim().slice(0, 300) : '') || null
             : current.deliveryAddress,
         notes:
           body.notes !== undefined
-            ? String(body.notes).trim().slice(0, 500) || null
+            ? (typeof body.notes === 'string' ? body.notes.trim().slice(0, 500) : '') || null
             : current.notes,
         items: nextItems,
         itemCount: nextItems.reduce((acc, it) => acc + it.qty, 0),

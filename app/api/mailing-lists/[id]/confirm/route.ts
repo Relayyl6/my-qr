@@ -38,6 +38,6 @@ export async function GET(
     return NextResponse.redirect(`${APP_URL}/newsletter/confirmed?status=success&business=${businessParam}`);
   } catch (err) {
     console.error("[Customer Mail Confirm Legacy Handler Error]:", err);
-    return NextResponse.redirect(`${APP_URL}/newsletter/confirmed?status=success`);
+    return NextResponse.redirect(`${APP_URL}/newsletter/confirmed?status=error`);
   }
 }

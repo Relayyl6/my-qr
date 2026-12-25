@@ -155,9 +155,11 @@ export async function PATCH(
     }
 
     const updateData: any = {};
-    if (firstName !== undefined) updateData.firstName = String(firstName).trim() || null;
+    if (firstName !== undefined) {
+      updateData.firstName = typeof firstName === "string" ? firstName.trim() || null : null;
+    }
     if (email !== undefined) {
-      const cleanEmail = String(email).trim().toLowerCase();
+      const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!cleanEmail || !emailRegex.test(cleanEmail)) {
         return NextResponse.json({ error: "Please enter a valid email address" }, { status: 400 });
@@ -175,6 +177,9 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, contact: updated });
   } catch (err: any) {
+    if (err?.code === "P2002") {
+      return NextResponse.json({ error: "A contact with that email already exists in this list" }, { status: 409 });
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

@@ -85,6 +85,7 @@ export async function POST(
       update: {
         firstName: firstName || undefined,
         status: "active",
+        token,
         confirmedAt: new Date(),
       },
     });

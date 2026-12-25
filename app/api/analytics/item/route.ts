@@ -145,7 +145,11 @@ export async function GET(req: NextRequest) {
 
       const rawEvents: any[] = Array.isArray(spec.scanEvents) ? spec.scanEvents : [];
       events = rawEvents
-        .filter((e) => e && e.scannedAt)
+        .filter((e) => {
+          if (!e || !e.scannedAt) return false;
+          const dt = new Date(e.scannedAt);
+          return !Number.isNaN(dt.getTime());
+        })
         .map((e) => ({
           scannedAt: new Date(e.scannedAt).toISOString(),
           device: e.device || 'unknown',

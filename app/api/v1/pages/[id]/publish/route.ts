@@ -98,7 +98,8 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       detail: 'Upgrade to Pro to publish additional pages.',
     });
   }
-  if (existingLedger && existingLedger.freeEndsAt.getTime() <= now.getTime()) {
+  const effectiveEnd = existingLedger?.extensionEndsAt ?? existingLedger?.freeEndsAt;
+  if (effectiveEnd && effectiveEnd.getTime() <= now.getTime()) {
     return problemResponse({
       code: 'entitlement_required',
       title: 'Free trial expired',

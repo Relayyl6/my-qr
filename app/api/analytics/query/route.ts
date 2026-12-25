@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       auditLogs,
     ] = await Promise.all([
       prisma.qrLink.findMany({
-        where: { userId: user.id, ...(linkId ? { id: linkId } : {}) },
+        where: { userId: user.id, environment: 'live', ...(linkId ? { id: linkId } : {}) },
         select: {
           id: true,
           shortCode: true,

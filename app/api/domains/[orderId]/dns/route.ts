@@ -73,9 +73,11 @@ export async function POST(
     const type = String(body.type || '').toUpperCase() as RecordType;
     const name = String(body.name || '@').trim();
     const content = String(body.content || '').trim();
-    const ttl = Number(body.ttl || 1);
+    const rawTtl = Number(body.ttl ?? 1);
+    const ttl = Number.isFinite(rawTtl) && rawTtl >= 1 ? Math.floor(rawTtl) : 1;
     const proxied = Boolean(body.proxied);
-    const priority = Number(body.priority ?? 10);
+    const rawPriority = Number(body.priority ?? 10);
+    const priority = Number.isFinite(rawPriority) && rawPriority >= 0 ? Math.floor(rawPriority) : 10;
 
     if (!ALLOWED_DNS_TYPES.includes(type)) {
       return NextResponse.json(
