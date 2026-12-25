@@ -6,6 +6,13 @@ import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import ScanWorldMap, { type CountryScanStat } from '@/components/links/ScanWorldMap';
 import TierBlurPreview from '@/components/TierBlurPreview';
 import {
+  DevicesDonutChart,
+  EngagementsOverTimeChart,
+  HourlyActivityChart,
+  TopCitiesBarChart,
+  WeekdayRadarChart,
+} from '@/components/analytics/AnalyticsCharts';
+import {
   Activity,
   ArrowLeft,
   ArrowUpRight,
@@ -180,6 +187,7 @@ function formatRelative(iso: string): string {
 export default function AnalyticsHubPage() {
   const [tab, setTab] = useState<'overview' | 'activity' | 'scans' | 'insights'>('overview');
   const [viewMode, setViewMode] = useState<'chart' | 'table'>('chart');
+  const [seriesChartType, setSeriesChartType] = useState<'composed' | 'area'>('composed');
   const [rangeDays, setRangeDays] = useState(30);
   const [linkIdFilter, setLinkIdFilter] = useState<string | null>(null);
   const [data, setData] = useState<AnalyticsPayload | null>(null);
@@ -272,12 +280,6 @@ export default function AnalyticsHubPage() {
       ? 'pro'
       : 'free';
   const isEmpty = !loading && (!data || data.totalScans === 0);
-  const visibleSeries = display.dailySeries.slice(-30);
-  const maxVisibleScans = Math.max(1, ...visibleSeries.map((d) => d.scans));
-  const totalDeviceScans = useMemo(
-    () => Math.max(1, Object.values(display.byDevice).reduce((a, b) => a + b, 0)),
-    [display.byDevice]
-  );
   const sortedDevices = useMemo(
     () => Object.entries(display.byDevice).sort((a, b) => b[1] - a[1]),
     [display.byDevice]
@@ -289,12 +291,10 @@ export default function AnalyticsHubPage() {
   );
 
   const byHour = display.byHour || Array.from({ length: 24 }, () => 0);
-  const maxHour = Math.max(1, ...byHour);
   const peakHourIdx = byHour.reduce((best, v, i, arr) => (v > arr[best] ? i : best), 0);
   const hasHourlyData = byHour.some((v) => v > 0);
 
   const byWeekday = display.byWeekday || Array.from({ length: 7 }, () => 0);
-  const maxWeekday = Math.max(1, ...byWeekday);
   const peakWeekdayIdx = byWeekday.reduce((best, v, i, arr) => (v > arr[best] ? i : best), 0);
 
   const mapLocations: CountryScanStat[] = useMemo(() => {
@@ -532,52 +532,52 @@ export default function AnalyticsHubPage() {
                 )}
 
                 {/* Compact 6-card KPI Strip always visible */}
-                <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                  <div className="rounded-xl bg-surface-1 border border-border p-3">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
+                <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+                  <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#007A52]/25 dark:border-[#00E9A3]/30 p-3.5 sm:p-4 shadow-xs">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3] font-semibold block">
                       Period ({display.rangeDays}d)
                     </span>
-                    <strong className="text-xl font-bold tabular-nums mt-0.5 block">
+                    <strong className="text-xl font-bold tabular-nums mt-1 block">
                       {display.totalScans.toLocaleString()}
                     </strong>
                   </div>
-                  <div className="rounded-xl bg-surface-1 border border-border p-3">
+                  <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-3.5 sm:p-4 shadow-xs">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Lifetime Scans
                     </span>
-                    <strong className="text-xl font-bold tabular-nums mt-0.5 block">
+                    <strong className="text-xl font-bold tabular-nums mt-1 block">
                       {(display.totalLifetimeEngagements ?? 0).toLocaleString()}
                     </strong>
                   </div>
-                  <div className="rounded-xl bg-surface-1 border border-border p-3">
+                  <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-3.5 sm:p-4 shadow-xs">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Countries
                     </span>
-                    <strong className="text-xl font-bold tabular-nums mt-0.5 block">
+                    <strong className="text-xl font-bold tabular-nums mt-1 block">
                       {mapLocations.length}
                     </strong>
                   </div>
-                  <div className="rounded-xl bg-surface-1 border border-border p-3">
+                  <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-3.5 sm:p-4 shadow-xs">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Top Device
                     </span>
-                    <strong className="text-sm font-bold mt-1.5 block truncate">
+                    <strong className="text-sm font-bold mt-2 block truncate">
                       {topDeviceEntry ? formatDeviceLabel(topDeviceEntry[0]) : '—'}
                     </strong>
                   </div>
-                  <div className="rounded-xl bg-surface-1 border border-border p-3">
+                  <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-3.5 sm:p-4 shadow-xs">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Active Assets
                     </span>
-                    <strong className="text-xl font-bold tabular-nums mt-0.5 block">
+                    <strong className="text-xl font-bold tabular-nums mt-1 block">
                       {totalAssets}
                     </strong>
                   </div>
-                  <div className="rounded-xl bg-surface-1 border border-border p-3">
+                  <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-3.5 sm:p-4 shadow-xs">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Leads &amp; Subs
                     </span>
-                    <strong className="text-xl font-bold tabular-nums mt-0.5 block">
+                    <strong className="text-xl font-bold tabular-nums mt-1 block">
                       {totalLeadsAndSubs.toLocaleString()}
                     </strong>
                   </div>
@@ -585,7 +585,7 @@ export default function AnalyticsHubPage() {
 
                 {/* TAB 1: OVERVIEW & GLOBAL MAP */}
                 {tab === 'overview' && (
-                  <div className="space-y-4">
+                  <div className="space-y-6">
                     {/* Interactive World Scan Map (World open, Street Map blurred for Free) */}
                     <ScanWorldMap
                       locations={mapLocations}
@@ -594,35 +594,68 @@ export default function AnalyticsHubPage() {
                       userTier={derivedTier}
                     />
 
-                    {/* Daily Series Chart / Table */}
-                    <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            Engagements over time
-                          </h2>
-                          {peakDay && peakDay.scans > 0 && (
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
-                              Peak: <strong className="text-foreground font-mono">{peakDay.date}</strong> ({formatScans(peakDay.scans)})
-                              {ruleTotal > 0 ? ` · ${routedPct}% via smart rules` : ''}
-                            </p>
-                          )}
+                    {/* Dense Recharts Time-Series: Daily Bars + Cumulative Curve OR Smooth Area */}
+                    <section className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                              Engagements over time
+                            </h2>
+                            {peakDay && peakDay.scans > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] text-[10.5px] font-mono font-semibold">
+                                Peak {peakDay.date} · {formatScans(peakDay.scans)}
+                              </span>
+                            )}
+                            {ruleTotal > 0 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10.5px] font-mono text-muted-foreground">
+                                {routedPct}% via smart rules
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            {display.rangeDays > 90
+                              ? `Continuous weekly series (${display.rangeDays}d) · Bars show weekly scans, line shows cumulative total`
+                              : `Continuous ${display.rangeDays}-day series · Bars show daily scans, line shows cumulative total`}
+                          </p>
                         </div>
+
                         <div className="inline-flex rounded-lg bg-surface-2 border border-border p-0.5 shrink-0">
                           <button
                             type="button"
-                            onClick={() => setViewMode('chart')}
-                            className={`h-7 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
-                              viewMode === 'chart' ? 'bg-surface-1 text-foreground shadow-2xs' : 'text-muted-foreground'
+                            onClick={() => {
+                              setViewMode('chart');
+                              setSeriesChartType('composed');
+                            }}
+                            className={`h-7 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                              viewMode === 'chart' && seriesChartType === 'composed'
+                                ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C]'
+                                : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            Chart
+                            Composed
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewMode('chart');
+                              setSeriesChartType('area');
+                            }}
+                            className={`h-7 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                              viewMode === 'chart' && seriesChartType === 'area'
+                                ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C]'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            Area
                           </button>
                           <button
                             type="button"
                             onClick={() => setViewMode('table')}
-                            className={`h-7 px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                              viewMode === 'table' ? 'bg-surface-1 text-foreground shadow-2xs' : 'text-muted-foreground'
+                            className={`h-7 px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                              viewMode === 'table'
+                                ? 'bg-surface-1 text-foreground shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
                             <Table2 className="w-3 h-3" />
@@ -632,40 +665,16 @@ export default function AnalyticsHubPage() {
                       </div>
 
                       {viewMode === 'chart' ? (
-                        visibleSeries.length === 0 ? (
-                          <div className="h-36 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-lg">
-                            No daily scan bars for this {display.rangeDays}d window.
+                        display.dailySeries.length === 0 ? (
+                          <div className="h-[270px] flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                            No scan activity recorded in this {display.rangeDays}d window yet.
                           </div>
                         ) : (
-                          <div className="overflow-x-auto pb-1">
-                            <div className="flex items-end gap-1.5 h-40 pt-2 min-w-full">
-                              {visibleSeries.map((pt) => {
-                                const pct = pt.scans > 0 ? Math.max(8, Math.round((pt.scans / maxVisibleScans) * 100)) : 2;
-                                return (
-                                  <div
-                                    key={pt.date}
-                                    className="flex-1 min-w-[20px] flex flex-col items-center gap-1 h-full"
-                                  >
-                                    {pt.scans > 0 && (
-                                      <span className="text-[9px] font-mono text-muted-foreground shrink-0">{pt.scans}</span>
-                                    )}
-                                    <div className="w-full flex-1 flex items-end justify-center min-h-0">
-                                      <div
-                                        className={`w-full max-w-[28px] rounded-t transition-all ${
-                                          pt.scans > 0 ? 'bg-brand/90 hover:bg-brand' : 'bg-border/60'
-                                        }`}
-                                        style={{ height: `${pct}%` }}
-                                        title={`${pt.date}: ${formatScans(pt.scans)}`}
-                                      />
-                                    </div>
-                                    <span className="text-[9px] font-mono text-muted-foreground whitespace-nowrap shrink-0">
-                                      {pt.date.slice(-5)}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
+                          <EngagementsOverTimeChart
+                            dailySeries={display.dailySeries}
+                            rangeDays={display.rangeDays}
+                            mode={seriesChartType}
+                          />
                         )
                       ) : display.dailySeries.length === 0 ? (
                         <div className="h-28 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-lg">
@@ -693,67 +702,39 @@ export default function AnalyticsHubPage() {
                       )}
                     </section>
 
-                    {/* 3-Column Breakdown: Devices, Cities/Locations, Referrers */}
-                    <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                      <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
-                        <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                    {/* 3-Column Equal-Height Recharts Breakdown: Devices Donut, Top Locations Bar, Referrers */}
+                    <section className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
+                      <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                           <Smartphone className="w-3.5 h-3.5 text-brand" />
                           <span>Devices &amp; OS</span>
                         </h3>
-                        {sortedDevices.length === 0 ? (
-                          <p className="text-xs text-muted-foreground">No device data yet.</p>
-                        ) : (
-                          <ul className="space-y-2 text-xs">
-                            {sortedDevices.slice(0, 6).map(([dev, count]) => {
-                              const pct = Math.round((count / totalDeviceScans) * 100);
-                              return (
-                                <li key={dev} className="space-y-1">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span>{formatDeviceLabel(dev)}</span>
-                                    <span className="font-mono text-[11px] text-muted-foreground">
-                                      {count.toLocaleString()} ({pct}%)
-                                    </span>
-                                  </div>
-                                  <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
-                                    <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
+                        <DevicesDonutChart
+                          devices={sortedDevices.map(([dev, count]) => ({
+                            name: formatDeviceLabel(dev),
+                            value: count,
+                          }))}
+                        />
                       </div>
 
-                      <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
-                        <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                      <div className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-brand" />
-                          <span>Top Cities</span>
+                          <span>Top Locations</span>
                         </h3>
-                        {(display.topCities?.length || 0) === 0 ? (
-                          mapLocations.length === 0 ? (
-                            <p className="text-xs text-muted-foreground">No location data yet.</p>
-                          ) : (
-                            <ul className="space-y-1.5 text-xs">
-                              {mapLocations.slice(0, 6).map((loc) => (
-                                <li key={loc.country} className="flex items-center justify-between py-1 border-b border-border/40 last:border-0">
-                                  <span>{loc.country}</span>
-                                  <span className="font-mono text-[11px] font-semibold">{loc.count.toLocaleString()}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )
-                        ) : (
-                          <ul className="space-y-1.5 text-xs">
-                            {display.topCities!.slice(0, 6).map((c) => (
-                              <li key={`${c.city}-${c.country}`} className="flex items-center justify-between py-1 border-b border-border/40 last:border-0">
-                                <span className="truncate">
-                                  {c.city} <span className="text-muted-foreground font-mono text-[10px]">{c.country}</span>
-                                </span>
-                                <span className="font-mono text-[11px] font-semibold shrink-0">{c.count.toLocaleString()}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                        <TopCitiesBarChart
+                          items={
+                            (display.topCities?.length || 0) > 0
+                              ? display.topCities!.slice(0, 6).map((c) => ({
+                                  label: c.city,
+                                  scans: c.count,
+                                }))
+                              : mapLocations.slice(0, 6).map((loc) => ({
+                                  label: loc.country,
+                                  scans: loc.count,
+                                }))
+                          }
+                        />
                       </div>
 
                       <TierBlurPreview
@@ -762,21 +743,23 @@ export default function AnalyticsHubPage() {
                         title="Traffic referrers & UTM export"
                         description="See full referring sources and export 1,000+ scan rows on Plus."
                         compact
-                        className="rounded-xl border border-border"
+                        className="rounded-2xl border border-[#11140F]/12 dark:border-white/[0.12]"
                       >
-                      <div className="h-full rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
-                        <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                      <div className="h-full rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                           <ExternalLink className="w-3.5 h-3.5 text-brand" />
                           <span>Traffic Referrers</span>
                         </h3>
                         {(display.topReferrers?.length || 0) === 0 ? (
                           <p className="text-xs text-muted-foreground">No referrer data yet.</p>
                         ) : (
-                          <ul className="space-y-1.5 text-xs">
+                          <ul className="space-y-2 text-xs">
                             {display.topReferrers!.slice(0, 6).map((r) => (
                               <li key={r.label} className="flex items-center justify-between py-1 border-b border-border/40 last:border-0 gap-2">
-                                <span className="truncate">{r.label}</span>
-                                <span className="font-mono text-[11px] font-semibold shrink-0">{r.count.toLocaleString()}</span>
+                                <span className="truncate font-medium">{r.label}</span>
+                                <span className="font-mono text-[11px] font-bold text-[#007A52] dark:text-[#00E9A3] shrink-0">
+                                  {r.count.toLocaleString()}
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -785,81 +768,41 @@ export default function AnalyticsHubPage() {
                       </TierBlurPreview>
                     </section>
 
-                    {/* 24-Hour & Day-of-Week Activity Patterns */}
-                    <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-                      <div className="lg:col-span-8 rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                    {/* 24-Hour Curve & Day-of-Week Radar (Recharts) */}
+                    <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+                      <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5 text-brand" />
-                            <span>Hourly Scan Activity (UTC)</span>
+                            <span>Hourly Scan Rhythm (UTC)</span>
                           </h3>
                           {hasHourlyData && (
-                            <span className="text-[10.5px] font-mono text-muted-foreground">
-                              Peak: {String(peakHourIdx).padStart(2, '0')}:00 UTC
+                            <span className="px-2 py-0.5 rounded-full bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] text-[10.5px] font-mono font-semibold">
+                              Peak {String(peakHourIdx).padStart(2, '0')}:00 UTC
                             </span>
                           )}
                         </div>
-                        <div className="overflow-x-auto pb-0.5 space-y-1.5">
-                          <div className="flex gap-1 items-end h-20 min-w-[280px]">
-                            {byHour.map((count, h) => {
-                              const pct = count > 0 ? Math.max(12, Math.round((count / maxHour) * 100)) : 5;
-                              return (
-                                <div
-                                  key={h}
-                                  className="flex-1 min-w-[8px] flex items-end h-full"
-                                  title={`${String(h).padStart(2, '0')}:00 UTC — ${formatScans(count)}`}
-                                >
-                                  <div
-                                    className={`w-full rounded-t-sm transition-colors ${
-                                      count > 0 ? 'bg-brand' : 'bg-surface-3'
-                                    }`}
-                                    style={{ height: `${pct}%`, opacity: count > 0 ? 0.45 + (count / maxHour) * 0.55 : 0.7 }}
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
-                          <div className="flex gap-1 min-w-[280px]">
-                            {byHour.map((_, h) => (
-                              <div key={h} className="flex-1 min-w-[8px] text-center">
-                                {h % 4 === 0 ? (
-                                  <span className="text-[9px] font-mono text-muted-foreground leading-none">
-                                    {String(h).padStart(2, '0')}
-                                  </span>
-                                ) : null}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        <HourlyActivityChart byHour={byHour} />
                       </div>
 
-                      <div className="lg:col-span-4 rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
-                        <h3 className="text-xs font-semibold flex items-center gap-1.5">
-                          <BarChart3 className="w-3.5 h-3.5 text-brand" />
-                          <span>By Day of Week</span>
-                        </h3>
-                        <ul className="space-y-1.5">
-                          {WEEKDAYS.map((day, idx) => {
-                            const count = byWeekday[idx] || 0;
-                            const pct = count > 0 ? Math.max(4, Math.round((count / maxWeekday) * 100)) : 0;
-                            return (
-                              <li key={day} className="flex items-center gap-2 text-[11px]">
-                                <span className={`w-7 font-mono ${idx === peakWeekdayIdx && count > 0 ? 'text-brand font-bold' : 'text-muted-foreground'}`}>
-                                  {day}
-                                </span>
-                                <div className="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden">
-                                  <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
-                                </div>
-                                <span className="w-7 text-right font-mono text-[10.5px] tabular-nums">{count}</span>
-                              </li>
-                            );
-                          })}
-                        </ul>
+                      <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                            <BarChart3 className="w-3.5 h-3.5 text-brand" />
+                            <span>Day-of-Week Radar</span>
+                          </h3>
+                          {(byWeekday[peakWeekdayIdx] || 0) > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10.5px] font-mono text-muted-foreground">
+                              Best: <strong className="text-[#007A52] dark:text-[#00E9A3]">{WEEKDAYS[peakWeekdayIdx]}</strong>
+                            </span>
+                          )}
+                        </div>
+                        <WeekdayRadarChart byWeekday={byWeekday} />
                       </div>
                     </section>
 
                     {/* Top Performing QR Links */}
-                    <section className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
+                    <section className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-3 shadow-xs">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold flex items-center gap-1.5">
                           <QrCode className="w-3.5 h-3.5 text-brand" />
