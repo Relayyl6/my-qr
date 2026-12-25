@@ -31,6 +31,15 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot test live webhook endpoints',
+      status: 403,
+      detail: 'Use a live API key or session cookie to test webhook endpoints.',
+    });
+  }
+
   if (!ENTITLEMENTS[auth.actor.tier]?.routing_webhooks) {
     return problemResponse({
       code: 'entitlement_required',
@@ -78,58 +87,40 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     ? decryptWebhookSecret(endpoint.previousSecretEncrypted)
     : null;
 
-  let httpStatus = 200;
-  let delivered = false;
-  let errorMsg: string | null = null;
-  let latencyMs = 1;
-  let responseSnippet: string | null = null;
-  let signatureHeader = signWebhookPayload(
-    decryptedSecret,
-    Math.floor(Date.now() / 1000),
-    JSON.stringify({ id: eventId, type: 'webhook.test', data: eventPayload })
-  );
+  const res = await sendSignedWebhookHttp({
+    url: endpoint.url,
+    secret: decryptedSecret,
+    previousSecret,
+    eventType: 'webhook.test',
+    eventId,
+    payload: eventPayload,
+    timeoutMs: 6000,
+  });
+  const delivered = res.ok;
+  const httpStatus = res.httpStatus ?? 0;
+  const latencyMs = Math.max(1, res.responseTimeMs);
+  const errorMsg = res.errorMessage;
+  const responseSnippet = res.responseBodySnippet;
+  const signatureHeader = res.signatureHeader;
 
-  if (auth.actor.environment === 'sandbox') {
-    delivered = true;
-    httpStatus = 200;
-  } else {
-    const res = await sendSignedWebhookHttp({
-      url: endpoint.url,
-      secret: decryptedSecret,
-      previousSecret,
-      eventType: 'webhook.test',
-      eventId,
-      payload: eventPayload,
-      timeoutMs: 6000,
-    });
-    delivered = res.ok;
-    httpStatus = res.httpStatus ?? 0;
-    latencyMs = Math.max(1, res.responseTimeMs);
-    errorMsg = res.errorMessage;
-    responseSnippet = res.responseBodySnippet;
-    signatureHeader = res.signatureHeader;
-  }
-
-  if (auth.actor.environment !== 'sandbox') {
-    await prisma.webhookDelivery
-      .create({
-        data: {
-          endpointId: endpoint.id,
-          workspaceId: endpoint.workspaceId,
-          eventId,
-          eventType: 'webhook.test',
-          payloadJson: { id: eventId, type: 'webhook.test', data: eventPayload },
-          status: delivered ? 'delivered' : 'failed',
-          attemptCount: 1,
-          lastStatusCode: httpStatus || null,
-          lastLatencyMs: latencyMs,
-          lastResponseSnippet: responseSnippet,
-          lastError: errorMsg,
-          deliveredAt: delivered ? new Date() : null,
-        },
-      })
-      .catch((err) => console.error('[webhook test delivery log]', err));
-  }
+  await prisma.webhookDelivery
+    .create({
+      data: {
+        endpointId: endpoint.id,
+        workspaceId: endpoint.workspaceId,
+        eventId,
+        eventType: 'webhook.test',
+        payloadJson: { id: eventId, type: 'webhook.test', data: eventPayload },
+        status: delivered ? 'delivered' : 'failed',
+        attemptCount: 1,
+        lastStatusCode: httpStatus || null,
+        lastLatencyMs: latencyMs,
+        lastResponseSnippet: responseSnippet,
+        lastError: errorMsg,
+        deliveredAt: delivered ? new Date() : null,
+      },
+    })
+    .catch((err) => console.error('[webhook test delivery log]', err));
 
   return NextResponse.json({
     data: {
@@ -140,7 +131,7 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       latency_ms: latencyMs,
       signature_header: signatureHeader,
       error: errorMsg,
-      simulated: auth.actor.environment === 'sandbox',
+      simulated: false,
     },
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });

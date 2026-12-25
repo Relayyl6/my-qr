@@ -140,16 +140,34 @@ export async function ensureActiveWorkspace(userId: string): Promise<ActiveWorks
     where: { id: userId },
     select: { tier: true, email: true },
   });
-  const workspace = await prisma.workspace.create({
-    data: {
-      name: label,
-      slug: slugifyWorkspace(user.name || user.email.split('@')[0] || 'workspace', userId),
-      ownerId: userId,
-      timezone: 'Africa/Lagos',
-      members: { create: { userId, role: 'owner' } },
-    },
-    select: { id: true, name: true, slug: true, ownerId: true },
-  });
+  let workspace: { id: string; name: string; slug: string; ownerId: string };
+  try {
+    workspace = await prisma.workspace.create({
+      data: {
+        name: label,
+        slug: slugifyWorkspace(user.name || user.email.split('@')[0] || 'workspace', userId),
+        ownerId: userId,
+        timezone: 'Africa/Lagos',
+        members: { create: { userId, role: 'owner' } },
+      },
+      select: { id: true, name: true, slug: true, ownerId: true },
+    });
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      const existing = await prisma.workspace.findFirst({
+        where: { ownerId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, name: true, slug: true, ownerId: true },
+      });
+      if (existing) {
+        workspace = existing;
+      } else {
+        throw err;
+      }
+    } else {
+      throw err;
+    }
+  }
   await prisma.user.update({
     where: { id: userId },
     data: { activeWorkspaceId: workspace.id },

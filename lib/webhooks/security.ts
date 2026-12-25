@@ -319,7 +319,11 @@ export async function sendSignedWebhookHttp(options: {
           method: 'POST',
           servername: net.isIP(sniHost) ? undefined : sniHost,
           timeout: timeoutMs,
-          lookup: (_hostname, _opts, cb) => {
+          lookup: (_hostname, opts, cb) => {
+            if (opts && opts.all) {
+              cb(null, [{ address: safeCheck.pinnedIp, family: safeCheck.pinnedFamily }]);
+              return;
+            }
             cb(null, safeCheck.pinnedIp, safeCheck.pinnedFamily);
           },
           headers: {

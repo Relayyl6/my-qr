@@ -111,8 +111,9 @@ export async function createSession(userId: string): Promise<void> {
         expiresAt: new Date(Date.now() + 60 * 60 * 24 * 30 * 1000),
       },
     });
-  } catch {
-    // Non-fatal session telemetry write
+  } catch (err) {
+    // Throw so we never leave the user with an unrevocable cookie lacking a DB session row
+    throw err;
   }
 }
 
@@ -143,7 +144,7 @@ export async function getSessionUserId(): Promise<string | null> {
       where: { tokenHash: hashSessionToken(token) },
       select: { revokedAt: true, expiresAt: true },
     });
-    if (sessionRow && (sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now())) {
+    if (!sessionRow || sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now()) {
       return null;
     }
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { isDeactivated: true } });
@@ -168,15 +169,13 @@ export async function getCurrentUser() {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      // Enforce DB-backed session revocation (fail closed on DB errors — never swallow!)
+      // Enforce DB-backed session revocation (fail closed when row missing or DB error)
       const sessionRow = await prisma.userSession.findUnique({
         where: { tokenHash },
         select: { revokedAt: true, expiresAt: true },
       });
-      if (sessionRow) {
-        if (sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now()) {
-          return null;
-        }
+      if (!sessionRow || sessionRow.revokedAt || sessionRow.expiresAt.getTime() <= Date.now()) {
+        return null;
       }
 
       const user = await prisma.user.findUnique({

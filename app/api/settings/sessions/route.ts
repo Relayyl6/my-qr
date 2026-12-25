@@ -42,19 +42,12 @@ export const GET = withProblemHandler('settings/sessions GET', async () => {
       const ua = (hdrs.get('user-agent') || '').slice(0, 240);
       const ip = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip') || '';
       const ipHash = hashClientIp(ip);
-      await prisma.userSession.upsert({
-        where: { tokenHash: currentTokenHash },
-        update: {
+      await prisma.userSession.updateMany({
+        where: { tokenHash: currentTokenHash, userId: user.id, revokedAt: null },
+        data: {
           lastActiveAt: new Date(),
           deviceLabel: parseDeviceLabel(ua),
-        },
-        create: {
-          userId: user.id,
-          tokenHash: currentTokenHash,
-          deviceLabel: parseDeviceLabel(ua),
           ipHash,
-          userAgent: ua || null,
-          expiresAt: new Date(Date.now() + 30 * 86_400_000),
         },
       });
     } catch {

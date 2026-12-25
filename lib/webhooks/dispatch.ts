@@ -202,10 +202,13 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
   deadLettered: number;
 }> {
   const now = new Date();
+  const stalePendingCutoff = new Date(now.getTime() - 5 * 60_000);
   const due = await prisma.webhookDelivery.findMany({
     where: {
-      status: 'retrying',
-      nextRetryAt: { lte: now },
+      OR: [
+        { status: 'retrying', nextRetryAt: { lte: now } },
+        { status: 'pending', createdAt: { lte: stalePendingCutoff } },
+      ],
     },
     include: {
       endpoint: {
@@ -230,10 +233,18 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
   for (const row of due) {
     // Atomically claim the row so concurrent cron invocations never double-deliver
     const claim = await prisma.webhookDelivery.updateMany({
-      where: { id: row.id, status: 'retrying' },
+      where: {
+        id: row.id,
+        OR: [
+          { status: 'retrying' },
+          { status: 'pending', createdAt: { lte: stalePendingCutoff } },
+        ],
+      },
       data: { status: 'pending' },
     });
     if (claim.count !== 1) continue;
+
+    try {
 
     const ownerMeta = await resolveWorkspaceOwnerTier(row.workspaceId).catch(() => null);
     if (
@@ -360,6 +371,20 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
           nextRetryAt: computeNextRetryDate(nextAttempt),
         },
       });
+    }
+    } catch (err) {
+      // Never strand claimed deliveries in 'pending' forever on unexpected errors
+      retrying += 1;
+      await prisma.webhookDelivery
+        .updateMany({
+          where: { id: row.id, status: 'pending' },
+          data: {
+            status: 'retrying',
+            nextRetryAt: computeNextRetryDate((row.attemptCount || 1) + 1),
+            lastError: err instanceof Error ? err.message.slice(0, 240) : 'Retry worker error',
+          },
+        })
+        .catch(() => {});
     }
   }
 

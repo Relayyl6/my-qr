@@ -22,7 +22,11 @@ interface AppliedPromo {
 
 function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const searchParams = useSearchParams();
-  const returnTo = searchParams.get('returnTo') || '';
+  const rawReturnTo = searchParams.get('returnTo') || '';
+  const returnTo =
+    rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') && !rawReturnTo.includes('\\')
+      ? rawReturnTo
+      : '';
   const highlightedPlan = (searchParams.get('plan') || '').toLowerCase();
   const [interval, setInterval] = useState<'month' | 'year'>('month');
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
@@ -152,7 +156,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
     }
 
     if (!isLoggedIn) {
-      const target = returnTo && returnTo.startsWith('/') ? returnTo : '/#workspace';
+      const target = returnTo || '/#workspace';
       window.location.href = target;
       return;
     }
@@ -166,7 +170,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
           planId,
           interval,
           promoCode: appliedPromo?.code || undefined,
-          returnTo: returnTo && returnTo.startsWith('/') ? returnTo : undefined,
+          returnTo: returnTo || undefined,
         }),
       });
 

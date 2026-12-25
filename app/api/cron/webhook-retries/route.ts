@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { retryPendingWebhookDeliveries } from '@/lib/webhooks/dispatch';
 
@@ -10,8 +11,15 @@ export const maxDuration = 60;
  */
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
-  const auth = req.headers.get('authorization');
-  if (!cronSecret || auth !== `Bearer ${cronSecret}`) {
+  if (!cronSecret) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const auth = req.headers.get('authorization') || '';
+  const expected = `Bearer ${cronSecret}`;
+  const a = Buffer.from(auth);
+  const b = Buffer.from(expected);
+  const authorized = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!authorized) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

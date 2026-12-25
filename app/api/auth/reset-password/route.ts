@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -36,11 +37,16 @@ export const POST = withProblemHandler('auth/reset-password POST', async (req: N
     select: { id: true, email: true, password: true, isDeactivated: true, activeWorkspaceId: true },
   });
 
+  const expectedFp = user ? passwordFingerprint(user.password) : '';
+  const fpA = Buffer.from(expectedFp);
+  const fpB = Buffer.from(String(claim.fp || ''));
+  const fpMatches = fpA.length > 0 && fpA.length === fpB.length && crypto.timingSafeEqual(fpA, fpB);
+
   if (
     !user ||
     user.isDeactivated ||
     user.email.toLowerCase() !== claim.em.toLowerCase() ||
-    passwordFingerprint(user.password) !== claim.fp
+    !fpMatches
   ) {
     return problemResponse({
       code: 'invalid_request',
@@ -50,10 +56,18 @@ export const POST = withProblemHandler('auth/reset-password POST', async (req: N
   }
 
   const hashed = await hashPassword(parsed.data.password);
-  await prisma.user.update({
-    where: { id: user.id },
+  // Atomic single-use update prevents concurrent reuse of the same reset token
+  const updated = await prisma.user.updateMany({
+    where: { id: user.id, password: user.password, isDeactivated: false },
     data: { password: hashed },
   });
+  if (updated.count !== 1) {
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Reset link already used',
+      detail: 'This reset link is no longer valid. Please request a fresh reset email.',
+    });
+  }
 
   // Revoke all existing sessions so any compromised device is signed out immediately
   await prisma.userSession

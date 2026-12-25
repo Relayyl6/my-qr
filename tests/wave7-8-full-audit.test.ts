@@ -297,7 +297,7 @@ describe('Wave 7-8 Deep Audit & Gap Closure Verification', () => {
     assert.ok(publicPage.includes('PublishedPageView'));
 
     const sessionsRoute = readSrc('app/api/settings/sessions/route.ts');
-    assert.ok(sessionsRoute.includes('prisma.userSession.upsert'));
+    assert.ok(sessionsRoute.includes('prisma.userSession.updateMany'));
     assert.ok(sessionsRoute.includes('isCurrent'));
 
     const webhookTestRoute = readSrc('app/api/v1/webhooks/[id]/test/route.ts');
