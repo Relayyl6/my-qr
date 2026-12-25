@@ -24,6 +24,7 @@ import { evaluateQrScannability } from '@/lib/qr/scannability';
 import AiProgressTracker from '@/components/AiProgressTracker';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
+import QrCanvasArtPanel, { type QrBackdropArtConfig } from '@/components/QrCanvasArtPanel';
 import { QrCenterImageCrop } from '@/lib/qr/qrShapeEngine';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import { calculateScannability } from '@/lib/qr/scannability';
@@ -181,6 +182,8 @@ export default function QrArtStudio({
   const [transparentBg, setTransparentBg] = useState<boolean>(false);
   const [qrShape, setQrShape] = useQrShapePreference(shortCode);
   const [showShapeStudio, setShowShapeStudio] = useState(true);
+  const [backdropArt, setBackdropArt] = useState<QrBackdropArtConfig | null>(null);
+  const [showCanvasStudio, setShowCanvasStudio] = useState(true);
   const customImageInputRef = useRef<HTMLInputElement>(null);
   const [styleSpec, setStyleSpec] = useState<QrStyleSpec>({
     fgColor: ART_PRESETS[0].fgColor,
@@ -326,6 +329,65 @@ export default function QrArtStudio({
   const hasCenterGraphic = Boolean(activeCenterUri);
   const isGradientActive = styleSpec.gradientType !== 'none' && styleSpec.gradientColors[0] !== styleSpec.gradientColors[1];
 
+  const exportLiveSvgWithBackdrop = async (format: 'png' | 'svg', filename: string) => {
+    const svgEl = svgRef.current;
+    if (!svgEl) {
+      setStudioNotice('QR preview not ready yet. Please try again.');
+      return;
+    }
+    const serializer = new XMLSerializer();
+    let svgString = serializer.serializeToString(svgEl);
+    if (!svgString.includes('xmlns="http://www.w3.org/2000/svg"')) {
+      svgString = svgString.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+
+    if (format === 'svg') {
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+
+    const outSize = 1080;
+    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const svgUrl = URL.createObjectURL(svgBlob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Failed to render custom QR canvas'));
+        el.src = svgUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = outSize;
+      canvas.height = outSize;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D context unavailable');
+      if (!(transparentBg && exportMode === 'pure-qr')) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, outSize, outSize);
+      }
+      ctx.drawImage(img, 0, 0, outSize, outSize);
+      const pngUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = pngUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {
+      setStudioNotice('Could not export custom artwork PNG. Try SVG export instead.');
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
+  };
+
   const runProtectedArtExport = async (format: 'png' | 'svg' | 'pdf', filename: string) => {
     setStudioNotice(null);
     if (!canPublishArt) {
@@ -337,6 +399,15 @@ export default function QrArtStudio({
     }
     if (isDraft) {
       setStudioNotice('Publish this draft first to export the live artistic QR code.');
+      return;
+    }
+
+    if (backdropArt?.src) {
+      if (format === 'pdf') {
+        setStudioNotice('Custom drawn & full-array club logo QR codes export as high-res PNG (1080px) or scalable SVG.');
+        return;
+      }
+      await exportLiveSvgWithBackdrop(format, filename);
       return;
     }
 
@@ -704,6 +775,29 @@ export default function QrArtStudio({
         )}
       </div>
 
+      {/* Draw Background & Full-Array Club Logo Painter */}
+      <div className="p-3.5 rounded-2xl bg-[#11140F]/[0.02] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10 space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowCanvasStudio((prev) => !prev)}
+          className="w-full flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="text-[11px] uppercase tracking-wider font-bold text-[#11140F]/75 dark:text-white/80 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3]" />
+            Draw Background &amp; Full-Array Club Logo
+          </span>
+          <span className="text-[11px] font-semibold text-[#007A52] dark:text-[#00E9A3]">
+            {showCanvasStudio ? 'Hide Canvas' : 'Open Canvas'}
+          </span>
+        </button>
+
+        {showCanvasStudio && (
+          <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10">
+            <QrCanvasArtPanel value={backdropArt} onChange={setBackdropArt} />
+          </div>
+        )}
+      </div>
+
       {/* Canvas / Render Preview + Clean vs Poster Output Mode */}
       {loading && <QrArtCanvasSkeleton />}
       {!loading && (
@@ -746,6 +840,7 @@ export default function QrArtStudio({
                 bgColor={transparentBg && exportMode === 'pure-qr' ? 'transparent' : '#FFFFFF'}
                 includeMargin={exportMode === 'pure-qr'}
                 shape={qrShape}
+                backdropArt={backdropArt}
                 imageSettings={
                   hasCenterGraphic && activeCenterUri
                     ? {
@@ -888,7 +983,7 @@ export default function QrArtStudio({
                 className="min-h-[44px] px-3 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12px] font-medium hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title="Download scalable SVG"
               >
-                <FileCode className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-emerald-400" />
+                <FileCode className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3]" />
                 <span>SVG</span>
                 {!canPublishArt && <PremiumTag tier="plus" />}
               </button>

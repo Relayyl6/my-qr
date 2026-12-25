@@ -4,6 +4,8 @@ import React, { forwardRef, useEffect, useId, useMemo, useState } from 'react';
 import { generateQrPaths, QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
 import { APP_URL } from '@/lib/config';
 
+import type { QrBackdropArtConfig } from '@/components/QrCanvasArtPanel';
+
 export interface StyledQrCodeProps {
   value: string;
   size?: number;
@@ -22,6 +24,8 @@ export interface StyledQrCodeProps {
     excavate?: boolean;
     crop?: QrCenterImageCrop;
   };
+  /** Optional hand-drawn background or full-array club logo painted across the entire QR matrix */
+  backdropArt?: QrBackdropArtConfig | null;
   /** When true, never encodes the real payload — encodes /preview-required with a clear "PREVIEW" watermark across the code */
   isPreviewProtected?: boolean;
   id?: string;
@@ -42,6 +46,7 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
     includeMargin = false,
     shape,
     imageSettings,
+    backdropArt,
     isPreviewProtected = false,
     id,
     className,
@@ -51,6 +56,7 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
 ) {
   const gradId = useId().replace(/:/g, '');
   const clipId = `${gradId}-clip`;
+  const artPatternId = `${gradId}-artpat`;
   const [origin, setOrigin] = useState(APP_URL);
 
   useEffect(() => {
@@ -80,8 +86,28 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
   );
 
   const primaryFill = hasGradient ? `url(#${gradId})` : fgColor;
-  const frameFill = eyeFrameColor || primaryFill;
-  const ballFill = eyeBallColor || primaryFill;
+  const hasBackdropArt = Boolean(backdropArt?.src);
+  const paintModulesWithArt = Boolean(
+    hasBackdropArt && (backdropArt!.mode === 'modules' || backdropArt!.mode === 'blend')
+  );
+  const paintBgWithArt = Boolean(
+    hasBackdropArt && (backdropArt!.mode === 'background' || backdropArt!.mode === 'blend')
+  );
+  const bodyFill = paintModulesWithArt ? `url(#${artPatternId})` : primaryFill;
+  const frameFill =
+    paintModulesWithArt && !backdropArt!.protectEyes
+      ? `url(#${artPatternId})`
+      : eyeFrameColor || primaryFill;
+  const ballFill =
+    paintModulesWithArt && !backdropArt!.protectEyes
+      ? `url(#${artPatternId})`
+      : eyeBallColor || primaryFill;
+
+  const artScale = backdropArt ? Math.max(1, Math.min(2.2, backdropArt.scale)) : 1;
+  const artW = paths.totalSize * artScale;
+  const artH = paths.totalSize * artScale;
+  const artX = (paths.totalSize - artW) / 2 + (backdropArt?.offsetX || 0) * paths.totalSize;
+  const artY = (paths.totalSize - artH) / 2 + (backdropArt?.offsetY || 0) * paths.totalSize;
 
   const imgWScale = imageSettings && size ? (imageSettings.width / size) * paths.numModules : 0;
   const imgHScale = imageSettings && size ? (imageSettings.height / size) * paths.numModules : 0;
@@ -105,13 +131,39 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
       role="img"
       aria-label={isPreviewProtected ? 'QR Code Preview' : 'QR Code'}
     >
-      {(hasGradient || (imageSettings?.src && crop !== 'square')) && (
+      {(hasGradient || hasBackdropArt || (imageSettings?.src && crop !== 'square')) && (
         <defs>
           {hasGradient && (
             <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor={gradientColors![0]} />
               <stop offset="100%" stopColor={gradientColors![1]} />
             </linearGradient>
+          )}
+          {paintModulesWithArt && backdropArt && (
+            <pattern
+              id={artPatternId}
+              patternUnits="userSpaceOnUse"
+              width={paths.totalSize}
+              height={paths.totalSize}
+            >
+              {/* Solid dark ink base so even transparent areas of a drawing/crest keep crisp scannable dots */}
+              <rect width={paths.totalSize} height={paths.totalSize} fill={fgColor || '#11140F'} />
+              <image
+                href={backdropArt.src}
+                x={artX}
+                y={artY}
+                width={artW}
+                height={artH}
+                preserveAspectRatio="xMidYMid slice"
+              />
+              {backdropArt.contrastBoost && (
+                <rect
+                  width={paths.totalSize}
+                  height={paths.totalSize}
+                  fill="rgba(10, 14, 12, 0.24)"
+                />
+              )}
+            </pattern>
           )}
           {imageSettings?.src && crop === 'circle' && imgWScale > 0 && (
             <clipPath id={clipId}>
@@ -138,7 +190,28 @@ const StyledQrCode = forwardRef<SVGSVGElement, StyledQrCodeProps>(function Style
       {bgColor && bgColor !== 'transparent' && bgColor !== '#00000000' && (
         <rect width={paths.totalSize} height={paths.totalSize} fill={bgColor} />
       )}
-      {paths.bodyPath && <path d={paths.bodyPath} fill={primaryFill} />}
+      {paintBgWithArt && backdropArt && (
+        <g pointerEvents="none">
+          <image
+            href={backdropArt.src}
+            x={artX}
+            y={artY}
+            width={artW}
+            height={artH}
+            opacity={backdropArt.opacity}
+            preserveAspectRatio="xMidYMid slice"
+          />
+          {backdropArt.contrastBoost && (
+            <rect
+              width={paths.totalSize}
+              height={paths.totalSize}
+              fill="#FFFFFF"
+              opacity={Math.min(0.45, Math.max(0.14, (backdropArt.opacity - 0.15) * 0.5))}
+            />
+          )}
+        </g>
+      )}
+      {paths.bodyPath && <path d={paths.bodyPath} fill={bodyFill} />}
       {paths.eyeFramePath && <path d={paths.eyeFramePath} fill={frameFill} fillRule="evenodd" />}
       {paths.eyeBallPath && <path d={paths.eyeBallPath} fill={ballFill} fillRule="evenodd" />}
       {imageSettings?.src && imgWScale > 0 && imgHScale > 0 && (
