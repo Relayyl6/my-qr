@@ -13,11 +13,11 @@ export async function WorkspaceSubpageServerShell({
   const [activeLinksCount, sidebarLinks] = user
     ? await Promise.all([
         prisma.qrLink
-          .count({ where: { userId: user.id, isArchived: false } })
+          .count({ where: { userId: user.id, isArchived: false, published: true, environment: 'live' } })
           .catch(() => 0),
         prisma.qrLink
           .findMany({
-            where: { userId: user.id, isArchived: false, environment: 'live' },
+            where: { userId: user.id, isArchived: false, published: true, environment: 'live' },
             select: {
               id: true,
               shortCode: true,

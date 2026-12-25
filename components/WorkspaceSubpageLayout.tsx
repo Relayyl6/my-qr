@@ -329,9 +329,11 @@ export function WorkspaceSubpageLayout({
                       )}
                     </div>
 
-                    {isLinksItem && linksDropdownOpen && (
+                    {isLinksItem && linksDropdownOpen && (() => {
+                      const activeSubLinks = sidebarLinks.filter((ln) => !ln.isArchived && ln.published !== false);
+                      return (
                       <div className="ml-4 pl-2.5 border-l border-[#11140F]/12 dark:border-white/12 space-y-0.5 py-1 max-h-60 overflow-y-auto">
-                        {sidebarLinks.slice(0, 12).map((ln) => {
+                        {activeSubLinks.slice(0, 12).map((ln) => {
                           const isCurrentLink = pathname === `/links/${ln.id}`;
                           return (
                             <Link
@@ -350,13 +352,7 @@ export function WorkspaceSubpageLayout({
                               title={ln.label || `/${ln.shortCode}`}
                             >
                               <span className="flex items-center gap-1.5 min-w-0">
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                    ln.published !== false && !ln.isArchived
-                                      ? 'bg-emerald-500'
-                                      : 'bg-amber-500'
-                                  }`}
-                                />
+                                <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
                                 <span className="truncate font-mono">
                                   {ln.label || `/${ln.shortCode}`}
                                 </span>
@@ -367,8 +363,14 @@ export function WorkspaceSubpageLayout({
                             </Link>
                           );
                         })}
+                        {activeSubLinks.length === 0 && (
+                          <p className="px-2 py-1 text-[11px] text-[#11140F]/45 dark:text-white/45">
+                            No active links yet
+                          </p>
+                        )}
                       </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 );
               })}

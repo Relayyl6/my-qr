@@ -866,9 +866,11 @@ export default function WorkspaceShell({
                       )}
                     </div>
 
-                    {isLinksItem && linksDropdownOpen && (
+                    {isLinksItem && linksDropdownOpen && (() => {
+                      const activeDropdownLinks = links.filter((ln: any) => !ln.isArchived && ln.published !== false);
+                      return (
                       <div className="ml-4 pl-2.5 border-l border-[#11140F]/12 dark:border-white/12 space-y-0.5 py-1 max-h-60 overflow-y-auto">
-                        {links.slice(0, 12).map((ln: any) => (
+                        {activeDropdownLinks.slice(0, 12).map((ln: any) => (
                           <Link
                             key={ln.id}
                             href={`/links/${ln.id}`}
@@ -876,13 +878,7 @@ export default function WorkspaceShell({
                             title={ln.destinationUrl || ln.shortCode}
                           >
                             <span className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                  ln.published !== false && !ln.isArchived
-                                    ? 'bg-emerald-500'
-                                    : 'bg-amber-500'
-                                }`}
-                              />
+                              <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
                               <span className="truncate font-mono">
                                 {ln.label || `/${ln.shortCode}`}
                               </span>
@@ -892,17 +888,23 @@ export default function WorkspaceShell({
                             </span>
                           </Link>
                         ))}
-                        {links.length > 12 && (
+                        {activeDropdownLinks.length === 0 && (
+                          <p className="px-2 py-1 text-[11px] text-[#11140F]/45 dark:text-white/45">
+                            No active links yet
+                          </p>
+                        )}
+                        {activeDropdownLinks.length > 12 && (
                           <button
                             type="button"
                             onClick={() => handleSelectSection('links')}
                             className="w-full text-left px-2 py-1 text-[10.5px] font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline cursor-pointer"
                           >
-                            View all {links.length} links →
+                            View all {activeDropdownLinks.length} links →
                           </button>
                         )}
                       </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1254,25 +1256,36 @@ export default function WorkspaceShell({
                             </button>
                           )}
                         </div>
-                        {isLinksItem && linksDropdownOpen && (
+                        {isLinksItem && linksDropdownOpen && (() => {
+                          const activeMobileLinks = links.filter((ln: any) => !ln.isArchived && ln.published !== false);
+                          return (
                           <div className="ml-4 pl-3 border-l border-[#11140F]/12 dark:border-white/12 space-y-0.5 py-1">
-                            {links.slice(0, 10).map((ln: any) => (
+                            {activeMobileLinks.slice(0, 10).map((ln: any) => (
                               <Link
                                 key={ln.id}
                                 href={`/links/${ln.id}`}
                                 onClick={() => setMobileDrawerOpen(false)}
                                 className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5"
                               >
-                                <span className="truncate font-mono">
-                                  {ln.label || `/${ln.shortCode}`}
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
+                                  <span className="truncate font-mono">
+                                    {ln.label || `/${ln.shortCode}`}
+                                  </span>
                                 </span>
                                 <span className="text-[11px] font-mono opacity-55 shrink-0">
                                   {ln.scanCount ?? 0}
                                 </span>
                               </Link>
                             ))}
+                            {activeMobileLinks.length === 0 && (
+                              <p className="px-2.5 py-1.5 text-[12px] text-[#11140F]/45 dark:text-white/45">
+                                No active links yet
+                              </p>
+                            )}
                           </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     );
                   })}

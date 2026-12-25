@@ -48,10 +48,10 @@ export default async function LinkDetailsPage({
       },
     }),
     prisma.qrLink.count({
-      where: { userId: user.id, isArchived: false, environment: 'live' },
+      where: { userId: user.id, isArchived: false, published: true, environment: 'live' },
     }),
     prisma.qrLink.findMany({
-      where: { userId: user.id, isArchived: false, environment: 'live' },
+      where: { userId: user.id, isArchived: false, published: true, environment: 'live' },
       select: {
         id: true,
         shortCode: true,
@@ -171,19 +171,20 @@ export default async function LinkDetailsPage({
   const canExportCsv =
     ['pro', 'plus', 'ultra', 'enterprise'].includes((user.tier || '').toLowerCase()) || isAdmin;
 
-  const sidebarLinks = rawSidebarLinks.some((l) => l.id === link.id)
-    ? rawSidebarLinks
-    : [
-        {
-          id: link.id,
-          shortCode: link.shortCode,
-          label: link.label,
-          published: link.published,
-          isArchived: link.isArchived,
-          scanCount: link.scanCount,
-        },
-        ...rawSidebarLinks.slice(0, 11),
-      ];
+  const sidebarLinks =
+    rawSidebarLinks.some((l) => l.id === link.id) || link.isArchived || !link.published
+      ? rawSidebarLinks
+      : [
+          {
+            id: link.id,
+            shortCode: link.shortCode,
+            label: link.label,
+            published: link.published,
+            isArchived: link.isArchived,
+            scanCount: link.scanCount,
+          },
+          ...rawSidebarLinks.slice(0, 11),
+        ];
 
   return (
     <WorkspaceSubpageLayout
