@@ -463,23 +463,23 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
           />
 
           <div className="relative z-10 max-w-[1340px] w-full mx-auto space-y-6 sm:space-y-8">
-            {/* Restored top heading text ONLY (no old 01 box clutter) + live frame readout */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-4">
-                <div className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#007A52] dark:text-[#00E9A3] font-semibold">
-                  <span className="text-[9px]">▸</span>
-                  <span>From Seed to Ecosystem</span>
-                </div>
-                <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#11140F]/45 dark:text-white/40 tabular-nums">
-                  FRAME {String(frame + 1).padStart(2, '0')} / {TOTAL_FRAMES}
-                </span>
+            {/* Single-line architectural top bar: eyebrow LEFT | centered heading | frame readout RIGHT */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+              <div className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#007A52] dark:text-[#00E9A3] font-semibold shrink-0 whitespace-nowrap">
+                <span className="text-[9px]">▸</span>
+                <span>From Seed to Ecosystem</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-[40px] font-semibold tracking-tight leading-[1.1] text-[#11140F] dark:text-white max-w-4xl">
+
+              <h2 className="text-[12.5px] lg:text-[14.5px] font-semibold tracking-tight leading-snug text-[#11140F] dark:text-white sm:text-center sm:flex-1 sm:px-3 min-w-0">
                 From one seed link.{' '}
-                <span className="text-[#11140F]/45 dark:text-white/45 font-medium">
+                <span className="text-[#11140F]/50 dark:text-white/48 font-normal">
                   Grow every QR code, short URL, profile, and audience channel into a living ecosystem.
                 </span>
               </h2>
+
+              <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#11140F]/45 dark:text-white/40 tabular-nums shrink-0 whitespace-nowrap">
+                FRAME {String(frame + 1).padStart(2, '0')} / {TOTAL_FRAMES}
+              </span>
             </div>
 
             {/* 2-Column Open Canvas: Dynamic Editorial Act LEFT | Naked Transparent Tree RIGHT */}
