@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 
 export type PlatformToolId = 'storefront' | 'vcard' | 'mailing' | 'shortener' | 'wifi' | 'pages';
 
@@ -247,7 +248,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
     >
       {/* Desktop Header + Expanding-Panel Gallery (>= lg) */}
       <div className="hidden lg:block space-y-8">
-        <div className="max-w-2xl space-y-2.5">
+        <FluidReveal preset="blurRise" threshold={0.15} className="max-w-2xl space-y-2.5">
           <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-brand">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Complete Platform Suite</span>
@@ -255,8 +256,9 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
           <h2 className="text-[clamp(1.75rem,1.2rem+2.2vw,2.5rem)] font-bold tracking-tight leading-[1.08] text-foreground">
             Every physical-to-digital workflow, built natively.
           </h2>
-        </div>
+        </FluidReveal>
 
+        <FluidReveal preset="curtainReveal" delayMs={100} threshold={0.12}>
         <div className="flex gap-3 h-[460px]" role="region" aria-label="Platform suite gallery">
           {PLATFORM_TOOLS.map((tool, idx) => {
             const Icon = tool.icon;
@@ -329,6 +331,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
             );
           })}
         </div>
+        </FluidReveal>
       </div>
 
       {/* Mobile & Tablet Sticky Center-Locked Scroll Stage (< lg) */}

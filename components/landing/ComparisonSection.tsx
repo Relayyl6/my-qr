@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, Minus, ShieldCheck, ArrowRight } from 'lucide-react';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 import {
   Table,
   TableBody,
@@ -154,7 +155,7 @@ export default function ComparisonSection() {
   return (
     <section className="pt-8 lg:pt-12 pb-4 lg:pb-6 px-4 sm:px-6 lg:px-10 w-full font-sans">
       <div className="max-w-[1600px] mx-auto">
-      <div className="max-w-3xl space-y-2.5 mb-10">
+      <FluidReveal preset="blurRise" threshold={0.15} className="max-w-3xl space-y-2.5 mb-10">
         <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Full Ecosystem Comparison</span>
@@ -168,8 +169,9 @@ export default function ComparisonSection() {
         <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
           Compare DynamicQR side-by-side against category-specific alternatives—only where each tool applies, with clear gaps marked where they don&apos;t.
         </p>
-      </div>
+      </FluidReveal>
 
+      <FluidReveal preset="curtainReveal" delayMs={100} threshold={0.1}>
       <div className="rounded-3xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] overflow-hidden shadow-xs">
         <Table>
           <TableHeader className="bg-[#F4F6F2] dark:bg-[#161B13]">
@@ -243,6 +245,7 @@ export default function ComparisonSection() {
           </a>
         </div>
       </div>
+      </FluidReveal>
       </div>
     </section>
   );

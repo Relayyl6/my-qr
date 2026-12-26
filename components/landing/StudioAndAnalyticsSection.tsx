@@ -15,6 +15,7 @@ import {
   ArrowDownRight,
   Layers,
 } from 'lucide-react';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 
 interface StudioPreset {
   id: string;
@@ -191,7 +192,7 @@ export default function StudioAndAnalyticsSection() {
     >
       {/* Editorial Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
-        <div className="space-y-2">
+        <FluidReveal preset="blurRise" threshold={0.15} className="space-y-2">
           <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
             <Layers className="w-3.5 h-3.5" />
             <span>Studio &amp; Telemetry</span>
@@ -202,17 +203,20 @@ export default function StudioAndAnalyticsSection() {
           >
             Print craft meets live telemetry.
           </h2>
-        </div>
+        </FluidReveal>
 
-        <p className="text-[13.5px] text-[#11140F]/60 dark:text-white/60 max-w-[40ch]">
-          Branded QR art, 300 DPI print sheets, zero-cookie scan heatmaps, session replays, and edge SSL routing.
-        </p>
+        <FluidReveal preset="glideLeft" delayMs={90} threshold={0.15}>
+          <p className="text-[13.5px] text-[#11140F]/60 dark:text-white/60 max-w-[40ch]">
+            Branded QR art, 300 DPI print sheets, zero-cookie scan heatmaps, session replays, and edge SSL routing.
+          </p>
+        </FluidReveal>
       </div>
 
-      {/* Borderless Bento Layout — Cards Float Directly on the Page Surface */}
+      {/* Borderless Bento Layout — Each Card Reveals Independently */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
         {/* MOBILE TOP ACTION STRIP (Shown right at top on mobile for immediate interaction) */}
-        <div className="flex lg:hidden flex-wrap items-center justify-between gap-2 pb-0.5">
+        <FluidReveal preset="fade" delayMs={60} threshold={0.12} className="lg:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-0.5">
           <div className="flex items-center -space-x-2">
             {STUDIO_PRESETS.map((preset, idx) => {
               const isActive = idx === presetIdx;
@@ -265,9 +269,17 @@ export default function StudioAndAnalyticsSection() {
             </Link>
           </div>
         </div>
+        </FluidReveal>
 
         {/* LEFT TALL CARD: Studio Overview */}
-        <div className="lg:col-span-5 rounded-[26px] bg-white dark:bg-[#151813] p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 shadow-[0_14px_36px_-16px_rgba(0,0,0,0.12)] dark:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.65)]">
+        <FluidReveal
+          preset="glideRight"
+          delayMs={80}
+          threshold={0.12}
+          className="lg:col-span-5 h-full"
+          innerClassName="h-full"
+        >
+        <div className="h-full rounded-[26px] bg-white dark:bg-[#151813] p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 shadow-[0_14px_36px_-16px_rgba(0,0,0,0.12)] dark:shadow-[0_18px_40px_-18px_rgba(0,0,0,0.65)]">
           <div className="space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-[19px] sm:text-[22px] font-bold tracking-tight text-[#141513] dark:text-white">
@@ -370,11 +382,13 @@ export default function StudioAndAnalyticsSection() {
             </div>
           </div>
         </div>
+        </FluidReveal>
 
         {/* RIGHT COLUMN: Pill Toolbar (Desktop) + Responsive Side-by-Side Bento Rows */}
         <div className="lg:col-span-7 flex flex-col justify-between gap-3.5 sm:gap-4">
           {/* Desktop Action Pill Strip */}
-          <div className="hidden lg:flex flex-wrap items-center justify-between gap-2">
+          <FluidReveal preset="blurRise" delayMs={60} threshold={0.12} className="hidden lg:block">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center -space-x-2">
               {STUDIO_PRESETS.map((preset, idx) => {
                 const isActive = idx === presetIdx;
@@ -438,11 +452,18 @@ export default function StudioAndAnalyticsSection() {
               </Link>
             </div>
           </div>
+          </FluidReveal>
 
           {/* Middle Row: Side-by-Side EVEN ON MOBILE (7 cols Heatmap + 5 cols Circular Dial) */}
           <div className="grid grid-cols-12 gap-3 sm:gap-4 items-center">
             {/* Heatmap Card */}
-            <div className="col-span-7 sm:col-span-8 rounded-[22px] sm:rounded-[26px] bg-white dark:bg-[#151813] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 shadow-[0_12px_30px_-14px_rgba(0,0,0,0.1)] dark:shadow-none min-w-0">
+            <FluidReveal
+              preset="curtainReveal"
+              delayMs={150}
+              threshold={0.12}
+              className="col-span-7 sm:col-span-8 min-w-0"
+            >
+            <div className="rounded-[22px] sm:rounded-[26px] bg-white dark:bg-[#151813] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3 shadow-[0_12px_30px_-14px_rgba(0,0,0,0.1)] dark:shadow-none min-w-0">
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[11.5px] sm:text-[13.5px] font-semibold text-[#141513] dark:text-white truncate">
@@ -493,9 +514,15 @@ export default function StudioAndAnalyticsSection() {
                 <span>More</span>
               </div>
             </div>
+            </FluidReveal>
 
             {/* Circular Dark Dial (Side-by-Side on Mobile!) */}
-            <div className="col-span-5 sm:col-span-4 flex justify-center">
+            <FluidReveal
+              preset="springBloom"
+              delayMs={230}
+              threshold={0.12}
+              className="col-span-5 sm:col-span-4 flex justify-center"
+            >
               <div className="w-[132px] h-[132px] sm:w-[176px] sm:h-[176px] rounded-full bg-[#151513] shadow-[0_18px_36px_-14px_rgba(0,0,0,0.45)] relative flex flex-col items-center justify-center shrink-0">
                 <svg viewBox="0 0 176 176" className="absolute inset-0 w-full h-full">
                   {dialDots.map((dot, idx) => (
@@ -533,13 +560,20 @@ export default function StudioAndAnalyticsSection() {
                   </div>
                 </div>
               </div>
-            </div>
+            </FluidReveal>
           </div>
 
           {/* Bottom Row: 2-Col Side-by-Side EVEN ON MOBILE! */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 flex-1">
             {/* Left: Coral Action / Print & Diff Card */}
-            <div className="rounded-[22px] sm:rounded-[26px] bg-gradient-to-br from-[#F4683D] to-[#EB4F23] p-3.5 sm:p-5 text-white flex flex-col justify-between gap-3 sm:gap-4 relative overflow-hidden shadow-sm min-w-0">
+            <FluidReveal
+              preset="ghostTrail"
+              delayMs={240}
+              threshold={0.12}
+              className="min-w-0 h-full"
+              innerClassName="h-full"
+            >
+            <div className="h-full rounded-[22px] sm:rounded-[26px] bg-gradient-to-br from-[#F4683D] to-[#EB4F23] p-3.5 sm:p-5 text-white flex flex-col justify-between gap-3 sm:gap-4 relative overflow-hidden shadow-sm min-w-0">
               <span
                 aria-hidden="true"
                 className="pointer-events-none select-none absolute -right-2 -top-4 text-[90px] sm:text-[120px] font-black leading-none text-white/[0.11] tracking-tighter"
@@ -607,9 +641,17 @@ export default function StudioAndAnalyticsSection() {
                 </div>
               </div>
             </div>
+            </FluidReveal>
 
             {/* Right: Scans / Credits by Endpoint Bar Card */}
-            <div className="rounded-[22px] sm:rounded-[26px] bg-white dark:bg-[#151813] p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3 shadow-[0_12px_30px_-14px_rgba(0,0,0,0.1)] dark:shadow-none min-w-0">
+            <FluidReveal
+              preset="blurRise"
+              delayMs={320}
+              threshold={0.12}
+              className="min-w-0 h-full"
+              innerClassName="h-full"
+            >
+            <div className="h-full rounded-[22px] sm:rounded-[26px] bg-white dark:bg-[#151813] p-3.5 sm:p-5 flex flex-col justify-between gap-2.5 sm:gap-3 shadow-[0_12px_30px_-14px_rgba(0,0,0,0.1)] dark:shadow-none min-w-0">
               <div className="flex items-start justify-between gap-1.5">
                 <div className="text-[11px] sm:text-[13px] font-medium text-[#141513]/70 dark:text-white/70 leading-tight">
                   Scans by
@@ -692,6 +734,7 @@ export default function StudioAndAnalyticsSection() {
                 })}
               </div>
             </div>
+            </FluidReveal>
           </div>
         </div>
       </div>

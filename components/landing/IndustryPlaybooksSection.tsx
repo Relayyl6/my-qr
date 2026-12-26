@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Utensils, Package, Calendar, Building2, ArrowRight } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
 import { RoutingSimulator } from '@/components/routing/RoutingSimulator';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 import type { RoutingRule } from '@/lib/routing/resolveRule';
 
 type IndustryTab = 'hospitality' | 'packaging' | 'events' | 'ooh';
@@ -108,6 +109,7 @@ export default function IndustryPlaybooksSection() {
       className="py-8 lg:py-12 px-4 sm:px-6 md:px-10 max-w-[1280px] mx-auto font-sans space-y-6"
     >
       {/* Icon + label only chips (snap-scrollable on mobile) */}
+      <FluidReveal preset="blurRise" threshold={0.15}>
       <div
         role="tablist"
         aria-label="Industry playbooks"
@@ -135,10 +137,11 @@ export default function IndustryPlaybooksSection() {
           );
         })}
       </div>
+      </FluidReveal>
 
       {/* Zero-CLS fixed min-height stage */}
       <div className="rounded-3xl bg-surface-2 border border-border p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center min-h-[460px] sm:min-h-[400px] lg:min-h-[340px]">
-        <div className="lg:col-span-5 space-y-4">
+        <FluidReveal preset="glideRight" delayMs={80} threshold={0.15} className="lg:col-span-5" innerClassName="space-y-4">
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-tight">
             {current.headline}
           </h2>
@@ -152,15 +155,15 @@ export default function IndustryPlaybooksSection() {
             <span>{current.ctaLabel}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
-        </div>
+        </FluidReveal>
 
-        <div className="lg:col-span-7">
+        <FluidReveal preset="springBloom" delayMs={160} threshold={0.15} className="lg:col-span-7">
           <RoutingSimulator
             shortCode={current.shortCode}
             rules={current.rules}
             fallbackDestination={current.fallback}
           />
-        </div>
+        </FluidReveal>
       </div>
     </section>
   );

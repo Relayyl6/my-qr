@@ -17,6 +17,7 @@ import {
   Signal,
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 import { playAudioClick } from '@/lib/theme';
 
 const MemoizedQRCode = memo(function MemoizedQRCode({
@@ -58,7 +59,7 @@ export default function RoutingEngineSection() {
     >
       {/* Editorial Two-Column Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
-        <div className="lg:col-span-7 space-y-2.5">
+        <FluidReveal preset="blurRise" threshold={0.15} className="lg:col-span-7 space-y-2.5">
           <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
             <Zap className="w-3.5 h-3.5" />
             <span>Dynamic Routing Engine</span>
@@ -69,19 +70,25 @@ export default function RoutingEngineSection() {
           >
             One printed QR code. Adaptive destinations in under 10ms.
           </h2>
-        </div>
+        </FluidReveal>
 
-        <div className="lg:col-span-5">
+        <FluidReveal preset="glideLeft" delayMs={90} threshold={0.15} className="lg:col-span-5">
           <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
             Every link uses a permanent shortcode (<code className="font-mono text-[13px] text-[#007A52] dark:text-[#00E9A3]">/id/code</code>) backed by HTTP 307 edge routing. Update URLs anytime, compile rules in plain English with AI, or import fleets via CSV.
           </p>
-        </div>
+        </FluidReveal>
       </div>
 
       {/* Borderless Hardware + Rule Evaluation Stage (Left anchored at top, Right spans full natural height) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         {/* Left 6 Cols: Transparent Real Hardware Cutouts Floating Directly on Surface from Top */}
-        <div className="lg:col-span-6 p-0 flex items-start justify-center relative">
+        <FluidReveal
+          preset="springBloom"
+          delayMs={100}
+          threshold={0.12}
+          className="lg:col-span-6"
+          innerClassName="p-0 flex items-start justify-center relative"
+        >
           {/* 1. REAL APPLE iPHONE 16 PRO CUTOUT + LIVE iOS 18 SCREEN */}
           {simulatedDevice === 'ios' && (
             <div
@@ -363,10 +370,11 @@ export default function RoutingEngineSection() {
                 </div>
               </div>
             )}
-        </div>
+        </FluidReveal>
 
         {/* Right 6 Cols: Sticky within #routing on desktop — Compact Controls, Live 307 Console & Concise Routing Capabilities */}
         <div className="lg:col-span-6 lg:sticky lg:top-24 lg:self-start p-0 flex flex-col gap-5">
+          <FluidReveal preset="glideLeft" delayMs={120} threshold={0.12}>
           <div className="space-y-2.5 flex flex-col items-center lg:items-start text-center lg:text-left">
             <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#007A52] dark:text-[#00E9A3] block">
               Simulate Incoming Scan Device
@@ -389,8 +397,10 @@ export default function RoutingEngineSection() {
               </TabsList>
             </Tabs>
           </div>
+          </FluidReveal>
 
           {/* Clean Borderless Live HTTP Resolution Card */}
+          <FluidReveal preset="curtainReveal" delayMs={200} threshold={0.12}>
           <div className="rounded-2xl bg-[#11140F] dark:bg-[#141713] p-4 sm:p-5 space-y-2.5 font-mono text-[12px] text-white">
             <div className="flex items-center justify-between text-white/50 text-[10.5px]">
               <span>HTTP INGRESS HEADERS</span>
@@ -412,8 +422,10 @@ export default function RoutingEngineSection() {
               <span>TLS 1.3 · Zero Interstitials</span>
             </div>
           </div>
+          </FluidReveal>
 
           {/* 3 Compact Routing Capabilities (No borders, concise copy) */}
+          <FluidReveal preset="blurRise" delayMs={260} threshold={0.12}>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[12px] sm:text-[12.5px] font-bold text-[#11140F] dark:text-white">
@@ -445,6 +457,7 @@ export default function RoutingEngineSection() {
               </p>
             </div>
           </div>
+          </FluidReveal>
         </div>
       </div>
     </section>

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Star } from 'lucide-react';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 
 interface Testimonial {
   quote: string;
@@ -104,17 +105,17 @@ export default function TestimonialsSection() {
       aria-label="Customer testimonials"
       className="relative py-10 sm:py-12 overflow-hidden bg-[#F7F8F5] dark:bg-[#080907]"
     >
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 mb-10 text-center space-y-2.5">
+      <FluidReveal preset="blurRise" threshold={0.18} className="max-w-7xl mx-auto px-5 sm:px-8 mb-10 text-center space-y-2.5">
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#007A52] dark:text-[#00E9A3] font-semibold">
           Trusted in the real world
         </p>
         <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#11140F] dark:text-white">
           Printed once, loved every scan.
         </h2>
-      </div>
+      </FluidReveal>
 
       {/* Edge gradient fade masks + seamless hover-pausable infinite marquee */}
-      <div className="relative w-full">
+      <FluidReveal preset="fade" delayMs={120} threshold={0.1} className="relative w-full">
         <div className="pointer-events-none absolute inset-y-0 left-0 w-12 sm:w-28 z-10 bg-gradient-to-r from-[#F7F8F5] dark:from-[#080907] to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 right-0 w-12 sm:w-28 z-10 bg-gradient-to-l from-[#F7F8F5] dark:from-[#080907] to-transparent" />
 
@@ -123,7 +124,7 @@ export default function TestimonialsSection() {
             <TestimonialCard key={`${item.author}-${idx}`} item={item} />
           ))}
         </div>
-      </div>
+      </FluidReveal>
     </section>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { FluidReveal } from '@/components/motion/FluidReveal';
 import { playAudioClick } from '@/lib/theme';
 
 interface ClosingCtaSectionProps {
@@ -50,16 +51,21 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
         />
 
         <div className="relative z-10 max-w-2xl mx-auto space-y-5">
-          <h2
-            className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-[1.08]"
-            style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
-          >
-            Print once. Keep every link alive forever.
-          </h2>
-          <p className="text-[15.5px] sm:text-[17px] text-[#11140F]/70 dark:text-white/70 max-w-[46ch] mx-auto leading-relaxed">
-            Create up to 5 dynamic QR codes on our Free plan right now—complete with live analytics, hosted pages, and 300 DPI vector exports.
-          </p>
+          <FluidReveal preset="blurRise" threshold={0.2}>
+            <h2
+              className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-[1.08]"
+              style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
+            >
+              Print once. Keep every link alive forever.
+            </h2>
+          </FluidReveal>
+          <FluidReveal preset="fade" delayMs={100} threshold={0.2}>
+            <p className="text-[15.5px] sm:text-[17px] text-[#11140F]/70 dark:text-white/70 max-w-[46ch] mx-auto leading-relaxed">
+              Create up to 5 dynamic QR codes on our Free plan right now—complete with live analytics, hosted pages, and 300 DPI vector exports.
+            </p>
+          </FluidReveal>
 
+          <FluidReveal preset="springBloom" delayMs={180} threshold={0.2}>
           <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
@@ -82,6 +88,7 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
               <ArrowUpRight className="w-4 h-4" />
             </Link>
           </div>
+          </FluidReveal>
         </div>
       </div>
     </section>

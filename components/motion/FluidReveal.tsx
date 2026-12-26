@@ -72,6 +72,7 @@ export function FluidReveal({
   delayMs = 0,
   rootMargin = '0px 0px -12% 0px',
   className = '',
+  innerClassName = '',
 }: {
   children: React.ReactNode;
   preset?: MotionPreset;
@@ -79,6 +80,7 @@ export function FluidReveal({
   delayMs?: number;
   rootMargin?: string;
   className?: string;
+  innerClassName?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cssClass = getCssRevealClass(preset);
@@ -157,7 +159,7 @@ export function FluidReveal({
       <div ref={ref} className={`relative ${className}`}>
         {isGhostTrail && <GhostTrailWake active={phase === 'playing'} delayMs={delayMs} />}
         <div
-          className={`relative z-10 ${phase === 'playing' ? cssClass : ''}`}
+          className={`relative z-10 ${innerClassName} ${phase === 'playing' ? cssClass : ''}`}
           style={
             phase === 'idle'
               ? { opacity: 0 }
