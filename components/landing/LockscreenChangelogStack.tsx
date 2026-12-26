@@ -122,7 +122,7 @@ export default function LockscreenChangelogStack() {
                       {items[0].timeAgo}
                     </span>
                   </div>
-                  <p className="mt-1 text-[12.5px] sm:text-[13.5px] leading-relaxed text-[#11140F]/68 dark:text-white/65">
+                  <p className="mt-1 text-[12.5px] sm:text-[13.5px] leading-relaxed text-[#11140F]/70 dark:text-white/65">
                     {items[0].summary}
                   </p>
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -183,7 +183,7 @@ export default function LockscreenChangelogStack() {
                             {item.timeAgo}
                           </span>
                         </div>
-                        <p className="mt-1 text-[12.5px] sm:text-[13px] leading-relaxed text-[#11140F]/68 dark:text-white/65">
+                        <p className="mt-1 text-[12.5px] sm:text-[13px] leading-relaxed text-[#11140F]/70 dark:text-white/65">
                           {item.summary}
                         </p>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#11140F]/8 dark:border-white/[0.08]">

@@ -472,7 +472,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
 
               <h2 className="text-[12.5px] lg:text-[14.5px] font-semibold tracking-tight leading-snug text-[#11140F] dark:text-white sm:text-center sm:flex-1 sm:px-3 min-w-0">
                 From one seed link.{' '}
-                <span className="text-[#11140F]/50 dark:text-white/48 font-normal">
+                <span className="text-[#11140F]/55 dark:text-white/50 font-normal">
                   Grow every QR code, short URL, profile, and audience channel into a living ecosystem.
                 </span>
               </h2>
@@ -485,7 +485,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
             {/* 2-Column Open Canvas: Dynamic Editorial Act LEFT | Naked Transparent Tree RIGHT */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
               {/* LEFT: Single-focus kinetic editorial narrative (ZERO cards, ZERO boring list!) */}
-              <div className="lg:col-span-5 order-2 lg:order-1 flex flex-col justify-center space-y-8">
+              <div className="lg:col-span-5 order-2 lg:order-1 flex flex-col justify-center space-y-8 lg:pl-10 xl:pl-16">
                 {/* Dynamic Ghost Number + Morphing Chapter Headline */}
                 <div className="relative min-h-[175px] sm:min-h-[195px]">
                   <span
@@ -516,7 +516,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                             <h2 className="text-3xl sm:text-4xl lg:text-[46px] font-semibold tracking-tight leading-[1.05] text-[#11140F] dark:text-white">
                               {s.headline}
                             </h2>
-                            <p className="mt-3 max-w-[38ch] text-[14.5px] sm:text-[15.5px] leading-[1.6] text-[#11140F]/62 dark:text-white/58">
+                            <p className="mt-3 max-w-[38ch] text-[14.5px] sm:text-[15.5px] leading-[1.6] text-[#11140F]/65 dark:text-white/60">
                               {s.body}
                             </p>
                           </div>

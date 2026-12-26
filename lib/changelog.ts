@@ -29,7 +29,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'Built a sticky scroll-driven 66-frame playback theater with spring-damped rAF lerp, bottom-to-top emergence masking, widening ground horizon line, subtle canopy breeze sway, and sunlight motes.',
       'Redesigned the left column into a single-focus morphing Act I–VI narrative paired with an interactive 66-tick botanical aperture ruler you can click or arrow-key to scrub.',
     ],
-    href: '/#growth-ecosystem',
+    href: '/product-tour#growth-ecosystem',
     ctaLabel: 'Watch it grow',
     badge: 'New',
   },
