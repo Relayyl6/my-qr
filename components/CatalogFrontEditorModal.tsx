@@ -369,27 +369,27 @@ export default function CatalogFrontEditorModal({
       role="dialog"
       aria-modal="true"
       style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0 }}
-      className="z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto overscroll-contain"
+      className="z-[9999] bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto overscroll-contain"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl my-auto rounded-3xl border border-white/15 bg-[#101216] text-white shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col"
+        className="w-full max-w-2xl my-auto rounded-3xl border border-[#11140F]/12 dark:border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#F7F8F5] dark:bg-[#101216] text-[#11140F] dark:text-white shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-[#11140F]/10 dark:border-white/10 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Sparkles className="w-4 h-4 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
               <span className="truncate">Live Storefront &amp; Catalog Editor</span>
             </h3>
-            <p className="text-[11px] text-white/55 truncate">
+            <p className="text-[11px] text-[#11140F]/55 dark:text-white/55 truncate">
               Edit every text, photo, main showcase, lineup, and category live on this page
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-xl text-[#11140F]/50 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/10 dark:hover:bg-[#11140F]/[0.08] dark:bg-white/10 transition-colors cursor-pointer shrink-0"
             aria-label="Close editor"
           >
             <X className="w-4 h-4" />
@@ -397,8 +397,8 @@ export default function CatalogFrontEditorModal({
         </div>
 
         {/* Section Tabs */}
-        <div className="px-5 pt-3 pb-2 border-b border-white/10 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10 text-[11px]">
+        <div className="px-5 pt-3 pb-2 border-b border-[#11140F]/10 dark:border-white/10 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 p-1 rounded-xl bg-[#F7F8F5] dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/10 text-[11px]">
             {[
               { id: 'brand', label: 'Brand & Theme', icon: Store },
               { id: 'featured', label: 'Spotlight', icon: ImageIcon },
@@ -415,8 +415,8 @@ export default function CatalogFrontEditorModal({
                   onClick={() => setActiveTab(tab.id as EditorTabKey)}
                   className={`py-1.5 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate ${
                     active
-                      ? 'bg-white text-[#101216] shadow-xs'
-                      : 'text-white/65 hover:text-white hover:bg-white/[0.04]'
+                      ? 'bg-[#11140F] text-white dark:bg-white dark:text-[#101216] shadow-xs'
+                      : 'text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/[0.04] dark:hover:bg-[#F7F8F5] dark:bg-white/[0.04]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -436,13 +436,13 @@ export default function CatalogFrontEditorModal({
                 {/* Business Type Preset */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-[11px] font-mono uppercase tracking-wider text-white/60">
+                    <label className="text-[11px] font-mono uppercase tracking-wider text-[#11140F]/60 dark:text-white/60">
                       Catalog Mode &amp; Aesthetic Preset
                     </label>
                     <button
                       type="button"
                       onClick={() => handleApplyModePreset(draft.catalogMode, true)}
-                      className="text-[10.5px] font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                      className="text-[10.5px] font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 underline cursor-pointer"
                       title="Load starter sample sections & main spotlight for the selected mode"
                     >
                       Load {currentPreset.shortLabel} Sample Catalog
@@ -466,11 +466,11 @@ export default function CatalogFrontEditorModal({
                           onClick={() => handleApplyModePreset(m.id, false)}
                           className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
                             isSel
-                              ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                              : 'border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.07]'
+                              ? 'border-[#007A52] dark:border-[#00E9A3] bg-[#007A52]/10 dark:bg-emerald-500/15 text-[#11140F] dark:text-white'
+                              : 'border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/[0.06] dark:hover:bg-white/[0.07]'
                           }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${isSel ? 'text-emerald-400' : 'text-white/50'}`} />
+                          <Icon className={`w-4 h-4 shrink-0 ${isSel ? 'text-[#007A52] dark:text-[#00E9A3]' : 'text-[#11140F]/50 dark:text-white/50'}`} />
                           <span className="text-xs font-semibold truncate">{m.label}</span>
                         </button>
                       );
@@ -480,7 +480,7 @@ export default function CatalogFrontEditorModal({
 
                 {/* Theme Palette */}
                 <div className="space-y-2">
-                  <label className="text-[11px] font-mono uppercase tracking-wider text-white/60 block">
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-[#11140F]/60 dark:text-white/60 block">
                     Color Palette &amp; Theme
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -495,14 +495,14 @@ export default function CatalogFrontEditorModal({
                           }
                           className={`p-2 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
                             isSel
-                              ? 'border-white bg-white/10'
-                              : 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]'
+                              ? 'border-[#11140F] dark:border-white bg-[#11140F]/[0.06] dark:bg-[#11140F]/[0.08] dark:bg-white/10'
+                              : 'border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5]/70 dark:bg-white/[0.02] hover:bg-[#11140F]/[0.05] dark:hover:bg-white/[0.05]'
                           }`}
                         >
                           <div className="flex items-center gap-1">
-                            <span className="w-4 h-4 rounded-full border border-white/20" style={{ backgroundColor: tp.headerBg }} />
-                            <span className="w-4 h-4 rounded-full border border-white/20" style={{ backgroundColor: tp.pageBg }} />
-                            <span className="w-4 h-4 rounded-full border border-white/20" style={{ backgroundColor: tp.accent }} />
+                            <span className="w-4 h-4 rounded-full border border-[#11140F]/18 dark:border-white/20" style={{ backgroundColor: tp.headerBg }} />
+                            <span className="w-4 h-4 rounded-full border border-[#11140F]/18 dark:border-white/20" style={{ backgroundColor: tp.pageBg }} />
+                            <span className="w-4 h-4 rounded-full border border-[#11140F]/18 dark:border-white/20" style={{ backgroundColor: tp.accent }} />
                           </div>
                           <div className="text-[11px] font-semibold truncate">{tp.label}</div>
                         </button>
@@ -514,21 +514,21 @@ export default function CatalogFrontEditorModal({
                 {/* Name, Currency & Accent */}
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Brand / Store Name *</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Brand / Store Name *</label>
                     <input
                       type="text"
                       value={draft.title}
                       onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                       placeholder="e.g. Aurelia Fine Jewelry"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Currency</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Currency</label>
                     <select
                       value={draft.currency}
                       onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-[#181B22] text-white outline-none"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#181B22] text-[#11140F] dark:text-white outline-none"
                     >
                       <option value="$">$ (USD)</option>
                       <option value="₦">₦ (NGN)</option>
@@ -540,15 +540,15 @@ export default function CatalogFrontEditorModal({
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Accent Color</label>
-                    <div className="flex items-center gap-2 px-2 py-1.5 rounded-xl border border-white/15 bg-white/[0.04]">
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Accent Color</label>
+                    <div className="flex items-center gap-2 px-2 py-1.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04]">
                       <input
                         type="color"
                         value={draft.accentColor || '#2F6B4F'}
                         onChange={(e) => setDraft({ ...draft, accentColor: e.target.value })}
                         className="w-6 h-5 rounded cursor-pointer bg-transparent border-0"
                       />
-                      <span className="text-[11px] font-mono text-white/75 truncate">
+                      <span className="text-[11px] font-mono text-[#11140F]/75 dark:text-white/75 truncate">
                         {draft.accentColor}
                       </span>
                     </div>
@@ -558,7 +558,7 @@ export default function CatalogFrontEditorModal({
                 {/* Subtitle & Tagline */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">
                       Header Subtitle / Eyebrow
                     </label>
                     <input
@@ -566,11 +566,11 @@ export default function CatalogFrontEditorModal({
                       value={draft.subtitle}
                       onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
                       placeholder="e.g. Fine Jewelry & Bespoke Collection"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">
                       Storefront Intro / Bio Line (Optional)
                     </label>
                     <input
@@ -578,7 +578,7 @@ export default function CatalogFrontEditorModal({
                       value={draft.tagline}
                       onChange={(e) => setDraft({ ...draft, tagline: e.target.value })}
                       placeholder="e.g. Handcrafted 18K gold rings & necklaces"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                 </div>
@@ -586,7 +586,7 @@ export default function CatalogFrontEditorModal({
                 {/* Optional Header CTA */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">
                       Header Action Button Label (Optional)
                     </label>
                     <input
@@ -594,11 +594,11 @@ export default function CatalogFrontEditorModal({
                       value={draft.headerCtaLabel}
                       onChange={(e) => setDraft({ ...draft, headerCtaLabel: e.target.value })}
                       placeholder="e.g. Order on WhatsApp"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">
                       Header Action Link (Optional)
                     </label>
                     <input
@@ -606,13 +606,13 @@ export default function CatalogFrontEditorModal({
                       value={draft.headerCtaUrl}
                       onChange={(e) => setDraft({ ...draft, headerCtaUrl: e.target.value })}
                       placeholder="https://wa.me/234..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white font-mono outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                 </div>
 
                 {/* Logo & Banner */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F7F8F5] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10">
                   <ImageUploadField
                     label="Brand Logo / Badge"
                     value={draft.logoUrl}
@@ -634,12 +634,12 @@ export default function CatalogFrontEditorModal({
             {/* TAB 2: MAIN FEATURED IMAGE & LINEUP */}
             {activeTab === 'featured' && (
               <div className="space-y-4">
-                <div className="p-3.5 rounded-2xl border border-white/10 bg-white/[0.03] flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-bold text-white">
+                    <div className="text-xs font-bold text-[#11140F] dark:text-white">
                       Main Featured Image &amp; Collection Spotlight
                     </div>
-                    <p className="text-[11px] text-white/55">
+                    <p className="text-[11px] text-[#11140F]/55 dark:text-white/55">
                       Display a hero showcase photo + lineup thumbnails at the top of your catalog before your categories
                     </p>
                   </div>
@@ -658,11 +658,11 @@ export default function CatalogFrontEditorModal({
                       }
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-white/15 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500" />
+                    <div className="w-9 h-5 bg-[#11140F]/15 dark:bg-white/15 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500" />
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F7F8F5] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10">
                   <ImageUploadField
                     label="Main Hero / Catalog Image"
                     value={draft.featuredShowcase.imageUrl}
@@ -700,7 +700,7 @@ export default function CatalogFrontEditorModal({
                         value={newGalleryUrl}
                         onChange={(e) => setNewGalleryUrl(e.target.value)}
                         placeholder="Or paste lineup image URL..."
-                        className="flex-1 px-3 py-1.5 text-[11px] rounded-full border border-white/15 bg-white/[0.05] text-white placeholder-white/40 font-mono outline-none focus:border-emerald-400"
+                        className="flex-1 px-3 py-1.5 text-[11px] rounded-full border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.05] text-[#11140F] dark:text-white placeholder-[#11140F]/40 dark:placeholder-white/40 font-mono outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                       />
                       <button
                         type="button"
@@ -717,7 +717,7 @@ export default function CatalogFrontEditorModal({
                           });
                           setNewGalleryUrl('');
                         }}
-                        className="px-3.5 py-1.5 rounded-full bg-white text-[#101216] hover:bg-white/90 text-[11px] font-semibold cursor-pointer transition-colors"
+                        className="px-3.5 py-1.5 rounded-full bg-[#11140F] text-white hover:bg-[#11140F]/90 dark:bg-white dark:text-[#101216] dark:hover:bg-white/90 text-[11px] font-semibold cursor-pointer transition-colors"
                       >
                         Add
                       </button>
@@ -728,12 +728,12 @@ export default function CatalogFrontEditorModal({
                 {Array.isArray(draft.featuredShowcase.galleryUrls) &&
                   draft.featuredShowcase.galleryUrls.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="text-[11px] font-mono uppercase text-white/55">
+                      <span className="text-[11px] font-mono uppercase text-[#11140F]/55 dark:text-white/55">
                         Spotlight Lineup Thumbnails ({draft.featuredShowcase.galleryUrls.length})
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {draft.featuredShowcase.galleryUrls.map((url, idx) => (
-                          <div key={`${url}-${idx}`} className="relative group w-16 h-16 rounded-xl overflow-hidden border border-white/15">
+                          <div key={`${url}-${idx}`} className="relative group w-16 h-16 rounded-xl overflow-hidden border border-[#11140F]/15 dark:border-white/15">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={url} alt="" className="w-full h-full object-cover" />
                             <button
@@ -758,7 +758,7 @@ export default function CatalogFrontEditorModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Spotlight Headline</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Spotlight Headline</label>
                     <input
                       type="text"
                       value={draft.featuredShowcase.title}
@@ -769,11 +769,11 @@ export default function CatalogFrontEditorModal({
                         })
                       }
                       placeholder="e.g. Signature 2026 Bridal Lineup"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Badge / Tag</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Badge / Tag</label>
                     <input
                       type="text"
                       value={draft.featuredShowcase.badge || ''}
@@ -784,14 +784,14 @@ export default function CatalogFrontEditorModal({
                         })
                       }
                       placeholder="e.g. Signature Drop"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Spotlight Subline</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Spotlight Subline</label>
                     <input
                       type="text"
                       value={draft.featuredShowcase.subtitle || ''}
@@ -802,11 +802,11 @@ export default function CatalogFrontEditorModal({
                         })
                       }
                       placeholder="e.g. Handcrafted 18K Gold & Freshwater Pearls"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Featured Price (Optional)</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Featured Price (Optional)</label>
                     <input
                       type="text"
                       value={draft.featuredShowcase.price || ''}
@@ -817,13 +817,13 @@ export default function CatalogFrontEditorModal({
                         })
                       }
                       placeholder="e.g. From $120"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white font-mono outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-white/80">Spotlight Description</label>
+                  <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Spotlight Description</label>
                   <textarea
                     rows={2}
                     value={draft.featuredShowcase.description || ''}
@@ -834,13 +834,13 @@ export default function CatalogFrontEditorModal({
                       })
                     }
                     placeholder="Short story highlighting your flagship collection or pieces..."
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400 resize-none"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3] resize-none"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Spotlight Button Label</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Spotlight Button Label</label>
                     <input
                       type="text"
                       value={draft.featuredShowcase.ctaLabel || ''}
@@ -851,11 +851,11 @@ export default function CatalogFrontEditorModal({
                         })
                       }
                       placeholder="e.g. Inquire on WhatsApp"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Spotlight Link</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Spotlight Link</label>
                     <input
                       type="text"
                       value={draft.featuredShowcase.ctaUrl || ''}
@@ -866,7 +866,7 @@ export default function CatalogFrontEditorModal({
                         })
                       }
                       placeholder="https://wa.me/..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white font-mono outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                 </div>
@@ -877,13 +877,13 @@ export default function CatalogFrontEditorModal({
             {activeTab === 'sections' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-white/75">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#11140F]/75 dark:text-white/75">
                     {currentPreset.categoryNoun}s &amp; {currentPreset.itemNoun}s
                   </span>
                   <button
                     type="button"
                     onClick={handleAddCategory}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-[#007A52] dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add {currentPreset.categoryNoun}</span>
@@ -893,7 +893,7 @@ export default function CatalogFrontEditorModal({
                 {draft.sections.map((section, sIdx) => (
                   <div
                     key={sIdx}
-                    className="p-3.5 rounded-2xl border border-white/10 bg-white/[0.03] space-y-3"
+                    className="p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <input
@@ -905,12 +905,12 @@ export default function CatalogFrontEditorModal({
                           setDraft({ ...draft, sections });
                         }}
                         placeholder={`${currentPreset.categoryNoun} Name`}
-                        className="flex-1 px-3 py-1.5 text-xs font-bold rounded-xl border border-white/15 bg-[#151820] text-white outline-none focus:border-emerald-400"
+                        className="flex-1 px-3 py-1.5 text-xs font-bold rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#F7F8F5] dark:bg-[#151820] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                       />
                       <button
                         type="button"
                         onClick={() => handleAddItem(sIdx)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#11140F]/[0.08] dark:bg-white/10 hover:bg-[#11140F]/15 dark:hover:bg-white/20 text-[#11140F] dark:text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Plus className="w-3 h-3" />
                         <span>{currentPreset.itemNoun}</span>
@@ -922,7 +922,7 @@ export default function CatalogFrontEditorModal({
                           sections.splice(sIdx, 1);
                           setDraft({ ...draft, sections });
                         }}
-                        className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 cursor-pointer shrink-0"
+                        className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/15 cursor-pointer shrink-0"
                         title={`Delete ${currentPreset.categoryNoun}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -936,7 +936,7 @@ export default function CatalogFrontEditorModal({
                         return (
                           <div
                             key={item.id || iIdx}
-                            className="p-3 rounded-xl border border-white/10 bg-[#151820] space-y-2.5"
+                            className="p-3 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-[#151820] space-y-2.5"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex-1 min-w-[180px] grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -945,21 +945,21 @@ export default function CatalogFrontEditorModal({
                                   value={item.title}
                                   onChange={(e) => updateItemField(sIdx, iIdx, 'title', e.target.value)}
                                   placeholder={`${currentPreset.itemNoun} title`}
-                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
+                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none"
                                 />
                                 <input
                                   type="text"
                                   value={item.price}
                                   onChange={(e) => updateItemField(sIdx, iIdx, 'price', e.target.value)}
                                   placeholder="Price (e.g. 145 or DM)"
-                                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
+                                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none"
                                 />
                                 <input
                                   type="text"
                                   value={item.metaText || ''}
                                   onChange={(e) => updateItemField(sIdx, iIdx, 'metaText', e.target.value)}
                                   placeholder="Material / Size / Sub-note"
-                                  className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
+                                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none"
                                 />
                               </div>
 
@@ -967,7 +967,7 @@ export default function CatalogFrontEditorModal({
                                 <button
                                   type="button"
                                   onClick={() => setExpandedItemKey(isExpanded ? null : rowKey)}
-                                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white cursor-pointer"
+                                  className="px-2 py-1 rounded-lg bg-[#11140F]/[0.08] dark:bg-white/10 hover:bg-[#11140F]/15 dark:hover:bg-white/20 text-[10.5px] font-semibold text-[#11140F] dark:text-white cursor-pointer"
                                 >
                                   {isExpanded ? 'Collapse' : 'Photos & Details'}
                                 </button>
@@ -976,8 +976,8 @@ export default function CatalogFrontEditorModal({
                                   onClick={() => updateItemField(sIdx, iIdx, 'isSoldOut', !item.isSoldOut)}
                                   className={`px-2 py-1 rounded-lg text-[10.5px] font-mono cursor-pointer border ${
                                     item.isSoldOut
-                                      ? 'bg-red-500/20 text-red-300 border-red-500/30'
-                                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+                                      ? 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/30'
+                                      : 'bg-emerald-500/15 text-[#007A52] dark:text-emerald-300 border-emerald-500/25'
                                   }`}
                                 >
                                   {item.isSoldOut ? 'Sold Out' : 'In Stock'}
@@ -991,7 +991,7 @@ export default function CatalogFrontEditorModal({
                                     sections[sIdx] = { ...sections[sIdx], items };
                                     setDraft({ ...draft, sections });
                                   }}
-                                  className="p-1 text-red-400 hover:text-red-300 cursor-pointer"
+                                  className="p-1 text-red-600 dark:text-red-400 hover:text-red-700 dark:text-red-300 cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -999,13 +999,13 @@ export default function CatalogFrontEditorModal({
                             </div>
 
                             {isExpanded && (
-                              <div className="space-y-3 pt-2 border-t border-white/10">
+                              <div className="space-y-3 pt-2 border-t border-[#11140F]/10 dark:border-white/10">
                                 <textarea
                                   rows={2}
                                   value={item.description}
                                   onChange={(e) => updateItemField(sIdx, iIdx, 'description', e.target.value)}
                                   placeholder="Full description, craftsmanship notes, care instructions..."
-                                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none resize-none"
+                                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none resize-none"
                                 />
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1014,7 +1014,7 @@ export default function CatalogFrontEditorModal({
                                     value={item.badge || ''}
                                     onChange={(e) => updateItemField(sIdx, iIdx, 'badge', e.target.value)}
                                     placeholder="Badge (e.g. NEW, 4.9, Limited)"
-                                    className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
+                                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none"
                                   />
                                   <CommaTagsInput
                                     tags={item.tags}
@@ -1028,19 +1028,19 @@ export default function CatalogFrontEditorModal({
                                     value={item.ctaLabel || ''}
                                     onChange={(e) => updateItemField(sIdx, iIdx, 'ctaLabel', e.target.value)}
                                     placeholder="Button Label (e.g. Order on WhatsApp)"
-                                    className="px-2.5 py-1.5 text-xs rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
+                                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none"
                                   />
                                   <input
                                     type="text"
                                     value={item.ctaUrl || ''}
                                     onChange={(e) => updateItemField(sIdx, iIdx, 'ctaUrl', e.target.value)}
                                     placeholder="Order / Inquiry URL (https://...)"
-                                    className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-white/10 bg-white/[0.04] text-white outline-none"
+                                    className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none"
                                   />
                                 </div>
 
                                 {draft.filterMode === 'dietary' && (
-                                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-white/75">
+                                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#11140F]/75 dark:text-white/75">
                                     <label className="flex items-center gap-1.5 cursor-pointer">
                                       <input
                                         type="checkbox"
@@ -1069,7 +1069,7 @@ export default function CatalogFrontEditorModal({
                                 )}
 
                                 {/* Main Photo & Gallery Lineup Angles */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F7F8F5] dark:bg-white/[0.03] border border-[#11140F]/10 dark:border-white/10">
                                   <ImageUploadField
                                     label="Main Product Photo"
                                     value={item.imageUrl || ''}
@@ -1092,13 +1092,13 @@ export default function CatalogFrontEditorModal({
 
                                 {Array.isArray(item.galleryUrls) && item.galleryUrls.length > 0 && (
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-[10.5px] font-mono text-white/55">
+                                    <span className="text-[10.5px] font-mono text-[#11140F]/55 dark:text-white/55">
                                       Extra Lineup Photos:
                                     </span>
                                     {item.galleryUrls.map((gUrl, gIdx) => (
                                       <div
                                         key={`${gUrl}-${gIdx}`}
-                                        className="relative w-12 h-12 rounded-lg overflow-hidden border border-white/20"
+                                        className="relative w-12 h-12 rounded-lg overflow-hidden border border-[#11140F]/18 dark:border-white/20"
                                       >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img src={gUrl} alt="" className="w-full h-full object-cover" />
@@ -1132,7 +1132,7 @@ export default function CatalogFrontEditorModal({
             {activeTab === 'controls' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="p-3 rounded-xl border border-white/10 bg-white/[0.03] flex items-center justify-between cursor-pointer">
+                  <label className="p-3 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] flex items-center justify-between cursor-pointer">
                     <span className="text-xs font-semibold">Show Search Bar</span>
                     <input
                       type="checkbox"
@@ -1140,7 +1140,7 @@ export default function CatalogFrontEditorModal({
                       onChange={(e) => setDraft({ ...draft, showSearch: e.target.checked })}
                     />
                   </label>
-                  <label className="p-3 rounded-xl border border-white/10 bg-white/[0.03] flex items-center justify-between cursor-pointer">
+                  <label className="p-3 rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] flex items-center justify-between cursor-pointer">
                     <span className="text-xs font-semibold">Show Cards / List Switcher</span>
                     <input
                       type="checkbox"
@@ -1152,19 +1152,19 @@ export default function CatalogFrontEditorModal({
 
                 {draft.showSearch && (
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-white/80">Search Input Placeholder</label>
+                    <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Search Input Placeholder</label>
                     <input
                       type="text"
                       value={draft.searchPlaceholder}
                       onChange={(e) => setDraft({ ...draft, searchPlaceholder: e.target.value })}
                       placeholder="Search rings, necklaces, bracelets..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                     />
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <label className="text-[11px] font-semibold text-white/80 block">
+                  <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80 block">
                     Filter Pills Mode
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -1181,8 +1181,8 @@ export default function CatalogFrontEditorModal({
                         }
                         className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                           draft.filterMode === opt.id
-                            ? 'bg-white text-[#101216] border-transparent'
-                            : 'border-white/15 text-white/70 hover:bg-white/5'
+                            ? 'bg-[#11140F] text-white dark:bg-white dark:text-[#101216] border-transparent'
+                            : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/[0.05] dark:hover:bg-white/5'
                         }`}
                       >
                         {opt.label}
@@ -1192,9 +1192,9 @@ export default function CatalogFrontEditorModal({
                 </div>
 
                 {draft.filterMode === 'tags' && (
-                  <div className="space-y-2.5 p-3.5 rounded-2xl border border-white/10 bg-white/[0.03]">
+                  <div className="space-y-2.5 p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="text-[11px] font-semibold text-white/85">
+                      <label className="text-[11px] font-semibold text-[#11140F]/85 dark:text-white/85">
                         Filter Tag Pills ({draft.customFilterTags.length > 0 ? `${draft.customFilterTags.length} custom` : 'Auto from items'})
                       </label>
                       <div className="flex items-center gap-1.5">
@@ -1211,7 +1211,7 @@ export default function CatalogFrontEditorModal({
                             });
                             setDraft({ ...draft, customFilterTags: Array.from(collected) });
                           }}
-                          className="px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/80 text-[10px] font-medium cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-[#11140F]/[0.07] hover:bg-[#11140F]/[0.14] dark:bg-white/[0.07] dark:hover:bg-white/[0.14] text-[#11140F]/80 dark:text-white/80 text-[10px] font-medium cursor-pointer transition-colors"
                         >
                           Sync from Items
                         </button>
@@ -1223,7 +1223,7 @@ export default function CatalogFrontEditorModal({
                               customFilterTags: [...CATALOG_MODE_PRESETS[draft.catalogMode].defaultTags],
                             })
                           }
-                          className="px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-white/80 text-[10px] font-medium cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-[#11140F]/[0.07] hover:bg-[#11140F]/[0.14] dark:bg-white/[0.07] dark:hover:bg-white/[0.14] text-[#11140F]/80 dark:text-white/80 text-[10px] font-medium cursor-pointer transition-colors"
                         >
                           Load Presets
                         </button>
@@ -1231,7 +1231,7 @@ export default function CatalogFrontEditorModal({
                           <button
                             type="button"
                             onClick={() => setDraft({ ...draft, customFilterTags: [] })}
-                            className="px-2.5 py-1 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-medium cursor-pointer transition-colors"
+                            className="px-2.5 py-1 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 text-[10px] font-medium cursor-pointer transition-colors"
                           >
                             Reset Auto
                           </button>
@@ -1256,7 +1256,7 @@ export default function CatalogFrontEditorModal({
                                 })
                               }
                               aria-label={`Remove ${tag}`}
-                              className="w-4 h-4 rounded-full bg-white/10 hover:bg-rose-500/40 flex items-center justify-center text-white/80 cursor-pointer"
+                              className="w-4 h-4 rounded-full bg-[#11140F]/[0.08] dark:bg-white/10 hover:bg-rose-500/40 flex items-center justify-center text-[#11140F]/80 dark:text-white/80 cursor-pointer"
                             >
                               <X className="w-2.5 h-2.5" />
                             </button>
@@ -1264,7 +1264,7 @@ export default function CatalogFrontEditorModal({
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-white/45">
+                      <p className="text-[11px] text-[#11140F]/45 dark:text-white/45">
                         Auto mode builds filter pills from item tags automatically. Add custom pills below to choose exact filter buttons and ordering.
                       </p>
                     )}
@@ -1291,7 +1291,7 @@ export default function CatalogFrontEditorModal({
                           }
                         }}
                         placeholder="Type tag(s), e.g. 18K Gold, Bridal..."
-                        className="flex-1 px-3.5 py-2 text-xs rounded-full border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                        className="flex-1 px-3.5 py-2 text-xs rounded-full border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                       />
                       <button
                         type="button"
@@ -1308,7 +1308,7 @@ export default function CatalogFrontEditorModal({
                           setDraft({ ...draft, customFilterTags: next });
                           setNewFilterTag('');
                         }}
-                        className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-white text-[#101216] hover:bg-white/90 text-xs font-semibold cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#11140F] text-white hover:bg-[#11140F]/90 dark:bg-white dark:text-[#101216] dark:hover:bg-white/90 text-xs font-semibold cursor-pointer transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add
@@ -1318,15 +1318,15 @@ export default function CatalogFrontEditorModal({
                 )}
 
                 <div className="space-y-2">
-                  <label className="text-[11px] font-semibold text-white/80 block">Default Layout</label>
+                  <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80 block">Default Layout</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setDraft({ ...draft, displayMode: 'cards' })}
                       className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                         draft.displayMode === 'cards'
-                          ? 'bg-white text-[#101216] border-transparent'
-                          : 'border-white/15 text-white/70'
+                          ? 'bg-[#11140F] text-white dark:bg-white dark:text-[#101216] border-transparent'
+                          : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
                       }`}
                     >
                       Visual Showcase Cards
@@ -1336,8 +1336,8 @@ export default function CatalogFrontEditorModal({
                       onClick={() => setDraft({ ...draft, displayMode: 'list' })}
                       className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                         draft.displayMode === 'list'
-                          ? 'bg-white text-[#101216] border-transparent'
-                          : 'border-white/15 text-white/70'
+                          ? 'bg-[#11140F] text-white dark:bg-white dark:text-[#101216] border-transparent'
+                          : 'border-[#11140F]/15 dark:border-white/15 text-[#11140F]/70 dark:text-white/70'
                       }`}
                     >
                       Classic Compact List
@@ -1346,13 +1346,13 @@ export default function CatalogFrontEditorModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-white/80">Footer Brand Tagline</label>
+                  <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Footer Brand Tagline</label>
                   <input
                     type="text"
                     value={draft.footerLabel}
                     onChange={(e) => setDraft({ ...draft, footerLabel: e.target.value })}
                     placeholder="e.g. Fine Jewelry Showcase"
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-emerald-400"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                   />
                 </div>
               </div>
@@ -1362,14 +1362,14 @@ export default function CatalogFrontEditorModal({
             {activeTab === 'commerce' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 bg-white/[0.03] cursor-pointer">
+                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] cursor-pointer">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-[#007A52] dark:text-[#00E9A3] flex items-center justify-center shrink-0">
                         <ShoppingCart className="w-4 h-4" />
                       </div>
                       <div>
                         <span className="text-xs font-bold block">Shopping Bag &amp; Cart</span>
-                        <span className="text-[10.5px] text-white/55">Add items, qty &amp; checkout</span>
+                        <span className="text-[10.5px] text-[#11140F]/55 dark:text-white/55">Add items, qty &amp; checkout</span>
                       </div>
                     </div>
                     <input
@@ -1380,14 +1380,14 @@ export default function CatalogFrontEditorModal({
                     />
                   </label>
 
-                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 bg-white/[0.03] cursor-pointer">
+                  <label className="flex items-center justify-between p-3.5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] cursor-pointer">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                         <Heart className="w-4 h-4" />
                       </div>
                       <div>
                         <span className="text-xs font-bold block">Customer Wishlist</span>
-                        <span className="text-[10.5px] text-white/55">Save favorite pieces</span>
+                        <span className="text-[10.5px] text-[#11140F]/55 dark:text-white/55">Save favorite pieces</span>
                       </div>
                     </div>
                     <input
@@ -1400,10 +1400,10 @@ export default function CatalogFrontEditorModal({
                 </div>
 
                 {/* WhatsApp Order Line */}
-                <div className="p-4 rounded-2xl border border-white/10 bg-white/[0.03] space-y-2.5">
+                <div className="p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] space-y-2.5">
                   <div className="flex items-center gap-2">
-                    <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <label className="text-xs font-bold text-white">
+                    <MessageCircle className="w-4 h-4 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
+                    <label className="text-xs font-bold text-[#11140F] dark:text-white">
                       WhatsApp Checkout Line (Required for WhatsApp Orders)
                     </label>
                   </div>
@@ -1412,23 +1412,23 @@ export default function CatalogFrontEditorModal({
                     value={draft.whatsappNumber}
                     onChange={(e) => setDraft({ ...draft, whatsappNumber: e.target.value })}
                     placeholder="e.g. +234 801 234 5678 or 15551234567"
-                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white font-mono outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white font-mono outline-none focus:border-[#007A52] dark:focus:border-[#00E9A3]"
                   />
-                  <p className="text-[11px] text-white/55 leading-relaxed">
+                  <p className="text-[11px] text-[#11140F]/55 dark:text-white/55 leading-relaxed">
                     When customers complete checkout, their full itemized order, descriptions, quantities, delivery info, and calculated total open directly in WhatsApp addressed to this number.
                   </p>
                 </div>
 
                 {/* Configurable Order Email Alerts */}
-                <div className="p-4 rounded-2xl border border-white/10 bg-white/[0.03] space-y-3">
+                <div className="p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-[#F7F8F5] dark:bg-white/[0.03] space-y-3">
                   <label className="flex items-center justify-between gap-3 cursor-pointer">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                         <Mail className="w-4 h-4" />
                       </div>
                       <div>
                         <span className="text-xs font-bold block">Also Send Orders via Email</span>
-                        <span className="text-[10.5px] text-white/55">
+                        <span className="text-[10.5px] text-[#11140F]/55 dark:text-white/55">
                           Dispatch a full itemized HTML order email on every checkout
                         </span>
                       </div>
@@ -1442,8 +1442,8 @@ export default function CatalogFrontEditorModal({
                   </label>
 
                   {draft.orderEmailEnabled && (
-                    <div className="space-y-1.5 pt-2 border-t border-white/10">
-                      <label className="text-[11px] font-semibold text-white/80 block">
+                    <div className="space-y-1.5 pt-2 border-t border-[#11140F]/10 dark:border-white/10">
+                      <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80 block">
                         Destination Order Email (optional — defaults to your account email)
                       </label>
                       <input
@@ -1453,7 +1453,7 @@ export default function CatalogFrontEditorModal({
                           setDraft({ ...draft, orderNotificationEmail: e.target.value })
                         }
                         placeholder="orders@yourbrand.com (leave blank for workspace email)"
-                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.04] text-white outline-none focus:border-sky-400"
+                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-[#F7F8F5] dark:bg-white/[0.04] text-[#11140F] dark:text-white outline-none focus:border-sky-400"
                       />
                     </div>
                   )}
@@ -1461,10 +1461,10 @@ export default function CatalogFrontEditorModal({
 
                 {Array.isArray(rawSpec?.orders) && rawSpec.orders.length > 0 && (
                   <div className="p-3.5 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-emerald-300">
+                    <span className="font-semibold text-[#007A52] dark:text-emerald-300">
                       {rawSpec.orders.length} {rawSpec.orders.length === 1 ? 'order' : 'orders'} logged via storefront
                     </span>
-                    <span className="text-[11px] font-mono text-emerald-200/75">
+                    <span className="text-[11px] font-mono text-[#007A52]/80 dark:text-emerald-200/75">
                       Latest: {rawSpec.orders[0]?.orderId || ''}
                     </span>
                   </div>
@@ -1473,12 +1473,12 @@ export default function CatalogFrontEditorModal({
             )}
 
             {error && (
-              <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/15 text-red-200 text-xs">
+              <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-200 text-xs">
                 {error}
               </div>
             )}
             {savedNotice && (
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-[#007A52] dark:text-emerald-300 text-xs flex items-center gap-2">
                 <Check className="w-4 h-4 shrink-0" />
                 <span>Saved! Your live page &amp; workspace hub are now updated.</span>
               </div>
@@ -1486,10 +1486,10 @@ export default function CatalogFrontEditorModal({
           </div>
 
           {/* Sticky Footer */}
-          <div className="px-5 py-3.5 border-t border-white/10 flex items-center justify-between gap-2 shrink-0 bg-[#101216]">
+          <div className="px-5 py-3.5 border-t border-[#11140F]/10 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 bg-[#F7F8F5] dark:bg-[#101216]">
             <a
               href="/#workspace?section=menu"
-              className="text-[11px] text-white/55 hover:text-white inline-flex items-center gap-1 transition-colors"
+              className="text-[11px] text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white inline-flex items-center gap-1 transition-colors"
             >
               <span>Open Hub</span>
               <ExternalLink className="w-3 h-3" />
@@ -1498,14 +1498,14 @@ export default function CatalogFrontEditorModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-xl text-xs font-medium text-white/65 hover:text-white cursor-pointer"
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-white text-[#101216] hover:bg-white/90 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-[#11140F] text-white hover:bg-[#11140F]/90 dark:bg-white dark:text-[#101216] dark:hover:bg-white/90 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {saving ? (
                   <>
