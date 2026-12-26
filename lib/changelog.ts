@@ -16,9 +16,78 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    id: 'boot-splash-and-dark-polish',
+    date: 'Dec 26, 2026',
+    timeAgo: 'Just now',
+    version: 'v3.6',
+    category: 'Design',
+    title: 'Typewriter Boot Splash, Public Tour Link & Dark-Mode Fix',
+    summary:
+      'Added a session-gated DYNAMICQR typewriter intro, fixed dark-mode opacity tokens, and routed changelog links to the public tour.',
+    details: [
+      'New BrandBootSplash types out DYNAMIC + italic emerald QR with the finder-eye monogram, c</>de tagline, and hairline loading bar once per session.',
+      'Updated the Growth Ecosystem link to /product-tour#growth-ecosystem so both signed-in and signed-out users always land on the tree theater.',
+      'Replaced invalid Tailwind v3 opacity classes (/48, /58, /62, /68) causing black text on dark mode, and nudged the left tree editorial block right for cleaner balance.',
+    ],
+    href: '/product-tour#growth-ecosystem',
+    ctaLabel: 'Watch it grow',
+    badge: 'New',
+  },
+  {
+    id: 'draft-publish-and-link-detail-redesign',
+    date: 'Dec 26, 2026',
+    timeAgo: '3h ago',
+    version: 'v3.5',
+    category: 'Feature',
+    title: '1-Click Short Link Publish & Redesigned QR Details Page',
+    summary:
+      'Added instant Publish buttons, stark amber-dashed Draft vs. Live styling across all tools, and a cleaner left-QR /links/[id] layout.',
+    details: [
+      'Added a 1-click Publish button and Preview Draft eye action directly in the desktop Short Links table.',
+      'Applied unmistakable amber-dashed Draft · Not public vs. solid emerald Live badges across Short Links, vCards, Business Profiles, Wi-Fi, Links, and Pages.',
+      'Redesigned /links/[id] with a sticky left QR Studio card, centered 3-column inline telemetry bar, split Studio Tools vs. Pages & Diagnostics, and side-by-side Routing Rules & Aliases.',
+    ],
+    href: '/analytics',
+    ctaLabel: 'Explore workspace',
+  },
+  {
+    id: 'og-fallback-iphone-light-modal',
+    date: 'Dec 26, 2026',
+    timeAgo: '6h ago',
+    version: 'v3.4',
+    category: 'Fix',
+    title: 'Verified OG Image Previews, Live iPhone Card & Light-Mode Editor',
+    summary:
+      'Fixed blank social preview images from stale Vercel metadataBase hosts, rendered live routing inside the iPhone frame, and themed the Catalog Editor.',
+    details: [
+      'Upgraded /api/short-links/scrape-meta to verify image/* responses and fall back cleanly to the live target origin when og:image returns HTML or 404.',
+      'Replaced the unquoted CSS background preview in Short Links with a real <img>, error notice, and direct <ImageUploadField> upload support.',
+      'Fitted live Smart Routing rules cleanly inside the transparent /images/mock-iphone.png bezel and converted CatalogFrontEditorModal to full light/dark theme support.',
+    ],
+    href: '/product-tour',
+    ctaLabel: 'View product tour',
+  },
+  {
+    id: 'ghost-trail-and-slot-roll',
+    date: 'Dec 26, 2026',
+    timeAgo: '9h ago',
+    version: 'v3.3',
+    category: 'Design',
+    title: 'Ghost-Trail Reveals, Smooth Hero Word Roll & Tighter Tour',
+    summary:
+      'Replaced heavy streak effects with 6 clean scroll reveals (including translucent echo-card wakes), a silky hero word roll, and tighter margins.',
+    details: [
+      'Built synchronous CSS reveal presets (ghostTrail with 3 dissolving echo wakes, blurRise, curtainReveal, glideLeft, glideRight, springBloom) tuned to trigger when genuinely in view.',
+      'Upgraded HeroHeadline rotating words to a vertical slot-roll + blur cross-morph with zero layout shift and hover-to-pause.',
+      'Removed section divider borders across the Product Tour, stripped cluttered card footers, fixed dead /guides links, and tightened spacing around the 3-card changelog stack.',
+    ],
+    href: '/changelog',
+    ctaLabel: 'Full changelog',
+  },
+  {
     id: 'transparent-66-frame-tree',
     date: 'Dec 25, 2026',
-    timeAgo: 'Just now',
+    timeAgo: '1d ago',
     version: 'v3.2',
     category: 'Design',
     title: 'Transparent 66-Frame Scroll-Driven Tree & Focus Ruler',
@@ -31,7 +100,6 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     ],
     href: '/product-tour#growth-ecosystem',
     ctaLabel: 'Watch it grow',
-    badge: 'New',
   },
   {
     id: 'analytics-recharts-suite',
