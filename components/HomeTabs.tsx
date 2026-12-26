@@ -64,7 +64,7 @@ export default function HomeTabs({
         } else {
           setActiveTab('workspace');
           if (typeof window !== 'undefined' && !window.location.hash) {
-            window.location.hash = '#workspace';
+            window.location.hash = '#workspace?section=overview';
           }
         }
       }
@@ -83,7 +83,7 @@ export default function HomeTabs({
     const handleOpenWorkspaceEvent = () => {
       setActiveTab('workspace');
       if (typeof window !== 'undefined') {
-        window.history.replaceState(null, '', '#workspace');
+        window.history.replaceState(null, '', '#workspace?section=overview');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     };

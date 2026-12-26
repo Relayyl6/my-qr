@@ -79,6 +79,7 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
             window.location.href = nextUrl;
           } else {
             onClose();
+            window.location.href = '/#workspace?section=overview';
           }
         })
         .catch(() => {
@@ -87,6 +88,7 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
             window.location.href = nextUrl;
           } else {
             onClose();
+            window.location.href = '/#workspace?section=overview';
           }
         });
     }

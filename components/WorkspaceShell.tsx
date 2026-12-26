@@ -340,7 +340,7 @@ export default function WorkspaceShell({
       }
     }
 
-    // 2. Check active draft return target, then remembered section
+    // 2. Check active draft return target; otherwise always default to Home ('overview')
     if (!targetSection) {
       const draftReturn = getActiveDraftReturnTarget();
       if (draftReturn?.section && VALID_SECTIONS.includes(draftReturn.section as WorkspaceSection)) {
@@ -349,12 +349,7 @@ export default function WorkspaceShell({
     }
 
     if (!targetSection) {
-      try {
-        const saved = localStorage.getItem(storageSectionKey) as WorkspaceSection | null;
-        if (saved && VALID_SECTIONS.includes(saved)) {
-          targetSection = saved;
-        }
-      } catch (e) {}
+      targetSection = 'overview';
     }
 
     // 3. Restore remembered MicroSaaS subtab
