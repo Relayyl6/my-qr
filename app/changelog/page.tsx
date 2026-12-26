@@ -27,7 +27,7 @@ export default function ChangelogPage() {
   return (
     <div className="min-h-screen bg-[#F7F8F5] dark:bg-[#050807] text-[#11140F] dark:text-[#EEF0EA] flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#11140F]/10 dark:border-white/[0.08] bg-[#F7F8F5]/85 dark:bg-[#050807]/85 backdrop-blur-md">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 h-14 flex items-center justify-between gap-3">
           <Link
             href="/"
             className="inline-flex items-center gap-2 text-xs font-medium text-[#11140F]/70 dark:text-white/70 hover:text-[#007A52] dark:hover:text-[#00E9A3] transition-colors"
@@ -53,7 +53,7 @@ export default function ChangelogPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-10">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 space-y-10">
         <FluidReveal preset="blurIn" className="space-y-4">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#007A52]/10 dark:bg-[#00E9A3]/15 border border-[#007A52]/25 dark:border-[#00E9A3]/30 text-[11px] font-mono uppercase tracking-wider font-semibold text-[#007A52] dark:text-[#00E9A3]">
             <Sparkles className="w-3 h-3" />
@@ -91,7 +91,7 @@ export default function ChangelogPage() {
               preset={idx % 2 === 0 ? 'slideUp' : 'slideLeft'}
               delayMs={idx * 45}
             >
-              <article className="relative rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 shadow-xs space-y-3.5">
+              <article className="relative rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-7 lg:p-8 shadow-xs space-y-3.5">
                 {/* Timeline dot */}
                 <span
                   aria-hidden="true"
