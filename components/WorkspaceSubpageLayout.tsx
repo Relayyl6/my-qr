@@ -440,7 +440,7 @@ export function WorkspaceSubpageLayout({
               {!compact && <span>Pricing</span>}
             </Link>
             <Link
-              href="/product-tour"
+              href="/product-tour?from=workspace"
               onClick={() => { saveSidebarScroll(); setMobileOpen(false); }}
               title="Product Tour"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${compact ? 'w-10 h-10 flex items-center justify-center mx-auto' : 'w-full flex items-center gap-2.5 px-3 py-2'} text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5`}

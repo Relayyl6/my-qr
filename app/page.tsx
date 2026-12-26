@@ -11,6 +11,8 @@ import PlanUsageMeter from '@/components/PlanUsageMeter';
 import HomeTabs from '@/components/HomeTabs';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import AppleProductTour from '@/components/AppleProductTour';
+import BrandBootSplash from '@/components/BrandBootSplash';
+import { TOUR_SPLASH_GATE_SCRIPT } from '@/lib/splashGate';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 import { TIER_CONFIGS } from '@/lib/ai/flags';
 
@@ -251,6 +253,13 @@ export default async function Home() {
       className={`${display.variable} ${body.variable} ${mono.variable} bg-[#EEF0EA] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] min-h-screen w-full overflow-x-clip transition-colors duration-200`}
       style={{ fontFamily: 'var(--font-body)' }}
     >
+      {/* Show the 10s Product Tour splash on signed-out `/` landings too (never inside Workspace) */}
+      {!user && (
+        <>
+          <script dangerouslySetInnerHTML={{ __html: TOUR_SPLASH_GATE_SCRIPT }} />
+          <BrandBootSplash />
+        </>
+      )}
       {/* Unified Navigation & Tabbed View: Dedicated Workspace vs Product Tour */}
       <HomeTabs
         user={user}

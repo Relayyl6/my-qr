@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/motion';
+import { TOUR_SPLASH_COOLDOWN_MS, TOUR_SPLASH_STORAGE_KEY } from '@/lib/splashGate';
 
 const WORD = 'DYNAMICQR';
 const TOTAL_DURATION_MS = 10_000;
@@ -15,11 +16,11 @@ const STAGE_MESSAGES = [
 
 /**
  * Product-Tour-only 10-second cinematic first-load brand boot splash screen.
- * - Rendered immediately on SSR/Frame 0 (before the main Product Tour paints) via the inline
- *   gating script in `app/product-tour/page.tsx` which sets `html[data-dqr-tour-splash="show" | "skip"]`.
- * - Skips instantaneously (zero flash) when arriving from inside the app (e.g. Workspace),
- *   when `prefers-reduced-motion` is on, or if already shown within the past 1 hour.
- * - Does NOT reset the 1-hour timer on internal navigations.
+ * - Mounted alongside `TOUR_SPLASH_GATE_SCRIPT` which sets `html[data-dqr-tour-splash="show"|"skip"]`
+ *   synchronously BEFORE React hydrates so the main screen never flashes underneath.
+ * - Plays on direct visits / reloads after 1 hour (`TOUR_SPLASH_COOLDOWN_MS`).
+ * - Skips instantaneously on internal Workspace arrivals (`?from=workspace`) without resetting the timer.
+ * - Append `?splash=1` to preview anytime.
  */
 export default function BrandBootSplash() {
   const [phase, setPhase] = useState<'active' | 'fading' | 'gone'>('active');
@@ -38,41 +39,44 @@ export default function BrandBootSplash() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Clear legacy broken sticky session flag from earlier build
+    try {
+      window.sessionStorage.removeItem('dqr_internal_nav');
+    } catch {}
+
+    const params = new URLSearchParams(window.location.search);
+    const forced = params.get('splash') === '1';
+    const fromWorkspace = params.get('from') === 'workspace' || window.location.hash.includes('workspace');
     const attr = document.documentElement.getAttribute('data-dqr-tour-splash');
-    const internalNav = (() => {
-      try {
-        return window.sessionStorage.getItem('dqr_internal_nav') === '1';
-      } catch {
-        return false;
-      }
-    })();
 
-    if (attr === 'skip' || internalNav || prefersReducedMotion()) {
-      document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
-      setPhase('gone');
-      return;
-    }
-
-    // Fallback check for client-side SPA entry where inline script didn't re-run
-    if (attr !== 'show') {
-      try {
-        const last = Number(window.localStorage.getItem('dqr_tour_splash_at') || '0');
-        if (last > 0 && Date.now() - last < 3_600_000) {
-          document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
-          setPhase('gone');
-          return;
-        }
-        window.localStorage.setItem('dqr_tour_splash_at', String(Date.now()));
-        document.documentElement.setAttribute('data-dqr-tour-splash', 'show');
-      } catch {
+    if (!forced) {
+      if (attr === 'skip' || fromWorkspace || prefersReducedMotion()) {
+        document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
         setPhase('gone');
         return;
       }
+
+      if (attr !== 'show') {
+        try {
+          const last = Number(window.localStorage.getItem(TOUR_SPLASH_STORAGE_KEY) || '0');
+          if (last > 0 && Date.now() - last < TOUR_SPLASH_COOLDOWN_MS) {
+            document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
+            setPhase('gone');
+            return;
+          }
+          window.localStorage.setItem(TOUR_SPLASH_STORAGE_KEY, String(Date.now()));
+          document.documentElement.setAttribute('data-dqr-tour-splash', 'show');
+        } catch {
+          setPhase('gone');
+          return;
+        }
+      }
+    } else {
+      document.documentElement.setAttribute('data-dqr-tour-splash', 'show');
     }
 
     const start = performance.now();
 
-    // Unhurried typewriter cadence (~1.8s total for DYNAMICQR)
     let idx = 0;
     const typeTimer = window.setInterval(() => {
       idx += 1;
@@ -82,7 +86,6 @@ export default function BrandBootSplash() {
       }
     }, 185);
 
-    // Smooth continuous 0 → 100% progress bar & rotating editorial status beats across 10s
     let rafId = 0;
     const tick = (now: number) => {
       const elapsed = now - start;
@@ -133,7 +136,6 @@ export default function BrandBootSplash() {
         phase === 'fading' ? 'opacity-0 -translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0'
       }`}
     >
-      {/* Subtle atmospheric emerald glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute w-[520px] h-[520px] rounded-full blur-[130px] opacity-35 dark:opacity-25 transition-transform duration-1000"
@@ -145,7 +147,6 @@ export default function BrandBootSplash() {
       />
 
       <div className="relative z-10 flex flex-col items-center gap-6 select-none">
-        {/* Main typewriter wordmark + QR hue shift + inline finder-eye mark */}
         <div
           className="flex items-center justify-center text-[clamp(2.25rem,6.4vw,4.35rem)] font-bold tracking-[-0.04em] leading-none min-h-[1em]"
           style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
@@ -191,7 +192,6 @@ export default function BrandBootSplash() {
           />
         </div>
 
-        {/* Crisp word-art tagline featuring the signature c</>de motif */}
         <div
           className={`flex items-center gap-2 font-mono text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#11140F]/55 dark:text-white/55 transition-all duration-700 ${
             showTagline ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
@@ -208,7 +208,6 @@ export default function BrandBootSplash() {
           <span>Route forever</span>
         </div>
 
-        {/* Smooth 10-second progress rail + live status beat */}
         <div className="w-56 sm:w-64 space-y-2.5 flex flex-col items-center pt-1">
           <div className="w-full h-[2px] rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
             <div
@@ -223,7 +222,6 @@ export default function BrandBootSplash() {
         </div>
       </div>
 
-      {/* Subtle Skip affordance */}
       <button
         type="button"
         onClick={dismissNow}

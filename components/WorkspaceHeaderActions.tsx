@@ -32,7 +32,7 @@ export default function WorkspaceHeaderActions({ isAdmin = false, user }: Props)
       </button>
 
       <Link
-        href="/product-tour?tour=true"
+        href="/product-tour?tour=true&from=workspace"
         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#11140F]/15 dark:border-white/12 bg-white dark:bg-white/[0.04] text-[12.5px] font-medium text-[#11140F]/80 dark:text-white/80 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/[0.03] dark:hover:bg-white/10 transition-colors shadow-2xs"
         title="Interactive Platform Tour"
       >

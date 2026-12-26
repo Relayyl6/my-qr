@@ -7,6 +7,7 @@ import HeaderNav from '@/components/HeaderNav';
 import AppleProductTour from '@/components/AppleProductTour';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
 import BrandBootSplash from '@/components/BrandBootSplash';
+import { TOUR_SPLASH_GATE_SCRIPT } from '@/lib/splashGate';
 import { ChevronRight } from 'lucide-react';
 import { Metadata } from 'next';
 import { APP_URL } from '@/lib/config';
@@ -79,39 +80,7 @@ export default async function ProductTourPage() {
   return (
     <div className="w-full min-h-screen bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-[#EEF0EA] flex flex-col transition-colors duration-200">
       {/* Zero-flash synchronous gate: runs BEFORE React hydrates or paints the Product Tour */}
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            (function(){
-              try {
-                var key = 'dqr_tour_splash_at';
-                var ref = document.referrer || '';
-                var sameOriginNonTour =
-                  ref.indexOf(window.location.origin) === 0 &&
-                  ref.indexOf('/product-tour') === -1;
-                var params = new URLSearchParams(window.location.search);
-                var fromInternal =
-                  sameOriginNonTour ||
-                  params.get('from') === 'workspace' ||
-                  sessionStorage.getItem('dqr_internal_nav') === '1';
-                var reduced =
-                  window.matchMedia &&
-                  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                var last = Number(localStorage.getItem(key) || '0');
-                var withinHour = last > 0 && Date.now() - last < 3600000;
-                if (reduced || fromInternal || withinHour) {
-                  document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
-                } else {
-                  document.documentElement.setAttribute('data-dqr-tour-splash', 'show');
-                  localStorage.setItem(key, String(Date.now()));
-                }
-              } catch (e) {
-                document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
-              }
-            })();
-          `,
-        }}
-      />
+      <script dangerouslySetInnerHTML={{ __html: TOUR_SPLASH_GATE_SCRIPT }} />
       <BrandBootSplash />
       {/* Transparent Floating Top Header */}
       <div className="fixed top-0 inset-x-0 z-50 w-full bg-transparent">

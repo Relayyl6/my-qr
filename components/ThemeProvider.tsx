@@ -1,23 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 import { getStoredTheme, applyTheme } from '@/lib/theme';
 
 export default function ThemeProvider() {
-  const pathname = usePathname();
-
-  // Track internal visits so clicking into /product-tour from Workspace/app skips the splash
-  // without resetting its 1-hour cooldown timer.
-  useEffect(() => {
-    if (typeof window === 'undefined' || !pathname) return;
-    if (!pathname.startsWith('/product-tour')) {
-      try {
-        window.sessionStorage.setItem('dqr_internal_nav', '1');
-      } catch {}
-    }
-  }, [pathname]);
-
   useEffect(() => {
     // 1. Immediately apply theme on mount (recovers from React hydration class reconciliation)
     applyTheme(getStoredTheme());

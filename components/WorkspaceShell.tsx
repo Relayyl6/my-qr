@@ -1027,7 +1027,7 @@ export default function WorkspaceShell({
             </Link>
 
             <Link
-              href="/product-tour"
+              href="/product-tour?from=workspace"
               className={`rounded-xl text-[12.5px] font-medium transition-all ${
                 sidebarCollapsed
                   ? 'w-10 h-10 flex items-center justify-center mx-auto text-[#11140F]/65 dark:text-white/65 hover:bg-[#11140F]/5 dark:hover:bg-white/5 hover:text-[#11140F] dark:hover:text-white'
@@ -1376,7 +1376,7 @@ export default function WorkspaceShell({
                   <span>Pricing</span>
                 </Link>
                 <Link
-                  href="/product-tour"
+                  href="/product-tour?from=workspace"
                   onClick={() => setMobileDrawerOpen(false)}
                   className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] text-[#11140F]/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
                 >
