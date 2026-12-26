@@ -78,6 +78,9 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
             onClose();
             window.location.href = nextUrl;
           } else {
+            try {
+              sessionStorage.setItem('dqr_fresh_login', '1');
+            } catch {}
             onClose();
             window.location.href = '/#workspace?section=overview';
           }
@@ -87,6 +90,9 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
             onClose();
             window.location.href = nextUrl;
           } else {
+            try {
+              sessionStorage.setItem('dqr_fresh_login', '1');
+            } catch {}
             onClose();
             window.location.href = '/#workspace?section=overview';
           }

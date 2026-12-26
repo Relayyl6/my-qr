@@ -304,14 +304,25 @@ export default function WorkspaceShell({
     let targetSection: WorkspaceSection | null = null;
     let targetMicroTab: 'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi' | null = null;
 
-    // 0. Check post-claim redirect target (e.g. just claimed an anonymous short link)
+    // 0. Fresh login/signup always lands on Home ('overview') first
     try {
-      const postClaimSec = sessionStorage.getItem('dqr_post_claim_section') as WorkspaceSection | null;
-      if (postClaimSec && VALID_SECTIONS.includes(postClaimSec)) {
-        sessionStorage.removeItem('dqr_post_claim_section');
-        targetSection = postClaimSec;
+      if (sessionStorage.getItem('dqr_fresh_login') === '1') {
+        sessionStorage.removeItem('dqr_fresh_login');
+        targetSection = 'overview';
+        localStorage.setItem(storageSectionKey, 'overview');
       }
     } catch (e) {}
+
+    // 0b. Check post-claim redirect target (e.g. just claimed an anonymous short link)
+    if (!targetSection) {
+      try {
+        const postClaimSec = sessionStorage.getItem('dqr_post_claim_section') as WorkspaceSection | null;
+        if (postClaimSec && VALID_SECTIONS.includes(postClaimSec)) {
+          sessionStorage.removeItem('dqr_post_claim_section');
+          targetSection = postClaimSec;
+        }
+      } catch (e) {}
+    }
 
     // 1. Check URL search params or hash (e.g. ?section=vcard or #workspace?section=vcard)
     try {
@@ -340,12 +351,21 @@ export default function WorkspaceShell({
       }
     }
 
-    // 2. Check active draft return target; otherwise always default to Home ('overview')
+    // 2. Check active draft return target, then remembered section (save where user stopped)
     if (!targetSection) {
       const draftReturn = getActiveDraftReturnTarget();
       if (draftReturn?.section && VALID_SECTIONS.includes(draftReturn.section as WorkspaceSection)) {
         targetSection = draftReturn.section as WorkspaceSection;
       }
+    }
+
+    if (!targetSection) {
+      try {
+        const saved = localStorage.getItem(storageSectionKey) as WorkspaceSection | null;
+        if (saved && VALID_SECTIONS.includes(saved)) {
+          targetSection = saved;
+        }
+      } catch (e) {}
     }
 
     if (!targetSection) {
