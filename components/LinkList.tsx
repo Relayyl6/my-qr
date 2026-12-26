@@ -208,13 +208,16 @@ export default function LinkList({
               { domain: link.customDomain?.domain || origin || APP_URL }
             );
 
+            const isDraft = !link.isArchived && link.published === false;
             return (
               <div
                 key={link.id}
-                className={`w-full min-w-0 rounded-lg border p-4 sm:p-5 transition-all shadow-xs ${
+                className={`w-full min-w-0 rounded-2xl p-4 sm:p-5 transition-all shadow-xs ${
                   link.isArchived
-                    ? 'border-[#11140F]/10 dark:border-white/10 bg-[#11140F]/[0.02] dark:bg-white/[0.02] opacity-80'
-                    : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#161A13] hover:border-[#11140F]/30 dark:hover:border-white/30 text-[#11140F] dark:text-white'
+                    ? 'border border-[#11140F]/10 dark:border-white/10 bg-[#11140F]/[0.02] dark:bg-white/[0.02] opacity-75'
+                    : isDraft
+                    ? 'border-2 border-dashed border-amber-400/75 dark:border-amber-400/45 bg-amber-50/40 dark:bg-amber-950/15 text-[#11140F] dark:text-white'
+                    : 'border border-[#11140F]/12 dark:border-white/[0.12] bg-white dark:bg-[#0D110E] hover:border-[#007A52]/35 dark:hover:border-[#00E9A3]/35 text-[#11140F] dark:text-white'
                 }`}
               >
                 {/* Header row: Label & primary actions */}
@@ -222,21 +225,23 @@ export default function LinkList({
                   <div className="flex items-center gap-2 min-w-0">
                     <Link
                       href={`/links/${link.id}`}
-                      className="text-[14px] font-semibold text-[#11140F] dark:text-white hover:text-[#2F6B4F] dark:hover:text-[#34D399] truncate transition-colors"
+                      className="text-[14px] font-semibold text-[#11140F] dark:text-white hover:text-[#007A52] dark:hover:text-[#00E9A3] truncate transition-colors"
                       title={link.label || 'Untitled link'}
                     >
                       {link.label || 'Untitled link'}
                     </Link>
                     {link.isArchived ? (
-                      <span className="text-[10px] text-[#B8842E] bg-[#B8842E]/10 rounded-full px-2 py-0.5 shrink-0 font-medium">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-slate-500/12 border border-slate-500/25 rounded-full px-2 py-0.5 shrink-0 font-semibold">
                         Paused
                       </span>
-                    ) : link.published === false ? (
-                      <span className="text-[10px] text-[#11140F]/70 dark:text-white/75 bg-[#11140F]/[0.07] dark:bg-white/[0.1] rounded-full px-2 py-0.5 shrink-0 font-mono font-medium">
-                        Draft
+                    ) : isDraft ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold text-amber-800 dark:text-amber-300 bg-amber-500/18 border border-amber-500/40 rounded-full px-2 py-0.5 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
+                        Draft · Not public
                       </span>
                     ) : (
-                      <span className="text-[10px] text-[#2F6B4F] dark:text-emerald-400 bg-[#2F6B4F]/10 dark:bg-emerald-500/20 rounded-full px-2 py-0.5 shrink-0 font-medium">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold text-[#007A52] dark:text-[#00E9A3] bg-[#007A52]/12 dark:bg-[#00E9A3]/15 border border-[#007A52]/25 dark:border-[#00E9A3]/30 rounded-full px-2 py-0.5 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
                         Live
                       </span>
                     )}

@@ -604,21 +604,54 @@ export function PagesHubClient({ initialPages }: { initialPages: PageHubRow[] })
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {filtered.map((p) => {
-              const canPublish = p.publicationState === 'draft' || p.publicationState === 'paused_paywall';
+              const isDraft = p.publicationState === 'draft';
+              const isLive =
+                p.publicationState === 'live_paid' ||
+                p.publicationState === 'live_free' ||
+                p.publicationState === 'live_extension';
+              const isExpired = p.publicationState === 'paused_paywall';
+              const canPublish = isDraft || isExpired;
               const canExtend =
-                (p.publicationState === 'live_free' || p.publicationState === 'paused_paywall') &&
+                (p.publicationState === 'live_free' || isExpired) &&
                 !p.extensionUsed;
               return (
                 <div
                   key={p.id}
-                  className="rounded-xl bg-surface-1 border border-border p-4 flex flex-col justify-between gap-3"
+                  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-all shadow-xs ${
+                    isDraft
+                      ? 'border-2 border-dashed border-amber-400/75 dark:border-amber-400/45 bg-amber-50/40 dark:bg-amber-950/15'
+                      : isExpired
+                      ? 'border border-rose-400/45 bg-rose-50/30 dark:bg-rose-950/15'
+                      : 'bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/35 dark:hover:border-[#00E9A3]/35'
+                  }`}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono uppercase text-brand font-semibold">
                         {p.kind.replace(/_/g, ' ')}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-surface-2 border border-border text-muted-foreground">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider font-semibold border ${
+                          isLive
+                            ? 'bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border-[#007A52]/25 dark:border-[#00E9A3]/30'
+                            : isDraft
+                            ? 'bg-amber-500/18 text-amber-800 dark:text-amber-300 border-amber-500/40 font-bold'
+                            : isExpired
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35'
+                            : 'bg-surface-2 border-border text-muted-foreground'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isLive
+                              ? 'bg-[#007A52] dark:bg-[#00E9A3]'
+                              : isDraft
+                              ? 'border border-amber-600 dark:border-amber-300'
+                              : isExpired
+                              ? 'bg-rose-500'
+                              : 'bg-muted-foreground'
+                          }`}
+                        />
                         {formatStatusBadge(p)}
                       </span>
                     </div>

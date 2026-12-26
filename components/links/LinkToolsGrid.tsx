@@ -77,88 +77,113 @@ export default function LinkToolsGrid({
     }
   };
 
-  const tileBase =
-    'p-2.5 rounded-lg border border-border bg-surface-2/70 hover:bg-surface-3 hover:border-brand/30 transition-colors text-left flex flex-col gap-1 cursor-pointer min-w-0';
+  const primaryTile =
+    'group p-3.5 rounded-xl border border-[#11140F]/10 dark:border-white/[0.1] bg-[#F7F8F5] dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/40 transition-all text-left flex items-start gap-3 cursor-pointer min-w-0';
+
+  const utilityPill =
+    'px-3 py-2 rounded-xl border border-[#11140F]/10 dark:border-white/[0.1] bg-transparent hover:bg-[#F7F8F5] dark:hover:bg-white/[0.05] hover:border-[#007A52]/35 dark:hover:border-[#00E9A3]/35 transition-colors text-left inline-flex items-center gap-2 cursor-pointer min-w-0';
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <a href="#inline-analytics" className={tileBase}>
-          <BarChart3 className="w-3.5 h-3.5 text-brand shrink-0" />
-          <span className="text-[11.5px] font-semibold truncate">Analytics &amp; Map</span>
-          <span className="text-[10px] text-muted-foreground truncate">Scans, geo &amp; devices</span>
-        </a>
+      <div className="space-y-4">
+        {/* Primary Studio Tools (4 balanced cards) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" onClick={() => setActiveRouterTab('rules')} className={primaryTile}>
+            <span className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400 inline-flex items-center justify-center shrink-0">
+              <Compass className="w-4 h-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-foreground truncate">Smart Router</span>
+              <span className="block text-[11px] text-muted-foreground truncate mt-0.5">OS, geo &amp; AI routing rules</span>
+            </span>
+          </button>
 
-        <button type="button" onClick={() => setActiveRouterTab('schedule')} className={tileBase}>
-          <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399] shrink-0" />
-          <span className="text-[11.5px] font-semibold truncate">Schedule Matrix</span>
-          <span className="text-[10px] text-muted-foreground truncate">Time &amp; day routing</span>
-        </button>
+          <button type="button" onClick={() => setActiveRouterTab('schedule')} className={primaryTile}>
+            <span className="w-8 h-8 rounded-lg bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] inline-flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-foreground truncate">Schedule Matrix</span>
+              <span className="block text-[11px] text-muted-foreground truncate mt-0.5">Time-of-day &amp; weekday swaps</span>
+            </span>
+          </button>
 
-        <button type="button" onClick={() => setActiveRouterTab('rules')} className={tileBase}>
-          <Compass className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-          <span className="text-[11.5px] font-semibold truncate">Smart Router</span>
-          <span className="text-[10px] text-muted-foreground truncate">OS, geo &amp; AI rules</span>
-        </button>
+          <button type="button" onClick={() => setArtOpen(true)} className={primaryTile}>
+            <span className="w-8 h-8 rounded-lg bg-purple-500/12 text-purple-600 dark:text-purple-400 inline-flex items-center justify-center shrink-0">
+              <Palette className="w-4 h-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-foreground truncate">QR Art Studio</span>
+              <span className="block text-[11px] text-muted-foreground truncate mt-0.5">Shapes, canvas art &amp; club logos</span>
+            </span>
+          </button>
 
-        <button type="button" onClick={() => setArtOpen(true)} className={tileBase}>
-          <Palette className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
-          <span className="text-[11.5px] font-semibold truncate">QR Art Studio</span>
-          <span className="text-[10px] text-muted-foreground truncate">Colors, logo &amp; style</span>
-        </button>
-
-        <button type="button" onClick={() => setPageOpen(true)} className={tileBase}>
-          <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-          <span className="text-[11.5px] font-semibold truncate">Prompt-to-Page</span>
-          <span className="text-[10px] text-muted-foreground truncate">Instant mobile page</span>
-        </button>
-
-        <Link href={`/builder/${linkId}`} className={tileBase}>
-          <Sparkles className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
-          <span className="text-[11.5px] font-semibold truncate">Visual Studio</span>
-          <span className="text-[10px] text-muted-foreground truncate">Block page builder</span>
-        </Link>
-
-        {canExportCsv ? (
-          <a href={`/api/links/${encodeURIComponent(linkId)}/export`} download className={tileBase}>
-            <Download className="w-3.5 h-3.5 text-foreground shrink-0" />
-            <span className="text-[11.5px] font-semibold truncate">Export CSV</span>
-            <span className="text-[10px] text-muted-foreground truncate">Raw scan logs</span>
+          <a href="#inline-analytics" className={primaryTile}>
+            <span className="w-8 h-8 rounded-lg bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] inline-flex items-center justify-center shrink-0">
+              <BarChart3 className="w-4 h-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-foreground truncate">Analytics &amp; Map</span>
+              <span className="block text-[11px] text-muted-foreground truncate mt-0.5">Live scans, cities &amp; devices</span>
+            </span>
           </a>
-        ) : (
-          <Link href="/pricing" className={tileBase}>
-            <Download className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span className="text-[11.5px] font-semibold truncate">Export CSV (Pro)</span>
-            <span className="text-[10px] text-muted-foreground truncate">Upgrade to unlock</span>
-          </Link>
-        )}
+        </div>
 
-        <button
-          type="button"
-          onClick={handlePingHealth}
-          disabled={checkingHealth}
-          className={`${tileBase} disabled:opacity-60`}
-        >
-          {health ? (
-            health.ok ? (
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399] shrink-0" />
+        {/* Secondary Pages & Utilities Row */}
+        <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/[0.08] space-y-2">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
+            Pages &amp; Diagnostics
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <Link href={`/builder/${linkId}`} className={utilityPill}>
+              <Sparkles className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+              <span className="text-[11.5px] font-medium truncate">Visual Studio</span>
+            </Link>
+
+            <button type="button" onClick={() => setPageOpen(true)} className={utilityPill}>
+              <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="text-[11.5px] font-medium truncate">Prompt-to-Page</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePingHealth}
+              disabled={checkingHealth}
+              className={`${utilityPill} disabled:opacity-60`}
+            >
+              {health ? (
+                health.ok ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                )
+              ) : (
+                <Activity
+                  className={`w-3.5 h-3.5 text-muted-foreground shrink-0 ${checkingHealth ? 'animate-spin' : ''}`}
+                />
+              )}
+              <span className="text-[11.5px] font-medium truncate">
+                {checkingHealth
+                  ? 'Pinging…'
+                  : health
+                  ? `${health.ok ? 'Online' : 'Issue'}${health.status ? ` ${health.status}` : ''}`
+                  : 'Ping Health'}
+              </span>
+            </button>
+
+            {canExportCsv ? (
+              <a href={`/api/links/${encodeURIComponent(linkId)}/export`} download className={utilityPill}>
+                <Download className="w-3.5 h-3.5 text-foreground shrink-0" />
+                <span className="text-[11.5px] font-medium truncate">Export CSV</span>
+              </a>
             ) : (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            )
-          ) : (
-            <Activity
-              className={`w-3.5 h-3.5 text-muted-foreground shrink-0 ${checkingHealth ? 'animate-spin' : ''}`}
-            />
-          )}
-          <span className="text-[11.5px] font-semibold truncate">
-            {checkingHealth ? 'Pinging…' : 'Ping Health'}
-          </span>
-          <span className="text-[10px] text-muted-foreground truncate">
-            {health
-              ? `${health.ok ? 'Online' : 'Issue'}${health.status ? ` · HTTP ${health.status}` : ''}`
-              : 'Check live target'}
-          </span>
-        </button>
+              <Link href="/pricing" className={utilityPill}>
+                <Download className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-[11.5px] font-medium truncate">CSV (Pro)</span>
+              </Link>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Schedule Matrix / Smart Router Modal */}

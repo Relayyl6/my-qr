@@ -76,34 +76,47 @@ export default function LinkDetailClient({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono uppercase tracking-wider font-bold border ${
               published
-                ? 'bg-brand/15 text-brand border-brand/25'
-                : 'bg-warning/15 text-warning border-warning/25'
+                ? 'bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border-[#007A52]/25 dark:border-[#00E9A3]/30'
+                : 'bg-amber-500/18 text-amber-800 dark:text-amber-300 border-amber-500/40'
             }`}
           >
-            {published ? 'Active' : 'Paused'}
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                published ? 'bg-[#007A52] dark:bg-[#00E9A3]' : 'border border-amber-600 dark:border-amber-300'
+              }`}
+            />
+            {published ? 'Live' : 'Draft · Paused'}
           </span>
           <span className="text-[11px] font-mono text-muted-foreground">v{version}</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={saving}
             onClick={handleToggleStatus}
-            className="h-8 px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors ${
+              published
+                ? 'bg-surface-2 hover:bg-surface-3 border border-border text-foreground'
+                : 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] hover:opacity-90'
+            }`}
           >
             {published ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-            <span>{published ? 'Pause' : 'Resume'}</span>
+            <span>{published ? 'Pause' : 'Publish live'}</span>
           </button>
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              published
+                ? 'bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] hover:opacity-90'
+                : 'bg-surface-2 hover:bg-surface-3 border border-border text-foreground'
+            }`}
           >
             {editing ? <X className="w-3 h-3" /> : <Edit3 className="w-3 h-3" />}
             <span>{editing ? 'Cancel' : 'Edit link'}</span>

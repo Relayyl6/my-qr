@@ -42,6 +42,7 @@ import {
   Gem,
   ShoppingBag,
   MapPin,
+  Send,
 } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
@@ -1459,7 +1460,11 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={card.id}
-                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] hover:border-[#2F6B4F]/35 dark:hover:border-[#34D399]/35 transition-all flex flex-col justify-between gap-4 shadow-xs"
+                    className={`p-5 rounded-2xl transition-all flex flex-col justify-between gap-4 shadow-xs ${
+                      !card.active
+                        ? 'border-2 border-dashed border-amber-400/75 dark:border-amber-400/45 bg-amber-50/40 dark:bg-amber-950/15'
+                        : 'border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] hover:border-[#007A52]/35 dark:hover:border-[#00E9A3]/35'
+                    }`}
                   >
                     <div className="space-y-3.5">
                       {/* Header */}
@@ -1481,8 +1486,14 @@ export default function MicroSaasHub({
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
                               <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{card.title}</h4>
-                              {!card.active && (
-                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                              {card.active ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border border-[#007A52]/25 dark:border-[#00E9A3]/30 shrink-0">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
+                                  Live
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500/18 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0">
+                                  <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
                                   Draft
                                 </span>
                               )}
@@ -1724,14 +1735,24 @@ export default function MicroSaasHub({
                   return (
                     <div
                       key={link.id}
-                      className="p-4 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] space-y-3 overflow-hidden shadow-xs"
+                      className={`p-4 rounded-2xl space-y-3 overflow-hidden shadow-xs ${
+                        !link.active
+                          ? 'border-2 border-dashed border-amber-400/75 dark:border-amber-400/45 bg-amber-50/40 dark:bg-amber-950/15'
+                          : 'border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F]'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="font-bold text-sm text-[#11140F] dark:text-white truncate">{link.title}</span>
-                            {!link.active && (
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                            {link.active ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border border-[#007A52]/25 dark:border-[#00E9A3]/30 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
+                                Live
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500/18 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
                                 Draft
                               </span>
                             )}
@@ -1862,10 +1883,30 @@ export default function MicroSaasHub({
                     const spec = link.spec || {};
                     const shortPath = spec.rootShortCode ? `/${spec.rootShortCode}` : `/s/${link.slug}`;
                     return (
-                      <tr key={link.id} className="hover:bg-[#F7F8F5]/60 dark:hover:bg-white/[0.04] transition-colors">
-                        <td className="py-3.5 font-medium text-[#11140F] dark:text-white">
-                          <div className="font-bold text-sm">{link.title}</div>
-                          <div className="font-mono text-xs text-[#2F6B4F] dark:text-emerald-400 font-semibold tracking-tight">{shortPath}</div>
+                      <tr
+                        key={link.id}
+                        className={`transition-colors ${
+                          !link.active
+                            ? 'bg-amber-50/45 dark:bg-amber-950/15 hover:bg-amber-50/75 dark:hover:bg-amber-950/25 border-l-4 border-l-amber-400 dark:border-l-amber-500/70'
+                            : 'hover:bg-[#F7F8F5]/60 dark:hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <td className={`py-3.5 font-medium text-[#11140F] dark:text-white ${!link.active ? 'pl-3' : ''}`}>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-sm">{link.title}</span>
+                            {link.active ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border border-[#007A52]/25 dark:border-[#00E9A3]/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
+                                Live
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500/18 text-amber-800 dark:text-amber-300 border border-amber-500/40">
+                                <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
+                                Draft · Not public
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-xs text-[#007A52] dark:text-[#00E9A3] font-semibold tracking-tight mt-0.5">{shortPath}</div>
                         </td>
                         <td className="py-3.5 max-w-xs truncate text-[#11140F]/70 dark:text-white/70 font-mono text-[11px]">
                           {spec.destinationUrl}
@@ -1918,6 +1959,18 @@ export default function MicroSaasHub({
                         </td>
                         <td className="py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            {!link.active && (
+                              <button
+                                type="button"
+                                disabled={publishingItemId === link.id}
+                                onClick={() => publishExistingItem(link)}
+                                className="h-7 px-3 rounded-lg bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] text-[11px] font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50 shadow-2xs"
+                                title="Publish this short link live"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>{publishingItemId === link.id ? 'Publishing…' : 'Publish'}</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => setAnalyticsItem(link)}
@@ -1939,9 +1992,9 @@ export default function MicroSaasHub({
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors border border-transparent dark:border-white/10"
-                              title="Test Redirect"
+                              title={link.active ? 'Test Live Redirect' : 'Preview Draft Redirect'}
                             >
-                              <ExternalLink className="w-3.5 h-3.5" />
+                              {link.active ? <ExternalLink className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />}
                             </a>
                             <button
                               type="button"
@@ -2045,15 +2098,25 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={menu.id}
-                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] hover:border-[#2F6B4F]/35 dark:hover:border-[#34D399]/35 transition-all flex flex-col justify-between gap-4 shadow-xs overflow-hidden"
+                    className={`p-5 rounded-2xl transition-all flex flex-col justify-between gap-4 shadow-xs overflow-hidden ${
+                      !menu.active
+                        ? 'border-2 border-dashed border-amber-400/75 dark:border-amber-400/45 bg-amber-50/40 dark:bg-amber-950/15'
+                        : 'border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] hover:border-[#007A52]/35 dark:hover:border-[#00E9A3]/35'
+                    }`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                             <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{menu.title}</h4>
-                            {!menu.active && (
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                            {menu.active ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border border-[#007A52]/25 dark:border-[#00E9A3]/30 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
+                                Live
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500/18 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
                                 {spec.lifecycle?.state === 'paused_paywall'
                                   ? 'Expired'
                                   : spec.lifecycle?.state === 'archived'
@@ -2261,7 +2324,11 @@ export default function MicroSaasHub({
                 return (
                   <div
                     key={wifi.id}
-                    className="p-5 rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#11140F] hover:border-[#2F6B4F]/35 dark:hover:border-[#34D399]/35 transition-all flex flex-col justify-between gap-4 shadow-xs overflow-hidden"
+                    className={`p-5 rounded-2xl transition-all flex flex-col justify-between gap-4 shadow-xs overflow-hidden ${
+                      !wifi.active
+                        ? 'border-2 border-dashed border-amber-400/75 dark:border-amber-400/45 bg-amber-50/40 dark:bg-amber-950/15'
+                        : 'border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-[#11140F] hover:border-[#007A52]/35 dark:hover:border-[#00E9A3]/35'
+                    }`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -2273,8 +2340,14 @@ export default function MicroSaasHub({
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <h4 className="text-[14.5px] font-bold text-[#11140F] dark:text-white truncate">{spec.ssid || wifi.title}</h4>
-                                {!wifi.active && (
-                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#11140F]/[0.07] dark:bg-white/[0.1] text-[#11140F]/70 dark:text-white/75 shrink-0">
+                                {wifi.active ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border border-[#007A52]/25 dark:border-[#00E9A3]/30 shrink-0">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
+                                    Live
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500/18 text-amber-800 dark:text-amber-300 border border-amber-500/40 shrink-0">
+                                    <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
                                     Draft
                                   </span>
                                 )}
