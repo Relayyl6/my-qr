@@ -153,7 +153,7 @@ function renderCompetitorCell(state: CellState) {
 
 export default function ComparisonSection() {
   return (
-    <section className="pt-8 lg:pt-12 pb-4 lg:pb-6 px-4 sm:px-6 lg:px-10 w-full font-sans">
+    <section className="pt-10 lg:pt-14 pb-10 lg:pb-14 px-4 sm:px-6 lg:px-10 w-full font-sans">
       <div className="max-w-[1600px] mx-auto">
       <FluidReveal preset="blurRise" threshold={0.15} className="max-w-3xl space-y-2.5 mb-10">
         <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
@@ -164,7 +164,10 @@ export default function ComparisonSection() {
           className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-tight"
           style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
         >
-          Replace 5 disconnected subscriptions with one platform.
+          One unified platform.{' '}
+          <span className="text-[#11140F]/45 dark:text-white/45 font-semibold">
+            Replace 5 disconnected subscriptions.
+          </span>
         </h2>
         <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
           Compare DynamicQR side-by-side against category-specific alternatives—only where each tool applies, with clear gaps marked where they don&apos;t.

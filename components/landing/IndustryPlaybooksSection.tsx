@@ -106,8 +106,22 @@ export default function IndustryPlaybooksSection() {
   return (
     <section
       id="industries"
-      className="py-8 lg:py-12 px-4 sm:px-6 md:px-10 max-w-[1280px] mx-auto font-sans space-y-6"
+      className="py-10 lg:py-14 px-4 sm:px-6 md:px-10 max-w-[1280px] mx-auto font-sans space-y-6"
     >
+      <FluidReveal preset="blurRise" threshold={0.15} className="max-w-3xl space-y-2">
+        <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-brand">
+          <span className="text-foreground/35">04</span>
+          <span aria-hidden="true" className="text-foreground/25">/</span>
+          <span>Industry Playbooks</span>
+        </div>
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-foreground">
+          Built for real-world scans.{' '}
+          <span className="text-foreground/45 font-semibold">
+            Test live routing rules before you print.
+          </span>
+        </h2>
+      </FluidReveal>
+
       {/* Icon + label only chips (snap-scrollable on mobile) */}
       <FluidReveal preset="blurRise" threshold={0.15}>
       <div

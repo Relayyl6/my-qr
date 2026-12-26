@@ -57,10 +57,12 @@ export default function RoutingEngineSection() {
       id="routing"
       className="py-10 lg:py-14 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto font-sans"
     >
-      {/* Editorial Two-Column Header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
-        <FluidReveal preset="blurRise" threshold={0.15} className="lg:col-span-7 space-y-2.5">
-          <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
+      {/* Editorial Two-Tone Chapter Header */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-end mb-9">
+        <FluidReveal preset="blurRise" threshold={0.15} className="lg:col-span-8 space-y-2.5">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#007A52] dark:text-[#00E9A3]">
+            <span className="text-[#11140F]/35 dark:text-white/35">01</span>
+            <span aria-hidden="true" className="text-[#11140F]/25 dark:text-white/25">/</span>
             <Zap className="w-3.5 h-3.5" />
             <span>Dynamic Routing Engine</span>
           </div>
@@ -68,13 +70,16 @@ export default function RoutingEngineSection() {
             className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] leading-[1.08] text-[#11140F] dark:text-white"
             style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
-            One printed QR code. Adaptive destinations in under 10ms.
+            One printed QR code.{' '}
+            <span className="text-[#11140F]/45 dark:text-white/45 font-semibold">
+              Adaptive destinations in under 10ms.
+            </span>
           </h2>
         </FluidReveal>
 
-        <FluidReveal preset="glideLeft" delayMs={90} threshold={0.15} className="lg:col-span-5">
-          <p className="text-[15px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
-            Every link uses a permanent shortcode (<code className="font-mono text-[13px] text-[#007A52] dark:text-[#00E9A3]">/id/code</code>) backed by HTTP 307 edge routing. Update URLs anytime, compile rules in plain English with AI, or import fleets via CSV.
+        <FluidReveal preset="glideLeft" delayMs={90} threshold={0.15} className="lg:col-span-4">
+          <p className="text-[14px] text-[#11140F]/65 dark:text-white/65 leading-relaxed">
+            Every link uses a permanent shortcode (<code className="font-mono text-[12.5px] text-[#007A52] dark:text-[#00E9A3]">/id/code</code>) backed by HTTP 307 edge routing—edit targets anytime or compile rules with AI.
           </p>
         </FluidReveal>
       </div>

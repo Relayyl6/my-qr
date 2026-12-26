@@ -248,13 +248,18 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
     >
       {/* Desktop Header + Expanding-Panel Gallery (>= lg) */}
       <div className="hidden lg:block space-y-8">
-        <FluidReveal preset="blurRise" threshold={0.15} className="max-w-2xl space-y-2.5">
-          <div className="inline-flex items-center gap-2 text-[11.5px] font-mono font-semibold uppercase tracking-wider text-brand">
+        <FluidReveal preset="blurRise" threshold={0.15} className="max-w-3xl space-y-2.5">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-brand">
+            <span className="text-foreground/35">02</span>
+            <span aria-hidden="true" className="text-foreground/25">/</span>
             <Sparkles className="w-3.5 h-3.5" />
             <span>Complete Platform Suite</span>
           </div>
           <h2 className="text-[clamp(1.75rem,1.2rem+2.2vw,2.5rem)] font-bold tracking-tight leading-[1.08] text-foreground">
-            Every physical-to-digital workflow, built natively.
+            Every workflow, built natively.{' '}
+            <span className="text-foreground/45 font-semibold">
+              Storefronts, vCards, menus, mail &amp; Wi-Fi.
+            </span>
           </h2>
         </FluidReveal>
 

@@ -192,8 +192,10 @@ export default function StudioAndAnalyticsSection() {
     >
       {/* Editorial Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
-        <FluidReveal preset="blurRise" threshold={0.15} className="space-y-2">
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#007A52] dark:text-[#00E9A3]">
+        <FluidReveal preset="blurRise" threshold={0.15} className="space-y-2 max-w-2xl">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#007A52] dark:text-[#00E9A3]">
+            <span className="text-[#11140F]/35 dark:text-white/35">03</span>
+            <span aria-hidden="true" className="text-[#11140F]/25 dark:text-white/25">/</span>
             <Layers className="w-3.5 h-3.5" />
             <span>Studio &amp; Telemetry</span>
           </div>
@@ -201,7 +203,10 @@ export default function StudioAndAnalyticsSection() {
             className="text-2xl sm:text-3xl font-bold tracking-[-0.03em] leading-[1.1] text-[#11140F] dark:text-white"
             style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
           >
-            Print craft meets live telemetry.
+            Print craft meets live telemetry.{' '}
+            <span className="text-[#11140F]/45 dark:text-white/45 font-semibold">
+              From studio SVG to city-level scans.
+            </span>
           </h2>
         </FluidReveal>
 

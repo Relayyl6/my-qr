@@ -50,44 +50,58 @@ export default function ClosingCtaSection({ onOpenWorkspace }: ClosingCtaSection
           }}
         />
 
-        <div className="relative z-10 max-w-2xl mx-auto space-y-5">
-          <FluidReveal preset="blurRise" threshold={0.2}>
-            <h2
-              className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-[1.08]"
-              style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
-            >
-              Print once. Keep every link alive forever.
-            </h2>
-          </FluidReveal>
-          <FluidReveal preset="fade" delayMs={100} threshold={0.2}>
-            <p className="text-[15.5px] sm:text-[17px] text-[#11140F]/70 dark:text-white/70 max-w-[46ch] mx-auto leading-relaxed">
-              Create up to 5 dynamic QR codes on our Free plan right now—complete with live analytics, hosted pages, and 300 DPI vector exports.
-            </p>
-          </FluidReveal>
-
-          <FluidReveal preset="springBloom" delayMs={180} threshold={0.2}>
-          <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                playAudioClick();
-                onOpenWorkspace();
-              }}
-              className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#00E9A3] hover:bg-[#34D59A] text-[#05120C] font-semibold text-[14.5px] tracking-[-0.01em] px-7 py-3.5 border border-[#00C489]/60 shadow-[0_1px_0_rgba(255,255,255,0.45)_inset,0_10px_28px_-8px_rgba(0,233,163,0.55)] hover:shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_14px_34px_-6px_rgba(0,233,163,0.7)] transition-all duration-200 cursor-pointer"
-            >
-              <span>Launch Your Workspace</span>
-              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
-
-            <Link
-              href="/pricing"
-              onClick={() => playAudioClick()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0A0F0D] dark:bg-white/[0.06] text-[#E4F1EB] hover:bg-[#141E1A] dark:hover:bg-white/[0.12] border border-[#0A0F0D]/20 dark:border-white/15 font-semibold text-[14.5px] tracking-[-0.01em] px-7 py-3.5 transition-all duration-200"
-            >
-              <span>View Pricing Plans</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Link>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-7 lg:gap-10 text-left">
+          <div className="max-w-xl space-y-3">
+            <FluidReveal preset="blurRise" threshold={0.2}>
+              <h2
+                className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-[1.08]"
+                style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
+              >
+                Print once.{' '}
+                <span className="text-[#11140F]/50 dark:text-white/50 font-semibold">
+                  Keep every link alive forever.
+                </span>
+              </h2>
+            </FluidReveal>
+            <FluidReveal preset="fade" delayMs={100} threshold={0.2}>
+              <p className="text-[15px] sm:text-[16px] text-[#11140F]/70 dark:text-white/70 max-w-[46ch] leading-relaxed">
+                Start free with 5 dynamic QR codes, 1,000 monthly scans, hosted pages, and 300 DPI PNG exports—no credit card required.
+              </p>
+            </FluidReveal>
           </div>
+
+          <FluidReveal preset="springBloom" delayMs={170} threshold={0.2}>
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playAudioClick();
+                  onOpenWorkspace();
+                }}
+                className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#00E9A3] hover:bg-[#34D59A] text-[#05120C] font-semibold text-[14px] tracking-[-0.01em] px-6 py-3 border border-[#00C489]/60 shadow-[0_1px_0_rgba(255,255,255,0.45)_inset,0_10px_28px_-8px_rgba(0,233,163,0.55)] hover:shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_14px_34px_-6px_rgba(0,233,163,0.7)] transition-all duration-200 cursor-pointer whitespace-nowrap"
+              >
+                <span>Start for free</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+              </button>
+
+              <Link
+                href="/pricing"
+                onClick={() => playAudioClick()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0A0F0D] dark:bg-white/[0.06] text-[#E4F1EB] hover:bg-[#141E1A] dark:hover:bg-white/[0.12] border border-[#0A0F0D]/20 dark:border-white/15 font-semibold text-[14px] tracking-[-0.01em] px-5 py-3 transition-all duration-200 whitespace-nowrap"
+              >
+                <span>View pricing</span>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                href="/docs"
+                onClick={() => playAudioClick()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/70 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.09] text-[#11140F]/80 dark:text-white/80 border border-[#11140F]/15 dark:border-white/15 font-mono text-[12.5px] font-medium px-4 py-3 transition-all duration-200 whitespace-nowrap"
+              >
+                <span>API docs</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </FluidReveal>
         </div>
       </div>

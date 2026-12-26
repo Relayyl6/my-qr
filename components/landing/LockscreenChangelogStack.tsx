@@ -40,7 +40,7 @@ export default function LockscreenChangelogStack() {
   return (
     <section
       id="whats-new"
-      className="w-full py-2 sm:py-3 px-4 sm:px-6 bg-[#F7F8F5] dark:bg-[#080907] transition-colors duration-200"
+      className="w-full py-8 sm:py-10 px-4 sm:px-6 bg-[#F7F8F5] dark:bg-[#080907] transition-colors duration-200"
     >
       <div ref={containerRef} className="max-w-3xl mx-auto space-y-4">
         {/* Header Row */}
