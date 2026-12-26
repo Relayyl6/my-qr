@@ -1870,101 +1870,102 @@ export default function MicroSaasHub({
               <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#11140F]/10 dark:border-white/10 text-[#11140F]/50 dark:text-white/40 uppercase tracking-wider font-mono">
-                    <th className="pb-3 font-semibold">Title / Short Link</th>
-                    <th className="pb-3 font-semibold">Destination URL</th>
-                    <th className="pb-3 font-semibold">Features</th>
-                    <th className="pb-3 font-semibold text-right">Clicks</th>
-                    <th className="pb-3 font-semibold text-right">Actions</th>
+                  <tr className="border-b border-[#11140F]/10 dark:border-white/10 text-[#11140F]/45 dark:text-white/40 text-[10.5px] uppercase tracking-wider font-mono">
+                    <th className="pb-2.5 pr-4 font-medium">Link</th>
+                    <th className="pb-2.5 pr-4 font-medium">Destination</th>
+                    <th className="pb-2.5 pr-4 font-medium">Config</th>
+                    <th className="pb-2.5 pr-6 font-medium text-right">Clicks</th>
+                    <th className="pb-2.5 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#11140F]/5 dark:divide-white/5">
+                <tbody className="divide-y divide-[#11140F]/[0.06] dark:divide-white/[0.06]">
                   {shorteners.map((link) => {
                     const spec = link.spec || {};
                     const shortPath = spec.rootShortCode ? `/${spec.rootShortCode}` : `/s/${link.slug}`;
+                    const metaTags: Array<{ label: string; warn?: boolean }> = [];
+                    if (spec.utmCampaign) metaTags.push({ label: 'UTM' });
+                    if (spec.iosUrl || spec.androidUrl) metaTags.push({ label: 'OS Route' });
+                    if (spec.ogTitle || spec.ogImage) metaTags.push({ label: 'OG' });
+                    if (spec.password) metaTags.push({ label: 'PIN' });
+                    if (spec.maxClicks) metaTags.push({ label: `Cap ${spec.maxClicks}` });
+                    if (spec.expiresAt) {
+                      metaTags.push({
+                        label: `Exp ${new Date(spec.expiresAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+                        warn: true,
+                      });
+                    }
+                    const iconBtn =
+                      'w-7 h-7 rounded-md inline-flex items-center justify-center text-[#11140F]/50 dark:text-white/50 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer';
                     return (
                       <tr
                         key={link.id}
                         className={`transition-colors ${
                           !link.active
-                            ? 'bg-amber-50/45 dark:bg-amber-950/15 hover:bg-amber-50/75 dark:hover:bg-amber-950/25 border-l-4 border-l-amber-400 dark:border-l-amber-500/70'
-                            : 'hover:bg-[#F7F8F5]/60 dark:hover:bg-white/[0.04]'
+                            ? 'bg-[#11140F]/[0.02] dark:bg-white/[0.02] hover:bg-[#11140F]/[0.035] dark:hover:bg-white/[0.04] border-l-2 border-l-[#11140F]/30 dark:border-l-white/30'
+                            : 'hover:bg-[#11140F]/[0.02] dark:hover:bg-white/[0.03]'
                         }`}
                       >
-                        <td className={`py-3.5 font-medium text-[#11140F] dark:text-white ${!link.active ? 'pl-3' : ''}`}>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-sm">{link.title}</span>
+                        <td className={`py-3.5 pr-4 max-w-[280px] ${!link.active ? 'pl-3' : ''}`}>
+                          <div className="font-semibold text-[13.5px] leading-snug text-[#11140F] dark:text-white truncate">
+                            {link.title}
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="font-mono text-[11.5px] text-[#007A52] dark:text-[#00E9A3] font-medium">
+                              {shortPath}
+                            </span>
                             {link.active ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] border border-[#007A52]/25 dark:border-[#00E9A3]/30">
+                              <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#11140F]/50 dark:text-white/50">
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3]" />
                                 Live
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500/18 text-amber-800 dark:text-amber-300 border border-amber-500/40">
-                                <span className="w-1.5 h-1.5 rounded-full border border-amber-600 dark:border-amber-300" />
-                                Draft · Not public
+                              <span className="px-1.5 py-px rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/25">
+                                Draft
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-xs text-[#007A52] dark:text-[#00E9A3] font-semibold tracking-tight mt-0.5">{shortPath}</div>
                         </td>
-                        <td className="py-3.5 max-w-xs truncate text-[#11140F]/70 dark:text-white/70 font-mono text-[11px]">
+                        <td className="py-3.5 pr-4 max-w-[220px] truncate text-[#11140F]/55 dark:text-white/55 font-mono text-[11px]">
                           {spec.destinationUrl}
                         </td>
-                        <td className="py-3.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {spec.utmCampaign && (
-                              <span className="text-[10px] bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded font-mono border border-blue-500/20">
-                                UTM
-                              </span>
-                            )}
-                            {(spec.iosUrl || spec.androidUrl) && (
-                              <span className="text-[10px] bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded font-mono flex items-center gap-0.5 border border-purple-500/20">
-                                <Smartphone className="w-2.5 h-2.5" /> OS Route
-                              </span>
-                            )}
-                            {(spec.ogTitle || spec.ogImage) && (
-                              <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded font-mono flex items-center gap-0.5 border border-emerald-500/20">
-                                <Sparkles className="w-2.5 h-2.5" /> OG Meta
-                              </span>
-                            )}
-                            {spec.password && (
-                              <span className="text-[10px] bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded font-mono flex items-center gap-0.5 border border-amber-500/20">
-                                <Key className="w-2.5 h-2.5" /> PIN
-                              </span>
-                            )}
-                            {spec.maxClicks && (
-                              <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-mono flex items-center gap-0.5 border border-indigo-500/20">
-                                <Shield className="w-2.5 h-2.5" /> Max {spec.maxClicks}
-                              </span>
-                            )}
-                            {spec.expiresAt && (
-                              <span className="text-[10px] bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 px-1.5 py-0.5 rounded font-mono flex items-center gap-0.5 border border-rose-500/20">
-                                <Clock className="w-2.5 h-2.5" /> Exp: {new Date(spec.expiresAt).toLocaleDateString()}
-                              </span>
-                            )}
-                          </div>
+                        <td className="py-3.5 pr-4">
+                          {metaTags.length === 0 ? (
+                            <span className="text-[11px] text-[#11140F]/30 dark:text-white/30">—</span>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {metaTags.map((tag) => (
+                                <span
+                                  key={tag.label}
+                                  className={`px-1.5 py-0.5 rounded text-[10.5px] font-medium whitespace-nowrap ${
+                                    tag.warn
+                                      ? 'bg-rose-500/[0.08] text-rose-700 dark:text-rose-300'
+                                      : 'bg-[#11140F]/[0.045] dark:bg-white/[0.06] text-[#11140F]/65 dark:text-white/60'
+                                  }`}
+                                >
+                                  {tag.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </td>
-                        <td className="py-3.5 text-right font-mono font-bold text-sm text-[#11140F] dark:text-white">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setAnalyticsItem(link)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-sky-50 dark:hover:bg-sky-950/40 text-[#11140F] dark:text-white hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
-                              title="View detailed click & QR scan analytics"
-                            >
-                              <span>{link.scansCount}</span>
-                            </button>
-                          </div>
+                        <td className="py-3.5 pr-6 text-right font-mono font-semibold text-[13px] tabular-nums text-[#11140F] dark:text-white">
+                          <button
+                            type="button"
+                            onClick={() => setAnalyticsItem(link)}
+                            className="px-1.5 py-0.5 rounded hover:bg-[#11140F]/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                            title="View click analytics"
+                          >
+                            {link.scansCount}
+                          </button>
                         </td>
-                        <td className="py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-0.5">
                             {!link.active && (
                               <button
                                 type="button"
                                 disabled={publishingItemId === link.id}
                                 onClick={() => publishExistingItem(link)}
-                                className="h-7 px-3 rounded-lg bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] text-[11px] font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50 shadow-2xs"
+                                className="h-7 px-2.5 mr-1.5 rounded-md bg-[#11140F] hover:bg-[#11140F]/85 dark:bg-[#00E9A3] dark:hover:bg-[#34D59A] text-white dark:text-[#05120C] text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
                                 title="Publish this short link live"
                               >
                                 <Send className="w-3 h-3" />
@@ -1974,57 +1975,61 @@ export default function MicroSaasHub({
                             <button
                               type="button"
                               onClick={() => setAnalyticsItem(link)}
-                              className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 transition-colors cursor-pointer border border-sky-200/70 dark:border-sky-500/20"
-                              title="View Scan & Click Analytics"
+                              className={iconBtn}
+                              title="Analytics"
                             >
                               <BarChart3 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleCopyLink(shortPath, link.id)}
-                              className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors cursor-pointer border border-transparent dark:border-white/10"
-                              title="Copy Short URL"
+                              className={iconBtn}
+                              title="Copy short URL"
                             >
-                              {copiedId === link.id ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedId === link.id ? (
+                                <Check className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3]" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
                             </button>
                             <a
                               href={shortPath}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors border border-transparent dark:border-white/10"
-                              title={link.active ? 'Test Live Redirect' : 'Preview Draft Redirect'}
+                              className={iconBtn}
+                              title={link.active ? 'Open live link' : 'Preview draft'}
                             >
-                              {link.active ? <ExternalLink className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />}
+                              {link.active ? <ExternalLink className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </a>
                             <button
                               type="button"
                               onClick={() => setQuickQrItem(link)}
-                              className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors cursor-pointer border border-transparent dark:border-white/10"
-                              title="Quick QR Code & Download"
+                              className={iconBtn}
+                              title="QR code"
                             >
                               <QrCode className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEditShortener(link)}
-                              className="p-1.5 rounded-lg bg-[#F7F8F5] dark:bg-white/10 hover:bg-[#EEF0EA] dark:hover:bg-white/20 text-[#11140F] dark:text-white transition-colors cursor-pointer border border-transparent dark:border-white/10"
-                              title="Edit Short Link"
+                              className={iconBtn}
+                              title="Edit"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setPrintLink(link)}
-                              className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer border border-transparent dark:border-emerald-500/20"
-                              title="Print QR Sign"
+                              className={iconBtn}
+                              title="Print sign"
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmTarget({ id: link.id, title: link.title || 'Short Link' })}
-                              className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                              title="Delete Link"
+                              className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[#11140F]/40 dark:text-white/40 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                              title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
