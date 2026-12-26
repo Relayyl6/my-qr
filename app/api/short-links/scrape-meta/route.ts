@@ -52,6 +52,63 @@ function extractMetaTag(html: string, attr: 'property' | 'name', key: string): s
   return '';
 }
 
+async function verifyImageUrl(candidateUrl: string): Promise<boolean> {
+  let parsed: URL;
+  try {
+    parsed = new URL(candidateUrl);
+  } catch {
+    return false;
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+  if (isBlockedHost(parsed.hostname)) return false;
+
+  const ua = 'Mozilla/5.0 (compatible; DynamicQROGBot/1.0; +https://my-qr-sandy.vercel.app)';
+  const check = async (method: 'HEAD' | 'GET') => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      const headers: Record<string, string> = {
+        'User-Agent': ua,
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      };
+      if (method === 'GET') headers.Range = 'bytes=0-1023';
+      const res = await fetch(parsed.toString(), {
+        method,
+        headers,
+        signal: controller.signal,
+        redirect: 'follow',
+      });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && ct.startsWith('image/')) return true;
+      if (method === 'HEAD' && (res.status === 405 || res.status === 403 || res.status === 501)) {
+        return null; // retry with ranged GET
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const headResult = await check('HEAD');
+  if (headResult === true) return true;
+  if (headResult === null) {
+    return (await check('GET')) === true;
+  }
+  return false;
+}
+
+function resolveCandidateUrl(raw: string, baseOrigin: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    return /^https?:\/\//i.test(trimmed) ? new URL(trimmed).toString() : new URL(trimmed, baseOrigin).toString();
+  } catch {
+    return '';
+  }
+}
+
 async function handleScrapeMeta(targetUrl: string | null | undefined) {
   if (!targetUrl || !targetUrl.trim()) {
     return NextResponse.json({ success: false, error: 'Missing target URL' }, { status: 400 });
@@ -76,6 +133,7 @@ async function handleScrapeMeta(targetUrl: string | null | undefined) {
   const timeout = setTimeout(() => controller.abort(), 6000);
 
   let html = '';
+  let finalOrigin = parsedUrl.origin;
   try {
     const res = await fetch(parsedUrl.toString(), {
       headers: {
@@ -86,6 +144,11 @@ async function handleScrapeMeta(targetUrl: string | null | undefined) {
       signal: controller.signal,
       redirect: 'follow',
     });
+    if (res.url) {
+      try {
+        finalOrigin = new URL(res.url).origin;
+      } catch {}
+    }
     if (res.ok) {
       const text = await res.text();
       html = text.slice(0, 250_000);
@@ -98,6 +161,7 @@ async function handleScrapeMeta(targetUrl: string | null | undefined) {
 
   const titleTagMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
   const imageLinkMatch = html.match(/<link[^>]*rel=["']image_src["'][^>]*href=["']([^"']+)["'][^>]*>/i);
+  const appleIconMatch = html.match(/<link[^>]*rel=["']apple-touch-icon[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>/i);
 
   let ogTitle =
     extractMetaTag(html, 'property', 'og:title') ||
@@ -109,21 +173,50 @@ async function handleScrapeMeta(targetUrl: string | null | undefined) {
     extractMetaTag(html, 'name', 'twitter:description') ||
     extractMetaTag(html, 'name', 'description');
 
-  let ogImage =
-    extractMetaTag(html, 'property', 'og:image') ||
-    extractMetaTag(html, 'name', 'twitter:image') ||
-    (imageLinkMatch?.[1] ? decodeHtmlEntities(imageLinkMatch[1]) : '');
+  const rawImageCandidates = [
+    extractMetaTag(html, 'property', 'og:image:secure_url'),
+    extractMetaTag(html, 'property', 'og:image'),
+    extractMetaTag(html, 'name', 'twitter:image'),
+    extractMetaTag(html, 'name', 'twitter:image:src'),
+    imageLinkMatch?.[1] ? decodeHtmlEntities(imageLinkMatch[1]) : '',
+    appleIconMatch?.[1] ? decodeHtmlEntities(appleIconMatch[1]) : '',
+  ];
+
+  // Build ordered deduplicated list of image candidates.
+  // Crucial Next.js / Vercel preview fix: if og:image points to a stale metadataBase host
+  // (e.g. site.vercel.app/opengraph-image when the user entered site-seven.vercel.app),
+  // automatically queue the same path on the live target origin right after it.
+  const candidates: string[] = [];
+  const pushUnique = (u: string) => {
+    if (u && !candidates.includes(u)) candidates.push(u);
+  };
+
+  for (const raw of rawImageCandidates) {
+    const resolved = resolveCandidateUrl(raw, finalOrigin);
+    if (!resolved) continue;
+    pushUnique(resolved);
+    try {
+      const u = new URL(resolved);
+      if (u.origin !== finalOrigin) {
+        pushUnique(`${finalOrigin}${u.pathname}${u.search}`);
+      }
+    } catch {}
+  }
+
+  // Fallback probe for standard Next.js / social endpoints on the live origin
+  pushUnique(`${finalOrigin}/opengraph-image`);
+  pushUnique(`${finalOrigin}/og-image.png`);
+
+  let ogImage = '';
+  for (const cand of candidates) {
+    if (await verifyImageUrl(cand)) {
+      ogImage = cand;
+      break;
+    }
+  }
 
   const siteName =
     extractMetaTag(html, 'property', 'og:site_name') || parsedUrl.hostname.replace(/^www\./, '');
-
-  if (ogImage && !/^https?:\/\//i.test(ogImage)) {
-    try {
-      ogImage = new URL(ogImage, parsedUrl.origin).toString();
-    } catch {
-      ogImage = '';
-    }
-  }
 
   if (!ogTitle) {
     const cleanHost = parsedUrl.hostname.replace(/^www\./, '');

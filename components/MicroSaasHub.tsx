@@ -279,11 +279,17 @@ export default function MicroSaasHub({
 
   const [isScrapingMeta, setIsScrapingMeta] = useState(false);
   const [metaScrapeError, setMetaScrapeError] = useState<string | null>(null);
+  const [ogPreviewFailed, setOgPreviewFailed] = useState(false);
+
+  useEffect(() => {
+    setOgPreviewFailed(false);
+  }, [shortenerForm.ogImage]);
 
   const handleScrapeMeta = async () => {
     if (!shortenerForm.destinationUrl) return;
     setIsScrapingMeta(true);
     setMetaScrapeError(null);
+    setOgPreviewFailed(false);
     try {
       const res = await fetch('/api/short-links/scrape-meta', {
         method: 'POST',
@@ -302,7 +308,7 @@ export default function MicroSaasHub({
           title: prev.title || meta.title || '',
           ogTitle: meta.title || prev.ogTitle || '',
           ogDescription: meta.description || prev.ogDescription || '',
-          ogImage: meta.image || prev.ogImage || '',
+          ogImage: meta.image || '',
         }));
       } else {
         setMetaScrapeError(data.error || 'Could not detect metadata for this URL.');
@@ -2851,14 +2857,36 @@ export default function MicroSaasHub({
                 </div>
 
                 {/* Live Social Card Preview */}
-                {(shortenerForm.ogTitle || shortenerForm.destinationUrl) && (
+                {(shortenerForm.ogTitle || shortenerForm.destinationUrl || shortenerForm.ogImage) && (
                   <div className="rounded-xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#151912] overflow-hidden text-xs shadow-2xs">
-                    {shortenerForm.ogImage && (
-                      <div className="h-28 w-full bg-cover bg-center border-b border-black/5 dark:border-white/5" style={{ backgroundImage: `url(${shortenerForm.ogImage})` }} />
-                    )}
+                    {shortenerForm.ogImage && !ogPreviewFailed ? (
+                      <div className="relative h-36 w-full overflow-hidden border-b border-black/5 dark:border-white/5 bg-[#F2F4F0] dark:bg-black/30">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={shortenerForm.ogImage}
+                          alt={shortenerForm.ogTitle || 'Social preview image'}
+                          referrerPolicy="no-referrer"
+                          onLoad={() => setOgPreviewFailed(false)}
+                          onError={() => setOgPreviewFailed(true)}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ) : shortenerForm.ogImage && ogPreviewFailed ? (
+                      <div className="px-3 py-2.5 border-b border-black/5 dark:border-white/5 bg-amber-50/70 dark:bg-amber-950/30 text-[10.5px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+                        <span>Could not load that image URL — upload a preview image or paste a direct PNG/JPG URL below.</span>
+                      </div>
+                    ) : null}
                     <div className="p-3 space-y-1">
                       <div className="font-mono text-[10px] text-[#11140F]/45 dark:text-white/45 truncate">
-                        {shortenerForm.destinationUrl ? new URL(shortenerForm.destinationUrl.startsWith('http') ? shortenerForm.destinationUrl : `https://${shortenerForm.destinationUrl}`).hostname : 'yourdomain.com'}
+                        {(() => {
+                          if (!shortenerForm.destinationUrl) return 'yourdomain.com';
+                          try {
+                            const raw = shortenerForm.destinationUrl.trim();
+                            return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname;
+                          } catch {
+                            return shortenerForm.destinationUrl;
+                          }
+                        })()}
                       </div>
                       <div className="font-bold text-xs text-[#11140F] dark:text-white truncate">
                         {shortenerForm.ogTitle || shortenerForm.title || 'Dynamic Link Preview'}
@@ -2885,12 +2913,15 @@ export default function MicroSaasHub({
                     placeholder="Custom Social Description (summary for WhatsApp / Twitter / LinkedIn)"
                     className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white resize-none"
                   />
-                  <input
-                    type="url"
+                  <ImageUploadField
+                    label="OG Preview Image (Auto-detected, Upload, or URL)"
                     value={shortenerForm.ogImage}
-                    onChange={(e) => setShortenerForm({ ...shortenerForm, ogImage: e.target.value })}
-                    placeholder="Custom OG Image URL (e.g. https://.../preview.jpg)"
-                    className="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white font-mono text-[10.5px]"
+                    onChange={(url) => {
+                      setOgPreviewFailed(false);
+                      setShortenerForm({ ...shortenerForm, ogImage: url });
+                    }}
+                    variant="banner"
+                    placeholder="https://.../opengraph-image.png"
                   />
                 </div>
               </div>
@@ -3968,12 +3999,12 @@ export default function MicroSaasHub({
                   placeholder="Custom Social Description for unfurl previews"
                   className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white resize-none"
                 />
-                <input
-                  type="url"
+                <ImageUploadField
+                  label="OG Preview Image"
                   value={editShortenerForm.ogImage}
-                  onChange={(e) => setEditShortenerForm({ ...editShortenerForm, ogImage: e.target.value })}
-                  placeholder="OG Image URL (https://...)"
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white font-mono text-[10.5px]"
+                  onChange={(url) => setEditShortenerForm({ ...editShortenerForm, ogImage: url })}
+                  variant="banner"
+                  placeholder="https://.../opengraph-image.png"
                 />
               </div>
 
