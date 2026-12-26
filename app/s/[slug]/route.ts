@@ -40,18 +40,20 @@ export async function GET(
       if (!isNaN(expirationDate.getTime()) && expirationDate < new Date()) {
         return new NextResponse(
           `<!DOCTYPE html>
-          <html>
-            <head><title>Link Expired — DynamicQR</title><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #0c0f0d; color: #fff; margin: 0; padding: 20px; text-align: center;">
-              <div style="max-width: 420px; padding: 32px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;">
-                <div style="font-size: 36px; margin-bottom: 12px;">⏳</div>
-                <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 8px;">This Link Has Expired</h2>
-                <p style="font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.5; margin: 0 0 20px;">The link creator set an expiration date that has passed.</p>
-                <a href="${APP_URL}" style="display: inline-block; padding: 10px 20px; background: #059669; color: #fff; text-decoration: none; border-radius: 12px; font-size: 13px; font-weight: 600;">Return to DynamicQR</a>
+          <html lang="en">
+            <head><meta charset="utf-8" /><title>Link Expired — DynamicQR</title><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #080907; color: #EEF0EA; margin: 0; padding: 20px; text-align: center;">
+              <div style="max-width: 400px; width: 100%; padding: 32px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;">
+                <div style="width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 14px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.28); display: flex; align-items: center; justify-content: center; color: #FBBF24;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </div>
+                <h2 style="font-size: 19px; font-weight: 700; margin: 0 0 8px;">This Link Has Expired</h2>
+                <p style="font-size: 13px; color: rgba(238,240,234,0.62); line-height: 1.5; margin: 0 0 22px;">The link creator set an expiration date that has passed.</p>
+                <a href="${APP_URL}" style="display: inline-block; padding: 10px 20px; background: #00E9A3; color: #05120C; text-decoration: none; border-radius: 10px; font-size: 13px; font-weight: 700;">Return to DynamicQR</a>
               </div>
             </body>
           </html>`,
-          { status: 410, headers: { 'Content-Type': 'text/html' } }
+          { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
       }
     }
@@ -61,18 +63,20 @@ export async function GET(
       if (item.scansCount >= Number(spec.maxClicks)) {
         return new NextResponse(
           `<!DOCTYPE html>
-          <html>
-            <head><title>Click Limit Reached — DynamicQR</title><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #0c0f0d; color: #fff; margin: 0; padding: 20px; text-align: center;">
-              <div style="max-width: 420px; padding: 32px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;">
-                <div style="font-size: 36px; margin-bottom: 12px;">🔒</div>
-                <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 8px;">Link Limit Reached</h2>
-                <p style="font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.5; margin: 0 0 20px;">This short link has reached its maximum allocated click limit (${spec.maxClicks}).</p>
-                <a href="${APP_URL}" style="display: inline-block; padding: 10px 20px; background: #059669; color: #fff; text-decoration: none; border-radius: 12px; font-size: 13px; font-weight: 600;">Return to DynamicQR</a>
+          <html lang="en">
+            <head><meta charset="utf-8" /><title>Click Limit Reached — DynamicQR</title><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #080907; color: #EEF0EA; margin: 0; padding: 20px; text-align: center;">
+              <div style="max-width: 400px; width: 100%; padding: 32px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;">
+                <div style="width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center; color: #EEF0EA;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </div>
+                <h2 style="font-size: 19px; font-weight: 700; margin: 0 0 8px;">Link Limit Reached</h2>
+                <p style="font-size: 13px; color: rgba(238,240,234,0.62); line-height: 1.5; margin: 0 0 22px;">This short link has reached its maximum allocated click limit (${Number(spec.maxClicks)}).</p>
+                <a href="${APP_URL}" style="display: inline-block; padding: 10px 20px; background: #00E9A3; color: #05120C; text-decoration: none; border-radius: 10px; font-size: 13px; font-weight: 700;">Return to DynamicQR</a>
               </div>
             </body>
           </html>`,
-          { status: 403, headers: { 'Content-Type': 'text/html' } }
+          { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
       }
     }
@@ -83,20 +87,22 @@ export async function GET(
       if (providedPass !== String(spec.password).trim()) {
         return new NextResponse(
           `<!DOCTYPE html>
-          <html>
-            <head><title>Protected Link — DynamicQR</title><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #0c0f0d; color: #fff; margin: 0; padding: 20px;">
-              <form method="GET" action="" style="max-width: 380px; width: 100%; padding: 32px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; text-align: center;">
-                <div style="font-size: 32px; margin-bottom: 12px;">🔐</div>
+          <html lang="en">
+            <head><meta charset="utf-8" /><title>Protected Link — DynamicQR</title><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #080907; color: #EEF0EA; margin: 0; padding: 20px;">
+              <form method="GET" action="" style="max-width: 380px; width: 100%; padding: 32px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; text-align: center;">
+                <div style="width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 14px; background: rgba(0,233,163,0.12); border: 1px solid rgba(0,233,163,0.28); display: flex; align-items: center; justify-content: center; color: #00E9A3;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>
+                </div>
                 <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 6px;">Passcode Required</h2>
-                <p style="font-size: 12.5px; color: rgba(255,255,255,0.6); margin: 0 0 20px;">This link is protected. Enter the PIN or passcode to proceed.</p>
-                ${providedPass ? '<p style="color: #ef4444; font-size: 12px; margin-bottom: 12px;">Incorrect passcode. Please try again.</p>' : ''}
-                <input type="password" name="pin" placeholder="Enter PIN or Passcode" required style="width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-size: 14px; text-align: center; box-sizing: border-box; margin-bottom: 16px; outline: none;"/>
-                <button type="submit" style="width: 100%; padding: 12px; background: #059669; color: #fff; border: none; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">Unlock & Continue →</button>
+                <p style="font-size: 12.5px; color: rgba(238,240,234,0.62); margin: 0 0 20px;">This link is protected. Enter the PIN or passcode to proceed.</p>
+                ${providedPass ? '<p style="color: #f87171; font-size: 12px; margin: 0 0 12px;">Incorrect passcode. Please try again.</p>' : ''}
+                <input type="password" name="pin" placeholder="Enter PIN or Passcode" required style="width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; font-size: 14px; text-align: center; box-sizing: border-box; margin-bottom: 14px; outline: none;"/>
+                <button type="submit" style="width: 100%; padding: 12px; background: #00E9A3; color: #05120C; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;">Unlock &amp; Continue &rarr;</button>
               </form>
             </body>
           </html>`,
-          { status: 401, headers: { 'Content-Type': 'text/html' } }
+          { status: 401, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
       }
     }

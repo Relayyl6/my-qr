@@ -87,6 +87,10 @@
   }
 }
 
+html[data-dqr-tour-splash="skip"] #dqr-tour-splash {
+  display: none !important;
+}
+
 /* Completely hide all scrollbars across the entire application while preserving smooth scrolling */
 html,
 body,

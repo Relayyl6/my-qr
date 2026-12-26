@@ -3,33 +3,76 @@
 import React, { useEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/motion';
 
-const SESSION_KEY = 'dqr_boot_splash_shown_v1';
 const WORD = 'DYNAMICQR';
+const TOTAL_DURATION_MS = 10_000;
+
+const STAGE_MESSAGES = [
+  'Initializing editable shortcodes…',
+  'Warming smart device & geo routing…',
+  'Loading interactive QR studio & maps…',
+  'Preparing your Product Tour…',
+];
 
 /**
- * First-load brand boot splash screen.
- * - Types out `DYNAMIC` + emerald-hued `QR` with subtle inline QR finder-eye word art & `</>` code glyph.
- * - Plays once per browser session (instant on subsequent route navigations) while the app hydrates underneath.
- * - Theme-reactive (light & dark) and skips immediately when `prefers-reduced-motion` is enabled.
+ * Product-Tour-only 10-second cinematic first-load brand boot splash screen.
+ * - Rendered immediately on SSR/Frame 0 (before the main Product Tour paints) via the inline
+ *   gating script in `app/product-tour/page.tsx` which sets `html[data-dqr-tour-splash="show" | "skip"]`.
+ * - Skips instantaneously (zero flash) when arriving from inside the app (e.g. Workspace),
+ *   when `prefers-reduced-motion` is on, or if already shown within the past 1 hour.
+ * - Does NOT reset the 1-hour timer on internal navigations.
  */
 export default function BrandBootSplash() {
-  const [visible, setVisible] = useState(false);
-  const [fading, setFading] = useState(false);
+  const [phase, setPhase] = useState<'active' | 'fading' | 'gone'>('active');
   const [typedCount, setTypedCount] = useState(0);
+  const [progressPct, setProgressPct] = useState(0);
+  const [stageIdx, setStageIdx] = useState(0);
+
+  const dismissNow = () => {
+    setPhase('fading');
+    window.setTimeout(() => {
+      document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
+      setPhase('gone');
+    }, 450);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (prefersReducedMotion()) return;
 
-    try {
-      if (window.sessionStorage.getItem(SESSION_KEY) === '1') return;
-      window.sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      // Proceed gracefully if storage is restricted
+    const attr = document.documentElement.getAttribute('data-dqr-tour-splash');
+    const internalNav = (() => {
+      try {
+        return window.sessionStorage.getItem('dqr_internal_nav') === '1';
+      } catch {
+        return false;
+      }
+    })();
+
+    if (attr === 'skip' || internalNav || prefersReducedMotion()) {
+      document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
+      setPhase('gone');
+      return;
     }
 
-    setVisible(true);
+    // Fallback check for client-side SPA entry where inline script didn't re-run
+    if (attr !== 'show') {
+      try {
+        const last = Number(window.localStorage.getItem('dqr_tour_splash_at') || '0');
+        if (last > 0 && Date.now() - last < 3_600_000) {
+          document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
+          setPhase('gone');
+          return;
+        }
+        window.localStorage.setItem('dqr_tour_splash_at', String(Date.now()));
+        document.documentElement.setAttribute('data-dqr-tour-splash', 'show');
+      } catch {
+        setPhase('gone');
+        return;
+      }
+    }
 
+    const start = performance.now();
+
+    // Unhurried typewriter cadence (~1.8s total for DYNAMICQR)
     let idx = 0;
     const typeTimer = window.setInterval(() => {
       idx += 1;
@@ -37,58 +80,79 @@ export default function BrandBootSplash() {
       if (idx >= WORD.length) {
         window.clearInterval(typeTimer);
       }
-    }, 82);
+    }, 185);
+
+    // Smooth continuous 0 → 100% progress bar & rotating editorial status beats across 10s
+    let rafId = 0;
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const pct = Math.min(100, (elapsed / (TOTAL_DURATION_MS - 600)) * 100);
+      setProgressPct(pct);
+
+      const nextStage = Math.min(
+        STAGE_MESSAGES.length - 1,
+        Math.floor((elapsed / (TOTAL_DURATION_MS - 800)) * STAGE_MESSAGES.length)
+      );
+      setStageIdx(nextStage);
+
+      if (elapsed < TOTAL_DURATION_MS - 600) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
 
     const fadeTimer = window.setTimeout(() => {
-      setFading(true);
-    }, 1240);
+      setPhase('fading');
+    }, TOTAL_DURATION_MS - 600);
 
     const hideTimer = window.setTimeout(() => {
-      setVisible(false);
-    }, 1680);
+      document.documentElement.setAttribute('data-dqr-tour-splash', 'skip');
+      setPhase('gone');
+    }, TOTAL_DURATION_MS);
 
     return () => {
       window.clearInterval(typeTimer);
+      cancelAnimationFrame(rafId);
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
     };
   }, []);
 
-  if (!visible) return null;
+  if (phase === 'gone') return null;
 
   const dynamicPart = WORD.slice(0, Math.min(typedCount, 7));
   const qrPart = typedCount > 7 ? WORD.slice(7, typedCount) : '';
-  const showGlyph = typedCount >= WORD.length;
-  const progressPct = Math.min(100, Math.round((typedCount / WORD.length) * 100));
+  const showTagline = typedCount >= WORD.length;
 
   return (
     <div
+      id="dqr-tour-splash"
       role="status"
       aria-label="Loading DynamicQR"
       className={`fixed inset-0 z-[100000] flex flex-col items-center justify-center px-6 bg-[#F7F8F5] dark:bg-[#080907] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        fading ? 'opacity-0 -translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0'
+        phase === 'fading' ? 'opacity-0 -translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0'
       }`}
     >
-      {/* Subtle atmospheric glow */}
+      {/* Subtle atmospheric emerald glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute w-[460px] h-[460px] rounded-full blur-[120px] opacity-35 dark:opacity-25"
+        className="pointer-events-none absolute w-[520px] h-[520px] rounded-full blur-[130px] opacity-35 dark:opacity-25 transition-transform duration-1000"
         style={{
           background:
-            'radial-gradient(circle, rgba(0,233,163,0.38) 0%, rgba(0,122,82,0.08) 52%, transparent 74%)',
+            'radial-gradient(circle, rgba(0,233,163,0.4) 0%, rgba(0,122,82,0.08) 52%, transparent 74%)',
+          transform: `scale(${0.92 + (progressPct / 100) * 0.22})`,
         }}
       />
 
-      <div className="relative z-10 flex flex-col items-center gap-5 select-none">
+      <div className="relative z-10 flex flex-col items-center gap-6 select-none">
         {/* Main typewriter wordmark + QR hue shift + inline finder-eye mark */}
         <div
-          className="flex items-center justify-center text-[clamp(2.2rem,6vw,4.1rem)] font-bold tracking-[-0.04em] leading-none"
+          className="flex items-center justify-center text-[clamp(2.25rem,6.4vw,4.35rem)] font-bold tracking-[-0.04em] leading-none min-h-[1em]"
           style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
         >
-          {/* Finder-eye QR monogram popping in beside the typed word */}
           <span
             aria-hidden="true"
-            className={`inline-flex items-center mr-3 sm:mr-4 transition-all duration-500 ease-out ${
+            className={`inline-flex items-center mr-3 sm:mr-4 transition-all duration-700 ease-out ${
               typedCount >= 2 ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-75 -rotate-12'
             }`}
           >
@@ -114,11 +178,13 @@ export default function BrandBootSplash() {
           </span>
 
           <span className="text-[#11140F] dark:text-[#EEF0EA]">{dynamicPart}</span>
-          <span className="text-[#007A52] dark:text-[#00E9A3] italic" style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}>
+          <span
+            className="text-[#007A52] dark:text-[#00E9A3] italic"
+            style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
+          >
             {qrPart}
           </span>
 
-          {/* Blinking emerald cursor */}
           <span
             aria-hidden="true"
             className="inline-block w-[3px] h-[0.86em] ml-1.5 rounded-full bg-[#007A52] dark:bg-[#00E9A3] animate-pulse"
@@ -127,8 +193,8 @@ export default function BrandBootSplash() {
 
         {/* Crisp word-art tagline featuring the signature c</>de motif */}
         <div
-          className={`flex items-center gap-2 font-mono text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#11140F]/55 dark:text-white/55 transition-all duration-500 ${
-            showGlyph ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1.5'
+          className={`flex items-center gap-2 font-mono text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#11140F]/55 dark:text-white/55 transition-all duration-700 ${
+            showTagline ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
           }`}
         >
           <span>Print once</span>
@@ -142,14 +208,29 @@ export default function BrandBootSplash() {
           <span>Route forever</span>
         </div>
 
-        {/* Sleek hairline loading rail */}
-        <div className="w-48 sm:w-56 h-[2px] rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden mt-1">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#007A52] to-[#00E9A3] transition-[width] duration-150 ease-out"
-            style={{ width: `${progressPct}%` }}
-          />
+        {/* Smooth 10-second progress rail + live status beat */}
+        <div className="w-56 sm:w-64 space-y-2.5 flex flex-col items-center pt-1">
+          <div className="w-full h-[2px] rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#007A52] to-[#00E9A3]"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between w-full font-mono text-[10.5px] text-[#11140F]/45 dark:text-white/45">
+            <span className="truncate">{STAGE_MESSAGES[stageIdx]}</span>
+            <span className="tabular-nums shrink-0 ml-2">{Math.round(progressPct)}%</span>
+          </div>
         </div>
       </div>
+
+      {/* Subtle Skip affordance */}
+      <button
+        type="button"
+        onClick={dismissNow}
+        className="absolute bottom-7 right-7 font-mono text-[11px] uppercase tracking-[0.14em] text-[#11140F]/45 dark:text-white/45 hover:text-[#007A52] dark:hover:text-[#00E9A3] transition-colors cursor-pointer"
+      >
+        Skip intro →
+      </button>
     </div>
   );
 }

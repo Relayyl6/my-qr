@@ -4,7 +4,6 @@ import { Suspense } from 'react';
 import SiteVisitorTracker from '@/components/SiteVisitorTracker';
 import EntryPromoModal from '@/components/EntryPromoModal';
 import ThemeProvider from '@/components/ThemeProvider';
-import BrandBootSplash from '@/components/BrandBootSplash';
 import { APP_URL } from '@/lib/config';
 import './globals.css';
 
@@ -109,7 +108,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${inter.variable} ${playfair.variable} ${spaceGrotesk.variable} ${ibmMono.variable} ${oswald.variable} ${newsreader.variable} font-sans bg-[#F7F8F5] dark:bg-[#080907] min-h-screen text-[#11140F] dark:text-[#EEF0EA] transition-colors duration-200`}>
         <ThemeProvider />
-        <BrandBootSplash />
         <Suspense fallback={null}>
           <EntryPromoModal />
           <SiteVisitorTracker />
