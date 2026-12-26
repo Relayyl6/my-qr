@@ -54,7 +54,7 @@ export default function RoutingEngineSection() {
   return (
     <section
       id="routing"
-      className="py-16 lg:py-24 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto font-sans"
+      className="py-10 lg:py-14 px-4 sm:px-6 md:px-8 max-w-[1120px] mx-auto font-sans"
     >
       {/* Editorial Two-Column Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end mb-10">
@@ -374,16 +374,16 @@ export default function RoutingEngineSection() {
             <Tabs
               value={simulatedDevice}
               onValueChange={(val) => handleDeviceSwitch(val as 'ios' | 'android' | 'desktop')}
-              className="w-full flex justify-center lg:justify-start"
+              className="w-full items-center lg:items-start"
             >
-              <TabsList className="bg-[#EFECE6] dark:bg-[#161914] border-0 h-auto p-1 inline-flex max-w-full flex-wrap sm:flex-nowrap items-center justify-center gap-1 rounded-2xl sm:rounded-full">
-                <TabsTrigger value="ios" className="text-[11px] sm:text-xs px-2.5 sm:px-4 py-1.5 rounded-full whitespace-nowrap">
+              <TabsList className="w-fit max-w-full bg-[#EFECE6] dark:bg-[#161914] border-0 h-auto p-1 inline-flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 sm:gap-1 rounded-full">
+                <TabsTrigger value="ios" className="text-[11.5px] sm:text-xs px-3 sm:px-3.5 py-1.5 rounded-full whitespace-nowrap">
                   iPhone 16 Pro
                 </TabsTrigger>
-                <TabsTrigger value="android" className="text-[11px] sm:text-xs px-2.5 sm:px-4 py-1.5 rounded-full whitespace-nowrap">
+                <TabsTrigger value="android" className="text-[11.5px] sm:text-xs px-3 sm:px-3.5 py-1.5 rounded-full whitespace-nowrap">
                   Pixel 9 Pro
                 </TabsTrigger>
-                <TabsTrigger value="desktop" className="text-[11px] sm:text-xs px-2.5 sm:px-4 py-1.5 rounded-full whitespace-nowrap">
+                <TabsTrigger value="desktop" className="text-[11.5px] sm:text-xs px-3 sm:px-3.5 py-1.5 rounded-full whitespace-nowrap">
                   MacBook Pro
                 </TabsTrigger>
               </TabsList>

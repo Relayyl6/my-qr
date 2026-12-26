@@ -160,7 +160,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageLight: '/images/tool-shortener.png',
     imageDark: '/images/tool-shortener.png',
     imageAlt: 'Dynamic QR shortcode studio',
-    offsetClass: 'lg:mt-0',
+    offsetClass: 'mt-0',
     revealPreset: 'ghostTrail',
     revealDelay: 0,
     stageBg: 'bg-[#0B0F0D]',
@@ -173,7 +173,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageLight: '/images/mock-iphone.png',
     imageDark: '/images/mock-iphone.png',
     imageAlt: 'Smart device routing preview',
-    offsetClass: 'lg:mt-6',
+    offsetClass: 'mt-4 lg:mt-6',
     revealPreset: 'blurRise',
     revealDelay: 80,
     stageBg: 'bg-transparent',
@@ -186,7 +186,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageLight: '/images/tool-storefront.jpg',
     imageDark: '/images/tool-storefront.jpg',
     imageAlt: 'Business profiles and digital menu storefront',
-    offsetClass: 'lg:mt-12',
+    offsetClass: 'mt-8 lg:mt-12',
     revealPreset: 'curtainReveal',
     revealDelay: 140,
     stageBg: 'bg-[#F6F5F2] dark:bg-[#101311]',
@@ -199,7 +199,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageLight: '/images/tool-vcard.jpg',
     imageDark: '/images/tool-vcard.jpg',
     imageAlt: 'Digital vCard and bio hub preview',
-    offsetClass: 'lg:mt-6',
+    offsetClass: 'mt-4 lg:mt-6',
     revealPreset: 'glideLeft',
     revealDelay: 110,
     stageBg: 'bg-[#0B0D0C]',
@@ -212,7 +212,7 @@ const SHOWCASE_CARDS: ShowcaseCard[] = [
     imageLight: '/images/dashboard-preview-light.jpg',
     imageDark: '/images/dashboard-preview-dark.jpg',
     imageAlt: 'DynamicQR live Recharts analytics dashboard',
-    offsetClass: 'lg:mt-0',
+    offsetClass: 'mt-0',
     revealPreset: 'springBloom',
     revealDelay: 170,
     stageBg: 'bg-white dark:bg-[#080907]',
@@ -295,8 +295,61 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
   const rafRef = useRef<number | null>(null);
   const replayRef = useRef<number | null>(null);
   const isReplayingRef = useRef(false);
+  const studioRailRef = useRef<HTMLDivElement>(null);
+  const studioCardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const [frame, setFrame] = useState(0); // 0..65 (66 discrete biological frames)
+  const [activeStudioIdx, setActiveStudioIdx] = useState(0);
+
+  // Sync active studio dot indicator as mobile/tablet users scroll horizontally
+  useEffect(() => {
+    const rail = studioRailRef.current;
+    if (!rail) return;
+    let rafId = 0;
+
+    const updateActiveStudio = () => {
+      rafId = 0;
+      const railRect = rail.getBoundingClientRect();
+      const railCenter = railRect.left + railRect.width / 2;
+      let bestIdx = 0;
+      let bestDist = Number.POSITIVE_INFINITY;
+
+      studioCardRefs.current.forEach((card, idx) => {
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        const center = rect.left + rect.width / 2;
+        const dist = Math.abs(center - railCenter);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+
+      setActiveStudioIdx((prev) => (prev !== bestIdx ? bestIdx : prev));
+    };
+
+    const onRailScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(updateActiveStudio);
+    };
+
+    rail.addEventListener('scroll', onRailScroll, { passive: true });
+    window.addEventListener('resize', onRailScroll, { passive: true });
+    updateActiveStudio();
+
+    return () => {
+      rail.removeEventListener('scroll', onRailScroll);
+      window.removeEventListener('resize', onRailScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  const scrollToStudioCard = (idx: number) => {
+    const card = studioCardRefs.current[idx];
+    if (!card) return;
+    setActiveStudioIdx(idx);
+    card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  };
 
   const stageCenters = useMemo(
     () => GROWTH_STAGES.map((_, i) => (i / (GROWTH_STAGES.length - 1)) * (TOTAL_FRAMES - 1)),
@@ -700,8 +753,8 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
         </div>
       </div>
 
-      {/* BOTTOM 5-COLUMN PRODUCT SHOWCASE — COHESIVE, FRAMELESS, IN-VIEW ANIME ENTRANCES */}
-      <div className="max-w-[1340px] mx-auto px-4 sm:px-6 lg:px-10 pb-20 sm:pb-28 pt-12 space-y-10">
+      {/* BOTTOM 5-COLUMN PRODUCT SHOWCASE — HORIZONTAL SNAP SCROLL ON MOBILE, 5-COL WAVE ON DESKTOP */}
+      <div className="max-w-[1340px] mx-auto px-4 sm:px-6 lg:px-10 pb-10 sm:pb-14 pt-6 sm:pt-8 space-y-6 sm:space-y-8">
         <FluidReveal preset="blurIn" threshold={0.25}>
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="space-y-2">
@@ -722,17 +775,25 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
           </div>
         </FluidReveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-7 lg:gap-5 items-start">
-          {SHOWCASE_CARDS.map((card) => (
-            <FluidReveal
+        <div
+          ref={studioRailRef}
+          className="flex overflow-x-auto snap-x snap-mandatory gap-4 sm:gap-5 -mx-4 px-4 sm:-mx-6 sm:px-6 pb-2 items-start lg:grid lg:grid-cols-5 lg:gap-5 lg:overflow-visible lg:mx-0 lg:px-0 lg:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {SHOWCASE_CARDS.map((card, idx) => (
+            <div
               key={card.id}
-              preset={card.revealPreset}
-              delayMs={card.revealDelay}
-              threshold={0.22}
-              rootMargin="0px 0px -14% 0px"
-              className={card.offsetClass}
+              ref={(el) => {
+                studioCardRefs.current[idx] = el;
+              }}
+              className={`w-[72vw] max-w-[260px] sm:w-[44vw] sm:max-w-[280px] shrink-0 snap-center lg:w-auto lg:max-w-none lg:shrink ${card.offsetClass}`}
             >
-              <Link href={card.href} className="group flex flex-col">
+              <FluidReveal
+                preset={card.revealPreset}
+                delayMs={card.revealDelay}
+                threshold={0.05}
+                rootMargin="0px 240px -6% 0px"
+              >
+                <Link href={card.href} className="group flex flex-col">
                 <h4 className="text-[14.5px] leading-snug text-[#11140F] dark:text-[#EEF0EA] font-semibold">
                   {card.title}{' '}
                   <span className="font-normal text-[#11140F]/55 dark:text-white/50">
@@ -844,12 +905,40 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                     )}
                   </div>
                 )}
-              </Link>
-            </FluidReveal>
+                </Link>
+              </FluidReveal>
+            </div>
           ))}
         </div>
 
-        <FluidReveal preset="fade" delayMs={120} threshold={0.3} className="pt-4 flex justify-center">
+        {/* Mobile/Tablet horizontal scroll position indicator */}
+        <div className="flex lg:hidden items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-1.5" role="tablist" aria-label="Studio showcase position">
+            {SHOWCASE_CARDS.map((card, idx) => {
+              const isActive = idx === activeStudioIdx;
+              return (
+                <button
+                  key={`dot-${card.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`View ${card.title.replace('.', '')} (${idx + 1} of ${SHOWCASE_CARDS.length})`}
+                  onClick={() => scrollToStudioCard(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                    isActive
+                      ? 'w-6 bg-[#007A52] dark:bg-[#00E9A3]'
+                      : 'w-1.5 bg-[#11140F]/20 dark:bg-white/25 hover:bg-[#11140F]/40 dark:hover:bg-white/45'
+                  }`}
+                />
+              );
+            })}
+          </div>
+          <span className="font-mono text-[11px] font-medium text-[#11140F]/60 dark:text-white/60 tabular-nums shrink-0">
+            {activeStudioIdx + 1} / {SHOWCASE_CARDS.length} · {SHOWCASE_CARDS[activeStudioIdx]?.title.replace('.', '')}
+          </span>
+        </div>
+
+        <FluidReveal preset="fade" delayMs={120} threshold={0.3} className="pt-2 flex justify-center">
           <Link
             href="/guides"
             className="inline-flex items-center gap-2 px-5 h-10 rounded-full border border-[#11140F]/12 dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.04] hover:border-[#007A52]/45 dark:hover:border-[#00E9A3]/45 text-[13px] font-medium text-[#11140F]/80 dark:text-white/80 hover:text-[#007A52] dark:hover:text-[#00E9A3] transition-all group"

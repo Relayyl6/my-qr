@@ -84,7 +84,52 @@ export default function HeaderNav({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const lastScrollYRef = useRef(0);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const y = window.scrollY || 0;
+        setScrolled(y > 32);
+
+        if (userMenuOpen || searchModalOpen || authOpen || accountModalOpen) {
+          setHeaderHidden(false);
+          lastScrollYRef.current = y;
+          return;
+        }
+
+        const footer = document.getElementById('footer');
+        const nearFooter = footer ? footer.getBoundingClientRect().top <= 120 : false;
+        const delta = y - lastScrollYRef.current;
+
+        if (y <= 40) {
+          setHeaderHidden(false);
+        } else if (nearFooter) {
+          setHeaderHidden(true);
+        } else if (delta > 8 && y > 96) {
+          setHeaderHidden(true);
+        } else if (delta < -6) {
+          setHeaderHidden(false);
+        }
+        lastScrollYRef.current = y;
+      });
+    };
+
+    lastScrollYRef.current = window.scrollY || 0;
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [userMenuOpen, searchModalOpen, authOpen, accountModalOpen]);
 
   useEffect(() => {
     const prefs = getStoredPreferences();
@@ -268,7 +313,20 @@ export default function HeaderNav({
 
   return (
     <>
-      <header className="relative z-50 w-full transition-colors duration-200 bg-transparent border-b-0 text-[#11140F] dark:text-white font-sans">
+      <header
+        style={{
+          transform: headerHidden
+            ? 'translate3d(0, calc(-100% - var(--announcement-bar-height, 0px)), 0)'
+            : 'translate3d(0, 0, 0)',
+        }}
+        className={`relative z-50 w-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] text-[#11140F] dark:text-white font-sans will-change-transform ${
+          headerHidden ? 'pointer-events-none opacity-0' : 'opacity-100'
+        } ${
+          scrolled
+            ? 'bg-[#F7F8F5]/85 dark:bg-[#080907]/85 backdrop-blur-md border-b border-[#11140F]/10 dark:border-white/10'
+            : 'bg-transparent border-b-0'
+        }`}
+      >
         {/* System Broadcast Announcement */}
         {announcementBanner && (
           <div className="bg-gradient-to-r from-[#11140F] via-[#1B2B20] to-[#11140F] text-white px-4 py-1.5 text-[12px] font-medium text-center flex items-center justify-center gap-2 shrink-0">

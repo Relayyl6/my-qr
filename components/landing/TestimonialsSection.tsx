@@ -102,7 +102,7 @@ export default function TestimonialsSection() {
     <section
       id="testimonials"
       aria-label="Customer testimonials"
-      className="relative py-16 sm:py-20 overflow-hidden bg-[#F7F8F5] dark:bg-[#080907]"
+      className="relative py-10 sm:py-12 overflow-hidden bg-[#F7F8F5] dark:bg-[#080907]"
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-8 mb-10 text-center space-y-2.5">
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#007A52] dark:text-[#00E9A3] font-semibold">

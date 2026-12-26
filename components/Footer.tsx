@@ -209,7 +209,7 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
       className={`w-full bg-[#080907] text-[#EEF0EA] border-t border-white/10 relative overflow-x-clip md:overflow-hidden select-none flex flex-col justify-between md:h-[100dvh] md:max-h-[100dvh] scroll-mt-0 ${className}`}
     >
       {/* 1. TOP SECTION: 5-Column Navigation & Newsletter Signup */}
-      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-8 sm:pt-9 md:pt-8 lg:pt-11 pb-4 sm:pb-5 md:pb-5 relative z-10 shrink-0">
+      <div className="max-w-[1280px] w-full mx-auto px-6 sm:px-8 pt-12 sm:pt-12 md:pt-8 lg:pt-11 pb-4 sm:pb-5 md:pb-5 relative z-10 shrink-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           
           {/* Column 1: Brand & Bio (4 cols) */}

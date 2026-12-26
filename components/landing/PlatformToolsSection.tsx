@@ -243,7 +243,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
   return (
     <section
       id="tools"
-      className="py-12 lg:py-24 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto font-sans"
+      className="py-8 lg:py-12 px-4 sm:px-6 md:px-10 max-w-[1380px] mx-auto font-sans"
     >
       {/* Desktop Header + Expanding-Panel Gallery (>= lg) */}
       <div className="hidden lg:block space-y-8">
@@ -335,7 +335,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
       <div
         ref={mobileTrackRef}
         className="lg:hidden relative"
-        style={{ height: `${PLATFORM_TOOLS.length * 58}svh` }}
+        style={{ height: `${PLATFORM_TOOLS.length * 46}svh` }}
       >
         <div className="sticky top-0 h-[100svh] flex flex-col justify-center gap-3 py-3">
           <div className="flex items-end justify-between gap-2">
