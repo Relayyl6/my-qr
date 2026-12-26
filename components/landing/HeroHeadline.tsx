@@ -122,16 +122,19 @@ function InlineCodeGlyphO() {
 
 export default function HeroHeadline() {
   const [wordIdx, setWordIdx] = useState(0);
+  const [prevIdx, setPrevIdx] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion() || paused) return;
     const timer = window.setInterval(() => {
-      setWordIdx((prev) => (prev + 1) % MORPH_WORDS.length);
-    }, 1800);
+      setWordIdx((curr) => {
+        setPrevIdx(curr);
+        return (curr + 1) % MORPH_WORDS.length;
+      });
+    }, 2400);
     return () => window.clearInterval(timer);
-  }, []);
-
-  const current = MORPH_WORDS[wordIdx];
+  }, [paused]);
 
   return (
     <h1
@@ -141,22 +144,52 @@ export default function HeroHeadline() {
     >
       <span className="block sm:whitespace-nowrap">
         <span>The </span>
-        {/* Whole-word font + text morph inside a reserved inline-grid slot (zero layout shift) */}
-        <span className="inline-grid place-items-center align-baseline">
+        {/* Silky vertical slot-roll + optical blur cross-morph (zero horizontal layout shift) */}
+        <span
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          className="relative inline-grid place-items-center align-baseline overflow-hidden py-[0.14em] -my-[0.14em] px-[0.1em] -mx-[0.04em]"
+        >
+          {/* Invisible width/height reserve matched to the widest rendered variant */}
+          {MORPH_WORDS.map((item) => (
+            <span
+              key={`spacer-${item.word}`}
+              aria-hidden="true"
+              className={`invisible col-start-1 row-start-1 whitespace-nowrap pointer-events-none select-none ${item.className}`}
+              style={item.style}
+            >
+              {item.word}
+            </span>
+          ))}
+
+          {/* Live animated word stack: active glides cleanly to 0, exiting rolls up & dissolves, idle waits below */}
+          {MORPH_WORDS.map((item, idx) => {
+            const isActive = idx === wordIdx;
+            const isExiting = idx === prevIdx && !isActive;
+
+            return (
+              <span
+                key={item.word}
+                aria-hidden={!isActive}
+                className={`col-start-1 row-start-1 whitespace-nowrap will-change-[transform,opacity,filter] ${
+                  isActive
+                    ? 'opacity-100 translate-y-0 blur-0 scale-100 transition-all duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : isExiting
+                    ? 'opacity-0 -translate-y-[88%] blur-[5px] scale-[0.94] transition-all duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none select-none'
+                    : 'opacity-0 translate-y-[88%] blur-[5px] scale-[0.94] transition-none pointer-events-none select-none'
+                } ${item.className}`}
+                style={item.style}
+              >
+                {item.word}
+              </span>
+            );
+          })}
+
+          {/* Whisper-thin emerald baseline accent grounding the morph slot */}
           <span
             aria-hidden="true"
-            className="invisible col-start-1 row-start-1 font-semibold italic px-[0.06em]"
-            style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
-          >
-            smartest
-          </span>
-          <span
-            key={wordIdx}
-            className={`col-start-1 row-start-1 whitespace-nowrap transition-opacity duration-300 ${current.className}`}
-            style={current.style}
-          >
-            {current.word}
-          </span>
+            className="pointer-events-none absolute left-[8%] right-[8%] bottom-[0.08em] h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#007A52]/40 dark:via-[#00E9A3]/55 to-transparent"
+          />
         </span>
         <span> platform to </span>
         <span className="inline-flex items-baseline whitespace-nowrap">
