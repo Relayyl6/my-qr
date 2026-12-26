@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Footer from '@/components/Footer';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import ThemeSoundControls from '@/components/ThemeSoundControls';
-import { ArrowLeft, ShieldCheck, Sparkles, GitBranch, Store, Contact, Mail, Wand2, Globe } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, GitBranch, Store, Contact, Mail, Wand2, Globe } from 'lucide-react';
 import PricingTable from '@/components/PricingTable';
 import ComprehensiveFeatureMatrix from '@/components/ComprehensiveFeatureMatrix';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
@@ -129,27 +129,23 @@ export default async function PricingPage({
 
       <main className="max-w-[1280px] mx-auto px-4 sm:px-6 md:px-8 pt-6 sm:pt-10 pb-12 sm:pb-16 space-y-8 sm:space-y-12 flex-1 w-full">
         {/* Header Title */}
-        <div className="text-center max-w-2xl mx-auto space-y-2.5 sm:space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#34D399]/15 border border-[#2F6B4F]/20 dark:border-[#34D399]/30 text-[#1F563C] dark:text-[#34D399] text-[11px] font-mono uppercase tracking-wider font-semibold">
-            <Sparkles className="w-3 h-3" />
-            Simple, Transparent Pricing
-          </div>
+        <div className="text-center max-w-2xl mx-auto">
           <h1
             className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#11140F] dark:text-white"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Predictable plans for growing campaigns.
           </h1>
-          <p className="text-[13.5px] sm:text-[15.5px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
-            Every plan includes sub-10ms 307 redirects, 300 DPI print exports, and built-in AI routing credits.
-          </p>
         </div>
 
         {/* Pricing Cards Component */}
         <PricingTable currentTier={currentTier} isLoggedIn={!!user} />
 
-        {/* Single-Line Trust Strip (Workstream B) */}
-        <div className="max-w-3xl mx-auto text-center space-y-2">
+        {/* Baseline Inclusions + Single-Line Trust Strip */}
+        <div className="max-w-3xl mx-auto text-center space-y-2.5">
+          <p className="text-[13.5px] sm:text-[14.5px] text-[#11140F]/65 dark:text-white/70 leading-relaxed">
+            Every plan includes sub-10ms 307 redirects, 300 DPI print exports, and built-in AI routing credits.
+          </p>
           <p className="inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-muted-foreground">
             <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
             <span>Cancel anytime · Printed QR codes keep working · Cards, transfer, USSD, Apple Pay</span>

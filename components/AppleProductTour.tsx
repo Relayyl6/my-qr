@@ -8,6 +8,7 @@ import RoutingEngineSection from './landing/RoutingEngineSection';
 import PlatformToolsSection from './landing/PlatformToolsSection';
 import StudioAndAnalyticsSection from './landing/StudioAndAnalyticsSection';
 import IndustryPlaybooksSection from './landing/IndustryPlaybooksSection';
+import ThesisManifestoSection from './landing/ThesisManifestoSection';
 import TestimonialsSection from './landing/TestimonialsSection';
 import ComparisonSection from './landing/ComparisonSection';
 import FreeTierValueSection from './landing/FreeTierValueSection';
@@ -48,6 +49,7 @@ export default function AppleProductTour({ onOpenWorkspace }: Props) {
       <div className="w-full bg-white dark:bg-[#0C100D] transition-colors duration-200">
         <IndustryPlaybooksSection />
       </div>
+      <ThesisManifestoSection />
       <TestimonialsSection />
       <div className="w-full bg-white dark:bg-[#0C100D] transition-colors duration-200">
         <ComparisonSection />

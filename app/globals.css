@@ -146,7 +146,7 @@ body,
 }
 
 .dqr-marquee-track {
-  animation: dqr-marquee 42s linear infinite;
+  animation: dqr-marquee 78s linear infinite;
   will-change: transform;
 }
 
@@ -352,31 +352,31 @@ body,
 }
 
 .dqr-reveal-blur-rise {
-  animation: dqr-reveal-blur-rise 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-reveal-blur-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-reveal-curtain {
-  animation: dqr-reveal-curtain 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-reveal-curtain 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-reveal-glide-left {
-  animation: dqr-reveal-glide-left 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-reveal-glide-left 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-reveal-glide-right {
-  animation: dqr-reveal-glide-right 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-reveal-glide-right 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-reveal-spring-bloom {
-  animation: dqr-reveal-spring-bloom 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-reveal-spring-bloom 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-reveal-ghost-lead {
-  animation: dqr-reveal-ghost-lead 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-reveal-ghost-lead 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-ghost-wake-1 {
-  animation: dqr-ghost-wake-1 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-ghost-wake-1 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-ghost-wake-2 {
-  animation: dqr-ghost-wake-2 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-ghost-wake-2 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dqr-ghost-wake-3 {
-  animation: dqr-ghost-wake-3 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dqr-ghost-wake-3 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes dqr-caret-blink {

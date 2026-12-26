@@ -287,7 +287,13 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                     active ? 'opacity-100' : 'opacity-25'
                   }`}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/45 to-background/10" />
+                <div
+                  className={`absolute inset-0 transition-opacity duration-300 ${
+                    active
+                      ? 'bg-gradient-to-t from-background via-background/90 via-[38%] to-transparent'
+                      : 'bg-gradient-to-t from-background/95 via-background/60 to-background/25'
+                  }`}
+                />
 
                 {active ? (
                   <div
@@ -296,21 +302,23 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                     aria-label={tool.name}
                     className="relative z-10 h-full p-7 flex flex-col justify-end gap-3"
                   >
-                    <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-brand">
-                      <Icon className="w-4 h-4" />
-                      <span>{tool.name}</span>
+                    <div className="space-y-3 max-w-md rounded-2xl bg-background/80 dark:bg-background/65 backdrop-blur-sm border border-border/70 p-4 shadow-xs">
+                      <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-brand">
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{tool.name}</span>
+                      </div>
+                      <p className="text-[14.5px] text-foreground leading-relaxed">
+                        {tool.shortDesc}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onOpenWorkspace}
+                        className="self-start min-h-[40px] px-5 rounded-full bg-brand text-brand-foreground text-[13px] font-semibold inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
+                      >
+                        <span>{tool.ctaLabel}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                    <p className="text-base text-foreground max-w-md leading-relaxed">
-                      {tool.shortDesc}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={onOpenWorkspace}
-                      className="self-start min-h-[44px] px-5 rounded-full bg-brand text-brand-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
-                    >
-                      <span>{tool.ctaLabel}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
                   </div>
                 ) : (
                   <button
@@ -343,7 +351,7 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
       <div
         ref={mobileTrackRef}
         className="lg:hidden relative"
-        style={{ height: `${PLATFORM_TOOLS.length * 46}svh` }}
+        style={{ height: `${PLATFORM_TOOLS.length * 72}svh` }}
       >
         <div className="sticky top-0 h-[100svh] flex flex-col justify-center gap-3 py-3">
           <div className="flex items-end justify-between gap-2">

@@ -101,10 +101,10 @@ export default function ThemeSoundControls({
                 title={m.label}
                 aria-label={m.label}
                 aria-pressed={active}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-100 cursor-pointer ${
                   active
-                    ? 'bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#080907] shadow-xs'
-                    : 'text-[#11140F]/55 dark:text-white/55 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/10'
+                    ? 'bg-[#11140F] dark:bg-[#00E9A3] text-white dark:text-[#05120C] shadow-xs'
+                    : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />

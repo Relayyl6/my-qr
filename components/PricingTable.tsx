@@ -241,78 +241,6 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
           to publish your saved draft. Your draft stays safe and will reopen after checkout.
         </div>
       )}
-      {/* Compact Promo Code Chip / Collapsible Input (Workstream B) */}
-      <div className="max-w-xl mx-auto">
-        {appliedPromo ? (
-          <div className="inline-flex flex-wrap items-center justify-center gap-2.5 w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs">
-            <Tag className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0" />
-            <span className="font-mono font-bold text-emerald-900 dark:text-emerald-200">
-              {appliedPromo.code}
-            </span>
-            <span className="rounded-full bg-emerald-600/15 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 font-mono text-[11px] font-bold">
-              {appliedPromo.type === 'percent' ? `${appliedPromo.value}% OFF` : `$${appliedPromo.value} OFF`}
-            </span>
-            <button
-              type="button"
-              onClick={handleRemovePromo}
-              aria-label="Remove promo code"
-              className="ml-auto min-h-[32px] px-2 rounded-lg text-xs font-semibold text-destructive hover:bg-destructive/10 inline-flex items-center gap-1 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Remove</span>
-            </button>
-          </div>
-        ) : !promoDrawerOpen ? (
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => setPromoDrawerOpen(true)}
-              className="min-h-[40px] px-4 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              <Tag className="w-3.5 h-3.5 text-brand" />
-              <span>Have a promo code?</span>
-            </button>
-          </div>
-        ) : (
-          <div className="p-3 sm:p-3.5 rounded-2xl border border-border bg-surface-1 shadow-xs">
-            <form onSubmit={handleApplyPromoSubmit} className="flex flex-col sm:flex-row items-center gap-2">
-              <div className="relative flex-1 w-full">
-                <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={promoInput}
-                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                  placeholder="Enter promo code (e.g. FESTIVE1)"
-                  className="w-full min-h-[44px] pl-9 pr-3 text-xs font-mono font-medium rounded-xl border border-border bg-surface-2 text-foreground focus:outline-hidden focus:border-brand"
-                />
-              </div>
-              <div className="flex items-center gap-1.5 w-full sm:w-auto">
-                <button
-                  type="submit"
-                  disabled={validatingPromo || !promoInput.trim()}
-                  className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  {validatingPromo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Apply'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPromoDrawerOpen(false)}
-                  aria-label="Close promo code input"
-                  className="min-h-[44px] min-w-[44px] rounded-xl border border-border bg-surface-2 text-muted-foreground hover:text-foreground inline-flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
-            {promoError && (
-              <p className="text-[11.5px] text-destructive mt-2 font-medium">
-                {promoError}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-
       {/* Interval Toggle */}
       <div className="flex items-center justify-center gap-3">
         <span
@@ -347,11 +275,6 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         </div>
       </div>
 
-      {promoBlockedOnYearly && appliedPromo && (
-        <p className="text-center text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-2 max-w-xl mx-auto">
-          Code <span className="font-mono font-bold">{appliedPromo.code}</span> applies to Monthly billing only and does not stack with the 20% yearly discount. Switch back to Monthly to apply it.
-        </p>
-      )}
       {interval === 'year' && (
         <p className="text-center text-[11.5px] text-muted-foreground">
           Billed once upfront — locks in your plan and all tier features for 12 full months (365 days).
@@ -793,6 +716,83 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Compact Promo Code Chip / Collapsible Input (Positioned below pricing cards) */}
+      <div className="max-w-xl mx-auto space-y-2.5 pt-2">
+        {appliedPromo ? (
+          <div className="inline-flex flex-wrap items-center justify-center gap-2.5 w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs">
+            <Tag className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0" />
+            <span className="font-mono font-bold text-emerald-900 dark:text-emerald-200">
+              {appliedPromo.code}
+            </span>
+            <span className="rounded-full bg-emerald-600/15 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 font-mono text-[11px] font-bold">
+              {appliedPromo.type === 'percent' ? `${appliedPromo.value}% OFF` : `$${appliedPromo.value} OFF`}
+            </span>
+            <button
+              type="button"
+              onClick={handleRemovePromo}
+              aria-label="Remove promo code"
+              className="ml-auto min-h-[32px] px-2 rounded-lg text-xs font-semibold text-destructive hover:bg-destructive/10 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Remove</span>
+            </button>
+          </div>
+        ) : !promoDrawerOpen ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setPromoDrawerOpen(true)}
+              className="min-h-[40px] px-4 rounded-full border border-border bg-surface-1 hover:bg-surface-2 text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Tag className="w-3.5 h-3.5 text-brand" />
+              <span>Have a promo code?</span>
+            </button>
+          </div>
+        ) : (
+          <div className="p-3 sm:p-3.5 rounded-2xl border border-border bg-surface-1 shadow-xs">
+            <form onSubmit={handleApplyPromoSubmit} className="flex flex-col sm:flex-row items-center gap-2">
+              <div className="relative flex-1 w-full">
+                <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="Enter promo code (e.g. FESTIVE1)"
+                  className="w-full min-h-[44px] pl-9 pr-3 text-xs font-mono font-medium rounded-xl border border-border bg-surface-2 text-foreground focus:outline-hidden focus:border-brand"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                <button
+                  type="submit"
+                  disabled={validatingPromo || !promoInput.trim()}
+                  className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {validatingPromo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Apply'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPromoDrawerOpen(false)}
+                  aria-label="Close promo code input"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-border bg-surface-2 text-muted-foreground hover:text-foreground inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </form>
+            {promoError && (
+              <p className="text-[11.5px] text-destructive mt-2 font-medium">
+                {promoError}
+              </p>
+            )}
+          </div>
+        )}
+        {promoBlockedOnYearly && appliedPromo && (
+          <p className="text-center text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-2">
+            Code <span className="font-mono font-bold">{appliedPromo.code}</span> applies to Monthly billing only and does not stack with the 20% yearly discount. Switch back to Monthly to apply it.
+          </p>
+        )}
       </div>
 
       {/* Mobile Sticky Bottom CTA Bar (Workstream B) */}

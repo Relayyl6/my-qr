@@ -63,7 +63,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
   const maxScrollPctRef = useRef<number>(0);
   const pathname = usePathname();
 
-  const logModalEvent = (event: 'shown' | 'dismissed' | 'cta_clicked', variant: 'promo' | 'try_free', code?: string) => {
+  const logModalEvent = (event: 'impression' | 'dismiss' | 'cta_click', variant: 'promo' | 'try_free', code?: string) => {
     if (forceOpen) return;
     fetch('/api/modals/events', {
       method: 'POST',
@@ -179,7 +179,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
           showTimer = setTimeout(() => {
             if (!cancelled) {
               setIsOpen(true);
-              logModalEvent('shown', 'promo', modalCfg.promoCode);
+              logModalEvent('impression', 'promo', modalCfg.promoCode);
             }
           }, 1200);
         } else if (!isAuth && data?.tryFreeModal?.enabled) {
@@ -196,7 +196,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
           showTimer = setTimeout(() => {
             if (!cancelled) {
               setIsOpen(true);
-              logModalEvent('shown', 'try_free');
+              logModalEvent('impression', 'try_free');
             }
           }, 1800);
         } else {
@@ -215,7 +215,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
 
   const handleDismiss = () => {
     setIsOpen(false);
-    logModalEvent('dismissed', activeVariant, config.promoCode);
+    logModalEvent('dismiss', activeVariant, config.promoCode);
     onClose?.();
     if (!forceOpen) {
       try {
@@ -252,7 +252,7 @@ export default function EntryPromoModal({ forceOpen = false, onClose }: EntryPro
         setFormError(d.error || 'Could not send your code right now. Please try again.');
         return;
       }
-      logModalEvent('cta_clicked', activeVariant, config.promoCode);
+      logModalEvent('cta_click', activeVariant, config.promoCode);
       setSubmitted(true);
     } catch {
       setFormError('Could not send your code right now. Please try again.');

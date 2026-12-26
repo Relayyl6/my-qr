@@ -380,7 +380,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
     const tick = () => {
       const diff = targetRef.current - smoothRef.current;
       if (Math.abs(diff) > 0.008) {
-        smoothRef.current += diff * 0.14;
+        smoothRef.current += diff * 0.085;
         const nextFrame = Math.round(smoothRef.current);
         setFrame((prev) => (prev !== nextFrame ? nextFrame : prev));
       } else if (smoothRef.current !== targetRef.current) {
@@ -456,7 +456,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
     targetRef.current = 0;
     setFrame(0);
     const startTime = performance.now();
-    const durationMs = 5800;
+    const durationMs = 8500;
 
     const step = (now: number) => {
       const t = clamp01((now - startTime) / durationMs);
@@ -501,7 +501,7 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
       {/* SCROLL-DRIVEN 66-FRAME STICKY THEATER — tree sprouts automatically as you scroll! */}
       <div
         ref={runwayRef}
-        className="relative w-full min-h-[205vh] lg:min-h-[260vh]"
+        className="relative w-full min-h-[340vh] lg:min-h-[460vh]"
       >
         <div className="sticky top-0 min-h-[100dvh] flex flex-col justify-center px-4 sm:px-6 lg:px-10 py-14 sm:py-16">
           {/* Whisper-soft radial atmospheric light directly on the page canvas (NO box, NO border!) */}
