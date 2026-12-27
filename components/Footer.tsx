@@ -332,9 +332,9 @@ export default function Footer({ theme = 'dark', className = '' }: FooterProps) 
               <h4 className="text-[13.5px] font-semibold text-white tracking-wide">Company</h4>
               <ul className="space-y-2.5 text-[13px] text-[#E5E7EB]/75">
                 <li>
-                  <a href="mailto:hello@dynamicqr.co" className="hover:text-white transition-colors">
+                  <Link href="/contact" className="hover:text-white transition-colors">
                     Contact
-                  </a>
+                  </Link>
                 </li>
                 <li>
                   <Link href="/privacy" className="hover:text-white transition-colors">

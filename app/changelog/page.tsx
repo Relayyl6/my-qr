@@ -4,7 +4,6 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import { CHANGELOG_ENTRIES, type ChangelogCategory } from '@/lib/changelog';
-import Footer from '@/components/Footer';
 import { FluidReveal } from '@/components/motion/FluidReveal';
 
 const CATEGORIES: Array<'All' | ChangelogCategory> = ['All', 'Feature', 'Conversion', 'Design', 'Fix'];
@@ -151,8 +150,6 @@ export default function ChangelogPage() {
           ))}
         </div>
       </main>
-
-      <Footer theme="dark" />
     </div>
   );
 }
