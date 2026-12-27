@@ -654,16 +654,16 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
   })();
 
   return (
-    <div className="w-full flex-1 min-h-[calc(100dvh-7rem)] flex flex-col items-center justify-center px-3 sm:px-6 py-8 sm:py-14">
-      <FluidStaggerGroup stepMs={60} className="w-full max-w-3xl flex flex-col items-center gap-6 sm:gap-7">
+    <div className="w-full flex-1 min-h-[calc(100dvh-7rem)] flex flex-col items-center justify-start sm:justify-center px-1 sm:px-6 py-4 sm:py-14">
+      <FluidStaggerGroup stepMs={60} className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-7">
         {/* Warm, uncluttered headline */}
-        <div data-fluid-item className="text-center space-y-2 max-w-xl">
+        <div data-fluid-item className="text-center space-y-1.5 sm:space-y-2 max-w-xl px-1">
           {firstName && (
             <p className="text-xs sm:text-[13px] font-medium text-muted-foreground tracking-wide">
               Welcome back, {firstName}
             </p>
           )}
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground leading-[1.15]">
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground leading-[1.15]">
             What do you want to create?
           </h1>
         </div>
@@ -672,7 +672,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
         <section
           data-fluid-item
           aria-label="Quick-Create Launchpad"
-          className="w-full rounded-3xl bg-surface-1 border border-border p-5 sm:p-7 shadow-[0_12px_40px_rgba(17,20,15,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5"
+          className="w-full rounded-2xl sm:rounded-3xl bg-surface-1 border border-border p-3.5 sm:p-7 shadow-[0_12px_40px_rgba(17,20,15,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-3.5 sm:space-y-5"
         >
           {/* Mode Pill Tabs */}
           <div
@@ -751,7 +751,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
 
             {/* Structured Mode-Specific Fields (optional — pressing Enter on main input still works instantly) */}
             <FluidExpand open={showOptions} className="!mt-0">
-              <div className="mt-3.5 rounded-2xl bg-surface-2/60 border border-border/80 p-3.5 sm:p-4 space-y-3">
+              <div className="mt-3 rounded-2xl bg-surface-2/60 border border-border/80 p-2.5 sm:p-4 space-y-3">
                 {activeTool === 'short_link' && (
                   <div className="grid sm:grid-cols-2 gap-2.5">
                     <label className="space-y-1 text-xs">
@@ -797,7 +797,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
                     </label>
                     <div className="space-y-1 text-xs">
                       <span className="font-medium text-muted-foreground block">Color</span>
-                      <div className="flex items-center gap-1.5 h-9">
+                      <div className="flex flex-wrap items-center gap-1.5 min-h-[36px]">
                         {QR_COLOR_SWATCHES.map((swatch) => {
                           const active = qrColor.toLowerCase() === swatch.hex.toLowerCase();
                           return (

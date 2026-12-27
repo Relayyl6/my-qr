@@ -478,7 +478,7 @@ export default function LinkInlineAnalytics({
 
       {/* Recent Scan Log Table (zero raw IPs) */}
       <div className="rounded-xl border border-border bg-surface-1 overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-1.5">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Clock className="w-4 h-4 text-brand" />
             <span>Recent Scans ({state.recentScans.length})</span>

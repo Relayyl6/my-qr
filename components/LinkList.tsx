@@ -151,11 +151,11 @@ export default function LinkList({
   return (
     <div className="w-full min-w-0 space-y-4">
       {/* Tab Switcher: Active vs Archived */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#11140F]/10 dark:border-white/10 pb-3">
-        <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-[#11140F]/10 dark:border-white/10 pb-3">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setTab('active')}
-            className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-full px-3.5 py-1.5 sm:py-1 text-xs font-medium transition-colors whitespace-nowrap ${
               tab === 'active'
                 ? 'bg-[#11140F] text-[#EEF0EA] dark:bg-white dark:text-[#11140F]'
                 : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5'
@@ -165,7 +165,7 @@ export default function LinkList({
           </button>
           <button
             onClick={() => setTab('archived')}
-            className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-full px-3.5 py-1.5 sm:py-1 text-xs font-medium transition-colors whitespace-nowrap ${
               tab === 'archived'
                 ? 'bg-[#11140F] text-[#EEF0EA] dark:bg-white dark:text-[#11140F]'
                 : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white hover:bg-[#11140F]/5 dark:hover:bg-white/5'
@@ -176,13 +176,13 @@ export default function LinkList({
         </div>
 
         {links.length > 2 && (
-          <div className="w-48 sm:w-60">
+          <div className="w-full sm:w-56">
             <input
               type="text"
               placeholder="Search links…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] px-3 py-1 text-xs text-[#11140F] dark:text-white placeholder:text-[#11140F]/35 dark:placeholder:text-white/35 outline-none focus:border-[#11140F] dark:focus:border-white transition-colors"
+              className="w-full rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] px-3 py-1.5 sm:py-1 text-xs text-[#11140F] dark:text-white placeholder:text-[#11140F]/35 dark:placeholder:text-white/35 outline-none focus:border-[#11140F] dark:focus:border-white transition-colors"
             />
           </div>
         )}
@@ -213,8 +213,8 @@ export default function LinkList({
                 }`}
               >
                 {/* Header row: Label & primary actions */}
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <Link
                       href={`/links/${link.id}`}
                       className="text-[14px] font-semibold text-[#11140F] dark:text-white hover:text-[#007A52] dark:hover:text-[#00E9A3] truncate transition-colors"
@@ -243,7 +243,7 @@ export default function LinkList({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0 text-[12px] flex-wrap justify-end">
+                  <div className="flex items-center gap-2.5 shrink-0 text-[12px] flex-wrap sm:justify-end">
                     {link.published === false && !link.isArchived && (
                       <button
                         type="button"
@@ -308,8 +308,8 @@ export default function LinkList({
                   </div>
                 )}
 
-                {/* Content: QR code on left, URL and details on right */}
-                <div className="flex items-start gap-3 sm:gap-4 min-w-0">
+                {/* Content: QR code stacked cleanly on mobile, left-aligned on sm+ */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-3 sm:gap-4 min-w-0">
                   <QrCodeCard
                     linkId={link.id}
                     published={link.published !== false}

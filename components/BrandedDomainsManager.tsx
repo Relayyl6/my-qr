@@ -427,8 +427,8 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
 
                         {/* DNS Instructions Block */}
                         {d.status !== 'verified' && (
-                          <div className="rounded-xl bg-white dark:bg-[#151912] border border-[#11140F]/10 dark:border-white/10 p-4 space-y-3 text-[12px]">
-                            <div className="font-semibold text-[#11140F]/80 dark:text-white/80 flex items-center justify-between">
+                          <div className="rounded-xl bg-white dark:bg-[#151912] border border-[#11140F]/10 dark:border-white/10 p-3 sm:p-4 space-y-3 text-[12px]">
+                            <div className="font-semibold text-[#11140F]/80 dark:text-white/80 flex flex-wrap items-center justify-between gap-1">
                               <span>Add these 2 records in your Domain DNS Manager:</span>
                               <span className="text-[11px] text-[#11140F]/50 dark:text-white/50 font-normal">Click icon to copy</span>
                             </div>

@@ -185,7 +185,7 @@ export default function LinkForm({
 
       {/* Destination URL & AI Enricher Trigger */}
       <div className="w-full min-w-0">
-        <div className="flex items-center justify-between mb-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
           <label htmlFor="destinationUrl" className="block text-[13px] font-medium text-[#11140F]/70 dark:text-white/70">
             Destination URL
           </label>
@@ -270,7 +270,7 @@ export default function LinkForm({
       {/* Custom Branded Domain Selector (if user has connected domains) */}
       {customDomains.length > 0 ? (
         <div className="w-full min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
             <label htmlFor="customDomainId" className="block text-[13px] font-medium text-[#11140F]/70 dark:text-white/70">
               Serving Domain Prefix
             </label>
@@ -297,7 +297,7 @@ export default function LinkForm({
 
       {/* Short Code Field */}
       <div className="w-full min-w-0">
-        <div className="flex items-center justify-between mb-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
           <label htmlFor="shortCode" className="block text-[13px] font-medium text-[#11140F]/70 dark:text-white/70">
             Short code
           </label>

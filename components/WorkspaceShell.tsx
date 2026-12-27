@@ -680,48 +680,48 @@ export default function WorkspaceShell({
         style={{
           top: 'var(--announcement-bar-height, 0px)',
         }}
-        className="md:hidden sticky z-40 w-full bg-white/95 dark:bg-[#0D0F0C]/95 backdrop-blur-md border-b border-[#11140F]/10 dark:border-white/10 px-4 py-3.5 flex items-center justify-between gap-2"
+        className="md:hidden sticky z-40 w-full bg-white/95 dark:bg-[#0D0F0C]/95 backdrop-blur-md border-b border-[#11140F]/10 dark:border-white/10 px-3 py-2.5 flex items-center justify-between gap-2"
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="min-w-[46px] min-h-[46px] inline-flex items-center justify-center rounded-xl bg-[#11140F]/6 dark:bg-white/8 text-[#11140F] dark:text-white hover:bg-[#11140F]/10 cursor-pointer shrink-0"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl bg-[#11140F]/6 dark:bg-white/8 text-[#11140F] dark:text-white hover:bg-[#11140F]/10 cursor-pointer shrink-0"
             aria-label="Open navigation menu"
           >
-            <Menu className="w-6 h-6" />
+            <Menu className="w-5 h-5" />
           </button>
           <button
             type="button"
             onClick={() => handleSelectSection('overview')}
-            className="flex items-center gap-2.5 cursor-pointer text-left min-w-0"
+            className="flex items-center gap-2 cursor-pointer text-left min-w-0"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F] shrink-0">
-              <QrMark className="w-4 h-4" fill="currentColor" />
+            <div className="w-7 h-7 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F] shrink-0">
+              <QrMark className="w-3.5 h-3.5" fill="currentColor" />
             </div>
-            <span className="font-bold text-[17px] tracking-tight text-[#11140F] dark:text-white truncate">DynamicQR</span>
+            <span className="font-bold text-[15.5px] tracking-tight text-[#11140F] dark:text-white truncate">DynamicQR</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {isAdmin && (
             <Link
               href="/admin"
-              className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 shadow-2xs hover:bg-emerald-500/20 transition-colors"
+              className="min-h-[34px] px-2 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 shadow-2xs hover:bg-emerald-500/20 transition-colors"
               title="Admin Console"
             >
-              <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="text-[11px] font-mono uppercase font-bold hidden xs:inline">Admin</span>
+              <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-[10.5px] font-mono uppercase font-bold hidden sm:inline">Admin</span>
             </Link>
           )}
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-500/20">
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-500/20">
             {tierName}
           </span>
           {user && (
             <button
               type="button"
               onClick={() => setShowAccountModal(true)}
-              className="w-9 h-9 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-[#11140F] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs ring-1 ring-[#11140F]/10 dark:ring-white/10 cursor-pointer"
+              className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-[#11140F] text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs ring-1 ring-[#11140F]/10 dark:ring-white/10 cursor-pointer"
               title="Account Settings"
             >
               {userAvatar ? (
@@ -1505,12 +1505,12 @@ export default function WorkspaceShell({
       <main
         className={`flex-1 min-w-0 transition-all duration-150 ${
           activeSection === 'overview'
-            ? 'p-4 sm:p-6 lg:p-8 flex flex-col bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
+            ? 'p-2.5 sm:p-6 lg:p-8 flex flex-col bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
             : activeSection === 'dashboard'
-            ? 'p-3 sm:p-4 lg:p-6 space-y-4 bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
+            ? 'p-2.5 sm:p-4 lg:p-6 space-y-3.5 sm:space-y-4 bg-[#F7F8F5] dark:bg-[#080907] text-[#11140F] dark:text-white'
             : density === 'compact'
-            ? 'p-3 sm:p-4 lg:p-6 space-y-4'
-            : 'p-4 sm:p-6 lg:p-8 space-y-6'
+            ? 'p-2.5 sm:p-4 lg:p-6 space-y-3.5 sm:space-y-4'
+            : 'p-2.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6'
         }`}
       >
         {/* Platform-Wide Broadcast Banner (Available to everyone regardless of tier) */}
@@ -1535,7 +1535,7 @@ export default function WorkspaceShell({
         {/* Compact Single-Band App Bar (Workstream AA: content starts <= 120px) */}
         {activeSection !== 'overview' && activeSection !== 'dashboard' && (
           <div className="space-y-2 pb-3 border-b border-border">
-            <div className="flex items-center justify-between gap-3 min-h-[48px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-h-[40px]">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
@@ -1698,7 +1698,7 @@ export default function WorkspaceShell({
       )}
 
       {claimBanner && (
-        <div role="status" className="fixed bottom-4 right-4 z-50 rounded-xl bg-brand text-brand-foreground px-4 py-2.5 text-xs font-semibold shadow-xl">
+        <div role="status" className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-50 rounded-xl bg-brand text-brand-foreground px-4 py-2.5 text-xs font-semibold shadow-xl">
           {claimBanner}
         </div>
       )}

@@ -432,7 +432,7 @@ export default function QrCanvasArtPanel({ value, onChange }: QrCanvasArtPanelPr
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#11140F]/65 dark:text-white/65">
               Paint Placement
             </span>
-            <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#11140F]/5 dark:bg-white/[0.06] text-[10.5px] font-semibold">
+            <div className="flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-[#11140F]/5 dark:bg-white/[0.06] text-[10.5px] font-semibold">
               {(
                 [
                   { id: 'background', label: 'Background' },

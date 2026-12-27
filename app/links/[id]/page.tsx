@@ -318,24 +318,24 @@ export default async function LinkDetailsPage({
             >
               {/* Inline Highlighted Metrics Bar — evenly distributed & centered across the card */}
               <div className="pb-5 border-b border-[#11140F]/8 dark:border-white/[0.08] space-y-3">
-                <div className="grid grid-cols-3 divide-x divide-[#11140F]/10 dark:divide-white/[0.1] items-center text-center">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-3 min-[420px]:divide-x divide-y min-[420px]:divide-y-0 divide-[#11140F]/10 dark:divide-white/[0.1] items-center text-center gap-3 min-[420px]:gap-0">
                   <div className="px-2 sm:px-4">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Total Scans
                     </span>
                     <div className="flex items-baseline justify-center gap-2 mt-1 flex-wrap">
-                      <strong className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums text-[#007A52] dark:text-[#00E9A3]">
+                      <strong className="text-2xl sm:text-4xl font-bold tracking-tight tabular-nums text-[#007A52] dark:text-[#00E9A3]">
                         {link.scanCount.toLocaleString()}
                       </strong>
                       {scans30d.length > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] text-[10.5px] font-mono font-semibold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] text-[10px] sm:text-[10.5px] font-mono font-semibold">
                           {scans30d.length.toLocaleString()} in 30d
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="px-2 sm:px-4">
+                  <div className="px-2 sm:px-4 pt-3 min-[420px]:pt-0">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Routing Rules
                     </span>
@@ -344,7 +344,7 @@ export default async function LinkDetailsPage({
                     </strong>
                   </div>
 
-                  <div className="px-2 sm:px-4">
+                  <div className="px-2 sm:px-4 pt-3 min-[420px]:pt-0">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
                       Last Scanned
                     </span>
@@ -418,7 +418,7 @@ export default async function LinkDetailsPage({
               data-tour="ld-tools"
               className="rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   QR Studio &amp; Routing Tools
                 </h2>

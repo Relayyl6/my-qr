@@ -693,9 +693,9 @@ export default function AiRoutingComposer({
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-2.5 shrink-0 overflow-x-auto gap-2">
-        <div className="flex gap-1.5 sm:gap-2 shrink-0">
+      {/* Tabs + Action Bar stacked cleanly on mobile */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-2.5 shrink-0 gap-2">
+        <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-0">
           <button
             type="button"
             onClick={() => setActiveTab('schedule')}

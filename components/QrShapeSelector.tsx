@@ -76,8 +76,8 @@ export default function QrShapeSelector({ value, onChange, compact = false }: Qr
   const setEyeBallShape = (eyeBallShape: QrEyeBallShape) => onChange({ ...value, eyeBallShape });
 
   const gridClass = compact
-    ? 'grid grid-cols-5 sm:grid-cols-6 gap-1.5'
-    : 'grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2';
+    ? 'grid grid-cols-3 sm:grid-cols-6 gap-1.5'
+    : 'grid grid-cols-3 sm:grid-cols-6 md:grid-cols-10 gap-2';
 
   const tileSizeClass = compact ? 'h-11 p-1.5' : 'h-12 sm:h-[52px] p-2';
 

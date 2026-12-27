@@ -1804,7 +1804,7 @@ export default function MicroSaasHub({
                             <span>Edit</span>
                           </button>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {!link.active && (
                             <>
                               <button
@@ -3083,7 +3083,7 @@ export default function MicroSaasHub({
                     ))}
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
                     value={shortenerForm.utmSource}
@@ -4174,7 +4174,7 @@ export default function MicroSaasHub({
                     ))}
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
                     value={editShortenerForm.utmSource}

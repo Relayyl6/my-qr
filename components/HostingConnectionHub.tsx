@@ -35,7 +35,7 @@ export default function HostingConnectionHub({ activeDomainName, onOpenDnsModal 
             <div className="w-7 h-7 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-[#34D399] flex items-center justify-center shrink-0">
               <Server className="w-4 h-4" />
             </div>
-            <h4 className="font-bold text-sm text-[#11140F] dark:text-white flex items-center gap-2">
+            <h4 className="font-bold text-sm text-[#11140F] dark:text-white flex flex-wrap items-center gap-1.5">
               <span>Point Domain to Your Website / Portfolio</span>
               <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[#11140F]/60 dark:text-white/60">
                 {isExpanded ? 'Collapse' : 'Setup Guide'}
@@ -47,9 +47,9 @@ export default function HostingConnectionHub({ activeDomainName, onOpenDnsModal 
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto min-w-0">
           {/* Platform Selector Segmented Tabs */}
-          <div className="flex items-center p-1 rounded-xl bg-white dark:bg-[#121518] border border-[#11140F]/10 dark:border-white/10 gap-1 shadow-2xs">
+          <div className="flex items-center p-1 rounded-xl bg-white dark:bg-[#121518] border border-[#11140F]/10 dark:border-white/10 gap-1 shadow-2xs overflow-x-auto max-w-full">
             <button
               type="button"
               onClick={() => {

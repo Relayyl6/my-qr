@@ -771,7 +771,7 @@ export default function AnalyticsHubPage() {
                     {/* 24-Hour Curve & Day-of-Week Radar (Recharts) */}
                     <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
                       <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5 text-brand" />
                             <span>Hourly Scan Rhythm (UTC)</span>
@@ -786,7 +786,7 @@ export default function AnalyticsHubPage() {
                       </div>
 
                       <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-xs">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                             <BarChart3 className="w-3.5 h-3.5 text-brand" />
                             <span>Day-of-Week Radar</span>
@@ -976,7 +976,7 @@ export default function AnalyticsHubPage() {
                 {/* TAB 3: LIVE SCAN STREAM */}
                 {tab === 'scans' && (
                   <section className="rounded-xl bg-surface-1 border border-border overflow-hidden">
-                    <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
+                    <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-1.5">
                       <h3 className="text-xs font-semibold flex items-center gap-1.5">
                         <Radio className="w-3.5 h-3.5 text-brand" />
                         <span>Latest Scans (last {display.rangeDays}d)</span>

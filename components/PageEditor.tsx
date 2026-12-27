@@ -345,7 +345,7 @@ export default function PageEditor({
       {/* Two-Column Editor Layout: Form on Left (60%), Live Preview on Right (40%) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Form Groups */}
-        <div className="lg:col-span-7 space-y-4 max-h-[750px] overflow-y-auto pr-1">
+        <div className="lg:col-span-7 space-y-4 lg:max-h-[750px] lg:overflow-y-auto lg:pr-1">
           {/* Section 0: AI Copy Generator (Optional Shortcut) */}
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 space-y-3">
             <div
@@ -715,8 +715,8 @@ export default function PageEditor({
                     key={idx}
                     className="p-3 rounded-lg border border-[#11140F]/10 dark:border-white/10 space-y-2 relative"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex-1 flex items-center gap-1.5">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                      <div className="flex-1 min-w-[160px] flex items-center gap-1.5">
                         <input
                           type="text"
                           value={item.name}
@@ -743,7 +743,7 @@ export default function PageEditor({
                           setPage((p) => ({ ...p, services: updated }));
                         }}
                         placeholder="Price (optional)"
-                        className="w-28 px-2.5 py-1 text-[12.5px] rounded border border-[#11140F]/10 dark:border-white/10 bg-transparent"
+                        className="w-full sm:w-28 flex-1 sm:flex-none px-2.5 py-1 text-[12.5px] rounded border border-[#11140F]/10 dark:border-white/10 bg-transparent"
                       />
                       <button
                         type="button"

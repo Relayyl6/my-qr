@@ -938,19 +938,19 @@ export default function WorkspaceOverviewTab({
         </div>
       )}
 
-      {/* 1.5. BREATHABLE KPI SNAPSHOT STRIP (horizontal snap carousel on mobile, 4-col grid on desktop) */}
+      {/* 1.5. BREATHABLE KPI SNAPSHOT STRIP (2x2 on mobile, 4-col on desktop) */}
       <FluidReveal preset="fade" delayMs={40}>
-        <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-1 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0">
-          <div className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
-            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-3.5 py-3 sm:px-5 sm:py-4 flex flex-col gap-0.5 sm:gap-1 shadow-xs">
+            <span className="text-[10px] sm:text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               Total Scans
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
                 {totalScansVolume.toLocaleString()}
               </span>
               <span
-                className={`text-[10.5px] font-mono font-semibold ${
+                className={`text-[10px] sm:text-[10.5px] font-mono font-semibold ${
                   scanGrowth.isNeutral
                     ? 'text-[#11140F]/50 dark:text-white/45'
                     : scanGrowth.isPositive
@@ -966,30 +966,30 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onNavigateSection('links')}
-            className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
+            className="min-w-0 text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-3.5 py-3 sm:px-5 sm:py-4 flex flex-col gap-0.5 sm:gap-1 shadow-xs transition-colors cursor-pointer"
           >
-            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+            <span className="text-[10px] sm:text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               Active Fleet
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
                 {totalAssetsCount.toLocaleString()}
               </span>
-              <span className="text-[11px] text-[#11140F]/50 dark:text-white/45">
+              <span className="text-[10.5px] sm:text-[11px] text-[#11140F]/50 dark:text-white/45">
                 {links.length} QR · {microSaasItems.length} tools
               </span>
             </div>
           </button>
 
-          <div className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-5 py-4 flex flex-col gap-1 shadow-xs">
-            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] px-3.5 py-3 sm:px-5 sm:py-4 flex flex-col gap-0.5 sm:gap-1 shadow-xs">
+            <span className="text-[10px] sm:text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               Routing Health
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#007A52] dark:text-[#00E9A3]">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#007A52] dark:text-[#00E9A3]">
                 {healthScore}%
               </span>
-              <span className="text-[11px] text-[#11140F]/50 dark:text-white/45">
+              <span className="text-[10.5px] sm:text-[11px] text-[#11140F]/50 dark:text-white/45">
                 endpoints live
               </span>
             </div>
@@ -998,17 +998,17 @@ export default function WorkspaceOverviewTab({
           <button
             type="button"
             onClick={() => onNavigateSection('mailing')}
-            className="min-w-[168px] sm:min-w-0 shrink-0 sm:shrink snap-start text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-5 py-4 flex flex-col gap-1 shadow-xs transition-colors cursor-pointer"
+            className="min-w-0 text-left rounded-2xl bg-white dark:bg-[#0D110E] border border-[#11140F]/12 dark:border-white/[0.12] hover:border-[#007A52]/40 dark:hover:border-[#00E9A3]/35 px-3.5 py-3 sm:px-5 sm:py-4 flex flex-col gap-0.5 sm:gap-1 shadow-xs transition-colors cursor-pointer"
           >
-            <span className="text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
+            <span className="text-[10px] sm:text-[10.5px] font-mono uppercase tracking-wider text-[#11140F]/50 dark:text-white/45">
               VIP Leads
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[#11140F] dark:text-white">
                 {totalSubscribers.toLocaleString()}
               </span>
-              <span className="text-[11px] text-[#11140F]/50 dark:text-white/45">
-                across {mailLists.length} {mailLists.length === 1 ? 'list' : 'lists'}
+              <span className="text-[10.5px] sm:text-[11px] text-[#11140F]/50 dark:text-white/45">
+                {mailLists.length} {mailLists.length === 1 ? 'list' : 'lists'}
               </span>
             </div>
           </button>
@@ -1767,10 +1767,10 @@ export default function WorkspaceOverviewTab({
                   <YAxis
                     type="category"
                     dataKey="name"
-                    width={116}
+                    width={84}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: isDark ? 'rgba(255,255,255,0.75)' : 'rgba(17,20,15,0.75)', fontSize: 10.5 }}
+                    tick={{ fill: isDark ? 'rgba(255,255,255,0.75)' : 'rgba(17,20,15,0.75)', fontSize: 10 }}
                   />
                   <Tooltip
                     cursor={{ fill: isDark ? 'rgba(0,233,163,0.06)' : 'rgba(0,122,82,0.05)' }}

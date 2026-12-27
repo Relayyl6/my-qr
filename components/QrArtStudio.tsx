@@ -614,16 +614,17 @@ export default function QrArtStudio({
   };
 
   return (
-    <div className="rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#121610] p-5 sm:p-7 shadow-2xl space-y-5 max-w-2xl w-full max-h-[92vh] overflow-y-auto text-[#11140F] dark:text-white">
+    <div className="rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#121610] p-3.5 sm:p-7 shadow-2xl space-y-4 sm:space-y-5 max-w-2xl w-full max-h-[92vh] overflow-y-auto text-[#11140F] dark:text-white">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#11140F]/10 dark:border-white/10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-purple-500/10 dark:bg-purple-500/20 flex items-center justify-center">
+      <div className="flex items-start sm:items-center justify-between gap-2 pb-3 border-b border-[#11140F]/10 dark:border-white/10">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-purple-500/10 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
             <Palette className="w-4.5 h-4.5 text-purple-600 dark:text-purple-400" />
           </div>
-          <div>
-            <h3 className="text-[16px] font-semibold text-[#11140F] dark:text-white flex items-center gap-2">
-              AI QR Art Studio for <span className="font-mono text-purple-600 dark:text-purple-400">/id/{shortCode}</span>
+          <div className="min-w-0">
+            <h3 className="text-[14.5px] sm:text-[16px] font-semibold text-[#11140F] dark:text-white flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+              <span>AI QR Art Studio</span>
+              <span className="font-mono text-xs sm:text-sm text-purple-600 dark:text-purple-400">/id/{shortCode}</span>
             </h3>
             <p className="text-[12px] text-[#11140F]/55 dark:text-white/60">
               Generative scannable artwork with radiant multi-stop gradients & brand emblems
