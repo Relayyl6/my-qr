@@ -149,6 +149,7 @@ export default function LinkForm({
   const handlePasteDestination = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const pasted = e.clipboardData.getData('text').trim();
     if (pasted.startsWith('http://') || pasted.startsWith('https://')) {
+      e.preventDefault();
       setDestinationUrl(pasted);
       // Automatically trigger enrichment on paste
       setTimeout(() => handleEnrich(pasted), 50);
@@ -227,17 +228,17 @@ export default function LinkForm({
 
       {/* Health Check Warning Banner */}
       {enrichmentData?.health && !enrichmentData.health.isHealthy && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 text-[12.5px] text-amber-900 space-y-1">
-          <div className="flex items-center gap-2 font-semibold text-amber-950">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-amber-300 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 text-[12.5px] text-amber-900 dark:text-amber-200 space-y-1">
+          <div className="flex items-center gap-2 font-semibold text-amber-950 dark:text-amber-100">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>Pre-Print Health Warning</span>
           </div>
-          <p className="text-amber-800/90 text-[12px]">
+          <p className="text-amber-800/90 dark:text-amber-200/80 text-[12px]">
             Checking destination before you print physical flyers:
           </p>
-          <ul className="list-disc list-inside text-[11.5px] text-amber-900/80 pl-1 space-y-0.5">
+          <ul className="list-disc list-inside text-[11.5px] text-amber-900/80 dark:text-amber-200/75 pl-1 space-y-0.5 break-all [overflow-wrap:anywhere]">
             {enrichmentData.health.warnings.map((warn, i) => (
-              <li key={i}>{warn}</li>
+              <li key={i} className="break-all [overflow-wrap:anywhere]">{warn}</li>
             ))}
           </ul>
         </div>

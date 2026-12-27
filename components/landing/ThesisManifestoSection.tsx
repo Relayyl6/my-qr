@@ -48,7 +48,7 @@ export default function ThesisManifestoSection() {
           </p>
         </FluidReveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-[#11140F]/10 dark:border-white/10 pt-8 sm:pt-10 gap-6 sm:gap-0">
+        <div className="grid grid-cols-3 border-t border-[#11140F]/10 dark:border-white/10 pt-6 sm:pt-10 gap-0">
           {PLATFORM_PILLARS.map((pillar, idx) => (
             <FluidReveal
               key={pillar.value}
@@ -57,18 +57,18 @@ export default function ThesisManifestoSection() {
               threshold={0.15}
               className={
                 idx > 0
-                  ? 'sm:border-l sm:border-[#11140F]/10 dark:sm:border-white/10 sm:pl-8'
-                  : 'sm:pr-8'
+                  ? 'border-l border-[#11140F]/10 dark:border-white/10 pl-3 sm:pl-8 pr-1 sm:pr-4'
+                  : 'pr-2 sm:pr-8'
               }
             >
-              <div className="space-y-1.5">
+              <div className="space-y-1 sm:space-y-1.5">
                 <div
-                  className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-none tabular-nums"
+                  className="text-lg min-[400px]:text-xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.03em] text-[#11140F] dark:text-white leading-none tabular-nums whitespace-nowrap"
                   style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
                 >
                   {pillar.value}
                 </div>
-                <p className="text-[13px] font-medium text-[#11140F]/60 dark:text-white/55">
+                <p className="text-[10.5px] sm:text-[13px] font-medium text-[#11140F]/60 dark:text-white/55 leading-snug">
                   {pillar.label}
                 </p>
               </div>

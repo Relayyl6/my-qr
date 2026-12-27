@@ -357,7 +357,7 @@ export default function HeaderNav({
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#11140F] dark:bg-white/10 text-white group-hover:bg-[#007A52] dark:group-hover:bg-[#00E9A3]/20 transition-colors shadow-2xs shrink-0">
                   <QrMark className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="#FFFFFF" />
                 </div>
-                <span className="hidden xxs:inline font-bold tracking-tight text-[13.5px] min-[380px]:text-[14.5px] sm:text-[17.5px] text-[#11140F] dark:text-white whitespace-nowrap">
+                <span className="hidden sm:inline font-bold tracking-tight text-[15px] md:text-[17.5px] text-[#11140F] dark:text-white whitespace-nowrap">
                   DynamicQR
                 </span>
               </a>
@@ -368,7 +368,7 @@ export default function HeaderNav({
               <button
                 type="button"
                 onClick={() => handleTabClick('workspace')}
-                className={`min-h-[38px] px-2 min-[380px]:px-2.5 sm:px-4 py-1.5 rounded-full text-[11.5px] min-[380px]:text-[12px] sm:text-[13px] font-semibold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[36px] px-2.5 sm:px-4 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-semibold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'workspace'
                     ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
                     : 'text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white'
@@ -376,8 +376,8 @@ export default function HeaderNav({
                 title="Switch to Workspace"
               >
                 <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="hidden xs:inline">Workspace</span>
-                <span className="xs:hidden">App</span>
+                <span className="hidden sm:inline">Workspace</span>
+                <span className="sm:hidden">App</span>
                 {user && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -390,7 +390,7 @@ export default function HeaderNav({
               <button
                 type="button"
                 onClick={() => handleTabClick('overview')}
-                className={`min-h-[38px] px-2 min-[380px]:px-2.5 sm:px-4 py-1.5 rounded-full text-[11.5px] min-[380px]:text-[12px] sm:text-[13px] font-semibold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[36px] px-2.5 sm:px-4 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-semibold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'overview'
                     ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
                     : 'text-[#11140F]/65 dark:text-white/65 hover:text-[#11140F] dark:hover:text-white'

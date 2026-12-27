@@ -5,20 +5,8 @@ import Link from 'next/link';
 import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import {
   ArrowLeft,
-  User,
-  CreditCard,
-  Users,
-  Key,
-  Webhook,
-  Activity,
-  Bot,
-  Shield,
   ExternalLink,
   Loader2,
-  Lock,
-  Bell,
-  FileSpreadsheet,
-  Building2,
 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
@@ -54,57 +42,13 @@ import { SecurityTab, SessionsTab } from '@/components/settings/SecuritySessions
 import { ApiKeysTab } from '@/components/settings/ApiKeysTab';
 import { WebhooksTab } from '@/components/settings/WebhooksTab';
 import { AgentsTab } from '@/components/settings/AgentsTab';
+import {
+  SettingsMobileTabs,
+  SettingsSidebarNav,
+  VALID_SETTINGS_SECTIONS,
+} from '@/components/settings/SettingsNav';
 
-const NAV_GROUPS: Array<{
-  label: string;
-  items: Array<{ id: SettingsSection; label: string; icon: React.ComponentType<{ className?: string }> }>;
-}> = [
-  {
-    label: 'Personal',
-    items: [
-      { id: 'profile', label: 'Profile & Timezone', icon: User },
-      { id: 'notifications', label: 'Notifications', icon: Bell },
-      { id: 'sessions', label: 'Sessions', icon: Shield },
-    ],
-  },
-  {
-    label: 'Workspace',
-    items: [
-      { id: 'workspace', label: 'Workspace Details', icon: Building2 },
-      { id: 'billing', label: 'Billing & Usage', icon: CreditCard },
-      { id: 'members', label: 'Members & Roles', icon: Users },
-      { id: 'imports', label: 'Import History', icon: FileSpreadsheet },
-      { id: 'security', label: 'Security', icon: Lock },
-      { id: 'activity', label: 'Activity Log', icon: Activity },
-    ],
-  },
-  {
-    label: 'Developer',
-    items: [
-      { id: 'api', label: 'API & OAuth Apps', icon: Key },
-      { id: 'webhooks', label: 'Webhooks', icon: Webhook },
-    ],
-  },
-  {
-    label: 'AI',
-    items: [{ id: 'agents', label: 'Agent Activity', icon: Bot }],
-  },
-];
-
-const VALID_SECTIONS: SettingsSection[] = [
-  'profile',
-  'notifications',
-  'sessions',
-  'workspace',
-  'billing',
-  'members',
-  'imports',
-  'security',
-  'activity',
-  'api',
-  'webhooks',
-  'agents',
-];
+const VALID_SECTIONS = VALID_SETTINGS_SECTIONS;
 
 export default function SettingsPage() {
   const [section, setSection] = useState<SettingsSection>('profile');
@@ -400,12 +344,20 @@ export default function SettingsPage() {
             pages: lim.pages_live?.used ?? 0,
             customDomains: lim.custom_domains?.used ?? 0,
             seats: lim.workspace_seats?.used ?? 1,
+            scansMonthly: lim.scans_monthly?.used ?? 0,
+            aiUsedUsd: lim.ai_budget_monthly?.used_usd ?? 0,
+            aiRemainingUsd:
+              lim.ai_budget_monthly?.remaining_usd ??
+              Number((ent.ai_credits_monthly_cents / 100).toFixed(2)),
             limits: {
               links: lim.links?.limit ?? ent.links_total,
               customDomains: lim.custom_domains?.limit ?? ent.custom_domains,
               pages: lim.pages_live?.limit ?? ent.pages_live,
               seats: lim.workspace_seats?.limit ?? ent.workspace_seats,
-              aiBudgetUsd: Number((ent.ai_credits_monthly_cents / 100).toFixed(2)),
+              scansMonthly: lim.scans_monthly?.limit ?? ent.scans_monthly,
+              aiBudgetUsd:
+                lim.ai_budget_monthly?.limit_usd ??
+                Number((ent.ai_credits_monthly_cents / 100).toFixed(2)),
             },
           });
         })
@@ -642,73 +594,11 @@ export default function SettingsPage() {
         )}
 
         {/* Mobile horizontal tab strip so content is immediately visible above the fold */}
-        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Settings sections">
-          {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
-            const active = section === item.id;
-            const showApiLock = item.id === 'api' && apiLocked;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => selectSection(item.id)}
-                className={`h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 cursor-pointer ${
-                  active
-                    ? 'bg-brand/15 text-brand border-brand/25 font-semibold'
-                    : 'bg-surface-1 text-muted-foreground border-border'
-                }`}
-              >
-                <span>{item.label}</span>
-                {showApiLock && <Lock className="w-2.5 h-2.5 shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
+        <SettingsMobileTabs section={section} onSelect={selectSection} />
 
         <div className="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)] gap-5 items-start">
           {/* Secondary Left Nav — sticky while scrolling right pane */}
-          <nav
-            className="hidden lg:block space-y-3.5 lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1"
-            aria-label="Settings navigation"
-          >
-            {NAV_GROUPS.map((group) => (
-              <div key={group.label} className="space-y-0.5">
-                <p className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground/80 font-semibold">
-                  {group.label}
-                </p>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = section === item.id;
-                  const showApiLock = item.id === 'api' && apiLocked;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => selectSection(item.id)}
-                      className={`w-full min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-brand/15 text-brand border border-brand/25'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-surface-2 border border-transparent'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {showApiLock && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-surface-3 px-1.5 py-0.5 text-[9.5px] font-mono text-muted-foreground shrink-0">
-                          <Lock className="w-2.5 h-2.5" /> Plus
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+          <SettingsSidebarNav section={section} onSelect={selectSection} />
 
           {/* Content Column — delegates each tab to its dedicated module */}
           <main className="space-y-4 min-w-0">

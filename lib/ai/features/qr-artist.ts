@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { runAI } from "@/lib/ai/run";
 import { assertFeatureAccess } from "@/lib/ai/flags";
@@ -114,5 +115,7 @@ export async function saveQrArtworkAction(
     }),
   ]);
 
+  revalidatePath(`/links/${linkId}`);
+  revalidatePath('/');
   return { success: true, artworkId: artwork.id };
 }

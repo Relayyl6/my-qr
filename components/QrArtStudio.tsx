@@ -42,6 +42,8 @@ interface QrArtStudioProps {
   label?: string | null;
   userTier?: string;
   isAdmin?: boolean;
+  initialStyle?: Record<string, any> | null;
+  onSaved?: () => void;
   onClose?: () => void;
 }
 
@@ -134,7 +136,7 @@ function getEmblemSvgDataUri(type: CenterEmblem, initial = 'L', color = '#064E3B
   if (type === 'none') return '';
   let inner = '';
   if (type === 'leaf') {
-    inner = `<path d="M12 3C7 3 3 7 3 12c0 4.5 3.3 8.2 7.7 8.9.4.1.8-.2.8-.7v-4.7c0-.5-.4-.8-.8-.9-2-.4-3.2-2.1-3.2-4.1 0-2.5 2-4.5 4.5-4.5 3 0 5.4 2.4 5.4 5.4 0 1.7-.8 3.2-2.1 4.1-.4.3-.5.7-.4 1.2l.4 2.4c.1.5.5.7 1 .5 4.2-1.6 7.1-5.7 7.1-10.7 0-5-4-9-9-9z" fill="${color}"/>`;
+    inner = `<path d="M18.6 4.8C12.1 4.8 6.4 8.2 5.4 14.8c-.2 1.3 0 2.5.4 3.6l1.7-1.7c2.8-2.8 5.6-4.7 8.4-6-2.3 2.1-4.8 4.4-7.1 7.2l-.7.8c1.1.4 2.4.6 3.7.4 6.5-.9 8.7-6.7 8.5-13.2 0-.6-.5-1.1-1.7-1.1z" fill="${color}"/><path d="M4.6 19.6c1.5-1.9 3.6-4 6.4-6" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round"/>`;
   } else if (type === 'star') {
     inner = `<polygon points="12,2.5 14.8,8.2 21,9.1 16.5,13.5 17.6,19.7 12,16.8 6.4,19.7 7.5,13.5 3,9.1 9.2,8.2" fill="${color}"/>`;
   } else if (type === 'sparkles') {
@@ -161,10 +163,13 @@ export default function QrArtStudio({
   label,
   userTier = 'free',
   isAdmin = false,
+  initialStyle = null,
+  onSaved,
   onClose,
 }: QrArtStudioProps) {
   const canPublishArt = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
-  const isDraft = published === false;
+  const [localPublished, setLocalPublished] = useState(published);
+  const isDraft = localPublished === false;
   const isPreviewProtected = isDraft || !canPublishArt;
 
   const [upgradeModalFeatures, setUpgradeModalFeatures] = useState<GatedFeatureKey[] | null>(null);
@@ -174,26 +179,72 @@ export default function QrArtStudio({
   const gradientId = useId().replace(/:/g, '');
   const [selectedPreset, setSelectedPreset] = useState<ArtPreset>(ART_PRESETS[0]);
   const [promptText, setPromptText] = useState(ART_PRESETS[0].prompt);
-  const [centerEmblem, setCenterEmblem] = useState<CenterEmblem>('leaf');
-  const [customCenterImage, setCustomCenterImage] = useState<string>('');
-  const [centerCrop, setCenterCrop] = useState<QrCenterImageCrop>('square');
-  const [centerSizeFraction, setCenterSizeFraction] = useState<number>(0.24);
+  const [centerEmblem, setCenterEmblem] = useState<CenterEmblem>(() => {
+    if (typeof initialStyle?.centerLogoSrc === 'string' && initialStyle.centerLogoSrc.startsWith('data:')) {
+      return 'custom';
+    }
+    return 'leaf';
+  });
+  const [customCenterImage, setCustomCenterImage] = useState<string>(() =>
+    typeof initialStyle?.centerLogoSrc === 'string' && initialStyle.centerLogoSrc.startsWith('data:')
+      ? initialStyle.centerLogoSrc
+      : ''
+  );
+  const [centerCrop, setCenterCrop] = useState<QrCenterImageCrop>(() =>
+    initialStyle?.centerCrop === 'circle' || initialStyle?.centerCrop === 'rounded' ? initialStyle.centerCrop : 'square'
+  );
+  const [centerSizeFraction, setCenterSizeFraction] = useState<number>(() =>
+    typeof initialStyle?.centerSizeFraction === 'number'
+      ? Math.min(0.28, Math.max(0.16, initialStyle.centerSizeFraction))
+      : 0.24
+  );
   const [exportMode, setExportMode] = useState<'pure-qr' | 'poster'>('pure-qr');
-  const [transparentBg, setTransparentBg] = useState<boolean>(false);
+  const [transparentBg, setTransparentBg] = useState<boolean>(() => Boolean(initialStyle?.transparentBg));
   const [qrShape, setQrShape] = useQrShapePreference(shortCode);
   const [showShapeStudio, setShowShapeStudio] = useState(true);
-  const [backdropArt, setBackdropArt] = useState<QrBackdropArtConfig | null>(null);
+  const [backdropArt, setBackdropArt] = useState<QrBackdropArtConfig | null>(() =>
+    initialStyle?.backdropArt && typeof initialStyle.backdropArt === 'object'
+      ? (initialStyle.backdropArt as QrBackdropArtConfig)
+      : null
+  );
   const [showCanvasStudio, setShowCanvasStudio] = useState(true);
   const customImageInputRef = useRef<HTMLInputElement>(null);
-  const [styleSpec, setStyleSpec] = useState<QrStyleSpec>({
-    fgColor: ART_PRESETS[0].fgColor,
-    bgColor: ART_PRESETS[0].bgColor,
-    accentColor: ART_PRESETS[0].accentColor,
-    cornerDotColor: ART_PRESETS[0].cornerDotColor,
-    gradientType: 'linear',
-    gradientColors: [ART_PRESETS[0].gradientColors[0], ART_PRESETS[0].gradientColors[1]],
-    artisticStyle: ART_PRESETS[0].name,
-    errorCorrectionLevel: 'H',
+  const [styleSpec, setStyleSpec] = useState<QrStyleSpec>(() => {
+    const base: QrStyleSpec = {
+      fgColor: ART_PRESETS[0].fgColor,
+      bgColor: ART_PRESETS[0].bgColor,
+      accentColor: ART_PRESETS[0].accentColor,
+      cornerDotColor: ART_PRESETS[0].cornerDotColor,
+      gradientType: 'linear',
+      gradientColors: [ART_PRESETS[0].gradientColors[0], ART_PRESETS[0].gradientColors[1]],
+      artisticStyle: ART_PRESETS[0].name,
+      errorCorrectionLevel: 'H',
+    };
+    if (!initialStyle) return base;
+    return {
+      fgColor: typeof initialStyle.fgColor === 'string' ? initialStyle.fgColor : base.fgColor,
+      bgColor: typeof initialStyle.bgColor === 'string' ? initialStyle.bgColor : base.bgColor,
+      accentColor: typeof initialStyle.accentColor === 'string' ? initialStyle.accentColor : base.accentColor,
+      cornerDotColor:
+        typeof initialStyle.cornerDotColor === 'string' ? initialStyle.cornerDotColor : base.cornerDotColor,
+      gradientType:
+        initialStyle.gradientType === 'none' || initialStyle.gradientType === 'radial' || initialStyle.gradientType === 'linear'
+          ? initialStyle.gradientType
+          : base.gradientType,
+      gradientColors:
+        Array.isArray(initialStyle.gradientColors) && initialStyle.gradientColors.length >= 2
+          ? [String(initialStyle.gradientColors[0]), String(initialStyle.gradientColors[1])]
+          : base.gradientColors,
+      artisticStyle:
+        typeof initialStyle.artisticStyle === 'string' ? initialStyle.artisticStyle : base.artisticStyle,
+      errorCorrectionLevel:
+        initialStyle.errorCorrectionLevel === 'L' ||
+        initialStyle.errorCorrectionLevel === 'M' ||
+        initialStyle.errorCorrectionLevel === 'Q' ||
+        initialStyle.errorCorrectionLevel === 'H'
+          ? initialStyle.errorCorrectionLevel
+          : 'H',
+    };
   });
   const computeScannability = (fgHex: string, bgHex: string, ecc: 'L' | 'M' | 'Q' | 'H' = 'H'): ScannabilityResult => {
     const ev = evaluateQrScannability({
@@ -216,6 +267,14 @@ export default function QrArtStudio({
   );
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const lastGradientEndRef = useRef<string>(
+    Array.isArray(initialStyle?.gradientColors) &&
+      initialStyle.gradientColors[1] &&
+      initialStyle.gradientColors[1] !== initialStyle.gradientColors[0]
+      ? String(initialStyle.gradientColors[1])
+      : ART_PRESETS[0].gradientColors[1] || '#00E9A3'
+  );
   const qrRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -266,6 +325,7 @@ export default function QrArtStudio({
 
   const handleSaveArtwork = async () => {
     if (!styleSpec) return;
+    setSavingDraft(true);
     try {
       await saveQrArtworkAction(
         linkId,
@@ -279,20 +339,42 @@ export default function QrArtStudio({
           centerCrop,
           centerSizeFraction,
           transparentBg,
+          backdropArt: backdropArt || null,
         },
         scannability?.score || 96
       );
       setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
+      setStudioNotice('Artwork draft saved.');
+      onSaved?.();
+      setTimeout(() => setSaved(false), 2600);
     } catch (err: any) {
       console.error('Failed to save QR artwork:', err);
+      setStudioNotice(err?.message || 'Could not save draft right now.');
+    } finally {
+      setSavingDraft(false);
     }
   };
 
   const handleCustomColorChange = (startHex: string, endHex?: string, isGradient?: boolean) => {
-    const nextIsGradient = isGradient ?? styleSpec.gradientType !== 'none';
+    const currentlyGradient = styleSpec.gradientType !== 'none' && styleSpec.gradientColors[0] !== styleSpec.gradientColors[1];
+    const nextIsGradient = isGradient ?? currentlyGradient;
     const nextStart = startHex;
-    const nextEnd = endHex ?? (nextIsGradient ? styleSpec.gradientColors[1] || startHex : startHex);
+
+    let nextEnd = nextStart;
+    if (nextIsGradient) {
+      const candidate = endHex ?? styleSpec.gradientColors[1] ?? lastGradientEndRef.current;
+      if (candidate && candidate.toUpperCase() !== nextStart.toUpperCase()) {
+        nextEnd = candidate;
+      } else if (lastGradientEndRef.current && lastGradientEndRef.current.toUpperCase() !== nextStart.toUpperCase()) {
+        nextEnd = lastGradientEndRef.current;
+      } else {
+        nextEnd = nextStart.toUpperCase() === '#007A52' ? '#0F172A' : '#00A876';
+      }
+      lastGradientEndRef.current = nextEnd;
+    } else if (styleSpec.gradientColors[1] && styleSpec.gradientColors[1].toUpperCase() !== styleSpec.gradientColors[0]?.toUpperCase()) {
+      lastGradientEndRef.current = styleSpec.gradientColors[1];
+    }
+
     setStyleSpec((prev) => ({
       ...prev,
       fgColor: nextStart,
@@ -578,7 +660,7 @@ export default function QrArtStudio({
             </button>
             <button
               type="button"
-              onClick={() => handleCustomColorChange(styleSpec.gradientColors[0] || styleSpec.fgColor, styleSpec.gradientColors[1] || '#059669', true)}
+              onClick={() => handleCustomColorChange(styleSpec.gradientColors[0] || styleSpec.fgColor, undefined, true)}
               className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
                 isGradientActive
                   ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-2xs'
@@ -829,6 +911,8 @@ export default function QrArtStudio({
                 size={196}
                 level="H"
                 fgColor={styleSpec.fgColor}
+                eyeFrameColor={styleSpec.accentColor || styleSpec.fgColor}
+                eyeBallColor={styleSpec.cornerDotColor || styleSpec.fgColor}
                 gradientColors={
                   isGradientActive
                     ? [
@@ -946,11 +1030,14 @@ export default function QrArtStudio({
                 const res = await publishQrLink(linkId);
                 setPublishing(false);
                 if (res.success) {
+                  setLocalPublished(true);
                   setStudioNotice('Artwork saved and QR link published.');
+                  onSaved?.();
                 } else if (res.message) {
                   setStudioNotice(res.message);
                 }
               }}
+              isSavingDraft={savingDraft}
               isPublishing={publishing}
               draftLabel={saved ? 'Draft Saved' : 'Save to Draft'}
               publishLabel="Publish Artwork"
@@ -980,7 +1067,7 @@ export default function QrArtStudio({
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{exportMode === 'pure-qr' ? 'PNG' : 'Poster PNG'}</span>
-                {!canPublishArt && <PremiumTag tier="plus" />}
+                {!canPublishArt && <PremiumTag tier="plus" inverted />}
               </button>
               <button
                 type="button"

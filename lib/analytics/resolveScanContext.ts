@@ -83,8 +83,8 @@ export function extractClientIp(headerList: HeaderReader): string | null {
 }
 
 export function extractEdgeGeoHeaders(headerList: HeaderReader): EdgeGeoHeaders {
-  const latRaw = headerList.get('x-vercel-ip-latitude');
-  const lngRaw = headerList.get('x-vercel-ip-longitude');
+  const latRaw = headerList.get('x-vercel-ip-latitude') || headerList.get('cf-iplatitude');
+  const lngRaw = headerList.get('x-vercel-ip-longitude') || headerList.get('cf-iplongitude');
   const lat = latRaw ? parseFloat(latRaw) : NaN;
   const lng = lngRaw ? parseFloat(lngRaw) : NaN;
 
@@ -93,11 +93,21 @@ export function extractEdgeGeoHeaders(headerList: HeaderReader): EdgeGeoHeaders 
       decodeHeader(headerList.get('x-vercel-ip-country')) ||
       decodeHeader(headerList.get('cf-ipcountry')) ||
       null,
-    region: decodeHeader(headerList.get('x-vercel-ip-country-region')),
-    city: decodeHeader(headerList.get('x-vercel-ip-city')),
+    region:
+      decodeHeader(headerList.get('x-vercel-ip-country-region')) ||
+      decodeHeader(headerList.get('cf-region')) ||
+      decodeHeader(headerList.get('cf-region-code')) ||
+      null,
+    city:
+      decodeHeader(headerList.get('x-vercel-ip-city')) ||
+      decodeHeader(headerList.get('cf-ipcity')) ||
+      null,
     lat: Number.isFinite(lat) ? lat : null,
     lng: Number.isFinite(lng) ? lng : null,
-    timezone: decodeHeader(headerList.get('x-vercel-ip-timezone')),
+    timezone:
+      decodeHeader(headerList.get('x-vercel-ip-timezone')) ||
+      decodeHeader(headerList.get('cf-timezone')) ||
+      null,
   };
 }
 

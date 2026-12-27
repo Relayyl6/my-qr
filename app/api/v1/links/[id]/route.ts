@@ -3,13 +3,40 @@ import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
-import { validateDestinationUrl } from '@/lib/url/validateAndTrack';
+import {
+  isValidTrackingValue,
+  sanitizeTrackingValue,
+  validateDestinationUrl,
+  type LinkRecordTracking,
+} from '@/lib/url/validateAndTrack';
 import { formatShortUrl } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
+
+function normalizeTrackingInput(raw: unknown): LinkRecordTracking | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as {
+    params?: Record<string, unknown>;
+    conflictPolicy?: unknown;
+  };
+  const paramsObj = obj.params && typeof obj.params === 'object' ? obj.params : {};
+  const keys = ['source', 'medium', 'campaign', 'term', 'content'] as const;
+  const cleanParams: Record<string, string> = {};
+  for (const key of keys) {
+    const val = sanitizeTrackingValue(typeof paramsObj[key] === 'string' ? paramsObj[key] : undefined);
+    if (val && isValidTrackingValue(val)) {
+      cleanParams[key] = val;
+    }
+  }
+  if (Object.keys(cleanParams).length === 0) return null;
+  return {
+    params: cleanParams,
+    conflictPolicy: obj.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+  };
+}
 
 function serializeLink(l: {
   id: string;
@@ -18,6 +45,9 @@ function serializeLink(l: {
   published: boolean;
   shortCode: string;
   destinationUrl: string;
+  tracking?: unknown;
+  notes?: string | null;
+  tags?: string[] | null;
   scanCount: number;
   version: number;
   createdAt: Date;
@@ -31,6 +61,9 @@ function serializeLink(l: {
     code: l.shortCode,
     short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
     destination: l.destinationUrl,
+    tracking: normalizeTrackingInput(l.tracking),
+    notes: l.notes ?? null,
+    tags: Array.isArray(l.tags) ? l.tags : [],
     scan_count: l.scanCount,
     version: l.version,
     created_at: l.createdAt.toISOString(),
@@ -126,9 +159,20 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     destination?: string;
     title?: string;
     status?: 'active' | 'paused';
+    tracking?: LinkRecordTracking | null;
+    notes?: string | null;
+    tags?: string[];
   } | null;
 
-  const data: { destinationUrl?: string; label?: string; published?: boolean; version: number } = {
+  const data: {
+    destinationUrl?: string;
+    label?: string;
+    published?: boolean;
+    tracking?: any;
+    notes?: string | null;
+    tags?: string[];
+    version: number;
+  } = {
     version: existing.version + 1,
   };
 
@@ -151,6 +195,52 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
   }
   if (body?.status === 'active' || body?.status === 'paused') {
     data.published = body.status === 'active';
+  }
+  if (body && 'tracking' in body) {
+    if (body.tracking === null) {
+      data.tracking = null;
+    } else if (body.tracking && typeof body.tracking === 'object') {
+      const paramsObj =
+        body.tracking.params && typeof body.tracking.params === 'object'
+          ? (body.tracking.params as Record<string, unknown>)
+          : {};
+      const keys = ['source', 'medium', 'campaign', 'term', 'content'] as const;
+      const cleanParams: Record<string, string> = {};
+      for (const key of keys) {
+        const rawVal = typeof paramsObj[key] === 'string' ? paramsObj[key].trim() : '';
+        if (!rawVal) continue;
+        const cleaned = sanitizeTrackingValue(rawVal);
+        if (!cleaned || !isValidTrackingValue(cleaned)) {
+          return problemResponse({
+            code: 'invalid_request',
+            title: 'Invalid UTM parameter',
+            status: 400,
+            detail: `utm_${key} may only contain letters, numbers, and _.+~- characters (max 100 chars).`,
+            errors: [{ field: `tracking.params.${key}`, message: `Invalid characters in utm_${key}.` }],
+          });
+        }
+        cleanParams[key] = cleaned;
+      }
+      data.tracking =
+        Object.keys(cleanParams).length > 0
+          ? {
+              params: cleanParams,
+              conflictPolicy: body.tracking.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+            }
+          : null;
+    }
+  }
+  if (body && 'notes' in body) {
+    data.notes = typeof body.notes === 'string' ? body.notes.replace(/\r\n/g, '\n').trim().slice(0, 500) || null : null;
+  }
+  if (Array.isArray(body?.tags)) {
+    const dedup = new Set<string>();
+    for (const rawTag of body.tags) {
+      if (typeof rawTag !== 'string') continue;
+      const clean = rawTag.replace(/[\r\n\0]/g, '').trim().slice(0, 32);
+      if (clean && dedup.size < 12) dedup.add(clean);
+    }
+    data.tags = Array.from(dedup);
   }
 
   const updateRes = await prisma.qrLink.updateMany({

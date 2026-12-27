@@ -1,23 +1,28 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Lock, Save, Send, ArrowUpRight, X, Loader2, Sparkles } from 'lucide-react';
+import { Lock, Save, Send, ArrowUpRight, X, Loader2, Sparkles, Check } from 'lucide-react';
 import { PLANS, type PlanTier, type PublishRequirementEvaluation } from '@/lib/plans';
 import { buildPricingUpgradeUrl } from '@/lib/drafts';
 
 export function PremiumTag({
   tier,
   label,
+  inverted = false,
   className = '',
 }: {
   tier: PlanTier;
   label?: string;
+  inverted?: boolean;
   className?: string;
 }) {
   const tierName = PLANS[tier]?.name || tier.toUpperCase();
+  const styleClass = inverted
+    ? 'border-white/25 dark:border-[#11140F]/20 bg-white/15 dark:bg-[#11140F]/10 text-white dark:text-[#11140F]'
+    : 'border-[#11140F]/12 dark:border-white/15 bg-[#11140F]/[0.04] dark:bg-white/[0.06] text-[#11140F]/65 dark:text-white/65';
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border border-[#11140F]/12 dark:border-white/15 bg-[#11140F]/[0.04] dark:bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide text-[#11140F]/65 dark:text-white/65 shrink-0 whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide shrink-0 whitespace-nowrap ${styleClass} ${className}`}
       title={`${label || tierName} (${tierName} plan)`}
     >
       <Lock className="w-2.5 h-2.5 shrink-0" />
@@ -131,10 +136,16 @@ export function PublishDraftBar({
           disabled={disabled || isSavingDraft || isExtending}
           className={`${
             fullWidthOnMobile ? 'w-full sm:w-auto' : 'w-auto'
-          } inline-flex items-center justify-center gap-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] px-4 py-2.5 min-h-[44px] text-[13px] font-medium text-[#11140F] dark:text-white hover:bg-[#11140F]/[0.04] dark:hover:bg-white/[0.1] transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50`}
+          } inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 min-h-[44px] text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+            /saved/i.test(draftLabel)
+              ? 'border-[#007A52]/35 dark:border-[#00E9A3]/40 bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] font-semibold'
+              : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.06] text-[#11140F] dark:text-white hover:bg-[#11140F]/[0.04] dark:hover:bg-white/[0.1]'
+          }`}
         >
           {isSavingDraft || isExtending ? (
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+          ) : /saved/i.test(draftLabel) ? (
+            <Check className="w-3.5 h-3.5 shrink-0" />
           ) : (
             <Save className="w-3.5 h-3.5 shrink-0" />
           )}

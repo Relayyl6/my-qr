@@ -391,6 +391,23 @@ export default async function LinkDetailsPage({
                   initialDestination={link.destinationUrl}
                   initialPublished={link.published}
                   initialVersion={link.version}
+                  initialTracking={
+                    link.tracking &&
+                    typeof link.tracking === 'object' &&
+                    'params' in link.tracking &&
+                    (link.tracking as { params?: unknown }).params &&
+                    typeof (link.tracking as { params?: unknown }).params === 'object'
+                      ? {
+                          params: (link.tracking as { params: Record<string, string> }).params,
+                          conflictPolicy:
+                            (link.tracking as { conflictPolicy?: unknown }).conflictPolicy === 'overwrite'
+                              ? 'overwrite'
+                              : 'keep_existing',
+                        }
+                      : null
+                  }
+                  initialNotes={link.notes || ''}
+                  initialTags={Array.isArray(link.tags) ? link.tags : []}
                   aliases={link.aliases.map((a) => ({ id: a.id, code: a.code }))}
                 />
               </div>
@@ -418,6 +435,7 @@ export default async function LinkDetailsPage({
                 linkType={link.type}
                 landingPageSpec={link.landingPage?.spec}
                 landingPagePublished={Boolean(link.landingPage?.published)}
+                initialQrStyle={rawQrStyle}
                 userTier={user.tier || 'free'}
                 isAdmin={isAdmin}
                 canExportCsv={canExportCsv}

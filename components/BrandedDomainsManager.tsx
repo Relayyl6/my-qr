@@ -218,7 +218,7 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                     }}
                     className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline"
                   >
-                    <span>Need a domain? Register from ₦7,500/yr</span>
+                    <span>Need a domain? Register a custom domain</span>
                     <ArrowRight className="w-3 h-3" />
                   </a>
                 </div>

@@ -30,6 +30,7 @@ interface LinkToolsGridProps {
   linkType: string;
   landingPageSpec?: unknown;
   landingPagePublished?: boolean;
+  initialQrStyle?: Record<string, any> | null;
   userTier: string;
   isAdmin: boolean;
   canExportCsv: boolean;
@@ -44,6 +45,7 @@ export default function LinkToolsGrid({
   linkType,
   landingPageSpec,
   landingPagePublished,
+  initialQrStyle = null,
   userTier,
   isAdmin,
   canExportCsv,
@@ -232,7 +234,12 @@ export default function LinkToolsGrid({
                 label={label}
                 userTier={userTier}
                 isAdmin={isAdmin}
-                onClose={() => setArtOpen(false)}
+                initialStyle={initialQrStyle}
+                onSaved={() => router.refresh()}
+                onClose={() => {
+                  setArtOpen(false);
+                  router.refresh();
+                }}
               />
             </div>
           </div>,

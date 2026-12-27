@@ -462,31 +462,88 @@ export function BillingTab({
           customDomains: planPreview!.usage!.customDomains,
           pages: planPreview!.usage!.pages,
           seats: planPreview!.usage!.seats ?? 1,
-          limits: planPreview!.limits!,
+          scansMonthly: 0,
+          aiUsedUsd: 0,
+          aiRemainingUsd: planPreview!.limits!.aiBudgetUsd,
+          limits: {
+            ...planPreview!.limits!,
+            scansMonthly: null as number | null,
+          },
         };
+        const aiLimit = Math.max(0.01, u.limits.aiBudgetUsd || 0);
+        const aiUsed = Math.max(0, u.aiUsedUsd ?? 0);
+        const aiRemaining = Math.max(0, u.aiRemainingUsd ?? aiLimit - aiUsed);
+        const aiPct = Math.min(100, Math.round((aiUsed / aiLimit) * 100));
         return (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-lg bg-surface-2 border border-border p-3">
-              <p className="text-[10px] font-mono uppercase text-muted-foreground">Active Links</p>
-              <p className="text-sm font-bold mt-0.5">
-                {u.links} / {u.limits.links ?? 'Unlimited'}
-              </p>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="rounded-lg bg-surface-2 border border-border p-3">
+                <p className="text-[10px] font-mono uppercase text-muted-foreground">Active Links</p>
+                <p className="text-sm font-bold mt-0.5 tabular-nums">
+                  {u.links} / {u.limits.links ?? 'Unlimited'}
+                </p>
+              </div>
+              <div className="rounded-lg bg-surface-2 border border-border p-3">
+                <p className="text-[10px] font-mono uppercase text-muted-foreground">Custom Domains</p>
+                <p className="text-sm font-bold mt-0.5 tabular-nums">
+                  {u.customDomains} / {u.limits.customDomains ?? 'Unlimited'}
+                </p>
+              </div>
+              <div className="rounded-lg bg-surface-2 border border-border p-3">
+                <p className="text-[10px] font-mono uppercase text-muted-foreground">Pages</p>
+                <p className="text-sm font-bold mt-0.5 tabular-nums">
+                  {u.pages} / {u.limits.pages ?? 'Unlimited'}
+                </p>
+              </div>
+              <div className="rounded-lg bg-surface-2 border border-border p-3">
+                <p className="text-[10px] font-mono uppercase text-muted-foreground">Seats</p>
+                <p className="text-sm font-bold mt-0.5 tabular-nums">
+                  {u.seats} / {u.limits.seats}
+                </p>
+              </div>
             </div>
-            <div className="rounded-lg bg-surface-2 border border-border p-3">
-              <p className="text-[10px] font-mono uppercase text-muted-foreground">Custom Domains</p>
-              <p className="text-sm font-bold mt-0.5">
-                {u.customDomains} / {u.limits.customDomains ?? 'Unlimited'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-surface-2 border border-border p-3">
-              <p className="text-[10px] font-mono uppercase text-muted-foreground">Pages</p>
-              <p className="text-sm font-bold mt-0.5">
-                {u.pages} / {u.limits.pages ?? 'Unlimited'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-surface-2 border border-border p-3">
-              <p className="text-[10px] font-mono uppercase text-muted-foreground">Monthly AI Cap</p>
-              <p className="text-sm font-bold mt-0.5">${u.limits.aiBudgetUsd.toFixed(2)}</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-mono uppercase text-muted-foreground">AI Spend (This Month)</p>
+                  <span className="text-[10.5px] font-mono text-muted-foreground tabular-nums">
+                    {aiPct}% used
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm font-bold tabular-nums">
+                    ${aiUsed.toFixed(aiUsed > 0 && aiUsed < 0.01 ? 4 : 2)}{' '}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      / ${u.limits.aiBudgetUsd.toFixed(2)}
+                    </span>
+                  </p>
+                  <span className="text-[11px] font-mono text-brand tabular-nums">
+                    ${aiRemaining.toFixed(2)} left
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-surface-3 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      aiPct >= 90 ? 'bg-destructive' : aiPct >= 70 ? 'bg-amber-500' : 'bg-brand'
+                    }`}
+                    style={{ width: `${aiPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-1.5">
+                <p className="text-[10px] font-mono uppercase text-muted-foreground">Scans This Month</p>
+                <p className="text-sm font-bold tabular-nums">
+                  {(u.scansMonthly ?? 0).toLocaleString()}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    / {u.limits.scansMonthly != null ? u.limits.scansMonthly.toLocaleString() : 'Unlimited'}
+                  </span>
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Includes QR scans &amp; short-link redirects across active links.
+                </p>
+              </div>
             </div>
           </div>
         );

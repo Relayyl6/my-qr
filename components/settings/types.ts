@@ -108,11 +108,15 @@ export interface UsageSummary {
   pages: number;
   customDomains: number;
   seats: number;
+  scansMonthly?: number;
+  aiUsedUsd?: number;
+  aiRemainingUsd?: number;
   limits: {
     links: number | null;
     customDomains: number | null;
     pages: number | null;
     seats: number;
+    scansMonthly?: number | null;
     aiBudgetUsd: number;
   };
 }
@@ -144,6 +148,7 @@ export interface SessionEntry {
 
 export interface SecurityOverview {
   totpEnabled: boolean;
+  recoveryCodesRemaining?: number;
   activeSessions: number;
   activeApiKeys: number;
   activeWebhooks: number;

@@ -305,6 +305,7 @@ export async function publishQrLink(id: string): Promise<ActionState> {
     });
 
     revalidatePath('/');
+    revalidatePath(`/links/${id}`);
     revalidatePath(`/id/${link.shortCode}`);
     return { success: true, published: true };
   } catch {
@@ -324,6 +325,7 @@ export async function unpublishQrLink(id: string): Promise<ActionState> {
     }
     await prisma.qrLink.update({ where: { id }, data: { published: false } });
     revalidatePath('/');
+    revalidatePath(`/links/${id}`);
     revalidatePath(`/id/${link.shortCode}`);
     return { success: true, published: false };
   } catch {

@@ -40,7 +40,7 @@ export function ApiKeysTab({
           <h2 className="text-sm font-bold">API Keys</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {apiLocked
-              ? 'Sandbox API keys (dqr_test_) unlock on Plus. Live keys (dqr_live_) unlock on Ultra.'
+              ? 'API keys are linked to your account on every plan. Individual scopes and features are enforced by the API response (403 entitlement_required) based on your tier.'
               : 'Issue environment-isolated sandbox or live keys for REST v1 and remote MCP.'}
           </p>
         </div>
@@ -92,14 +92,14 @@ export function ApiKeysTab({
           <input
             type="text"
             value={newKeyName}
-            disabled={!canManageApiKeys || apiLocked}
+            disabled={!canManageApiKeys}
             onChange={(e) => setNewKeyName(e.target.value)}
             placeholder="Key name (e.g. CI Deploy Bot)"
             className="flex-1 h-9 rounded-lg bg-surface-2 border border-border px-2.5 text-xs disabled:opacity-50"
           />
           <select
             value={liveKeysAllowed ? newKeyEnv : 'sandbox'}
-            disabled={!canManageApiKeys || apiLocked}
+            disabled={!canManageApiKeys}
             onChange={(e) => {
               const nextEnv = e.target.value as 'sandbox' | 'live';
               setNewKeyEnv(nextEnv);
@@ -118,7 +118,7 @@ export function ApiKeysTab({
           </select>
           <button
             type="submit"
-            disabled={saving || !canManageApiKeys || apiLocked || !newKeyName.trim() || newKeyScopes.length === 0}
+            disabled={saving || !canManageApiKeys || !newKeyName.trim() || newKeyScopes.length === 0}
             className="h-9 px-3.5 rounded-lg bg-brand text-brand-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
           >
             Create key
@@ -129,7 +129,7 @@ export function ApiKeysTab({
           <span className="text-[10.5px] font-mono uppercase text-muted-foreground mr-1">Scopes:</span>
           <button
             type="button"
-            disabled={!canManageApiKeys || apiLocked}
+            disabled={!canManageApiKeys}
             onClick={() => setNewKeyScopes(['links:read', 'analytics:read', 'pages:read'])}
             className="px-2 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-muted-foreground cursor-pointer disabled:opacity-50"
           >
@@ -137,7 +137,7 @@ export function ApiKeysTab({
           </button>
           <button
             type="button"
-            disabled={!canManageApiKeys || apiLocked}
+            disabled={!canManageApiKeys}
             onClick={() => setNewKeyScopes([...API_KEY_SCOPE_OPTIONS])}
             className="px-2 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-2 text-[10px] font-mono text-muted-foreground cursor-pointer mr-1 disabled:opacity-50"
           >
@@ -157,7 +157,7 @@ export function ApiKeysTab({
                 <input
                   type="checkbox"
                   checked={checked}
-                  disabled={!canManageApiKeys || apiLocked}
+                  disabled={!canManageApiKeys}
                   onChange={(e) => {
                     setNewKeyScopes((prev) =>
                       e.target.checked ? [...prev, scope] : prev.filter((s) => s !== scope)

@@ -82,19 +82,8 @@ export const POST = withProblemHandler('settings/api-keys POST', async (req: Nex
   if (parsed.data.environment === 'live' && !ent.rest_api_live_keys) {
     return problemResponse({
       code: 'entitlement_required',
-      detail: 'Live API keys require Ultra (sandbox keys available on Plus).',
+      detail: 'Live API keys require Ultra. Create a sandbox (dqr_test_) key to inspect per-scope API entitlement responses.',
       extra: { requiredPlan: 'ultra' },
-    });
-  }
-  if (
-    parsed.data.environment === 'sandbox' &&
-    (ent.sandbox_access === 'none' || !ent.sandbox_keys_oauth) &&
-    !ent.rest_api_live_keys
-  ) {
-    return problemResponse({
-      code: 'entitlement_required',
-      detail: 'Sandbox API keys require Plus or Ultra.',
-      extra: { requiredPlan: 'plus' },
     });
   }
 

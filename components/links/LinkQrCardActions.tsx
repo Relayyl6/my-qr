@@ -20,6 +20,7 @@ export interface SavedQrStyle {
   centerCrop?: QrCenterImageCrop;
   centerSizeFraction?: number;
   transparentBg?: boolean;
+  backdropArt?: any;
 }
 
 export default function LinkQrCardActions({
@@ -139,6 +140,7 @@ export default function LinkQrCardActions({
           includeMargin
           shape={shape}
           imageSettings={imageSettings}
+          backdropArt={qrStyle?.backdropArt || null}
         />
       </div>
 

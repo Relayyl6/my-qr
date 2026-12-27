@@ -180,13 +180,13 @@ export async function resolveGeo(
     return fallback;
   }
 
-  // 1. Concurrent multi-provider IP lookup (ip-api.com + ipwho.is + ipinfo.io)
-  // Avoids letting one database's BGP telco hub (e.g. Lagos) overwrite regional PoP precision
+  // 1. Concurrent multi-provider IP triangulation (5 providers in parallel)
+  // Avoids letting a single database's BGP telco hub (e.g. Lagos) overwrite regional PoP precision
   const fetchIpApi = async (): Promise<GeoData | null> => {
     try {
       const res = await fetch(
         `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode,regionName,city,district,lat,lon,timezone,isp,org`,
-        { signal: AbortSignal.timeout(1600), headers: { Accept: 'application/json' } }
+        { signal: AbortSignal.timeout(2000), headers: { Accept: 'application/json' } }
       );
       if (!res.ok) return null;
       const d = await res.json();
@@ -210,7 +210,7 @@ export async function resolveGeo(
   const fetchIpWho = async (): Promise<GeoData | null> => {
     try {
       const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
-        signal: AbortSignal.timeout(1600),
+        signal: AbortSignal.timeout(2000),
         headers: { Accept: 'application/json' },
       });
       if (!res.ok) return null;
@@ -239,7 +239,7 @@ export async function resolveGeo(
         ? `https://ipinfo.io/${encodeURIComponent(ip)}?token=${token}`
         : `https://ipinfo.io/${encodeURIComponent(ip)}/json`;
       const res = await fetch(url, {
-        signal: AbortSignal.timeout(1600),
+        signal: AbortSignal.timeout(2000),
         headers: { Accept: 'application/json' },
         next: { revalidate: 3600 },
       });
@@ -269,19 +269,87 @@ export async function resolveGeo(
     }
   };
 
-  const candidates = (await Promise.all([fetchIpApi(), fetchIpWho(), fetchIpInfo()])).filter(
-    (c): c is GeoData => Boolean(c && (c.city || c.country))
-  );
+  const fetchFreeIpApi = async (): Promise<GeoData | null> => {
+    try {
+      const res = await fetch(`https://freeipapi.com/api/json/${encodeURIComponent(ip)}`, {
+        signal: AbortSignal.timeout(2000),
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (!d || (!d.cityName && !d.countryCode)) return null;
+      return {
+        country: d.countryCode || edge.country || null,
+        region: d.regionName || edge.region || null,
+        city: d.cityName || edge.city || null,
+        locality: null,
+        lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
+        lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
+        timezone: d.timeZone || edge.timezone || null,
+        isp: null,
+        source: 'ip_triangulated',
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const fetchIpApiCo = async (): Promise<GeoData | null> => {
+    try {
+      const res = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
+        signal: AbortSignal.timeout(2000),
+        headers: { 'User-Agent': 'DynamicQR-Telemetry/1.0', Accept: 'application/json' },
+      });
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (d?.error || (!d?.city && !d?.country_code)) return null;
+      return {
+        country: d.country_code || edge.country || null,
+        region: d.region || edge.region || null,
+        city: d.city || edge.city || null,
+        locality: null,
+        lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
+        lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
+        timezone: d.timezone || edge.timezone || null,
+        isp: d.org || null,
+        source: 'ip_triangulated',
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const candidates = (
+    await Promise.all([
+      fetchIpApi(),
+      fetchIpWho(),
+      fetchIpInfo(),
+      fetchFreeIpApi(),
+      fetchIpApiCo(),
+    ])
+  ).filter((c): c is GeoData => Boolean(c && (c.city || c.region || c.country)));
 
   if (candidates.length > 0) {
     const isHubCity = (city?: string | null) =>
       Boolean(city && /^(lagos|ikeja|abuja)$/i.test(city.trim()));
 
+    const nonHubCityCounts = new Map<string, number>();
+    for (const c of candidates) {
+      if (c.city && !isHubCity(c.city)) {
+        const key = c.city.trim().toLowerCase();
+        nonHubCityCounts.set(key, (nonHubCityCounts.get(key) || 0) + 1);
+      }
+    }
+
     const scoreCandidate = (g: GeoData) => {
       let score = 0;
-      if (g.locality) score += 4;
-      if (g.city && !isHubCity(g.city)) score += 3;
-      if (g.region) score += 2;
+      if (g.locality) score += 5;
+      if (g.city && !isHubCity(g.city)) {
+        score += 4;
+        const agreeCount = nonHubCityCounts.get(g.city.trim().toLowerCase()) || 1;
+        if (agreeCount >= 2) score += agreeCount * 2;
+      }
+      if (g.region && !isHubCity(g.region)) score += 2;
       if (g.isp) score += 1;
       return score;
     };
@@ -293,65 +361,17 @@ export async function resolveGeo(
 
     return {
       country: best.country || edge.country || null,
-      region: preferEdgeCity ? edge.region || best.region : best.region || edge.region || null,
+      region: preferEdgeCity
+        ? edge.region || best.region
+        : best.region || candidates.find((c) => c.region && !isHubCity(c.region))?.region || edge.region || null,
       city: preferEdgeCity ? edge.city || best.city : best.city || edge.city || null,
-      locality: best.locality ?? null,
+      locality: best.locality ?? candidates.find((c) => c.locality)?.locality ?? null,
       lat: preferEdgeCity ? edge.lat ?? best.lat : best.lat ?? edge.lat ?? null,
       lng: preferEdgeCity ? edge.lng ?? best.lng : best.lng ?? edge.lng ?? null,
       timezone: best.timezone || candidates.find((c) => c.timezone)?.timezone || edge.timezone || null,
       isp: best.isp || candidates.find((c) => c.isp)?.isp || null,
       source: 'ip_triangulated',
     };
-  }
-
-  // 2. Try freeipapi.com (reliable, high accuracy, free, no key required)
-  try {
-    const resFree = await fetch(`https://freeipapi.com/api/json/${ip}`, {
-      signal: AbortSignal.timeout(2000),
-      headers: { Accept: 'application/json' },
-    });
-    if (resFree.ok) {
-      const d = await resFree.json();
-      if (d && (d.cityName || d.countryCode)) {
-        return {
-          country: d.countryCode || edge.country || null,
-          region: d.regionName || edge.region || null,
-          city: d.cityName || edge.city || null,
-          lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
-          lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
-          timezone: d.timeZone || edge.timezone || null,
-          isp: null,
-          source: 'ip_triangulated',
-        };
-      }
-    }
-  } catch {
-    // continue to ipapi.co
-  }
-
-  // 3. Try ipapi.co fallback
-  try {
-    const res2 = await fetch(`https://ipapi.co/${ip}/json/`, {
-      signal: AbortSignal.timeout(2000),
-      headers: { 'User-Agent': 'DynamicQR-Telemetry/1.0' },
-    });
-    if (res2.ok) {
-      const d = await res2.json();
-      if (!d.error) {
-        return {
-          country: d.country_code || edge.country || null,
-          region: d.region || edge.region || null,
-          city: d.city || edge.city || null,
-          lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
-          lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
-          timezone: d.timezone || edge.timezone || null,
-          isp: d.org || null,
-          source: 'ip_triangulated',
-        };
-      }
-    }
-  } catch {
-    // continue to fallback
   }
 
   return fallback;

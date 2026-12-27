@@ -19,7 +19,7 @@ export const GET = withProblemHandler('settings/security/overview GET', async ()
       .findUnique({ where: { id: user.id }, select: { lastLoginAt: true, createdAt: true } })
       .catch(() => null),
     prisma.totpCredential
-      .findUnique({ where: { userId: user.id }, select: { verifiedAt: true } })
+      .findUnique({ where: { userId: user.id }, select: { verifiedAt: true, recoveryCodesHashed: true } })
       .catch(() => null),
     prisma.userSession
       .count({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } } })
@@ -34,6 +34,7 @@ export const GET = withProblemHandler('settings/security/overview GET', async ()
 
   return NextResponse.json({
     totpEnabled: Boolean(totp?.verifiedAt),
+    recoveryCodesRemaining: totp?.verifiedAt ? totp.recoveryCodesHashed.length : 0,
     activeSessions,
     activeApiKeys,
     activeWebhooks,

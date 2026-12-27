@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Edit3, Loader2, Pause, Play, Save, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Edit3, Loader2, Pause, Play, Save, Tag, X } from 'lucide-react';
+import type { LinkRecordTracking } from '@/lib/url/validateAndTrack';
 
 interface LinkDetailClientProps {
   id: string;
@@ -9,11 +10,23 @@ interface LinkDetailClientProps {
   initialDestination: string;
   initialPublished: boolean;
   initialVersion: number;
+  initialTracking?: LinkRecordTracking | null;
+  initialNotes?: string;
+  initialTags?: string[];
   aliases: Array<{ id: string; code: string }>;
 }
 
+const UTM_FIELDS = [
+  { key: 'source', label: 'utm_source', placeholder: 'flyer, newsletter, instagram' },
+  { key: 'medium', label: 'utm_medium', placeholder: 'qr, print, social' },
+  { key: 'campaign', label: 'utm_campaign', placeholder: 'spring_launch' },
+  { key: 'term', label: 'utm_term', placeholder: 'optional keyword' },
+  { key: 'content', label: 'utm_content', placeholder: 'poster_a' },
+] as const;
+
 /**
- * Workstream S: Interactive inline editor for `/links/[id]` with `If-Match` optimistic concurrency.
+ * Workstream S: Interactive inline editor for `/links/[id]` with `If-Match` optimistic concurrency,
+ * plus inline UTM Tracking & Metadata management.
  */
 export default function LinkDetailClient({
   id,
@@ -21,17 +34,40 @@ export default function LinkDetailClient({
   initialDestination,
   initialPublished,
   initialVersion,
+  initialTracking = null,
+  initialNotes = '',
+  initialTags = [],
   aliases,
 }: LinkDetailClientProps) {
   const [editing, setEditing] = useState(false);
+  const [utmOpen, setUtmOpen] = useState(false);
   const [label, setLabel] = useState(initialLabel);
   const [destination, setDestination] = useState(initialDestination);
   const [published, setPublished] = useState(initialPublished);
   const [version, setVersion] = useState(initialVersion);
+  const [tracking, setTracking] = useState<LinkRecordTracking | null>(initialTracking);
+  const [utmDraft, setUtmDraft] = useState({
+    source: initialTracking?.params?.source || '',
+    medium: initialTracking?.params?.medium || '',
+    campaign: initialTracking?.params?.campaign || '',
+    term: initialTracking?.params?.term || '',
+    content: initialTracking?.params?.content || '',
+    conflictPolicy: initialTracking?.conflictPolicy || 'keep_existing',
+  });
+  const [notes, setNotes] = useState(initialNotes);
+  const [tags, setTags] = useState<string[]>(initialTags);
+  const [tagsInput, setTagsInput] = useState(initialTags.join(', '));
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
-  const patchLink = async (payload: { title?: string; destination?: string; status?: 'active' | 'paused' }) => {
+  const patchLink = async (payload: {
+    title?: string;
+    destination?: string;
+    status?: 'active' | 'paused';
+    tracking?: LinkRecordTracking | null;
+    notes?: string | null;
+    tags?: string[];
+  }) => {
     setSaving(true);
     setFeedback(null);
     try {
@@ -53,6 +89,23 @@ export default function LinkDetailClient({
         setDestination(json.data.destination || destination);
         setPublished(json.data.status === 'active');
         if (typeof json.data.version === 'number') setVersion(json.data.version);
+        if ('tracking' in json.data) {
+          const nextTracking = (json.data.tracking as LinkRecordTracking | null) || null;
+          setTracking(nextTracking);
+          setUtmDraft({
+            source: nextTracking?.params?.source || '',
+            medium: nextTracking?.params?.medium || '',
+            campaign: nextTracking?.params?.campaign || '',
+            term: nextTracking?.params?.term || '',
+            content: nextTracking?.params?.content || '',
+            conflictPolicy: nextTracking?.conflictPolicy || 'keep_existing',
+          });
+        }
+        if ('notes' in json.data) setNotes(json.data.notes || '');
+        if (Array.isArray(json.data.tags)) {
+          setTags(json.data.tags);
+          setTagsInput(json.data.tags.join(', '));
+        }
       }
       setFeedback({ tone: 'ok', text: 'Saved. Your printed QR code stays unchanged.' });
       return true;
@@ -66,13 +119,40 @@ export default function LinkDetailClient({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await patchLink({ title: label, destination });
-    if (ok) setEditing(false);
+    const cleanedParams = Object.fromEntries(
+      UTM_FIELDS.map(({ key }) => [key, utmDraft[key].trim()]).filter(([, v]) => Boolean(v))
+    );
+    const nextTracking: LinkRecordTracking | null =
+      Object.keys(cleanedParams).length > 0
+        ? {
+            params: cleanedParams,
+            conflictPolicy: utmDraft.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+          }
+        : null;
+    const parsedTags = tagsInput
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+
+    const ok = await patchLink({
+      title: label,
+      destination,
+      tracking: nextTracking,
+      notes: notes.trim() || null,
+      tags: parsedTags,
+    });
+    if (ok) {
+      setEditing(false);
+      setUtmOpen(false);
+    }
   };
 
   const handleToggleStatus = async () => {
     await patchLink({ status: published ? 'paused' : 'active' });
   };
+
+  const activeUtmEntries = UTM_FIELDS.filter(({ key }) => Boolean(tracking?.params?.[key]));
 
   return (
     <div className="space-y-3">
@@ -125,7 +205,7 @@ export default function LinkDetailClient({
       </div>
 
       {editing ? (
-        <form onSubmit={handleSave} className="rounded-xl bg-surface-2 border border-border p-3.5 space-y-2.5">
+        <form onSubmit={handleSave} className="rounded-xl bg-surface-2 border border-border p-3.5 space-y-3">
           <div className="space-y-1">
             <label htmlFor="edit-link-title" className="text-xs font-semibold text-muted-foreground">
               Title
@@ -152,6 +232,97 @@ export default function LinkDetailClient({
               className="w-full min-h-[44px] rounded-xl bg-surface-1 border border-border px-3.5 text-sm font-mono text-foreground"
             />
           </div>
+
+          <div className="rounded-xl border border-border bg-surface-1/60 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setUtmOpen((v) => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-surface-1 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3]" />
+                <span>UTM Tracking &amp; Metadata</span>
+                {(activeUtmEntries.length > 0 || tags.length > 0) && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#007A52]/10 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] font-mono text-[10px]">
+                    {activeUtmEntries.length + tags.length}
+                  </span>
+                )}
+              </span>
+              {utmOpen ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+            </button>
+
+            {utmOpen && (
+              <div className="p-3.5 pt-2 border-t border-border space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {UTM_FIELDS.map(({ key, label: fieldLabel, placeholder }) => (
+                    <div key={key} className="space-y-1">
+                      <label htmlFor={`edit-utm-${key}`} className="text-[11px] font-mono text-muted-foreground">
+                        {fieldLabel}
+                      </label>
+                      <input
+                        id={`edit-utm-${key}`}
+                        type="text"
+                        maxLength={100}
+                        value={utmDraft[key]}
+                        onChange={(e) => setUtmDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+                        placeholder={placeholder}
+                        className="w-full h-9 rounded-lg bg-surface-1 border border-border px-2.5 text-xs font-mono text-foreground"
+                      />
+                    </div>
+                  ))}
+                  <div className="space-y-1">
+                    <label htmlFor="edit-utm-policy" className="text-[11px] font-mono text-muted-foreground">
+                      Existing UTM policy
+                    </label>
+                    <select
+                      id="edit-utm-policy"
+                      value={utmDraft.conflictPolicy}
+                      onChange={(e) =>
+                        setUtmDraft((prev) => ({
+                          ...prev,
+                          conflictPolicy: e.target.value === 'overwrite' ? 'overwrite' : 'keep_existing',
+                        }))
+                      }
+                      className="w-full h-9 rounded-lg bg-surface-1 border border-border px-2.5 text-xs text-foreground"
+                    >
+                      <option value="keep_existing">Keep destination UTMs</option>
+                      <option value="overwrite">Overwrite destination UTMs</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="edit-link-tags" className="text-[11px] font-mono text-muted-foreground">
+                    Tags (comma-separated, up to 12)
+                  </label>
+                  <input
+                    id="edit-link-tags"
+                    type="text"
+                    value={tagsInput}
+                    onChange={(e) => setTagsInput(e.target.value)}
+                    placeholder="event, print-v2, lagos"
+                    className="w-full h-9 rounded-lg bg-surface-1 border border-border px-2.5 text-xs text-foreground"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="edit-link-notes" className="text-[11px] font-mono text-muted-foreground">
+                    Internal notes
+                  </label>
+                  <textarea
+                    id="edit-link-notes"
+                    rows={2}
+                    maxLength={500}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Placement notes, print batch ID, or campaign context…"
+                    className="w-full rounded-lg bg-surface-1 border border-border px-2.5 py-2 text-xs text-foreground resize-y"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-end">
             <button
               type="submit"
@@ -164,9 +335,48 @@ export default function LinkDetailClient({
           </div>
         </form>
       ) : (
-        <div className="space-y-1">
-          <span className="text-xs text-muted-foreground">Destination URL</span>
-          <p className="text-sm font-mono break-all text-foreground">{destination}</p>
+        <div className="space-y-2.5">
+          <div className="space-y-1">
+            <span className="text-xs text-muted-foreground">Destination URL</span>
+            <p className="text-sm font-mono break-all text-foreground">{destination}</p>
+          </div>
+
+          {(activeUtmEntries.length > 0 || tags.length > 0 || notes.trim()) && (
+            <div className="pt-2 border-t border-border/70 space-y-2">
+              {activeUtmEntries.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeUtmEntries.map(({ key, label: fieldLabel }) => (
+                    <span
+                      key={key}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#007A52]/8 dark:bg-[#00E9A3]/10 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10.5px] text-foreground"
+                    >
+                      <span className="text-muted-foreground">{fieldLabel}=</span>
+                      <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                        {tracking?.params?.[key]}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10.5px] text-muted-foreground"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {notes.trim() && (
+                <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{notes}</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
