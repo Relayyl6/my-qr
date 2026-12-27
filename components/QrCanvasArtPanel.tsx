@@ -11,6 +11,7 @@ import {
   Undo2,
   Grid,
 } from 'lucide-react';
+import { compressImageDataUrl } from '@/lib/qr/compressImage';
 
 export type QrBackdropArtMode = 'background' | 'modules' | 'blend';
 
@@ -196,10 +197,11 @@ export default function QrCanvasArtPanel({ value, onChange }: QrCanvasArtPanelPr
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        const uri = reader.result;
-        setUploadedSrc(uri);
-        setTab('upload');
-        emitConfig(uri, 'upload', { mode: 'blend', opacity: 0.34 });
+        void compressImageDataUrl(reader.result, 480, 0.8).then((compact) => {
+          setUploadedSrc(compact);
+          setTab('upload');
+          emitConfig(compact, 'upload', { mode: 'blend', opacity: 0.34 });
+        });
       }
     };
     reader.readAsDataURL(file);

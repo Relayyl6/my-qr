@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, ExternalLink } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import type { QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
@@ -24,46 +24,68 @@ export interface SavedQrStyle {
 }
 
 export default function LinkQrCardActions({
+  linkId,
   shortUrl,
   shortCode,
   qrStyle,
 }: {
+  linkId?: string;
   shortUrl: string;
   shortCode: string;
   qrStyle?: SavedQrStyle | null;
 }) {
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  const [liveStyle, setLiveStyle] = useState<SavedQrStyle | null | undefined>(qrStyle);
+  const [isFreshDraft, setIsFreshDraft] = useState(false);
 
+  useEffect(() => {
+    setLiveStyle(qrStyle);
+  }, [qrStyle]);
+
+  useEffect(() => {
+    if (!linkId || typeof window === 'undefined') return;
+    const onStyleUpdate = (e: Event) => {
+      const ce = e as CustomEvent<{ linkId?: string; style?: SavedQrStyle }>;
+      if (ce.detail?.linkId === linkId && ce.detail?.style) {
+        setLiveStyle(ce.detail.style);
+        setIsFreshDraft(true);
+      }
+    };
+    window.addEventListener('dqr-qr-style-updated', onStyleUpdate);
+    return () => window.removeEventListener('dqr-qr-style-updated', onStyleUpdate);
+  }, [linkId]);
+
+  const activeStyle = liveStyle;
   const size = 184;
-  const fgColor = qrStyle?.fgColor || '#11140F';
-  const bgColor = qrStyle?.transparentBg ? 'transparent' : qrStyle?.bgColor || '#FFFFFF';
+  const fgColor = activeStyle?.fgColor || '#11140F';
+  const bgColor = activeStyle?.transparentBg ? 'transparent' : activeStyle?.bgColor || '#FFFFFF';
   const gradientColors =
-    qrStyle?.gradientType &&
-    qrStyle.gradientType !== 'none' &&
-    Array.isArray(qrStyle.gradientColors) &&
-    qrStyle.gradientColors.length >= 2 &&
-    qrStyle.gradientColors[0] !== qrStyle.gradientColors[1]
-      ? ([qrStyle.gradientColors[0], qrStyle.gradientColors[1]] as [string, string])
+    activeStyle?.gradientType &&
+    activeStyle.gradientType !== 'none' &&
+    Array.isArray(activeStyle.gradientColors) &&
+    activeStyle.gradientColors.length >= 2 &&
+    activeStyle.gradientColors[0] !== activeStyle.gradientColors[1]
+      ? ([activeStyle.gradientColors[0], activeStyle.gradientColors[1]] as [string, string])
       : null;
 
   const shape: Partial<QrShapeConfig> | undefined =
-    qrStyle?.bodyShape || qrStyle?.eyeFrameShape || qrStyle?.eyeBallShape
+    activeStyle?.bodyShape || activeStyle?.eyeFrameShape || activeStyle?.eyeBallShape
       ? {
-          ...(qrStyle.bodyShape ? { bodyShape: qrStyle.bodyShape } : {}),
-          ...(qrStyle.eyeFrameShape ? { eyeFrameShape: qrStyle.eyeFrameShape } : {}),
-          ...(qrStyle.eyeBallShape ? { eyeBallShape: qrStyle.eyeBallShape } : {}),
+          ...(activeStyle.bodyShape ? { bodyShape: activeStyle.bodyShape } : {}),
+          ...(activeStyle.eyeFrameShape ? { eyeFrameShape: activeStyle.eyeFrameShape } : {}),
+          ...(activeStyle.eyeBallShape ? { eyeBallShape: activeStyle.eyeBallShape } : {}),
         }
       : undefined;
 
-  const logoSize = Math.round(size * Math.min(0.28, Math.max(0.16, qrStyle?.centerSizeFraction ?? 0.24)));
-  const imageSettings = qrStyle?.centerLogoSrc
+  const logoSize = Math.round(size * Math.min(0.28, Math.max(0.16, activeStyle?.centerSizeFraction ?? 0.24)));
+  const imageSettings = activeStyle?.centerLogoSrc
     ? {
-        src: qrStyle.centerLogoSrc,
+        src: activeStyle.centerLogoSrc,
         width: logoSize,
         height: logoSize,
         excavate: true,
-        crop: qrStyle.centerCrop || 'square',
+        crop: activeStyle.centerCrop || 'square',
       }
     : undefined;
 
@@ -102,8 +124,8 @@ export default function LinkQrCardActions({
       canvas.height = outSize;
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        if (!qrStyle?.transparentBg) {
-          ctx.fillStyle = qrStyle?.bgColor || '#FFFFFF';
+        if (!activeStyle?.transparentBg) {
+          ctx.fillStyle = activeStyle?.bgColor || '#FFFFFF';
           ctx.fillRect(0, 0, outSize, outSize);
         }
         ctx.drawImage(img, 0, 0, outSize, outSize);
@@ -125,22 +147,27 @@ export default function LinkQrCardActions({
     <div className="space-y-3">
       <div
         ref={svgWrapRef}
-        className="p-4 rounded-xl flex items-center justify-center border border-border"
-        style={{ backgroundColor: qrStyle?.transparentBg ? '#F7F8F5' : bgColor }}
+        className="relative p-4 rounded-xl flex items-center justify-center border border-border"
+        style={{ backgroundColor: activeStyle?.transparentBg ? '#F7F8F5' : bgColor }}
       >
+        {(isFreshDraft || activeStyle?.backdropArt?.src) && (
+          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-amber-500/18 border border-amber-500/35 text-[9.5px] font-mono font-semibold text-amber-800 dark:text-amber-200">
+            {isFreshDraft ? 'Draft saved' : 'Saved draft'}
+          </span>
+        )}
         <StyledQrCode
           value={shortUrl}
           size={size}
-          level={qrStyle?.errorCorrectionLevel || (imageSettings ? 'H' : 'M')}
+          level={activeStyle?.errorCorrectionLevel || (imageSettings ? 'H' : 'M')}
           fgColor={fgColor}
-          eyeFrameColor={qrStyle?.accentColor || fgColor}
-          eyeBallColor={qrStyle?.cornerDotColor || fgColor}
+          eyeFrameColor={activeStyle?.accentColor || fgColor}
+          eyeBallColor={activeStyle?.cornerDotColor || fgColor}
           gradientColors={gradientColors}
           bgColor={bgColor}
           includeMargin
           shape={shape}
           imageSettings={imageSettings}
-          backdropArt={qrStyle?.backdropArt || null}
+          backdropArt={activeStyle?.backdropArt || null}
         />
       </div>
 

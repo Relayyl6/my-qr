@@ -2,7 +2,7 @@
 
 import { useState, useRef, useId } from 'react';
 import Link from 'next/link';
-import { generateQrArtSpecAction, saveQrArtworkAction } from '@/lib/ai/features/qr-artist';
+import { generateQrArtSpecAction } from '@/lib/ai/features/qr-artist';
 import { QrStyleSpec } from '@/lib/ai/prompts/qr-artist.v1';
 import { ScannabilityResult } from '@/lib/qr/scannability';
 import {
@@ -28,6 +28,7 @@ import QrCanvasArtPanel, { type QrBackdropArtConfig } from '@/components/QrCanva
 import { QrCenterImageCrop } from '@/lib/qr/qrShapeEngine';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
 import { calculateScannability } from '@/lib/qr/scannability';
+import { compressImageDataUrl } from '@/lib/qr/compressImage';
 import { downloadProtectedQr } from '@/lib/qr/downloadProtectedQr';
 import { evaluatePublishRequirements, type GatedFeatureKey } from '@/lib/plans';
 import { FeatureUpgradeModal, PremiumTag, PublishDraftBar } from '@/components/PublishDraftBar';
@@ -43,7 +44,7 @@ interface QrArtStudioProps {
   userTier?: string;
   isAdmin?: boolean;
   initialStyle?: Record<string, any> | null;
-  onSaved?: () => void;
+  onSaved?: (savedStyle?: Record<string, any>) => void;
   onClose?: () => void;
 }
 
@@ -178,8 +179,19 @@ export default function QrArtStudio({
 
   const gradientId = useId().replace(/:/g, '');
   const [selectedPreset, setSelectedPreset] = useState<ArtPreset>(ART_PRESETS[0]);
-  const [promptText, setPromptText] = useState(ART_PRESETS[0].prompt);
+  const [promptText, setPromptText] = useState(() =>
+    typeof initialStyle?.promptText === 'string' && initialStyle.promptText.trim()
+      ? initialStyle.promptText
+      : ART_PRESETS[0].prompt
+  );
   const [centerEmblem, setCenterEmblem] = useState<CenterEmblem>(() => {
+    const validEmblems: CenterEmblem[] = ['leaf', 'star', 'sparkles', 'diamond', 'shield', 'initial', 'custom', 'none'];
+    if (typeof initialStyle?.centerEmblem === 'string' && validEmblems.includes(initialStyle.centerEmblem as CenterEmblem)) {
+      if (initialStyle.centerEmblem === 'custom' && !(typeof initialStyle?.centerLogoSrc === 'string' && initialStyle.centerLogoSrc.startsWith('data:'))) {
+        return 'none';
+      }
+      return initialStyle.centerEmblem as CenterEmblem;
+    }
     if (typeof initialStyle?.centerLogoSrc === 'string' && initialStyle.centerLogoSrc.startsWith('data:')) {
       return 'custom';
     }
@@ -198,7 +210,9 @@ export default function QrArtStudio({
       ? Math.min(0.28, Math.max(0.16, initialStyle.centerSizeFraction))
       : 0.24
   );
-  const [exportMode, setExportMode] = useState<'pure-qr' | 'poster'>('pure-qr');
+  const [exportMode, setExportMode] = useState<'pure-qr' | 'poster'>(() =>
+    initialStyle?.exportMode === 'poster' ? 'poster' : 'pure-qr'
+  );
   const [transparentBg, setTransparentBg] = useState<boolean>(() => Boolean(initialStyle?.transparentBg));
   const [qrShape, setQrShape] = useQrShapePreference(shortCode);
   const [showShapeStudio, setShowShapeStudio] = useState(true);
@@ -263,7 +277,11 @@ export default function QrArtStudio({
   };
 
   const [scannability, setScannability] = useState<ScannabilityResult | null>(() =>
-    computeScannability(ART_PRESETS[0].fgColor, ART_PRESETS[0].bgColor, 'H')
+    computeScannability(
+      typeof initialStyle?.fgColor === 'string' ? initialStyle.fgColor : ART_PRESETS[0].fgColor,
+      typeof initialStyle?.bgColor === 'string' ? initialStyle.bgColor : ART_PRESETS[0].bgColor,
+      'H'
+    )
   );
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -326,30 +344,76 @@ export default function QrArtStudio({
   const handleSaveArtwork = async () => {
     if (!styleSpec) return;
     setSavingDraft(true);
+    setStudioNotice(null);
     try {
-      await saveQrArtworkAction(
-        linkId,
+      const compactCenterLogo =
+        activeCenterUri && activeCenterUri.startsWith('data:image/') && !activeCenterUri.startsWith('data:image/svg+xml')
+          ? await compressImageDataUrl(activeCenterUri, 256, 0.85)
+          : activeCenterUri || null;
+
+      const compactBackdrop =
+        backdropArt?.src
+          ? {
+              ...backdropArt,
+              src: await compressImageDataUrl(backdropArt.src, 480, 0.8),
+            }
+          : null;
+
+      const payloadStyle: Record<string, any> = {
+        ...styleSpec,
         promptText,
-        {
-          ...styleSpec,
-          bodyShape: qrShape.bodyShape,
-          eyeFrameShape: qrShape.eyeFrameShape,
-          eyeBallShape: qrShape.eyeBallShape,
-          centerLogoSrc: activeCenterUri || null,
-          centerCrop,
-          centerSizeFraction,
-          transparentBg,
-          backdropArt: backdropArt || null,
-        },
-        scannability?.score || 96
-      );
+        centerEmblem,
+        exportMode,
+        bodyShape: qrShape.bodyShape,
+        eyeFrameShape: qrShape.eyeFrameShape,
+        eyeBallShape: qrShape.eyeBallShape,
+        centerLogoSrc: compactCenterLogo,
+        centerCrop,
+        centerSizeFraction,
+        transparentBg,
+        backdropArt: compactBackdrop,
+      };
+
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+      let res: Response;
+      try {
+        res = await fetch(`/api/links/${encodeURIComponent(linkId)}/artwork`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            promptText,
+            styleSpec: payloadStyle,
+            scannabilityScore: scannability?.score || 96,
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStudioNotice(data.detail || data.error || 'Could not save draft right now.');
+        return;
+      }
+
+      if (compactBackdrop && compactBackdrop.src !== backdropArt?.src) {
+        setBackdropArt(compactBackdrop);
+      }
+      if (compactCenterLogo && centerEmblem === 'custom' && compactCenterLogo !== customCenterImage) {
+        setCustomCenterImage(compactCenterLogo);
+      }
       setSaved(true);
-      setStudioNotice('Artwork draft saved.');
-      onSaved?.();
-      setTimeout(() => setSaved(false), 2600);
+      setStudioNotice('Artwork draft saved — preview updated.');
+      onSaved?.(payloadStyle);
+      setTimeout(() => setSaved(false), 2800);
     } catch (err: any) {
-      console.error('Failed to save QR artwork:', err);
-      setStudioNotice(err?.message || 'Could not save draft right now.');
+      if (err?.name === 'AbortError') {
+        setStudioNotice('Save timed out. Try a smaller image or retry.');
+      } else {
+        setStudioNotice(err?.message || 'Could not save draft right now.');
+      }
     } finally {
       setSavingDraft(false);
     }
@@ -393,8 +457,10 @@ export default function QrArtStudio({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setCustomCenterImage(reader.result);
-        setCenterEmblem('custom');
+        void compressImageDataUrl(reader.result, 256, 0.85).then((compact) => {
+          setCustomCenterImage(compact);
+          setCenterEmblem('custom');
+        });
       }
     };
     reader.readAsDataURL(file);
@@ -470,9 +536,13 @@ export default function QrArtStudio({
     }
   };
 
+  const isFreeBasicPng = exportMode === 'pure-qr' && !backdropArt?.src;
+  const isPngGated = !canPublishArt && !isFreeBasicPng;
+
   const runProtectedArtExport = async (format: 'png' | 'svg' | 'pdf', filename: string) => {
     setStudioNotice(null);
-    if (!canPublishArt) {
+    const allowFreePurePng = format === 'png' && isFreeBasicPng;
+    if (!canPublishArt && !allowFreePurePng) {
       const extra: GatedFeatureKey[] = ['ai_qr_art'];
       if (format === 'svg') extra.push('svg_export');
       if (format === 'pdf') extra.push('pdf_print_export');
@@ -480,7 +550,7 @@ export default function QrArtStudio({
       return;
     }
     if (isDraft) {
-      setStudioNotice('Publish this draft first to export the live artistic QR code.');
+      setStudioNotice('Publish this draft first to export the live QR code.');
       return;
     }
 
@@ -490,6 +560,11 @@ export default function QrArtStudio({
         return;
       }
       await exportLiveSvgWithBackdrop(format, filename);
+      return;
+    }
+
+    if (allowFreePurePng) {
+      await exportLiveSvgWithBackdrop('png', filename);
       return;
     }
 
@@ -1047,7 +1122,7 @@ export default function QrArtStudio({
             {!canPublishArt && (
               <div className="rounded-xl border border-[#007A52]/25 dark:border-[#00E9A3]/30 bg-[#00E9A3]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                 <span className="text-[#11140F]/85 dark:text-white/85">
-                  <strong>Preview &amp; design freely.</strong> Unlock 1080px PNG, PDF &amp; vector SVG downloads on Plus.
+                  <strong>Colors, shapes, gradients &amp; Pure QR PNG are free.</strong> Edit &amp; save any draft freely — unlock Poster PDF, SVG &amp; full-array art export on Plus.
                 </span>
                 <button
                   type="button"
@@ -1066,8 +1141,8 @@ export default function QrArtStudio({
                 className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[12px] font-semibold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-sm"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{exportMode === 'pure-qr' ? 'PNG' : 'Poster PNG'}</span>
-                {!canPublishArt && <PremiumTag tier="plus" inverted />}
+                <span>{exportMode === 'pure-qr' ? (isFreeBasicPng ? 'PNG (Free)' : 'PNG') : 'Poster PNG'}</span>
+                {isPngGated && <PremiumTag tier="plus" inverted />}
               </button>
               <button
                 type="button"
