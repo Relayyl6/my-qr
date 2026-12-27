@@ -183,7 +183,6 @@ export default function SearchCommandModal({
   const handleNavigateWorkspaceSection = (section: string) => {
     onClose();
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('dynamicqr-navigate-section', { detail: { section } }));
       if (window.location.pathname !== '/') {
         window.location.href = `/#workspace?section=${section}`;
         return;
@@ -191,8 +190,7 @@ export default function SearchCommandModal({
       if (onSelectTab) {
         onSelectTab('workspace');
       }
-      window.history.replaceState(null, '', `#workspace?section=${section}`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.dispatchEvent(new CustomEvent('dynamicqr-navigate-section', { detail: { section } }));
     }
   };
 

@@ -161,6 +161,7 @@ export default function WorkspaceShell({
   }, [router]);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('overview');
+  const [hasResolvedSection, setHasResolvedSection] = useState(false);
   const [linksDropdownOpen, setLinksDropdownOpen] = useState(false);
   const [microSaasTab, setMicroSaasTab] = useState<'mailing' | 'vcard' | 'shortener' | 'menu' | 'wifi'>('mailing');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
@@ -252,9 +253,9 @@ export default function WorkspaceShell({
           localStorage.setItem(storageSectionKey, 'shortener');
           localStorage.setItem(storageTabKey, 'shortener');
           sessionStorage.setItem('dqr_just_claimed_banner', message);
-          sessionStorage.setItem('dqr_post_claim_section', 'shortener');
         } catch {}
-        window.location.href = '/?section=shortener#workspace?section=shortener';
+        handleSelectSection('shortener');
+        router.refresh();
       }
     } catch {
       setDeviceClaimError('Network error while saving your quick links. Please try again.');
@@ -324,18 +325,7 @@ export default function WorkspaceShell({
       } catch (e) {}
     }
 
-    // 1. Check URL search params or hash (e.g. ?section=vcard or #workspace?section=vcard)
-    try {
-      const searchParams = new URLSearchParams(window.location.search);
-      const searchSec = (searchParams.get('section') || searchParams.get('tab')) as WorkspaceSection | null;
-      if (!targetSection && searchSec && VALID_SECTIONS.includes(searchSec)) {
-        targetSection = searchSec;
-      }
-      if (searchParams.get('bulk') === '1' || window.location.hash.includes('bulk=1')) {
-        setShowBulkModal(true);
-      }
-    } catch (e) {}
-
+    // 1. Read hash FIRST (single source of truth), then legacy ?section= query fallback
     const hash = window.location.hash;
     if (!targetSection) {
       if (hash.includes('section=')) {
@@ -350,6 +340,17 @@ export default function WorkspaceShell({
         }
       }
     }
+
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const searchSec = (searchParams.get('section') || searchParams.get('tab')) as WorkspaceSection | null;
+      if (!targetSection && searchSec && VALID_SECTIONS.includes(searchSec)) {
+        targetSection = searchSec;
+      }
+      if (searchParams.get('bulk') === '1' || hash.includes('bulk=1')) {
+        setShowBulkModal(true);
+      }
+    } catch (e) {}
 
     // 2. Check active draft return target, then remembered section (save where user stopped)
     if (!targetSection) {
@@ -392,6 +393,7 @@ export default function WorkspaceShell({
     } else if (targetMicroTab) {
       setMicroSaasTab(targetMicroTab);
     }
+    setHasResolvedSection(true);
 
     const handleNavigateEvent = (e: any) => {
       if (e.detail?.section && VALID_SECTIONS.includes(e.detail.section)) {
@@ -452,7 +454,12 @@ export default function WorkspaceShell({
     try {
       localStorage.setItem(storageSectionKey, section);
       if (typeof window !== 'undefined') {
-        window.history.replaceState(null, '', `#workspace?section=${section}`);
+        // Clear any stale ?section= / ?tab= query param so it never overrides future hash navigation
+        const params = new URLSearchParams(window.location.search);
+        params.delete('section');
+        params.delete('tab');
+        const qs = params.toString();
+        window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}#workspace?section=${section}`);
       }
     } catch (e) {}
     setMobileDrawerOpen(false);
@@ -686,7 +693,7 @@ export default function WorkspaceShell({
           </button>
           <button
             type="button"
-            onClick={() => handleSelectSection('links')}
+            onClick={() => handleSelectSection('overview')}
             className="flex items-center gap-2.5 cursor-pointer text-left min-w-0"
           >
             <div className="w-8 h-8 rounded-lg bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F] shrink-0">
@@ -755,7 +762,7 @@ export default function WorkspaceShell({
             <>
               <button
                 type="button"
-                onClick={() => handleSelectSection('links')}
+                onClick={() => handleSelectSection('overview')}
                 className="w-10 h-10 rounded-xl bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F] shadow-sm hover:scale-105 transition-transform cursor-pointer"
                 title="DynamicQR Home"
               >
@@ -775,7 +782,7 @@ export default function WorkspaceShell({
             <>
               <button
                 type="button"
-                onClick={() => handleSelectSection('links')}
+                onClick={() => handleSelectSection('overview')}
                 className="flex items-center gap-2.5 min-w-0 group cursor-pointer text-left"
               >
                 <div className="w-9 h-9 rounded-xl bg-[#11140F] dark:bg-white flex items-center justify-center text-white dark:text-[#11140F] shadow-sm group-hover:scale-105 transition-transform shrink-0">
@@ -1677,7 +1684,7 @@ export default function WorkspaceShell({
           userTier={user?.tier || 'free'}
           isAdmin={isAdmin}
           onImportComplete={() => {
-            window.location.reload();
+            router.refresh();
           }}
           onClose={() => setShowBulkModal(false)}
         />

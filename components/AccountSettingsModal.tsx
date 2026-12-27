@@ -200,7 +200,12 @@ export default function AccountSettingsModal({ user, onClose }: Props) {
         if (e.target === e.currentTarget && !loading) onClose();
       }}
     >
-      <div className="bg-white dark:bg-[#101211] rounded-3xl border border-[#11140F]/12 dark:border-white/[0.08] shadow-2xl max-w-md w-full max-h-[85vh] flex flex-col overflow-hidden text-[#11140F] dark:text-white">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Account settings"
+        className="bg-white dark:bg-[#101211] rounded-3xl border border-[#11140F]/12 dark:border-white/[0.08] shadow-2xl max-w-md w-full max-h-[85vh] flex flex-col overflow-hidden text-[#11140F] dark:text-white"
+      >
         {/* Compact Ambient Mesh Banner Header */}
         <div className="relative h-20 shrink-0 overflow-hidden bg-[#0A0E0C]">
           <div className="w-full h-full bg-gradient-to-br from-emerald-950/75 via-[#101914] to-[#0A0E0C] relative">

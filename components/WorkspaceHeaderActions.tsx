@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import BulkImportWizard from './BulkImportWizard';
 import AccountSettingsModal from './AccountSettingsModal';
 import { Layers, Activity, Shield, Settings, User, Compass } from 'lucide-react';
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function WorkspaceHeaderActions({ isAdmin = false, user }: Props) {
+  const router = useRouter();
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
 
@@ -78,7 +80,7 @@ export default function WorkspaceHeaderActions({ isAdmin = false, user }: Props)
             userTier={user?.tier || 'free'}
             isAdmin={isAdmin}
             onImportComplete={() => {
-              window.location.reload();
+              router.refresh();
             }}
             onClose={() => setShowBulkModal(false)}
           />

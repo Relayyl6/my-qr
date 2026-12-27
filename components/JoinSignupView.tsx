@@ -35,7 +35,7 @@ export default function JoinSignupView() {
 
   useEffect(() => {
     if (signupState.success || loginState.success) {
-      router.push('/?section=vcard#workspace');
+      router.push('/#workspace?section=vcard');
       router.refresh();
     }
   }, [signupState.success, loginState.success, router]);

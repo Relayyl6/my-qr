@@ -170,7 +170,7 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
           );
           sessionStorage.setItem('dqr_post_claim_section', 'shortener');
         } catch {}
-        window.location.href = '/?section=shortener#workspace?section=shortener';
+        window.location.href = '/#workspace?section=shortener';
       }
     } catch {
       setClaimError('Network error while saving your quick links. Please try again.');

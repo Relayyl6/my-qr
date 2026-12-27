@@ -68,7 +68,7 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
       title: 'DynamicQR Public REST API',
       version: '1.3.0',
       description:
-        `Programmatic REST API for DynamicQR short links, QR rendering and styles, back-half aliases, conditional routing rules, granular engagement metrics, analytics rollups, pages with draft/live diff tracking, templates, publish-time Looks, Wi-Fi codes, bulk imports, custom domains, signed webhooks (DQR-Signature: t=<unix>,v1=<hex> with 24h dual-secret rotation overlap), AI agent proposals, and plan usage. Errors follow RFC 9457 (application/problem+json). Sandbox keys (dqr_test_) are strictly isolated from live data and cannot mutate live pages, webhooks, or Wi-Fi records. Remote MCP JSON-RPC 2.0 endpoint: POST ${origin}/api/mcp.`,
+        `Programmatic REST API for DynamicQR short links, QR rendering and styles, back-half aliases, conditional routing rules, granular engagement metrics, analytics rollups, pages with draft/live diff tracking, templates, publish-time Looks, Wi-Fi codes, bulk imports, custom domains, signed webhooks (DQR-Signature: t={unix},v1={hex} with 24h dual-secret rotation overlap), AI agent proposals, and plan usage. Errors follow RFC 9457 (application/problem+json). Sandbox keys (dqr_test_) are strictly isolated from live data and cannot mutate live pages, webhooks, or Wi-Fi records. Remote MCP JSON-RPC 2.0 endpoint: POST ${origin}/api/mcp.`,
     },
     servers: [{ url: `${origin}/api/v1` }],
     components: {
@@ -608,7 +608,8 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
                   properties: {
                     events: { type: 'array', items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS] } },
                     enabled: { type: 'boolean' },
-                    rotate_secret: { type: 'boolean' },
+                    description: { type: 'string', maxLength: 240 },
+                    rotate_secret: { type: 'boolean', description: 'Rotate signing secret with 24h dual-signature overlap (also accepts camelCase rotateSecret).' },
                   },
                 },
               },

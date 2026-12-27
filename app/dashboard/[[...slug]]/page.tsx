@@ -12,5 +12,5 @@ export default function DashboardCatchAll({
     (typeof searchParams?.section === 'string' ? searchParams.section : null) ||
     (params?.slug?.[0] === 'microsaas' ? 'vcard' : 'overview');
 
-  redirect(`/?section=${tab}#workspace`);
+  redirect(`/#workspace?section=${tab}`);
 }

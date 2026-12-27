@@ -349,6 +349,7 @@ export default function BulkImportWizard({
   const handleSaveDraft = () => {
     savePendingDraft({
       tool: 'qr_link',
+      itemId: 'bulk-import',
       section: 'links',
       payload: { kind, mode, rawText },
     });

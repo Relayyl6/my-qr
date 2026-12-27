@@ -468,6 +468,9 @@ export default function DeveloperDocsPage() {
 
   // Live OpenAPI paths + filter + Sandbox Console (in-memory only)
   const [apiPaths, setApiPaths] = useState<OpenApiPathItem[]>([]);
+  const [apiLoading, setApiLoading] = useState(true);
+  const [apiError, setApiError] = useState(false);
+  const [specVersion, setSpecVersion] = useState('1.3.0');
   const [apiFilter, setApiFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState<string>('ALL');
   const [sandboxKey, setSandboxKey] = useState('');
@@ -497,10 +500,19 @@ export default function DeveloperDocsPage() {
     syncHash();
     window.addEventListener('hashchange', syncHash);
 
-    fetch('/api/v1/openapi.json')
-      .then((r) => (r.ok ? r.json() : null))
+    setApiLoading(true);
+    setApiError(false);
+    fetch('/api/v1/openapi.json?raw=1')
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((spec) => {
-        if (!spec?.paths) return;
+        if (!spec?.paths) {
+          setApiError(true);
+          return;
+        }
+        if (spec?.info?.version) setSpecVersion(String(spec.info.version));
         const rows: OpenApiPathItem[] = Object.entries(spec.paths).map(([path, ops]: [string, any]) => ({
           path,
           methods: Object.entries(ops).map(([m, meta]: [string, any]) => ({
@@ -510,7 +522,8 @@ export default function DeveloperDocsPage() {
         }));
         setApiPaths(rows);
       })
-      .catch(() => {});
+      .catch(() => setApiError(true))
+      .finally(() => setApiLoading(false));
 
     return () => window.removeEventListener('hashchange', syncHash);
   }, []);
@@ -538,14 +551,19 @@ export default function DeveloperDocsPage() {
     } catch {}
   };
 
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      // Clipboard unavailable (e.g. insecure context / denied permission)
+    }
   };
 
   const selectSection = (next: DocSection) => {
     setSection(next);
+    setHelpfulVote(null);
     setMobileNavOpen(false);
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `/docs#${next}`);
@@ -767,7 +785,7 @@ export default function DeveloperDocsPage() {
                   <button type="button" onClick={() => selectSection('api-reference')} className="text-brand font-semibold underline cursor-pointer">
                     Live API Reference
                   </button>{' '}
-                  to inspect all {apiPaths.length || 30}+ endpoints, or test calls directly in the in-browser Sandbox Console.
+                  to inspect all {apiPaths.length > 0 ? apiPaths.length : 37} paths, or test calls directly in the in-browser Sandbox Console.
                 </p>
               </div>
 
@@ -1054,16 +1072,22 @@ export default function DeveloperDocsPage() {
                 <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-bold">OpenAPI 3.1.0 Specification</h3>
-                    <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] font-mono font-bold text-muted-foreground">v1.3.0</span>
+                    <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] font-mono font-bold text-muted-foreground">v{specVersion}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     Public machine-readable contract covering every REST v1 link, granular metrics, page, import, webhook, and usage endpoint.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href="/api/v1/openapi.json"
-                      download="dynamicqr-openapi.json"
+                    <Link
+                      href="/docs/spec"
                       className="h-8 px-3 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <span>Interactive Spec Explorer</span>
+                    </Link>
+                    <a
+                      href="/api/v1/openapi.json?download=1"
+                      download="dynamicqr-openapi.json"
+                      className="h-8 px-3 rounded-lg bg-surface-2 border border-border text-foreground text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download openapi.json</span>
@@ -1273,6 +1297,7 @@ export default function DeveloperDocsPage() {
                   </select>
                   <input
                     type="password"
+                    autoComplete="off"
                     value={sandboxKey}
                     onChange={(e) => setSandboxKey(e.target.value)}
                     placeholder="dqr_test_..."
@@ -1375,9 +1400,16 @@ export default function DeveloperDocsPage() {
                     </div>
                   </div>
                 ))}
-                {filteredPaths.length === 0 && (
+                {apiLoading ? (
+                  <p className="p-6 text-center text-xs text-muted-foreground">Loading live OpenAPI specification…</p>
+                ) : apiError ? (
+                  <p className="p-6 text-center text-xs text-destructive">
+                    Could not load live OpenAPI specification.{' '}
+                    <Link href="/docs/spec" className="underline font-semibold">Open Spec Explorer</Link>
+                  </p>
+                ) : filteredPaths.length === 0 ? (
                   <p className="p-6 text-center text-xs text-muted-foreground">No endpoints match your filter.</p>
-                )}
+                ) : null}
               </div>
             </section>
           )}
@@ -1397,7 +1429,7 @@ export default function DeveloperDocsPage() {
                   </button>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Every webhook delivery includes <code className="font-mono text-foreground">DQR-Signature: t=&lt;unix&gt;,v1=&lt;hmac_sha256&gt;</code> computed over <code className="font-mono">{'${timestamp}.${rawBody}'}</code>. Rotating a signing secret keeps the previous secret valid for 24 hours so deployments never drop events.
+                  Every webhook delivery includes <code className="font-mono text-foreground">DQR-Signature: t={'{unix}'},v1={'{hex}'}</code> computed over <code className="font-mono">{'${timestamp}.${rawBody}'}</code>. Rotating a signing secret keeps the previous secret valid for 24 hours so deployments never drop events.
                 </p>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">

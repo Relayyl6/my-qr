@@ -159,11 +159,16 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const tabParam = (params.get('tab') || params.get('section') || '').toLowerCase() as SettingsSection;
-    if (tabParam && VALID_SECTIONS.includes(tabParam)) {
-      setSection(tabParam);
-    }
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = (params.get('tab') || params.get('section') || '').toLowerCase() as SettingsSection;
+      if (tabParam && VALID_SECTIONS.includes(tabParam)) {
+        setSection(tabParam);
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
   useEffect(() => {
@@ -448,6 +453,11 @@ export default function SettingsPage() {
     setError(null);
     try {
       const trimmedName = (profile.name || '').trim();
+      if (!trimmedName) {
+        setError('Display name cannot be empty.');
+        setSaving(false);
+        return;
+      }
       const res = await fetch('/api/settings/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -632,21 +642,26 @@ export default function SettingsPage() {
         )}
 
         {/* Mobile horizontal tab strip so content is immediately visible above the fold */}
-        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Settings sections">
           {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
             const active = section === item.id;
+            const showApiLock = item.id === 'api' && apiLocked;
             return (
               <button
                 key={item.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => selectSection(item.id)}
-                className={`h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border cursor-pointer ${
+                className={`h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 cursor-pointer ${
                   active
                     ? 'bg-brand/15 text-brand border-brand/25 font-semibold'
                     : 'bg-surface-1 text-muted-foreground border-border'
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {showApiLock && <Lock className="w-2.5 h-2.5 shrink-0" />}
               </button>
             );
           })}
@@ -671,6 +686,7 @@ export default function SettingsPage() {
                     <button
                       key={item.id}
                       type="button"
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => selectSection(item.id)}
                       className={`w-full min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         active
@@ -699,6 +715,27 @@ export default function SettingsPage() {
             {loading ? (
               <div className="rounded-xl bg-surface-1 border border-border p-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading settings…
+              </div>
+            ) : !profile && !workspace ? (
+              <div className="rounded-xl bg-surface-1 border border-border p-8 text-center space-y-3">
+                <p className="text-sm font-semibold text-foreground">
+                  {error || 'Unable to load workspace settings.'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    href="/?auth=signin&next=/settings"
+                    className="h-9 px-4 rounded-lg bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center"
+                  >
+                    Sign in
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="h-9 px-4 rounded-lg border border-border bg-surface-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
               </div>
             ) : (
               <>

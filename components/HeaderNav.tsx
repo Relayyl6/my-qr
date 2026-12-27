@@ -260,7 +260,10 @@ export default function HeaderNav({
     const authParam = (params.get('auth') || '').toLowerCase();
     const rawNext = params.get('next') || '';
     const safeNext =
-      rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\')
+      rawNext.startsWith('/') &&
+      !rawNext.startsWith('//') &&
+      !rawNext.includes('\\') &&
+      !/[?&]auth=/i.test(rawNext)
         ? rawNext
         : null;
     if (user && safeNext && (authParam === 'signin' || authParam === 'login' || authParam === 'signup' || authParam === 'register')) {
@@ -402,11 +405,16 @@ export default function HeaderNav({
 
             {/* Right: Wider Search Bar + Profile Dropdown (Theme & Sound live inside Account Dropdown) */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* For signed-out visitors on tablet/desktop, keep compact theme switcher accessible */}
+              {/* For signed-out visitors: full segmented switcher on >= sm, single circular icon cycle on mobile */}
               {!user && (
-                <div className="hidden sm:flex">
-                  <ThemeSoundControls showSound={false} />
-                </div>
+                <>
+                  <div className="hidden sm:flex">
+                    <ThemeSoundControls showSound={false} />
+                  </div>
+                  <div className="flex sm:hidden">
+                    <ThemeSoundControls compact showSound={false} />
+                  </div>
+                </>
               )}
 
               {/* Wider Quick Search Spotlight Pill */}
@@ -416,7 +424,7 @@ export default function HeaderNav({
                   playAudioClick();
                   setSearchModalOpen(true);
                 }}
-                className="flex items-center justify-center md:justify-between w-11 h-11 md:h-10 md:w-[210px] lg:w-[250px] md:px-3.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-sm"
+                className="flex items-center justify-center md:justify-between w-9 h-9 sm:w-11 sm:h-11 md:h-10 md:w-[210px] lg:w-[250px] md:px-3.5 rounded-full border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#11140F] hover:bg-[#F4F6F2] dark:hover:bg-[#171C14] text-[#11140F] dark:text-white transition-all cursor-pointer group shrink-0 shadow-sm"
                 title="Quick Search & Command Palette (⌘K / Ctrl+K)"
               >
                 <span className="flex items-center gap-2 min-w-0">

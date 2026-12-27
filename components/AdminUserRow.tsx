@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   adminUpdateUserTier,
   adminResetAiCredit,
@@ -51,6 +52,7 @@ interface UserRecord {
 }
 
 export default function AdminUserRow({ user, isSelf }: { user: UserRecord; isSelf: boolean }) {
+  const router = useRouter();
   const [currentTier, setCurrentTier] = useState(user.tier);
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -161,9 +163,8 @@ export default function AdminUserRow({ user, isSelf }: { user: UserRecord; isSel
         setStatusMsg('Account wiped completely');
       }
       setPendingAction(null);
-      setTimeout(() => {
-        window.location.reload();
-      }, 1000);
+      setActionLoading(false);
+      router.refresh();
     } catch (err: any) {
       setStatusMsg(err.message || 'Action failed');
       setActionLoading(false);

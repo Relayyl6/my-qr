@@ -212,7 +212,19 @@ export function ApiKeysTab({
                   </span>
                   {k.revokedAt && <span className="text-[11px] text-destructive ml-2">Revoked</span>}
                 </p>
-                <p className="text-[11px] font-mono text-muted-foreground">{k.prefix}…</p>
+                <p className="text-[11px] font-mono text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>{k.prefix}…</span>
+                  {Array.isArray(k.scopes) && k.scopes.length > 0 && (
+                    <span className="font-sans text-muted-foreground/80">
+                      · {k.scopes.join(', ')}
+                    </span>
+                  )}
+                  {k.lastUsedAt && (
+                    <span className="font-sans text-muted-foreground/70">
+                      · Last used {new Date(k.lastUsedAt).toLocaleDateString()}
+                    </span>
+                  )}
+                </p>
               </div>
               {!k.revokedAt && canManageApiKeys && (
                 <button
@@ -247,9 +259,13 @@ export function ApiKeysTab({
         <h3 className="text-xs font-semibold">OAuth 2.0 + PKCE Applications</h3>
         <p className="text-[11px] text-muted-foreground">
           Third-party integrations authenticate with bearer <code className="font-mono text-foreground">dqr_oat_</code> tokens scoped to workspace roles via OpenAPI 3.1.0 (
-          <Link href="/api/v1/openapi.json" className="text-brand underline">
-            /api/v1/openapi.json
+          <Link href="/docs/spec" className="text-brand underline">
+            Interactive Spec
           </Link>
+          {' · '}
+          <a href="/api/v1/openapi.json?raw=1" className="text-brand underline">
+            Raw JSON
+          </a>
           ).
         </p>
       </div>

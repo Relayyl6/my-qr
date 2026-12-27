@@ -156,7 +156,13 @@ export function MembersTab({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {members.map((m) => (
+            {members.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="py-6 text-center text-xs text-muted-foreground">
+                  No members match your search.
+                </td>
+              </tr>
+            ) : members.map((m) => (
               <tr key={m.id}>
                 <td className="py-2.5 pr-3 font-medium">{m.name}</td>
                 <td className="py-2.5 pr-3 text-muted-foreground">{m.email}</td>
@@ -239,6 +245,11 @@ export function MembersTab({
             <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 border border-border px-3 py-2 text-xs">
               <span>
                 {inv.email} <span className="font-mono text-[10.5px] uppercase text-muted-foreground">({inv.role})</span>
+                {inv.expiresAt && (
+                  <span className="ml-2 text-[10.5px] text-muted-foreground">
+                    · Expires {new Date(inv.expiresAt).toLocaleDateString()}
+                  </span>
+                )}
               </span>
               {canManageMembers && (
                 <div className="flex items-center gap-1.5">

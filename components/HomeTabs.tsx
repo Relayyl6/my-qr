@@ -45,10 +45,12 @@ export default function HomeTabs({
         search.includes('section=') ||
         search.includes('tab=')
       ) {
-        setActiveTab('workspace');
-        if (typeof window !== 'undefined') {
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        }
+        setActiveTab((prev) => {
+          if (prev !== 'workspace' && typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }
+          return 'workspace';
+        });
       } else if (
         hash === '#overview' ||
         hash === '#how-it-works' ||
@@ -62,9 +64,10 @@ export default function HomeTabs({
           // Unauthenticated visitors always see the Product Tour
           setActiveTab('overview');
         } else {
-          setActiveTab('workspace');
-          if (typeof window !== 'undefined' && !window.location.hash) {
-            window.location.hash = '#workspace';
+          const preferred = prefs.defaultLanding === 'overview' ? 'overview' : 'workspace';
+          setActiveTab(preferred);
+          if (preferred === 'workspace' && typeof window !== 'undefined' && !window.location.hash) {
+            window.history.replaceState(null, '', '#workspace');
           }
         }
       }

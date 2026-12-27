@@ -86,15 +86,7 @@ export default function LinkList({
     setOrigin(window.location.origin);
 
     const onFocus = () => router.refresh();
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') router.refresh();
-    };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    // Removed duplicate unthrottled focus/visibility router.refresh() listener — WorkspaceShell handles throttled focus refresh.
   }, [router]);
 
   const handleQuickRevert = (linkId: string) => {
@@ -108,7 +100,7 @@ export default function LinkList({
     try {
       await revertLinkToDirectDestinationAction(linkId);
       setRevertTargetId(null);
-      window.location.reload();
+      router.refresh();
     } catch (err: any) {
       alert('Failed to revert: ' + err.message);
       setRevertTargetId(null);
@@ -535,7 +527,10 @@ export default function LinkList({
               userTier={userTier}
               isAdmin={isAdmin}
               initialTab={activeRouterLink.tab}
-              onRulesUpdated={() => window.location.reload()}
+              onRulesUpdated={() => {
+                setActiveRouterLink(null);
+                router.refresh();
+              }}
               onClose={() => setActiveRouterLink(null)}
             />
           </div>
@@ -585,10 +580,12 @@ export default function LinkList({
               userTier={userTier}
               isAdmin={isAdmin}
               onSaved={() => {
-                window.location.reload();
+                setActivePageLink(null);
+                router.refresh();
               }}
               onReverted={() => {
-                window.location.reload();
+                setActivePageLink(null);
+                router.refresh();
               }}
               onClose={() => setActivePageLink(null)}
             />

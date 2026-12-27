@@ -210,10 +210,10 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                   </label>
                   <a
                     href="#workspace?section=namelaunch"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.preventDefault();
                       if (typeof window !== 'undefined') {
-                        window.location.hash = 'workspace?section=namelaunch';
-                        window.location.search = '?section=namelaunch';
+                        window.dispatchEvent(new CustomEvent('dynamicqr-navigate-section', { detail: { section: 'namelaunch' } }));
                       }
                     }}
                     className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline"

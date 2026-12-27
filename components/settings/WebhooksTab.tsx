@@ -221,6 +221,11 @@ const event = DynamicQR.webhooks.verifyAndParse(rawBody, req.headers.get('dqr-si
                     )}
                   </div>
                   <p className="font-mono text-xs text-foreground/90 truncate">{w.url}</p>
+                  {w.disabled_reason && (
+                    <p className="text-[11px] text-destructive font-medium">
+                      Disabled: {w.disabled_reason}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-1">
                     {w.events.map((ev) => (
                       <span key={ev} className="px-1.5 py-0.5 rounded bg-surface-2 border border-border font-mono text-[10px] text-muted-foreground">
@@ -344,6 +349,14 @@ const event = DynamicQR.webhooks.verifyAndParse(rawBody, req.headers.get('dqr-si
                   <button
                     type="button"
                     onClick={async () => {
+                      if (webhookDeliveries[w.id]) {
+                        setWebhookDeliveries((prev) => {
+                          const next = { ...prev };
+                          delete next[w.id];
+                          return next;
+                        });
+                        return;
+                      }
                       setError(null);
                       try {
                         const res = await fetch(`/api/v1/webhooks/${encodeURIComponent(w.id)}/deliveries`);
@@ -362,7 +375,7 @@ const event = DynamicQR.webhooks.verifyAndParse(rawBody, req.headers.get('dqr-si
                     }}
                     className="h-7 px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-[11px] font-semibold cursor-pointer"
                   >
-                    Logs
+                    {webhookDeliveries[w.id] ? 'Hide logs' : 'Logs'}
                   </button>
                   {canManageWebhooks && (
                     <button
@@ -457,7 +470,14 @@ const event = DynamicQR.webhooks.verifyAndParse(rawBody, req.headers.get('dqr-si
                   ) : (
                     webhookDeliveries[w.id].slice(0, 8).map((del) => (
                       <div key={del.id} className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                        <span>{del.event_type || del.eventType || 'webhook.event'}</span>
+                        <span className="truncate">
+                          {del.event_type || del.eventType || 'webhook.event'}
+                          {(del.created_at || del.createdAt) && (
+                            <span className="ml-2 text-muted-foreground font-sans text-[10px]">
+                              {new Date((del.created_at || del.createdAt)!).toLocaleString()}
+                            </span>
+                          )}
+                        </span>
                         <span className={del.status === 'delivered' ? 'text-brand' : 'text-destructive'}>
                           {del.status} · {del.last_status_code ?? del.httpStatus ?? '—'}
                         </span>
