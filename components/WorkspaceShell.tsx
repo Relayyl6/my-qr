@@ -1226,16 +1226,23 @@ export default function WorkspaceShell({
         )}
       </aside>
 
-      {/* 3. MOBILE SIDEBAR DRAWER (Full mobile navigation) */}
-      {mobileDrawerOpen && (
+      {/* 3. MOBILE SIDEBAR DRAWER (Full mobile navigation — animated open & close) */}
+      <div
+        aria-hidden={!mobileDrawerOpen}
+        className={`fixed inset-0 z-50 md:hidden flex transition-opacity duration-300 ease-out motion-reduce:transition-none ${
+          mobileDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
         <div
-          className="fixed inset-0 z-50 md:hidden bg-black/60 backdrop-blur-xs flex animate-in fade-in duration-200"
+          className="fixed inset-0 bg-black/55 backdrop-blur-sm"
           onClick={() => setMobileDrawerOpen(false)}
+        />
+        <div
+          className={`relative z-10 w-80 max-w-[88vw] bg-[#F4F5F1] dark:bg-[#0D0F0C] h-full shadow-2xl p-4 sm:p-5 flex flex-col justify-between border-r border-[#11140F]/10 dark:border-white/10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            className="w-80 max-w-[88vw] bg-[#F4F5F1] dark:bg-[#0D0F0C] h-full shadow-2xl p-4 sm:p-5 flex flex-col justify-between border-r border-[#11140F]/10 dark:border-white/10 animate-in slide-in-from-left duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
             <div className="space-y-4 flex-1 overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-[#11140F]/10 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
@@ -1497,9 +1504,8 @@ export default function WorkspaceShell({
               </div>
             )}
           </div>
-          <div className="flex-1" onClick={() => setMobileDrawerOpen(false)} />
-        </div>
-      )}
+        <div className="flex-1 relative z-10" onClick={() => setMobileDrawerOpen(false)} />
+      </div>
 
       {/* 4. MAIN WORKSPACE CONTENT AREA */}
       <main

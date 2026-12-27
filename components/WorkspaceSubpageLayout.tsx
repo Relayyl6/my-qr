@@ -547,15 +547,25 @@ export function WorkspaceSubpageLayout({
         {renderNavBody(false)}
       </aside>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#0D0F0C] border-r border-border flex flex-col">
-            {renderNavBody(true)}
-          </aside>
-        </div>
-      )}
+      {/* Mobile Drawer — animated slide-in & backdrop fade */}
+      <div
+        aria-hidden={!mobileOpen}
+        className={`md:hidden fixed inset-0 z-50 flex transition-opacity duration-300 ease-out motion-reduce:transition-none ${
+          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div
+          className="fixed inset-0 bg-black/55 backdrop-blur-sm"
+          onClick={() => setMobileOpen(false)}
+        />
+        <aside
+          className={`relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#0D0F0C] border-r border-border flex flex-col shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {renderNavBody(true)}
+        </aside>
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 min-w-0">{children}</div>
