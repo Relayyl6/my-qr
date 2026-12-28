@@ -154,6 +154,23 @@ export default function LinkDetailClient({
 
   const activeUtmEntries = UTM_FIELDS.filter(({ key }) => Boolean(tracking?.params?.[key]));
 
+  const buildUtmPreviewUrl = () => {
+    try {
+      const u = new URL(destination);
+      for (const { key } of UTM_FIELDS) {
+        const val = utmDraft[key].trim();
+        if (!val) continue;
+        const paramName = `utm_${key}`;
+        if (utmDraft.conflictPolicy === 'overwrite' || !u.searchParams.has(paramName)) {
+          u.searchParams.set(paramName, val);
+        }
+      }
+      return u.toString();
+    } catch {
+      return destination;
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -319,6 +336,17 @@ export default function LinkDetailClient({
                     className="w-full rounded-lg bg-surface-1 border border-border px-2.5 py-2 text-xs text-foreground resize-y"
                   />
                 </div>
+
+                {UTM_FIELDS.some(({ key }) => Boolean(utmDraft[key].trim())) && (
+                  <div className="rounded-lg bg-surface-2 border border-border px-3 py-2 space-y-0.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
+                      Tagged Destination Preview
+                    </span>
+                    <p className="text-[11px] font-mono text-[#007A52] dark:text-[#00E9A3] break-all">
+                      {buildUtmPreviewUrl()}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -341,42 +369,62 @@ export default function LinkDetailClient({
             <p className="text-sm font-mono break-all text-foreground">{destination}</p>
           </div>
 
-          {(activeUtmEntries.length > 0 || tags.length > 0 || notes.trim()) && (
-            <div className="pt-2 border-t border-border/70 space-y-2">
-              {activeUtmEntries.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {activeUtmEntries.map(({ key, label: fieldLabel }) => (
-                    <span
-                      key={key}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#007A52]/8 dark:bg-[#00E9A3]/10 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10.5px] text-foreground"
-                    >
-                      <span className="text-muted-foreground">{fieldLabel}=</span>
-                      <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
-                        {tracking?.params?.[key]}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10.5px] text-muted-foreground"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {notes.trim() && (
-                <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{notes}</p>
-              )}
+          <div className="pt-2.5 border-t border-border/70 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider font-semibold text-muted-foreground">
+                <Tag className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3]" />
+                <span>UTM Tracking &amp; Metadata</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(true);
+                  setUtmOpen(true);
+                }}
+                className="h-7 px-2.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11px] font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Tag className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3]" />
+                <span>{activeUtmEntries.length > 0 ? 'Edit UTMs' : 'Add UTMs'}</span>
+              </button>
             </div>
-          )}
+
+            {activeUtmEntries.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeUtmEntries.map(({ key, label: fieldLabel }) => (
+                  <span
+                    key={key}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#007A52]/8 dark:bg-[#00E9A3]/10 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10.5px] text-foreground"
+                  >
+                    <span className="text-muted-foreground">{fieldLabel}=</span>
+                    <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                      {tracking?.params?.[key]}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No UTM parameters yet — add source, medium, or campaign tags to track this QR in analytics.
+              </p>
+            )}
+
+            {tags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[10.5px] text-muted-foreground"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {notes.trim() && (
+              <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{notes}</p>
+            )}
+          </div>
         </div>
       )}
 
