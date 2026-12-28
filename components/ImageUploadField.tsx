@@ -33,10 +33,16 @@ export default function ImageUploadField({
   const [urlInput, setUrlInput] = useState(value && !value.startsWith('data:') ? value : '');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [imgFailed, setImgFailed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [value]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
@@ -85,9 +91,20 @@ export default function ImageUploadField({
     onChange(urlInput.trim());
   };
 
+  const isExternalUrl =
+    Boolean(value) &&
+    /^https?:\/\//i.test(value) &&
+    !value.includes('/api/media/') &&
+    !value.includes('/api/storage/') &&
+    !value.includes('neon.tech') &&
+    !value.includes('amazonaws.com') &&
+    !value.includes('r2.cloudflarestorage.com');
+
   const handleClear = () => {
     onChange('');
     setUrlInput('');
+    setError(null);
+    setImgFailed(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -127,39 +144,60 @@ export default function ImageUploadField({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            {aspectRatio === 'avatar' && (
+            {imgFailed ? (
+              <div
+                className={`flex items-center justify-center border border-dashed shrink-0 ${
+                  aspectRatio === 'avatar'
+                    ? 'w-12 h-12 rounded-full'
+                    : aspectRatio === 'banner'
+                    ? 'w-20 h-11 rounded-xl'
+                    : 'w-12 h-12 rounded-xl'
+                } ${
+                  isForcedDark
+                    ? 'border-white/20 bg-white/5 text-white/40'
+                    : 'border-[#11140F]/20 dark:border-white/20 bg-black/[0.03] dark:bg-white/5 text-[#11140F]/40 dark:text-white/40'
+                }`}
+              >
+                <ImageIcon className="w-4 h-4" />
+              </div>
+            ) : aspectRatio === 'avatar' ? (
               <img
                 src={getOptimizedStorageUrl(value)}
                 alt={label}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
                 loading="eager"
                 decoding="async"
                 className="w-12 h-12 rounded-full object-cover border-2 border-[#2F6B4F] shrink-0 shadow-xs bg-black/10"
               />
-            )}
-            {aspectRatio === 'banner' && (
+            ) : aspectRatio === 'banner' ? (
               <img
                 src={getOptimizedStorageUrl(value)}
                 alt={label}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
                 loading="eager"
                 decoding="async"
                 className="w-20 h-11 rounded-xl object-cover border border-[#11140F]/10 dark:border-white/10 shrink-0 bg-black/10"
               />
-            )}
-            {aspectRatio === 'logo' && (
+            ) : aspectRatio === 'logo' ? (
               <div className="w-11 h-11 rounded-xl bg-white p-1 border border-[#11140F]/10 flex items-center justify-center shrink-0">
                 <img
                   src={getOptimizedStorageUrl(value)}
                   alt={label}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
                   loading="eager"
                   decoding="async"
                   className="w-full h-full object-contain"
                 />
               </div>
-            )}
-            {(aspectRatio === 'dish' || aspectRatio === 'square') && (
+            ) : (
               <img
                 src={getOptimizedStorageUrl(value)}
                 alt={label}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
                 loading="eager"
                 decoding="async"
                 className="w-12 h-12 rounded-xl object-cover border border-[#11140F]/10 dark:border-white/10 shrink-0 bg-black/10"
@@ -175,10 +213,24 @@ export default function ImageUploadField({
               </span>
               <span
                 className={`text-[10px] font-mono flex items-center gap-1 mt-0.5 ${
-                  isForcedDark ? 'text-emerald-400' : 'text-emerald-600 dark:text-emerald-400'
+                  imgFailed
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : isForcedDark
+                    ? 'text-emerald-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
-                <Check className="w-3 h-3 shrink-0" /> Cloud Hosted
+                {imgFailed ? (
+                  'Preview blocked — click Replace to upload'
+                ) : isExternalUrl ? (
+                  <>
+                    <LinkIcon className="w-3 h-3 shrink-0" /> External URL
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-3 h-3 shrink-0" /> Cloud Hosted
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -186,16 +238,18 @@ export default function ImageUploadField({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
+              disabled={processing}
               onClick={() => {
-                if (fileInputRef.current) fileInputRef.current.click();
+                fileInputRef.current?.click();
               }}
-              className={`px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1 ${
                 isForcedDark
                   ? 'border-white/15 bg-white/10 hover:bg-white/20 text-white'
                   : 'border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/10 hover:bg-[#ECEEEA] dark:hover:bg-white/20 text-[#11140F] dark:text-white'
               }`}
             >
-              Replace
+              {processing && <Loader2 className="w-3 h-3 animate-spin" />}
+              <span>{processing ? 'Uploading…' : 'Replace'}</span>
             </button>
             <button
               type="button"
@@ -289,7 +343,7 @@ export default function ImageUploadField({
                       isForcedDark ? 'text-white/55' : 'text-[#11140F]/60 dark:text-white/60'
                     }`}
                   >
-                    PNG, JPG, WebP, GIF, SVG (Original Quality • S3 Cloud Hosted)
+                    PNG, JPG, WebP, GIF (max 5MB • 2MB GIF)
                   </div>
                 </div>
               )}
@@ -329,26 +383,27 @@ export default function ImageUploadField({
             </div>
           )}
 
-          {/* Hidden File Input */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-
-          {error && <p className="text-[11px] text-red-400 font-medium">{error}</p>}
-          {helpText && (
-            <p
-              className={`text-[10.5px] ${
-                isForcedDark ? 'text-white/50' : 'text-[#11140F]/50 dark:text-white/50'
-              }`}
-            >
-              {helpText}
-            </p>
-          )}
         </div>
+      )}
+
+      {/* Always-mounted hidden file input so Replace works reliably when an image is already attached */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {error && <p className="text-[11px] text-red-500 dark:text-red-400 font-medium">{error}</p>}
+      {helpText && (
+        <p
+          className={`text-[10.5px] ${
+            isForcedDark ? 'text-white/50' : 'text-[#11140F]/50 dark:text-white/50'
+          }`}
+        >
+          {helpText}
+        </p>
       )}
     </div>
   );
