@@ -29,6 +29,7 @@ import {
 } from '@/app/admin/actions';
 import ConfirmModal from './ConfirmModal';
 import PaginationControls from './PaginationControls';
+import { PromoModalSurface } from './EntryPromoModal';
 
 interface PromoCodeItem {
   id: string;
@@ -63,6 +64,7 @@ export default function AdminPromoManager({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [modalPreviewViewport, setModalPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [modalPreviewTheme, setModalPreviewTheme] = useState<'light' | 'dark'>('light');
 
   // New promo code form modal
   const [showCreateCodeModal, setShowCreateCodeModal] = useState(false);
@@ -584,7 +586,27 @@ export default function AdminPromoManager({
                 <Eye className="w-3.5 h-3.5 text-emerald-600" />
                 Live Storefront Modal Preview:
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="inline-flex rounded-lg border border-[#11140F]/15 bg-[#F7F8F5] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setModalPreviewTheme('light')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                      modalPreviewTheme === 'light' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/70'
+                    }`}
+                  >
+                    Light
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalPreviewTheme('dark')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                      modalPreviewTheme === 'dark' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/70'
+                    }`}
+                  >
+                    Dark
+                  </button>
+                </div>
                 <div className="inline-flex rounded-lg border border-[#11140F]/15 bg-[#F7F8F5] p-0.5 text-[11px]">
                   <button
                     type="button"
@@ -593,7 +615,7 @@ export default function AdminPromoManager({
                       modalPreviewViewport === 'desktop' ? 'bg-[#11140F] text-white' : 'text-[#11140F]/70'
                     }`}
                   >
-                    Desktop
+                    Desktop (880px)
                   </button>
                   <button
                     type="button"
@@ -623,71 +645,49 @@ export default function AdminPromoManager({
               </div>
             </div>
 
-            <div className={`rounded-2xl p-6 bg-[#0F120E] text-white border border-white/15 mx-auto shadow-xl space-y-4 relative overflow-hidden transition-all ${
-              modalPreviewViewport === 'mobile' ? 'max-w-[340px]' : 'max-w-lg'
-            }`}>
-              <div className="flex items-center justify-between">
-                {config.modal.badgeText?.trim() ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2F6B4F]/30 border border-[#34D399]/30 text-[#34D399] font-mono text-[10.5px] font-bold uppercase tracking-wider">
-                    <Sparkles className="w-3 h-3" />
-                    {config.modal.badgeText.trim()}
-                  </span>
-                ) : <span />}
-                <span className="text-[11px] font-mono text-white/50">
-                  {config.modal.frequencyDays || 7}d cap
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-bold text-white tracking-tight">
-                  {config.modal.headline?.trim() || (
-                    <span className="text-white/40 italic font-normal">
-                      (No headline entered yet — enter headline below)
-                    </span>
-                  )}
-                </h3>
-                {config.modal.bodyText?.trim() && (
-                  <p className="text-xs text-white/70 mt-1 leading-relaxed">
-                    {config.modal.bodyText.trim()}
+            {(() => {
+              const linkedPromo = promoCodes.find((p) => p.code === config.modal.promoCode);
+              const previewModalConfig = {
+                ...config.modal,
+                discountType:
+                  linkedPromo?.type === 'fixed'
+                    ? ('fixed' as const)
+                    : linkedPromo?.type === 'percent'
+                    ? ('percent' as const)
+                    : config.modal.discountType,
+                discountValue:
+                  linkedPromo?.type === 'fixed'
+                    ? Number(linkedPromo.value)
+                    : config.modal.discountValue,
+                discountPercent:
+                  linkedPromo?.type === 'percent'
+                    ? Number(linkedPromo.value)
+                    : config.modal.discountPercent,
+              };
+              return (
+                <div
+                  className={`${
+                    modalPreviewTheme === 'dark' ? 'dark bg-[#070907]' : 'bg-[#EEF0EA]'
+                  } rounded-2xl border border-[#11140F]/10 p-4 sm:p-6 overflow-x-auto transition-colors`}
+                >
+                  <div
+                    className={`mx-auto rounded-3xl border border-border shadow-2xl overflow-hidden transition-all ${
+                      modalPreviewViewport === 'mobile' ? 'w-[375px] max-w-full rounded-t-3xl' : 'w-full max-w-[880px]'
+                    }`}
+                  >
+                    <PromoModalSurface
+                      config={previewModalConfig}
+                      activeVariant="promo"
+                      viewport={modalPreviewViewport}
+                      previewOnly
+                    />
+                  </div>
+                  <p className="mt-2.5 text-center text-[10.5px] font-mono text-muted-foreground">
+                    Exact live storefront dialog · {config.modal.frequencyDays || 7}d cooldown · 1.2s delay
                   </p>
-                )}
-              </div>
-
-              {config.modal.promoCode?.trim() && (
-                <div className="p-3 bg-white/5 rounded-xl border border-white/10 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] text-white/50 uppercase font-mono block">
-                      Promo Code
-                    </span>
-                    <strong className="text-sm font-mono text-[#34D399] tracking-wider">
-                      {config.modal.promoCode.trim()}
-                    </strong>
-                  </div>
-                  {config.modal.discountPercent > 0 && (
-                    <span className="text-xs font-bold bg-[#34D399] text-[#0F120E] px-2.5 py-1 rounded-lg">
-                      {config.modal.discountPercent}% OFF
-                    </span>
-                  )}
                 </div>
-              )}
-
-              {config.modal.requireEmail && (
-                <div className="flex gap-1.5 mt-1">
-                  <div className="flex-1 px-2.5 py-2 rounded-lg bg-white/10 border border-white/15 text-[10px] text-white/40">
-                    {config.modal.emailPlaceholder?.trim() || 'Enter your email...'}
-                  </div>
-                  <div className="px-2.5 py-2 rounded-lg bg-[#34D399] text-[#0F120E] text-[10px] font-bold shrink-0">
-                    {config.modal.emailButtonText?.trim() || 'Get Code'}
-                  </div>
-                </div>
-              )}
-
-              <div className="pt-1">
-                <div className="w-full py-2.5 rounded-xl bg-white text-[#11140F] text-xs font-bold text-center">
-                  {config.modal.ctaText?.trim() || 'Claim Discount'} &rarr;
-                </div>
-              </div>
-            </div>
+              );
+            })()}
           </div>
 
           {/* Sample Template Loaders */}
@@ -846,6 +846,8 @@ export default function AdminPromoManager({
                       modal: {
                         ...config.modal,
                         promoCode: selected ? selected.code : e.target.value,
+                        discountType: selected?.type === 'fixed' ? 'fixed' : 'percent',
+                        discountValue: selected?.type === 'fixed' ? Number(selected.value) : 0,
                         discountPercent: selected && selected.type === 'percent' ? selected.value : 0,
                       },
                     });
@@ -909,7 +911,7 @@ export default function AdminPromoManager({
                 </button>
               </div>
 
-              {config.modal.requireEmail && (
+              {config.modal.requireEmail ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-1">
                   <div>
                     <label className="text-xs font-semibold text-[#11140F]">Email Input Placeholder</label>
@@ -941,6 +943,22 @@ export default function AdminPromoManager({
                       className="mt-1 w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 bg-white focus:outline-hidden focus:border-[#2F6B4F]"
                     />
                   </div>
+                </div>
+              ) : (
+                <div className="pl-1">
+                  <label className="text-xs font-semibold text-[#11140F]">CTA Button Text</label>
+                  <input
+                    type="text"
+                    placeholder="Claim Offer"
+                    value={config.modal.ctaText || ''}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        modal: { ...config.modal, ctaText: e.target.value },
+                      })
+                    }
+                    className="mt-1 w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 bg-white focus:outline-hidden focus:border-[#2F6B4F]"
+                  />
                 </div>
               )}
             </div>

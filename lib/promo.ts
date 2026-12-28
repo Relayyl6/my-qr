@@ -14,6 +14,8 @@ export interface AdminPromoConfig {
     headline: string;
     bodyText: string;
     discountPercent: number;
+    discountType?: 'percent' | 'fixed';
+    discountValue?: number;
     promoCode: string;
     ctaText: string;
     frequencyDays: number;
