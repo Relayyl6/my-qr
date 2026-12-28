@@ -21,6 +21,7 @@ export interface SavedQrStyle {
   centerSizeFraction?: number;
   transparentBg?: boolean;
   backdropArt?: any;
+  isDraft?: boolean;
 }
 
 export default function LinkQrCardActions({
@@ -39,6 +40,7 @@ export default function LinkQrCardActions({
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const [liveStyle, setLiveStyle] = useState<SavedQrStyle | null | undefined>(qrStyle);
+  const [livePublished, setLivePublished] = useState<boolean>(published);
   const [isFreshDraft, setIsFreshDraft] = useState(false);
 
   useEffect(() => {
@@ -46,12 +48,22 @@ export default function LinkQrCardActions({
   }, [qrStyle]);
 
   useEffect(() => {
+    setLivePublished(published);
+  }, [published]);
+
+  useEffect(() => {
     if (!linkId || typeof window === 'undefined') return;
     const onStyleUpdate = (e: Event) => {
-      const ce = e as CustomEvent<{ linkId?: string; style?: SavedQrStyle }>;
+      const ce = e as CustomEvent<{ linkId?: string; style?: SavedQrStyle; isDraft?: boolean; published?: boolean }>;
       if (ce.detail?.linkId === linkId && ce.detail?.style) {
         setLiveStyle(ce.detail.style);
-        setIsFreshDraft(true);
+        const publishedNow = ce.detail.published === true || ce.detail.isDraft === false;
+        if (publishedNow) {
+          setLivePublished(true);
+          setIsFreshDraft(false);
+        } else {
+          setIsFreshDraft(true);
+        }
       }
     };
     window.addEventListener('dqr-qr-style-updated', onStyleUpdate);
@@ -59,8 +71,8 @@ export default function LinkQrCardActions({
   }, [linkId]);
 
   const activeStyle = liveStyle;
-  const hasSavedDraftArt = Boolean(isFreshDraft || activeStyle?.backdropArt?.src);
-  const downloadsLocked = !published || hasSavedDraftArt;
+  const hasSavedDraftArt = Boolean(isFreshDraft || activeStyle?.isDraft === true);
+  const downloadsLocked = !livePublished || hasSavedDraftArt;
   const size = 184;
   const fgColor = activeStyle?.fgColor || '#11140F';
   const rawBg = activeStyle?.transparentBg ? 'transparent' : activeStyle?.bgColor || '#FFFFFF';
@@ -183,7 +195,7 @@ export default function LinkQrCardActions({
       {downloadsLocked ? (
         <div className="rounded-lg border border-dashed border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-center gap-1.5 font-medium text-center">
           <Lock className="w-3.5 h-3.5 shrink-0" />
-          <span>{!published ? 'Publish this link to unlock downloads' : 'Draft preview only — publish to download'}</span>
+          <span>{!livePublished ? 'Publish this link to unlock downloads' : 'Draft preview only — publish to download'}</span>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-1.5">

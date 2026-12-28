@@ -47,12 +47,18 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
         ? Math.max(0, Math.min(100, Math.round(raw.scannabilityScore)))
         : 96;
 
+    const isDraftStyle = raw.isPublished === true ? false : true;
+    const nextStyleSpec = {
+      ...(raw.styleSpec as Record<string, unknown>),
+      isDraft: isDraftStyle,
+    };
+
     const [artwork] = await prisma.$transaction([
       prisma.qrArtwork.create({
         data: {
           qrLinkId: link.id,
           prompt: promptText,
-          styleSpec: raw.styleSpec as any,
+          styleSpec: nextStyleSpec as any,
           imageUrl: '',
           compositeUrl: '',
           scannabilityScore,
@@ -61,7 +67,7 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       }),
       prisma.qrLink.update({
         where: { id: link.id },
-        data: { qrStyle: raw.styleSpec as any },
+        data: { qrStyle: nextStyleSpec as any },
       }),
     ]);
 
@@ -71,7 +77,8 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       ok: true,
       artworkId: artwork.id,
       savedAt: artwork.createdAt.toISOString(),
-      styleSpec: raw.styleSpec,
+      styleSpec: nextStyleSpec,
+      isDraft: isDraftStyle,
     });
   }
 );

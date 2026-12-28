@@ -340,9 +340,10 @@ export default function QrArtStudio({
     }
   };
 
-  const handleSaveArtwork = async () => {
-    if (!styleSpec) return;
-    setSavingDraft(true);
+  const handleSaveArtwork = async (opts?: { isPublished?: boolean; silentNotice?: boolean }): Promise<boolean> => {
+    if (!styleSpec) return false;
+    const isPublishingNow = Boolean(opts?.isPublished);
+    if (!isPublishingNow) setSavingDraft(true);
     setStudioNotice(null);
     try {
       const compactCenterLogo =
@@ -371,6 +372,7 @@ export default function QrArtStudio({
         centerSizeFraction,
         transparentBg,
         backdropArt: compactBackdrop,
+        isDraft: !isPublishingNow,
       };
 
       const controller = new AbortController();
@@ -384,6 +386,7 @@ export default function QrArtStudio({
             promptText,
             styleSpec: payloadStyle,
             scannabilityScore: scannability?.score || 96,
+            isPublished: isPublishingNow,
           }),
           signal: controller.signal,
         });
@@ -393,8 +396,8 @@ export default function QrArtStudio({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStudioNotice(data.detail || data.error || 'Could not save draft right now.');
-        return;
+        setStudioNotice(data.detail || data.error || 'Could not save artwork right now.');
+        return false;
       }
 
       if (compactBackdrop && compactBackdrop.src !== backdropArt?.src) {
@@ -403,18 +406,43 @@ export default function QrArtStudio({
       if (compactCenterLogo && centerEmblem === 'custom' && compactCenterLogo !== customCenterImage) {
         setCustomCenterImage(compactCenterLogo);
       }
-      setSaved(true);
-      setStudioNotice('Artwork draft saved — preview updated.');
+      if (isPublishingNow) {
+        setSaved(false);
+        setLocalPublished(true);
+      } else {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2800);
+      }
+      if (!opts?.silentNotice) {
+        setStudioNotice(
+          isPublishingNow
+            ? 'Artwork published live! Downloads are now unlocked.'
+            : 'Artwork draft saved — preview updated.'
+        );
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('dqr-qr-style-updated', {
+            detail: {
+              linkId,
+              style: payloadStyle,
+              isDraft: !isPublishingNow,
+              published: isPublishingNow ? true : undefined,
+            },
+          })
+        );
+      }
       onSaved?.(payloadStyle);
-      setTimeout(() => setSaved(false), 2800);
+      return true;
     } catch (err: any) {
       if (err?.name === 'AbortError') {
         setStudioNotice('Save timed out. Try a smaller image or retry.');
       } else {
-        setStudioNotice(err?.message || 'Could not save draft right now.');
+        setStudioNotice(err?.message || 'Could not save artwork right now.');
       }
+      return false;
     } finally {
-      setSavingDraft(false);
+      if (!isPublishingNow) setSavingDraft(false);
     }
   };
 
@@ -1162,18 +1190,24 @@ export default function QrArtStudio({
                 isAdmin,
                 features: isFreeBasicPng ? [] : ['ai_qr_art'],
               })}
-              onSaveDraft={handleSaveArtwork}
+              onSaveDraft={() => {
+                void handleSaveArtwork({ isPublished: false });
+              }}
               onPublish={async () => {
                 setPublishing(true);
-                await handleSaveArtwork();
-                const res = await publishQrLink(linkId);
-                setPublishing(false);
-                if (res.success) {
-                  setLocalPublished(true);
-                  setStudioNotice('Artwork saved and QR link published.');
-                  onSaved?.();
-                } else if (res.message) {
-                  setStudioNotice(res.message);
+                setStudioNotice(null);
+                try {
+                  const res = await publishQrLink(linkId);
+                  if (!res.success) {
+                    setStudioNotice(res.message || 'Could not publish QR link.');
+                    return;
+                  }
+                  const ok = await handleSaveArtwork({ isPublished: true });
+                  if (ok) {
+                    setLocalPublished(true);
+                  }
+                } finally {
+                  setPublishing(false);
                 }
               }}
               isSavingDraft={savingDraft}
@@ -1236,7 +1270,9 @@ export default function QrArtStudio({
           isAdmin,
           features: upgradeModalFeatures || [],
         })}
-        onSaveDraft={handleSaveArtwork}
+        onSaveDraft={() => {
+          void handleSaveArtwork({ isPublished: false });
+        }}
         returnTo="/#workspace?section=links"
       />
     </div>
