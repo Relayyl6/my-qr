@@ -36,61 +36,65 @@ const MORPH_WORDS: ReadonlyArray<{
 ];
 
 /**
- * Crisp geometric QR monogram rendered in the same clean emerald stroke language as `</>`.
- * Unmistakably reads "QR" while carrying real QR finder-eye geometry.
+ * Hyper-realistic 3D Earth globe forming the "Q" with a sleek emerald diagonal tail,
+ * paired with a clean geometric "R" (no top-right dot).
  */
 function InlineQrMark() {
   return (
-    <span className="inline-flex items-center align-[-0.08em] mx-[0.06em] relative select-none">
+    <span className="inline-flex items-center align-[-0.1em] mx-[0.06em] relative select-none">
       <span className="sr-only">QR</span>
-      <svg
-        viewBox="0 0 60 32"
-        fill="none"
-        aria-hidden="true"
-        className="w-[1.58em] h-[0.84em] overflow-visible"
-      >
-        {/* Q: rounded QR finder eye + emerald diagonal tail */}
-        <rect
-          x="2.2"
-          y="3"
-          width="25"
-          height="25"
-          rx="5.5"
-          className="stroke-foreground"
-          strokeWidth="3.2"
-        />
-        <rect
-          x="9.5"
-          y="10.3"
-          width="10.4"
-          height="10.4"
-          rx="2.6"
-          className="fill-[#00A876] dark:fill-[#00E9A3]"
-        />
-        <path
-          d="M21 22l7.2 7.2"
-          className="stroke-[#00A876] dark:stroke-[#00E9A3]"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-        />
+      <span className="relative inline-flex items-center gap-[0.06em]">
+        {/* Q: transparent 3D Earth globe + diagonal emerald Q tail drawn over it */}
+        <span className="relative inline-block w-[0.86em] h-[0.86em] shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/earth-q.png"
+            alt=""
+            width={256}
+            height={256}
+            aria-hidden="true"
+            className="w-full h-full object-contain rounded-full select-none pointer-events-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.22)]"
+          />
+          <svg
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
+          >
+            {/* Subtle contrast halo so the emerald Q tail reads crisply over ocean & clouds */}
+            <path
+              d="M20.2 20.6 29.8 29.8"
+              stroke="rgba(255,255,255,0.45)"
+              className="dark:stroke-black/50"
+              strokeWidth="5.4"
+              strokeLinecap="round"
+            />
+            {/* Sleek emerald Q tail */}
+            <path
+              d="M20.2 20.6 29.8 29.8"
+              className="stroke-[#00A876] dark:stroke-[#00E9A3]"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
 
-        {/* R: clean stroke glyph echoing the Q finder weight + emerald dot accent */}
-        <path
-          d="M36.5 28V5.5h10.8a7.4 7.4 0 0 1 0 14.8H36.5M46.5 20.3 55 28.2"
-          className="stroke-foreground"
-          strokeWidth="3.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <rect
-          x="52.2"
-          y="4.2"
-          width="5.2"
-          height="5.2"
-          rx="1.2"
-          className="fill-[#00A876] dark:fill-[#00E9A3]"
-        />
-      </svg>
+        {/* R: clean stroke glyph echoing the Q weight, without the accent dot */}
+        <svg
+          viewBox="0 0 28 32"
+          fill="none"
+          aria-hidden="true"
+          className="w-[0.74em] h-[0.84em] overflow-visible shrink-0"
+        >
+          <path
+            d="M4 28V5.5h10.8a7.4 7.4 0 0 1 0 14.8H4M14 20.3 22.5 28.2"
+            className="stroke-foreground"
+            strokeWidth="3.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
     </span>
   );
 }
