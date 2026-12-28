@@ -79,6 +79,9 @@ export function BuilderShell({
     toggleLockNode,
     toggleHiddenNode,
     reorderNode,
+    placeBeside,
+    splitIntoRow,
+    toggleNodeFreePosition,
     deleteNode,
     duplicateNode,
     exec,
@@ -835,10 +838,24 @@ export function BuilderShell({
                 onCommitResize={handleCommitResize}
                 onResetDimensionToHug={handleResetDimensionToHug}
                 onReorderNode={reorderNode}
+                onPlaceBeside={placeBeside}
+                onSplitIntoRow={splitIntoRow}
                 onMoveFreeNode={handleMoveFreeNode}
                 onMoveSubpart={(nodeId, subpart, tx, ty) =>
                   updateSubpartStyle(nodeId, subpart, ui.bp, { translateX: tx, translateY: ty })
                 }
+                onCommitSubpartResize={(nodeId, subpart, dims) => {
+                  const patch: Record<string, unknown> = {};
+                  if (dims.width !== undefined) patch.width = { u: 'px', v: dims.width };
+                  if (dims.height !== undefined) patch.height = { u: 'px', v: dims.height };
+                  updateSubpartStyle(nodeId, subpart, ui.bp, patch);
+                }}
+                onResetSubpartDimension={(nodeId, subpart, dims) => {
+                  const patch: Record<string, unknown> = {};
+                  if (dims.width) patch.width = undefined;
+                  if (dims.height) patch.height = undefined;
+                  updateSubpartStyle(nodeId, subpart, ui.bp, patch);
+                }}
                 activePaletteDragType={paletteDragType}
                 palettePlacementMode={palettePlacementMode}
                 onDropPaletteNode={handleDropPaletteNode}
@@ -903,6 +920,8 @@ export function BuilderShell({
             onSelectSubpart={selectSubpart}
             onNudge={nudgeSelection}
             onDuplicateNode={duplicateNode}
+            onSplitIntoRow={splitIntoRow}
+            onToggleFreePosition={toggleNodeFreePosition}
             onResetOverride={resetNodeOverride}
             onCopyStyles={copyStylesToBreakpoint}
             onSelectNode={(id) => (id ? selectNode(id) : clearSelection())}

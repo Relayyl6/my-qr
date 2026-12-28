@@ -58,6 +58,8 @@ export const StyleSchema = z
     direction: z.enum(['row', 'column']),
     wrap: z.boolean(),
     align: z.enum(['start', 'center', 'end', 'stretch']),
+    alignSelf: z.enum(['auto', 'start', 'center', 'end', 'stretch']),
+    flexGrow: z.number().min(0).max(4),
     justify: z.enum(['start', 'center', 'end', 'between']),
     gap: Space,
     columns: z.number().int().min(1).max(6), // grid

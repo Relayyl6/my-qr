@@ -87,6 +87,35 @@ export function serializeStyleDeclarations(style: Style): Record<string, string>
     };
     decls['align-items'] = map[style.align] || style.align;
   }
+  if (style.alignSelf) {
+    const map: Record<string, string> = {
+      auto: 'auto',
+      start: 'flex-start',
+      center: 'center',
+      end: 'flex-end',
+      stretch: 'stretch',
+    };
+    decls['align-self'] = map[style.alignSelf] || style.alignSelf;
+    // Also support block/flex horizontal shifting when width is narrowed inside column containers
+    if (style.alignSelf === 'end' && !style.margin) {
+      decls['margin-left'] = 'auto';
+      decls['margin-right'] = '0px';
+    } else if (style.alignSelf === 'center' && !style.margin) {
+      decls['margin-left'] = 'auto';
+      decls['margin-right'] = 'auto';
+    } else if (style.alignSelf === 'start' && !style.margin) {
+      decls['margin-left'] = '0px';
+      decls['margin-right'] = 'auto';
+    }
+  }
+  if (style.flexGrow !== undefined) {
+    const fg = Math.max(0, Math.min(4, Number(style.flexGrow)));
+    decls['flex-grow'] = `${fg}`;
+    if (fg > 0 && !style.width) {
+      decls['flex-basis'] = '0%';
+      decls['min-width'] = '0';
+    }
+  }
   if (style.justify) {
     const map: Record<string, string> = {
       start: 'flex-start',
@@ -367,15 +396,32 @@ export function compileDocumentCss(doc: Doc): string {
         const tDecls = serializeStyleDeclarations(tStyle);
         const dDecls = serializeStyleDeclarations(dStyle);
 
-        // Ensure CSS transforms apply even on inline leaf spans / icons
-        if (mDecls['transform'] && !mDecls['display']) {
-          mDecls['display'] = 'inline-block';
-        }
-        if (tDecls['transform'] && !tDecls['display']) {
-          tDecls['display'] = 'inline-block';
-        }
-        if (dDecls['transform'] && !dDecls['display']) {
-          dDecls['display'] = 'inline-block';
+        // When explicit width/height/flexGrow is set on a subpart, override default flex sizing cleanly
+        for (const [st, dc] of [
+          [mStyle, mDecls],
+          [tStyle, tDecls],
+          [dStyle, dDecls],
+        ] as const) {
+          if (st.width !== undefined && st.width !== 'fill' && st.width !== 'auto') {
+            dc['flex'] = '0 0 auto';
+            dc['box-sizing'] = 'border-box';
+          }
+          if (dc['transform'] && !dc['display']) {
+            dc['display'] = 'inline-block';
+          }
+          if ((dc['width'] || dc['height'] || dc['min-height'] || dc['padding']) && !dc['display']) {
+            dc['display'] = 'inline-block';
+          }
+          if (st.alignSelf === 'end' && !st.margin) {
+            dc['margin-left'] = 'auto';
+            dc['margin-right'] = '0px';
+          } else if (st.alignSelf === 'center' && !st.margin) {
+            dc['margin-left'] = 'auto';
+            dc['margin-right'] = 'auto';
+          } else if (st.alignSelf === 'start' && !st.margin) {
+            dc['margin-left'] = '0px';
+            dc['margin-right'] = 'auto';
+          }
         }
 
         const mEntries = Object.entries(mDecls);
@@ -400,7 +446,26 @@ export function compileDocumentCss(doc: Doc): string {
     }
   }
 
-  const output: string[] = [themeVars];
+  // Low-specificity base defaults for composite node subparts so user overrides always win cleanly
+  const subpartDefaultsCss = `
+[data-dqr-type="linkRow"]{display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:inherit;box-sizing:border-box}
+[data-dqr-type="linkRow"] [data-subpart="label"]{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-dqr-type="linkRow"] [data-subpart="subtitle"]{font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-dqr-type="linkRow"] [data-subpart="icon"]{display:inline-flex;align-items:center;flex-shrink:0}
+[data-dqr-type="priceItem"]{max-width:100%;min-width:0;box-sizing:border-box}
+[data-dqr-type="priceItem"] [data-subpart="name"]{font-weight:700;font-size:14.5px;overflow-wrap:break-word;flex:1 1 120px;min-width:0;box-sizing:border-box}
+[data-dqr-type="priceItem"] [data-subpart="price"]{font-weight:600;font-size:13px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.12);white-space:nowrap;flex-shrink:0;max-width:100%;box-sizing:border-box}
+[data-dqr-type="priceItem"] [data-subpart="desc"]{font-size:12.5px;opacity:.75;line-height:1.6;margin:4px 0 0 0;overflow-wrap:break-word;box-sizing:border-box}
+[data-dqr-type="testimonial"] [data-subpart="stars"]{color:var(--c-accent);font-size:14px;letter-spacing:2px;display:inline-block;width:fit-content}
+[data-dqr-type="testimonial"] [data-subpart="quote"]{font-size:14px;line-height:1.6;margin:0;font-style:italic}
+[data-dqr-type="testimonial"] [data-subpart="name"]{font-size:13px;font-weight:700;display:inline-block;width:fit-content}
+[data-dqr-type="testimonial"] [data-subpart="role"]{font-size:11.5px;opacity:.65;display:inline-block;width:fit-content}
+[data-dqr-type="qr"] [data-subpart="matrix"]{width:96px;height:96px;border-radius:8px;border:2px dashed #11140F;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:monospace}
+[data-dqr-type="qr"] [data-subpart="label"]{font-size:10px;opacity:.65;font-family:monospace}
+[data-dqr-type="footer"] [data-subpart="text"]{display:inline-block}
+`.trim();
+
+  const output: string[] = [themeVars, subpartDefaultsCss];
 
   if (rulesByBp.mobile.length > 0) {
     output.push(rulesByBp.mobile.join('\n'));

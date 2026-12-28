@@ -10,6 +10,8 @@ export interface DropTarget {
   containerId: string;
   index: number;
   isValid: boolean;
+  placement?: 'before' | 'beside-left' | 'beside-right';
+  targetSiblingId?: string;
   lineRect?: {
     top: number;
     left: number;
@@ -104,6 +106,52 @@ export function calculateDropTarget({
   // Calculate insertion index along main axis (default column: Y axis, row: X axis)
   let insertIndex = children.length;
   const isRow = container.style.mobile?.direction === 'row';
+
+  // Detect side-by-side drop zones on the left/right 24% edge of any sibling inside a column stack/section
+  if (!isRow && ['section', 'stack'].includes(container.type)) {
+    const px = relX * zoom;
+    const py = relY * zoom;
+    for (const childId of children) {
+      if (childId === source.nodeId) continue;
+      const cr = nodeRects[childId];
+      if (!cr || cr.width < 96) continue;
+      if (py >= cr.top && py <= cr.top + cr.height && px >= cr.left && px <= cr.left + cr.width) {
+        const edgeBand = Math.min(64, cr.width * 0.24);
+        if (px <= cr.left + edgeBand) {
+          return {
+            containerId: targetContainerId,
+            index: children.indexOf(childId),
+            isValid: true,
+            placement: 'beside-left',
+            targetSiblingId: childId,
+            highlightRect: cr,
+            lineRect: {
+              top: cr.top + 2,
+              left: cr.left - 2,
+              width: 4,
+              height: Math.max(16, cr.height - 4),
+            },
+          };
+        }
+        if (px >= cr.left + cr.width - edgeBand) {
+          return {
+            containerId: targetContainerId,
+            index: children.indexOf(childId) + 1,
+            isValid: true,
+            placement: 'beside-right',
+            targetSiblingId: childId,
+            highlightRect: cr,
+            lineRect: {
+              top: cr.top + 2,
+              left: cr.left + cr.width - 2,
+              width: 4,
+              height: Math.max(16, cr.height - 4),
+            },
+          };
+        }
+      }
+    }
+  }
 
   for (let i = 0; i < children.length; i++) {
     const childId = children[i];

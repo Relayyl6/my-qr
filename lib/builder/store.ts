@@ -75,6 +75,9 @@ export interface BuilderState {
   toggleLockNode: (id: string) => void;
   toggleHiddenNode: (id: string, bp: Bp) => void;
   reorderNode: (id: string, parentId: string, targetIndex: number) => void;
+  placeBeside: (sourceId: string, targetId: string, side: 'left' | 'right') => void;
+  splitIntoRow: (nodeId: string, slotSide: 'left' | 'right') => void;
+  toggleNodeFreePosition: (id: string, bp: Bp) => void;
   deleteNode: (id: string) => void;
   duplicateNode: (id: string) => void;
   groupNodes: (ids: string[]) => void;
@@ -502,6 +505,177 @@ export const createBuilderStore = (initialDoc: Doc) => {
           node.parent = parentId;
           const idx = Math.max(0, Math.min(newParent.children.length, targetIndex));
           newParent.children.splice(idx, 0, id);
+        },
+      });
+    },
+
+    placeBeside: (sourceId: string, targetId: string, side: 'left' | 'right') => {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      get().exec({
+        label: `Place ${sourceId} beside ${targetId}`,
+        run: (draft) => {
+          const src = draft.nodes[sourceId];
+          const tgt = draft.nodes[targetId];
+          if (!src || !tgt || !tgt.parent || !draft.nodes[tgt.parent]) return;
+
+          // Remove source from its previous parent first
+          if (src.parent && draft.nodes[src.parent]) {
+            draft.nodes[src.parent].children = draft.nodes[src.parent].children.filter((cid) => cid !== sourceId);
+          }
+
+          const parent = draft.nodes[tgt.parent];
+          const tgtIdx = parent.children.indexOf(targetId);
+          if (tgtIdx === -1) return;
+
+          // If target's parent is already a horizontal row, just insert beside it
+          if (parent.type === 'stack' && parent.style.mobile?.direction === 'row') {
+            src.parent = parent.id;
+            src.style.mobile = { ...src.style.mobile, flexGrow: 1, width: 'fill', position: 'static' };
+            tgt.style.mobile = { ...tgt.style.mobile, flexGrow: 1, width: 'fill' };
+            parent.children.splice(side === 'left' ? tgtIdx : tgtIdx + 1, 0, sourceId);
+            return;
+          }
+
+          // Otherwise wrap both into a responsive side-by-side row stack
+          const rowId = `row_${Math.random().toString(36).substring(2, 8)}`;
+          const ordered = side === 'left' ? [sourceId, targetId] : [targetId, sourceId];
+          draft.nodes[rowId] = {
+            id: rowId,
+            type: 'stack',
+            name: 'Row',
+            parent: parent.id,
+            children: ordered,
+            style: {
+              mobile: {
+                display: 'flex',
+                direction: 'row',
+                wrap: true,
+                align: 'stretch',
+                gap: 10,
+                width: 'fill',
+              },
+            },
+            props: {},
+          };
+
+          parent.children.splice(tgtIdx, 1, rowId);
+          src.parent = rowId;
+          tgt.parent = rowId;
+          src.style.mobile = { ...src.style.mobile, flexGrow: 1, width: 'fill', position: 'static' };
+          tgt.style.mobile = { ...tgt.style.mobile, flexGrow: 1, width: 'fill', position: 'static' };
+        },
+      });
+    },
+
+    splitIntoRow: (nodeId: string, slotSide: 'left' | 'right') => {
+      get().exec({
+        label: `Split ${nodeId} into side-by-side row`,
+        run: (draft) => {
+          const node = draft.nodes[nodeId];
+          if (!node || !node.parent || !draft.nodes[node.parent]) return;
+          const parent = draft.nodes[node.parent];
+          const idx = parent.children.indexOf(nodeId);
+          if (idx === -1) return;
+
+          const slotId = `crd_${Math.random().toString(36).substring(2, 8)}`;
+          const slotTextId = `txt_${Math.random().toString(36).substring(2, 8)}`;
+
+          draft.nodes[slotTextId] = {
+            id: slotTextId,
+            type: 'text',
+            name: 'Slot Copy',
+            parent: slotId,
+            children: [],
+            style: {
+              mobile: {
+                fontSize: 12.5,
+                color: 'muted',
+                textAlign: 'center',
+              },
+            },
+            props: { text: 'Drop or edit item' },
+          };
+
+          draft.nodes[slotId] = {
+            id: slotId,
+            type: 'card',
+            name: 'Empty Slot',
+            parent: parent.type === 'stack' && parent.style.mobile?.direction === 'row' ? parent.id : '',
+            children: [slotTextId],
+            style: {
+              mobile: {
+                display: 'flex',
+                direction: 'column',
+                align: 'center',
+                justify: 'center',
+                flexGrow: 1,
+                width: 'fill',
+                padding: [12, 12, 12, 12],
+                radius: 12,
+                border: { w: 1, color: 'border' },
+                borderStyle: 'dashed',
+                bg: 'surface',
+              },
+            },
+            props: {},
+          };
+
+          if (parent.type === 'stack' && parent.style.mobile?.direction === 'row') {
+            draft.nodes[slotId].parent = parent.id;
+            node.style.mobile = { ...node.style.mobile, flexGrow: 1, width: 'fill' };
+            parent.children.splice(slotSide === 'left' ? idx : idx + 1, 0, slotId);
+            return;
+          }
+
+          const rowId = `row_${Math.random().toString(36).substring(2, 8)}`;
+          draft.nodes[slotId].parent = rowId;
+          const ordered = slotSide === 'left' ? [slotId, nodeId] : [nodeId, slotId];
+          draft.nodes[rowId] = {
+            id: rowId,
+            type: 'stack',
+            name: 'Row',
+            parent: parent.id,
+            children: ordered,
+            style: {
+              mobile: {
+                display: 'flex',
+                direction: 'row',
+                wrap: true,
+                align: 'stretch',
+                gap: 10,
+                width: 'fill',
+              },
+            },
+            props: {},
+          };
+
+          parent.children.splice(idx, 1, rowId);
+          node.parent = rowId;
+          node.style.mobile = { ...node.style.mobile, flexGrow: 1, width: 'fill' };
+        },
+      });
+    },
+
+    toggleNodeFreePosition: (id: string, bp: Bp) => {
+      get().exec({
+        label: `Toggle free position on ${id}`,
+        run: (draft) => {
+          const node = draft.nodes[id];
+          if (!node) return;
+          const targetStyle = bp === 'mobile' ? node.style.mobile : (node.style[bp] ||= {});
+          const currPos = targetStyle.position ?? node.style.mobile?.position;
+          if (currPos === 'absolute') {
+            targetStyle.position = 'static';
+            delete targetStyle.x;
+            delete targetStyle.y;
+          } else {
+            targetStyle.position = 'absolute';
+            targetStyle.x = targetStyle.x ?? 0;
+            targetStyle.y = targetStyle.y ?? 0;
+            if (!targetStyle.width || targetStyle.width === 'fill') {
+              targetStyle.width = { u: 'px', v: 220 };
+            }
+          }
         },
       });
     },

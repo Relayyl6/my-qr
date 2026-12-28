@@ -111,13 +111,13 @@ export function RenderDoc({
             target="_blank"
             rel="noopener noreferrer"
             className={className}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', textDecoration: 'none', color: 'inherit' }}
+            data-dqr-type="linkRow"
           >
-            <div style={{ display: 'flex', flexDirection: 'column', paddingRight: '8px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <span data-subpart="label" style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-              {subtitle && <span data-subpart="subtitle" style={{ fontSize: '12px', opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</span>}
+            <div style={{ display: 'flex', flexDirection: 'column', paddingRight: '8px', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: '1 1 auto' }}>
+              <span data-subpart="label">{label}</span>
+              {subtitle && <span data-subpart="subtitle">{subtitle}</span>}
             </div>
-            <span data-subpart="icon" style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+            <span data-subpart="icon">
               <ExternalLink className="w-4 h-4 opacity-50 flex-shrink-0" style={{ width: '16px', height: '16px', opacity: 0.5, flexShrink: 0 }} />
             </span>
           </a>
@@ -130,28 +130,19 @@ export function RenderDoc({
         const desc = props.desc as string | undefined;
 
         return (
-          <div key={node.id} className={className} style={{ maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
+          <div key={node.id} className={className} data-dqr-type="priceItem">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px 12px', width: '100%', minWidth: 0 }}>
-              <span
-                data-subpart="name"
-                style={{ fontWeight: 700, fontSize: '14.5px', overflowWrap: 'break-word', flex: '1 1 120px', minWidth: 0 }}
-              >
+              <span data-subpart="name">
                 {name}
               </span>
               {price && (
-                <span
-                  data-subpart="price"
-                  style={{ fontWeight: 600, fontSize: '13px', padding: '2px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.12)', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '100%' }}
-                >
+                <span data-subpart="price">
                   {price}
                 </span>
               )}
             </div>
             {desc && (
-              <p
-                data-subpart="desc"
-                style={{ fontSize: '12.5px', opacity: 0.75, lineHeight: 1.6, margin: '4px 0 0 0', overflowWrap: 'break-word' }}
-              >
+              <p data-subpart="desc">
                 {desc}
               </p>
             )}
@@ -249,14 +240,14 @@ export function RenderDoc({
         const name = (props.name as string) || '';
         const role = (props.role as string) || '';
         return (
-          <div key={node.id} className={className} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div data-subpart="stars" style={{ color: 'var(--c-accent)', fontSize: '14px', letterSpacing: '2px', display: 'inline-block', width: 'fit-content' }}>★★★★★</div>
-            <p data-subpart="quote" style={{ fontSize: '14px', lineHeight: 1.6, margin: 0, fontStyle: 'italic' }}>
+          <div key={node.id} className={className} data-dqr-type="testimonial" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div data-subpart="stars">★★★★★</div>
+            <p data-subpart="quote">
               &ldquo;{quote}&rdquo;
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
-              <span data-subpart="name" style={{ fontSize: '13px', fontWeight: 700, display: 'inline-block', width: 'fit-content' }}>{name}</span>
-              {role && <span data-subpart="role" style={{ fontSize: '11.5px', opacity: 0.65, display: 'inline-block', width: 'fit-content' }}>{role}</span>}
+              <span data-subpart="name">{name}</span>
+              {role && <span data-subpart="role">{role}</span>}
             </div>
           </div>
         );
@@ -327,6 +318,7 @@ export function RenderDoc({
           <div
             key={node.id}
             className={className}
+            data-dqr-type="qr"
             style={{
               display: 'inline-flex',
               flexDirection: 'column',
@@ -340,17 +332,17 @@ export function RenderDoc({
               gap: '6px',
             }}
           >
-            <div data-subpart="matrix" style={{ width: '96px', height: '96px', borderRadius: '8px', border: '2px dashed #11140F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>
+            <div data-subpart="matrix">
               QR CODE
             </div>
-            <span data-subpart="label" style={{ fontSize: '10px', opacity: 0.65, fontFamily: 'monospace' }}>Scan Destination</span>
+            <span data-subpart="label">Scan Destination</span>
           </div>
         );
 
       case 'footer':
         return (
-          <footer key={node.id} className={className}>
-            <span data-subpart="text" style={{ display: 'inline-block' }}>Powered by DynamicQR</span>
+          <footer key={node.id} className={className} data-dqr-type="footer">
+            <span data-subpart="text">Powered by DynamicQR</span>
           </footer>
         );
 

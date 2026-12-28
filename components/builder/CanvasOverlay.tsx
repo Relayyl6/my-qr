@@ -20,8 +20,12 @@ interface CanvasOverlayProps {
   onCommitResize?: (nodeId: string, dims: { width?: number; height?: number }) => void;
   onResetDimensionToHug?: (nodeId: string, dims: { width?: boolean; height?: boolean }) => void;
   onReorderNode?: (id: string, parentId: string, targetIndex: number) => void;
+  onPlaceBeside?: (sourceId: string, targetId: string, side: 'left' | 'right') => void;
+  onSplitIntoRow?: (nodeId: string, slotSide: 'left' | 'right') => void;
   onMoveFreeNode?: (id: string, x: number, y: number) => void;
   onMoveSubpart?: (nodeId: string, subpart: string, translateX: number, translateY: number) => void;
+  onCommitSubpartResize?: (nodeId: string, subpart: string, dims: { width?: number; height?: number }) => void;
+  onResetSubpartDimension?: (nodeId: string, subpart: string, dims: { width?: boolean; height?: boolean }) => void;
   activePaletteDragType?: NodeType | null;
   palettePlacementMode?: 'flow' | 'free';
   onDropPaletteNode?: (
@@ -82,8 +86,12 @@ export function CanvasOverlay({
   onCommitResize,
   onResetDimensionToHug,
   onReorderNode,
+  onPlaceBeside,
+  onSplitIntoRow,
   onMoveFreeNode,
   onMoveSubpart,
+  onCommitSubpartResize,
+  onResetSubpartDimension,
   activePaletteDragType = null,
   palettePlacementMode = 'flow',
   onDropPaletteNode,
@@ -101,6 +109,17 @@ export function CanvasOverlay({
     initialTy: number;
     deltaX: number;
     deltaY: number;
+  } | null>(null);
+  const [subpartResizeState, setSubpartResizeState] = useState<{
+    handle: 'e' | 'w' | 's' | 'n' | 'se' | 'sw';
+    nodeId: string;
+    subpart: string;
+    startPointerX: number;
+    startPointerY: number;
+    startWidth: number;
+    startHeight: number;
+    currentWidth: number;
+    currentHeight: number;
   } | null>(null);
   const [paletteDropState, setPaletteDropState] = useState<{
     nodeType: NodeType;
@@ -348,6 +367,22 @@ export function CanvasOverlay({
       return;
     }
 
+    if (subpartResizeState) {
+      const dx = (e.clientX - subpartResizeState.startPointerX) / zoom;
+      const dy = (e.clientY - subpartResizeState.startPointerY) / zoom;
+      const h = subpartResizeState.handle;
+      let nextW = subpartResizeState.startWidth;
+      let nextH = subpartResizeState.startHeight;
+      if (h === 'e' || h === 'se') nextW += dx;
+      if (h === 'w' || h === 'sw') nextW -= dx;
+      if (h === 's' || h === 'se' || h === 'sw') nextH += dy;
+      if (h === 'n') nextH -= dy;
+      nextW = Math.max(24, Math.round(e.shiftKey ? nextW / 8 : nextW) * (e.shiftKey ? 8 : 1));
+      nextH = Math.max(16, Math.round(e.shiftKey ? nextH / 8 : nextH) * (e.shiftKey ? 8 : 1));
+      setSubpartResizeState((prev) => (prev ? { ...prev, currentWidth: nextW, currentHeight: nextH } : null));
+      return;
+    }
+
     if (subpartDragState) {
       const rawDx = (e.clientX - subpartDragState.startPointerX) / zoom;
       const rawDy = (e.clientY - subpartDragState.startPointerY) / zoom;
@@ -460,6 +495,23 @@ export function CanvasOverlay({
       return;
     }
 
+    if (subpartResizeState) {
+      e.stopPropagation();
+      try {
+        (overlayRef.current as HTMLElement)?.releasePointerCapture(e.pointerId);
+      } catch {}
+      const { handle, nodeId, subpart, currentWidth, currentHeight } = subpartResizeState;
+      const hasW = handle === 'e' || handle === 'w' || handle === 'se' || handle === 'sw';
+      const hasH = handle === 's' || handle === 'n' || handle === 'se' || handle === 'sw';
+      onCommitSubpartResize?.(nodeId, subpart, {
+        width: hasW ? currentWidth : undefined,
+        height: hasH ? currentHeight : undefined,
+      });
+      setSubpartResizeState(null);
+      dragCandidateRef.current = null;
+      return;
+    }
+
     if (dragCandidateRef.current) {
       const { pointerId, hitNodeIds, hitSubpart, shiftKey } = dragCandidateRef.current;
       try {
@@ -476,11 +528,30 @@ export function CanvasOverlay({
       }
 
       if (dragMoveState && dragMoveState.hasMoved) {
-        // Commit drag gesture — never silently convert a flow node to absolute if no drop target hit
+        // Commit drag gesture — support free move, side-by-side placement, row split, and reorder
         if (dragMoveState.isFree) {
           const finalX = Math.round(dragMoveState.initialNodeX + dragMoveState.currentDeltaX);
           const finalY = Math.round(dragMoveState.initialNodeY + dragMoveState.currentDeltaY);
           onMoveFreeNode?.(dragMoveState.nodeId, finalX, finalY);
+        } else if (
+          dragMoveState.dropTarget &&
+          dragMoveState.dropTarget.isValid &&
+          (dragMoveState.dropTarget.placement === 'beside-left' || dragMoveState.dropTarget.placement === 'beside-right') &&
+          dragMoveState.dropTarget.targetSiblingId
+        ) {
+          onPlaceBeside?.(
+            dragMoveState.nodeId,
+            dragMoveState.dropTarget.targetSiblingId,
+            dragMoveState.dropTarget.placement === 'beside-left' ? 'left' : 'right'
+          );
+        } else if (
+          Math.abs(dragMoveState.currentDeltaX) > 64 &&
+          Math.abs(dragMoveState.currentDeltaY) < 42 &&
+          onSplitIntoRow
+        ) {
+          // Dragged clearly left/right in a column container -> open a companion slot right beside it!
+          const slotSide: 'left' | 'right' = dragMoveState.currentDeltaX > 0 ? 'left' : 'right';
+          onSplitIntoRow(dragMoveState.nodeId, slotSide);
         } else if (dragMoveState.dropTarget && dragMoveState.dropTarget.isValid) {
           onReorderNode?.(
             dragMoveState.nodeId,
@@ -829,18 +900,57 @@ export function CanvasOverlay({
         />
       )}
 
-      {/* 2. Drop Target Blue Insertion Line Indicator */}
-      {dragMoveState?.hasMoved && dragMoveState.dropTarget?.lineRect && (
-        <div
-          className="absolute bg-blue-500 rounded-full z-40 pointer-events-none shadow-md animate-pulse"
-          style={{
-            top: `${dragMoveState.dropTarget.lineRect.top}px`,
-            left: `${dragMoveState.dropTarget.lineRect.left}px`,
-            width: `${dragMoveState.dropTarget.lineRect.width}px`,
-            height: `${dragMoveState.dropTarget.lineRect.height}px`,
-          }}
-        />
-      )}
+      {/* 2. Drop Target Insertion Line / Side-by-Side Indicator */}
+      {dragMoveState?.hasMoved && dragMoveState.dropTarget?.lineRect && (() => {
+        const isBeside =
+          dragMoveState.dropTarget.placement === 'beside-left' ||
+          dragMoveState.dropTarget.placement === 'beside-right';
+        return (
+          <>
+            <div
+              className={`absolute rounded-full z-40 pointer-events-none shadow-md animate-pulse ${
+                isBeside ? 'bg-emerald-400' : 'bg-blue-500'
+              }`}
+              style={{
+                top: `${dragMoveState.dropTarget.lineRect.top}px`,
+                left: `${dragMoveState.dropTarget.lineRect.left}px`,
+                width: `${dragMoveState.dropTarget.lineRect.width}px`,
+                height: `${dragMoveState.dropTarget.lineRect.height}px`,
+              }}
+            />
+            {isBeside && (
+              <div
+                className="absolute z-50 pointer-events-none px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-mono font-bold shadow-lg whitespace-nowrap"
+                style={{
+                  top: `${Math.max(4, dragMoveState.dropTarget.lineRect.top - 22)}px`,
+                  left: `${Math.max(4, dragMoveState.dropTarget.lineRect.left - 34)}px`,
+                }}
+              >
+                {dragMoveState.dropTarget.placement === 'beside-left' ? '← Place beside' : 'Place beside →'}
+              </div>
+            )}
+          </>
+        );
+      })()}
+
+      {/* 2B. Horizontal Drag-to-Split-Row Hint */}
+      {dragMoveState?.hasMoved &&
+        !dragMoveState.isFree &&
+        Math.abs(dragMoveState.currentDeltaX) > 64 &&
+        Math.abs(dragMoveState.currentDeltaY) < 42 &&
+        dragMoveState.dropTarget?.placement !== 'beside-left' &&
+        dragMoveState.dropTarget?.placement !== 'beside-right' &&
+        rects[dragMoveState.nodeId] && (
+          <div
+            className="absolute z-50 pointer-events-none px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-mono font-bold shadow-lg whitespace-nowrap"
+            style={{
+              top: `${Math.max(6, rects[dragMoveState.nodeId].top - 28)}px`,
+              left: `${Math.max(6, rects[dragMoveState.nodeId].left)}px`,
+            }}
+          >
+            {dragMoveState.currentDeltaX > 0 ? 'Shift right + add slot on left →' : '← Shift left + add slot on right'}
+          </div>
+        )}
 
       {/* 3. Hover Box Outline */}
       {hoverId && rects[hoverId] && !selection.includes(hoverId) && !resizeState && !dragMoveState?.hasMoved && (
@@ -1014,17 +1124,38 @@ export function CanvasOverlay({
         );
       })}
 
-      {/* 5. Atomic Subpart Precision Highlight & Micro-Drag Box */}
+      {/* 5. Atomic Subpart Precision Highlight, Drag-Nudge & Live Resize Handles */}
       {selection[0] && selectedSubpart && (() => {
         const key = `${selection[0]}:${selectedSubpart}`;
         const sr = subpartRects[key];
         const parentNode = doc.nodes[selection[0]];
         if (!sr || !parentNode) return null;
         const isDraggingSub = subpartDragState?.nodeId === selection[0] && subpartDragState.subpart === selectedSubpart;
+        const isResizingSub = subpartResizeState?.nodeId === selection[0] && subpartResizeState.subpart === selectedSubpart;
         const top = sr.top + (isDraggingSub ? subpartDragState.deltaY : 0);
         const left = sr.left + (isDraggingSub ? subpartDragState.deltaX : 0);
+        const boxW = isResizingSub ? subpartResizeState.currentWidth : sr.width;
+        const boxH = isResizingSub ? subpartResizeState.currentHeight : sr.height;
         const nextTx = isDraggingSub ? Math.round(subpartDragState.initialTx + subpartDragState.deltaX) : null;
         const nextTy = isDraggingSub ? Math.round(subpartDragState.initialTy + subpartDragState.deltaY) : null;
+
+        const startSubResize = (e: React.PointerEvent, handle: 'e' | 'w' | 's' | 'n' | 'se' | 'sw') => {
+          e.stopPropagation();
+          try {
+            (overlayRef.current as HTMLElement)?.setPointerCapture(e.pointerId);
+          } catch {}
+          setSubpartResizeState({
+            handle,
+            nodeId: selection[0],
+            subpart: selectedSubpart,
+            startPointerX: e.clientX,
+            startPointerY: e.clientY,
+            startWidth: Math.max(24, sr.width),
+            startHeight: Math.max(16, sr.height),
+            currentWidth: Math.round(sr.width),
+            currentHeight: Math.round(sr.height),
+          });
+        };
 
         return (
           <div
@@ -1032,14 +1163,14 @@ export function CanvasOverlay({
             style={{
               top: `${top - 2}px`,
               left: `${left - 2}px`,
-              width: `${sr.width + 4}px`,
-              height: `${sr.height + 4}px`,
+              width: `${boxW + 4}px`,
+              height: `${boxH + 4}px`,
             }}
           >
             <div
               className="absolute px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9.5px] font-mono font-semibold whitespace-nowrap shadow-md flex items-center gap-1"
               style={{
-                top: top < 22 ? `${sr.height + 6}px` : '-20px',
+                top: top < 22 ? `${boxH + 6}px` : '-20px',
                 left: '0px',
               }}
             >
@@ -1047,11 +1178,55 @@ export function CanvasOverlay({
               <span className="opacity-60">›</span>
               <span>{getSubpartLabel(parentNode.type, selectedSubpart)}</span>
             </div>
+
+            {isResizingSub && (
+              <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/90 text-violet-200 text-[9.5px] font-mono whitespace-nowrap shadow-md">
+                {boxW} × {boxH} px
+              </div>
+            )}
             {isDraggingSub && nextTx !== null && nextTy !== null && (
               <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/90 text-violet-200 text-[9.5px] font-mono whitespace-nowrap shadow-md">
                 ΔX {nextTx >= 0 ? `+${nextTx}` : nextTx}px · ΔY {nextTy >= 0 ? `+${nextTy}` : nextTy}px
               </div>
             )}
+
+            {/* Direct interactive resize handles on every atomic subpart */}
+            <div
+              onPointerDown={(e) => startSubResize(e, 'e')}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onResetSubpartDimension?.(selection[0], selectedSubpart, { width: true });
+              }}
+              title="Drag to resize width (double-click to reset)"
+              className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-3.5 bg-white border-2 border-violet-500 rounded-xs cursor-ew-resize pointer-events-auto shadow-xs hover:scale-125 transition-transform"
+            />
+            <div
+              onPointerDown={(e) => startSubResize(e, 'w')}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onResetSubpartDimension?.(selection[0], selectedSubpart, { width: true });
+              }}
+              title="Drag to resize width (double-click to reset)"
+              className="absolute top-1/2 -left-1.5 -translate-y-1/2 w-2.5 h-3.5 bg-white border-2 border-violet-500 rounded-xs cursor-ew-resize pointer-events-auto shadow-xs hover:scale-125 transition-transform"
+            />
+            <div
+              onPointerDown={(e) => startSubResize(e, 's')}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onResetSubpartDimension?.(selection[0], selectedSubpart, { height: true });
+              }}
+              title="Drag to resize height (double-click to reset)"
+              className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3.5 h-2.5 bg-white border-2 border-violet-500 rounded-xs cursor-ns-resize pointer-events-auto shadow-xs hover:scale-125 transition-transform"
+            />
+            <div
+              onPointerDown={(e) => startSubResize(e, 'se')}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onResetSubpartDimension?.(selection[0], selectedSubpart, { width: true, height: true });
+              }}
+              title="Drag to resize width & height (double-click to reset)"
+              className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-violet-500 rounded-xs cursor-nwse-resize pointer-events-auto shadow-xs hover:scale-125 transition-transform"
+            />
           </div>
         );
       })()}

@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Doc, Node, Style, Bp, BP } from '@/lib/builder/schema';
 import { isOverridden, resolveStyle } from '@/lib/builder/resolve';
-import { getSubpartLabel, getVisibleSubparts } from '@/lib/builder/subparts';
+import { getSubpartLabel, getVisibleSubparts, NODE_SUBPARTS } from '@/lib/builder/subparts';
 import {
   Sliders,
   Type,
@@ -129,6 +129,8 @@ interface RightInspectorProps {
   onSelectSubpart?: (nodeId: string, subpart: string | null) => void;
   onNudge?: (dx: number, dy: number) => void;
   onDuplicateNode?: (id: string) => void;
+  onSplitIntoRow?: (nodeId: string, slotSide: 'left' | 'right') => void;
+  onToggleFreePosition?: (nodeId: string, bp: Bp) => void;
   onResetOverride: (id: string, bp: Bp, key: keyof Style) => void;
   onCopyStyles: (id: string, fromBp: Bp, toBp: Bp) => void;
   onSelectNode?: (id: string | null) => void;
@@ -151,6 +153,8 @@ export function RightInspector({
   onSelectSubpart,
   onNudge,
   onDuplicateNode,
+  onSplitIntoRow,
+  onToggleFreePosition,
   onResetOverride,
   onCopyStyles,
   onSelectNode,
@@ -542,6 +546,198 @@ export function RightInspector({
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-4">
+          {/* Direct Text Content Editor when subpart maps to a node prop */}
+          {(() => {
+            const spMeta = NODE_SUBPARTS[node.type]?.find((s) => s.key === selectedSubpart);
+            if (!spMeta?.propKey) return null;
+            const pk = spMeta.propKey;
+            const currentVal = String((node.props as Record<string, unknown>)[pk] ?? '');
+            return (
+              <div className="space-y-1.5 pb-3 border-b border-white/10">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Text Content</span>
+                </span>
+                <SmoothTextarea
+                  key={`${node.id}:${selectedSubpart}:txt`}
+                  rows={2}
+                  value={currentVal}
+                  onChangeValue={(val) => onUpdateProps(node.id, { [pk]: val })}
+                  className="w-full bg-[#181D1A] border border-white/15 rounded-lg px-2.5 py-1.5 text-[11.5px] text-white focus:border-violet-400 focus:outline-hidden resize-none"
+                />
+              </div>
+            );
+          })()}
+
+          {/* High-Level Box Sizing & Alignment on Atomic Subpart */}
+          <div className="space-y-2.5 pb-3 border-b border-white/10">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+              <Layout className="w-3.5 h-3.5" />
+              <span>Box Size &amp; Placement</span>
+            </span>
+
+            {/* Width */}
+            {(() => {
+              const wVal = spResolved.width;
+              const isFill = wVal === 'fill';
+              const isHug = wVal === 'hug';
+              const isFixedPx = typeof wVal === 'object' && wVal.u === 'px';
+              const isFixedPct = typeof wVal === 'object' && wVal.u === '%';
+              const isAuto = !wVal || wVal === 'auto';
+              const pxVal = isFixedPx ? wVal.v : 140;
+              const pctVal = isFixedPct ? wVal.v : 50;
+
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] opacity-60 uppercase">Width</span>
+                    {(isFixedPx || isFixedPct) && (
+                      <span className="text-[10px] font-mono text-violet-300 font-bold">
+                        {isFixedPx ? `${pxVal}px` : `${pctVal}%`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-5 gap-0.5 bg-[#181D1A] p-0.5 rounded-lg border border-white/10 text-[9.5px] font-semibold">
+                    {[
+                      { id: 'auto', label: 'Auto', active: isAuto, fn: () => updateSp({ width: undefined }) },
+                      { id: 'hug', label: 'Hug', active: isHug, fn: () => updateSp({ width: 'hug' }) },
+                      { id: 'fill', label: 'Fill', active: isFill, fn: () => updateSp({ width: 'fill' }) },
+                      { id: 'px', label: 'px', active: isFixedPx, fn: () => updateSp({ width: { u: 'px', v: pxVal } }) },
+                      { id: '%', label: '%', active: isFixedPct, fn: () => updateSp({ width: { u: '%', v: pctVal } }) },
+                    ].map((btn) => (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        onClick={btn.fn}
+                        className={`py-1 rounded cursor-pointer transition-colors ${
+                          btn.active ? 'bg-violet-600 text-white' : 'text-white/60 hover:text-white'
+                        }`}
+                      >
+                        {btn.label}
+                      </button>
+                    ))}
+                  </div>
+                  {isFixedPx && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={20}
+                        max={480}
+                        step={2}
+                        value={pxVal}
+                        onChange={(e) => updateSp({ width: { u: 'px', v: Number(e.target.value) } })}
+                        className="flex-1 accent-violet-500"
+                      />
+                      <input
+                        type="number"
+                        min={16}
+                        max={1200}
+                        value={pxVal}
+                        onChange={(e) => updateSp({ width: { u: 'px', v: Math.max(16, Number(e.target.value) || 16) } })}
+                        className="w-14 bg-[#181D1A] border border-white/10 rounded px-1.5 py-0.5 text-right font-mono text-[10.5px] text-white"
+                      />
+                    </div>
+                  )}
+                  {isFixedPct && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={10}
+                        max={100}
+                        step={1}
+                        value={pctVal}
+                        onChange={(e) => updateSp({ width: { u: '%', v: Number(e.target.value) } })}
+                        className="flex-1 accent-violet-500"
+                      />
+                      <span className="text-[10.5px] font-mono text-white/80 w-10 text-right">{pctVal}%</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Height */}
+            {(() => {
+              const hVal = spResolved.height;
+              const isFixedH = typeof hVal === 'object' && hVal.u === 'px';
+              const hPx = isFixedH ? hVal.v : 32;
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] opacity-60 uppercase">Height</span>
+                    <div className="inline-flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => updateSp({ height: undefined })}
+                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold cursor-pointer ${
+                          !isFixedH ? 'bg-violet-600 text-white' : 'bg-[#181D1A] text-white/60 border border-white/10'
+                        }`}
+                      >
+                        Auto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateSp({ height: { u: 'px', v: hPx } })}
+                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold cursor-pointer ${
+                          isFixedH ? 'bg-violet-600 text-white' : 'bg-[#181D1A] text-white/60 border border-white/10'
+                        }`}
+                      >
+                        Fixed
+                      </button>
+                    </div>
+                  </div>
+                  {isFixedH && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={16}
+                        max={240}
+                        step={2}
+                        value={hPx}
+                        onChange={(e) => updateSp({ height: { u: 'px', v: Number(e.target.value) } })}
+                        className="flex-1 accent-violet-500"
+                      />
+                      <input
+                        type="number"
+                        min={12}
+                        max={600}
+                        value={hPx}
+                        onChange={(e) => updateSp({ height: { u: 'px', v: Math.max(12, Number(e.target.value) || 12) } })}
+                        className="w-14 bg-[#181D1A] border border-white/10 rounded px-1.5 py-0.5 text-right font-mono text-[10.5px] text-white"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Box Alignment */}
+            <div className="space-y-1">
+              <span className="text-[10px] opacity-60 uppercase block">Align Box</span>
+              <div className="grid grid-cols-4 gap-1">
+                {([
+                  { id: 'start', label: 'Left' },
+                  { id: 'center', label: 'Center' },
+                  { id: 'end', label: 'Right' },
+                  { id: 'stretch', label: 'Full' },
+                ] as const).map((al) => (
+                  <button
+                    key={al.id}
+                    type="button"
+                    onClick={() => updateSp({ alignSelf: al.id })}
+                    className={`py-1 rounded border text-[10px] font-medium cursor-pointer ${
+                      spResolved.alignSelf === al.id
+                        ? 'border-violet-400 bg-violet-500/20 text-violet-200 font-bold'
+                        : 'border-white/10 bg-[#181D1A] text-white/60 hover:text-white'
+                    }`}
+                  >
+                    {al.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           {/* Position & Micro-Nudge */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -1212,6 +1408,72 @@ export function RightInspector({
         {/* TAB 2: LAYOUT */}
         {activeTab === 'layout' && (
           <div className="space-y-4">
+            {/* 0. Side-by-Side Row & Horizontal Placement */}
+            <div className="p-2.5 rounded-xl bg-[#161B18] border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">
+                  Place &amp; Side-by-Side
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onToggleFreePosition?.(node.id, bp)}
+                  className={`px-2 py-0.5 rounded border text-[9.5px] font-mono font-semibold cursor-pointer ${
+                    resolved.position === 'absolute'
+                      ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                      : 'border-white/15 bg-white/5 text-white/70 hover:text-white'
+                  }`}
+                >
+                  {resolved.position === 'absolute' ? 'In Flow' : 'Free X/Y'}
+                </button>
+              </div>
+
+              {/* Align narrowed box Left / Center / Right / Stretch */}
+              <div className="grid grid-cols-4 gap-1">
+                {([
+                  { id: 'start', label: 'Left' },
+                  { id: 'center', label: 'Center' },
+                  { id: 'end', label: 'Right' },
+                  { id: 'stretch', label: 'Stretch' },
+                ] as const).map((al) => (
+                  <button
+                    key={al.id}
+                    type="button"
+                    onClick={() => onUpdateStyle(node.id, bp, { alignSelf: al.id })}
+                    className={`py-1 rounded border text-[10px] font-medium cursor-pointer ${
+                      resolved.alignSelf === al.id
+                        ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300 font-bold'
+                        : 'border-white/10 bg-[#181D1A] text-white/65 hover:text-white'
+                    }`}
+                  >
+                    {al.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* 1-Click Split into Row with Empty Companion Slot */}
+              {node.parent && node.type !== 'section' && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSplitIntoRow?.(node.id, 'left')}
+                    className="py-1.5 px-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[10.5px] font-semibold cursor-pointer"
+                  >
+                    ← Slot Left
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSplitIntoRow?.(node.id, 'right')}
+                    className="py-1.5 px-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[10.5px] font-semibold cursor-pointer"
+                  >
+                    Slot Right →
+                  </button>
+                </div>
+              )}
+              <p className="text-[9.5px] text-white/45 leading-snug">
+                Tip: Drag this box left/right on the canvas to split a row, or drop on a sibling&apos;s edge to place side-by-side.
+              </p>
+            </div>
+
             {/* 1. WIDTH CONTROLS */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
