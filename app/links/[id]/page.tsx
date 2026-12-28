@@ -402,18 +402,23 @@ export default async function LinkDetailsPage({
                   initialPublished={link.published}
                   initialVersion={link.version}
                   initialTracking={
-                    link.tracking &&
-                    typeof link.tracking === 'object' &&
-                    'params' in link.tracking &&
-                    (link.tracking as { params?: unknown }).params &&
-                    typeof (link.tracking as { params?: unknown }).params === 'object'
-                      ? {
-                          params: (link.tracking as { params: Record<string, string> }).params,
-                          conflictPolicy:
-                            (link.tracking as { conflictPolicy?: unknown }).conflictPolicy === 'overwrite'
-                              ? 'overwrite'
-                              : 'keep_existing',
-                        }
+                    link.tracking && typeof link.tracking === 'object' && !Array.isArray(link.tracking)
+                      ? (() => {
+                          const rawT = link.tracking as {
+                            params?: Record<string, string>;
+                            conflictPolicy?: unknown;
+                            og?: { title?: string; description?: string; image?: string };
+                          };
+                          const hasParams = Boolean(rawT.params && typeof rawT.params === 'object');
+                          const hasOg = Boolean(rawT.og && typeof rawT.og === 'object');
+                          if (!hasParams && !hasOg) return null;
+                          return {
+                            params: hasParams ? rawT.params! : {},
+                            conflictPolicy:
+                              rawT.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+                            ...(hasOg ? { og: rawT.og } : {}),
+                          };
+                        })()
                       : null
                   }
                   initialNotes={link.notes || ''}

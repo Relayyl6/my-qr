@@ -167,7 +167,94 @@ export async function GET(
     }
   }
 
-  // 5. Return a 307 Temporary Redirect with strict no-cache headers
+  // 5. Serve OpenGraph preview HTML for social crawlers when custom metadata is set
+  const ogMeta = savedTracking?.og;
+  const hasCustomOg = Boolean(ogMeta && (ogMeta.title || ogMeta.description || ogMeta.image));
+  const isSocialCrawler = /bot|crawler|spider|crawling|facebookexternalhit|twitterbot|whatsapp|telegrambot|slackbot|linkedinbot|discordbot|applebot|googlebot|bingbot/i.test(
+    userAgent
+  );
+  if (
+    !isLandingPage &&
+    hasCustomOg &&
+    (isSocialCrawler || request.nextUrl.searchParams.get('preview') === 'true')
+  ) {
+    const escapeHtml = (value: unknown) =>
+      String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const safeTargetUrl = (() => {
+      try {
+        const parsed = new URL(finalDestination);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '';
+      } catch {
+        return '';
+      }
+    })();
+
+    const safeOgImageUrl = (() => {
+      const rawImg = ogMeta?.image;
+      if (!rawImg || typeof rawImg !== 'string') return '';
+      if (rawImg.startsWith('/') && !rawImg.startsWith('//')) {
+        try {
+          return new URL(rawImg, request.url).toString();
+        } catch {
+          return '';
+        }
+      }
+      try {
+        const parsed = new URL(rawImg);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '';
+      } catch {
+        return '';
+      }
+    })();
+
+    if (safeTargetUrl) {
+      const escTitle = escapeHtml(ogMeta?.title || link.label || 'DynamicQR Link');
+      const escDesc = escapeHtml(ogMeta?.description || `Visit ${finalDestination}`);
+      const escImage = escapeHtml(safeOgImageUrl);
+      const escUrl = escapeHtml(request.url);
+      const escTarget = escapeHtml(safeTargetUrl);
+
+      return new NextResponse(
+        `<!DOCTYPE html>
+        <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <title>${escTitle}</title>
+            <meta name="description" content="${escDesc}" />
+            <meta property="og:type" content="website" />
+            <meta property="og:title" content="${escTitle}" />
+            <meta property="og:description" content="${escDesc}" />
+            ${safeOgImageUrl ? `<meta property="og:image" content="${escImage}" />` : ''}
+            <meta property="og:url" content="${escUrl}" />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content="${escTitle}" />
+            <meta name="twitter:description" content="${escDesc}" />
+            ${safeOgImageUrl ? `<meta name="twitter:image" content="${escImage}" />` : ''}
+            <meta http-equiv="refresh" content="0;url=${escTarget}" />
+          </head>
+          <body style="font-family: sans-serif; background: #0c0f0d; color: #fff; padding: 40px; text-align: center;">
+            <p>Redirecting to <a href="${escTarget}" style="color: #10b981;">${escTarget}</a>...</p>
+            <script>window.location.replace(${JSON.stringify(safeTargetUrl).replace(/</g, '\\u003c')});</script>
+          </body>
+        </html>`,
+        {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store',
+          },
+        }
+      );
+    }
+  }
+
+  // 6. Return a 307 Temporary Redirect with strict no-cache headers
   const response = NextResponse.redirect(finalDestination, 307);
 
   response.headers.set(

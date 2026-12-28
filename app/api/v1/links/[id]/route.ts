@@ -17,11 +17,42 @@ import { withProblemHandler } from '@/lib/api/withProblemHandler';
 
 export const dynamic = 'force-dynamic';
 
+function sanitizeOgImageUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 500_000) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {}
+  return undefined;
+}
+
+function normalizeOgInput(raw: unknown): LinkRecordTracking['og'] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, 120) : '';
+  const description = typeof obj.description === 'string' ? obj.description.trim().slice(0, 280) : '';
+  const image = sanitizeOgImageUrl(obj.image);
+  if (!title && !description && !image) return undefined;
+  return {
+    ...(title ? { title } : {}),
+    ...(description ? { description } : {}),
+    ...(image ? { image } : {}),
+  };
+}
+
 function normalizeTrackingInput(raw: unknown): LinkRecordTracking | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as {
     params?: Record<string, unknown>;
     conflictPolicy?: unknown;
+    og?: unknown;
   };
   const paramsObj = obj.params && typeof obj.params === 'object' ? obj.params : {};
   const keys = ['source', 'medium', 'campaign', 'term', 'content'] as const;
@@ -32,10 +63,12 @@ function normalizeTrackingInput(raw: unknown): LinkRecordTracking | null {
       cleanParams[key] = val;
     }
   }
-  if (Object.keys(cleanParams).length === 0) return null;
+  const og = normalizeOgInput(obj.og);
+  if (Object.keys(cleanParams).length === 0 && !og) return null;
   return {
     params: cleanParams,
     conflictPolicy: obj.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+    ...(og ? { og } : {}),
   };
 }
 
@@ -275,11 +308,13 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
         }
         cleanParams[key] = cleaned;
       }
+      const cleanOg = normalizeOgInput(body.tracking.og);
       data.tracking =
-        Object.keys(cleanParams).length > 0
+        Object.keys(cleanParams).length > 0 || cleanOg
           ? {
               params: cleanParams,
               conflictPolicy: body.tracking.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+              ...(cleanOg ? { og: cleanOg } : {}),
             }
           : null;
     }

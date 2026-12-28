@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronDown, ChevronUp, Copy, Edit3, Globe, Loader2, Pause, Play, Save, Tag, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, Edit3, Globe, Loader2, Pause, Play, Save, Sparkles, Tag, X } from 'lucide-react';
 import { applyTracking, type LinkRecordTracking } from '@/lib/url/validateAndTrack';
 import { formatShortUrl } from '@/lib/short-url';
+import ImageUploadField from '@/components/ImageUploadField';
 
 interface LinkDetailClientProps {
   id: string;
@@ -63,6 +64,14 @@ export default function LinkDetailClient({
     content: initialTracking?.params?.content || '',
     conflictPolicy: initialTracking?.conflictPolicy || 'keep_existing',
   });
+  const [ogDraft, setOgDraft] = useState({
+    title: initialTracking?.og?.title || '',
+    description: initialTracking?.og?.description || '',
+    image: initialTracking?.og?.image || '',
+  });
+  const [ogImgFailed, setOgImgFailed] = useState(false);
+  const [fetchingOg, setFetchingOg] = useState(false);
+  const [ogFetchError, setOgFetchError] = useState<string | null>(null);
   const [notes, setNotes] = useState(initialNotes);
   const [tags, setTags] = useState<string[]>(initialTags);
   const [tagsInput, setTagsInput] = useState(initialTags.join(', '));
@@ -115,6 +124,12 @@ export default function LinkDetailClient({
             content: nextTracking?.params?.content || '',
             conflictPolicy: nextTracking?.conflictPolicy || 'keep_existing',
           });
+          setOgDraft({
+            title: nextTracking?.og?.title || '',
+            description: nextTracking?.og?.description || '',
+            image: nextTracking?.og?.image || '',
+          });
+          setOgImgFailed(false);
         }
         if ('notes' in json.data) setNotes(json.data.notes || '');
         if (Array.isArray(json.data.tags)) {
@@ -144,11 +159,18 @@ export default function LinkDetailClient({
     const cleanedParams = Object.fromEntries(
       UTM_FIELDS.map(({ key }) => [key, utmDraft[key].trim()]).filter(([, v]) => Boolean(v))
     );
+    const cleanedOg = {
+      ...(ogDraft.title.trim() ? { title: ogDraft.title.trim() } : {}),
+      ...(ogDraft.description.trim() ? { description: ogDraft.description.trim() } : {}),
+      ...(ogDraft.image.trim() ? { image: ogDraft.image.trim() } : {}),
+    };
+    const hasOg = Object.keys(cleanedOg).length > 0;
     const nextTracking: LinkRecordTracking | null =
-      Object.keys(cleanedParams).length > 0
+      Object.keys(cleanedParams).length > 0 || hasOg
         ? {
             params: cleanedParams,
             conflictPolicy: utmDraft.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+            ...(hasOg ? { og: cleanedOg } : {}),
           }
         : null;
     const parsedTags = tagsInput
@@ -174,6 +196,39 @@ export default function LinkDetailClient({
 
   const handleToggleStatus = async () => {
     await patchLink({ status: published ? 'paused' : 'active' });
+  };
+
+  const handleFetchOgMeta = async () => {
+    if (!destination.trim()) return;
+    setFetchingOg(true);
+    setOgFetchError(null);
+    setOgImgFailed(false);
+    try {
+      const res = await fetch('/api/short-links/scrape-meta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: destination.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const meta =
+        data.metadata ||
+        (data.ogTitle
+          ? { title: data.ogTitle, description: data.ogDescription, image: data.ogImage }
+          : null);
+      if (res.ok && data.success && meta) {
+        setOgDraft((prev) => ({
+          title: meta.title || prev.title || '',
+          description: meta.description || prev.description || '',
+          image: meta.image || prev.image || '',
+        }));
+      } else {
+        setOgFetchError(data.error || 'Could not detect metadata for this URL.');
+      }
+    } catch {
+      setOgFetchError('Could not reach metadata detector. Upload an image or type values manually.');
+    } finally {
+      setFetchingOg(false);
+    }
   };
 
   const activeUtmEntries = UTM_FIELDS.filter(({ key }) => Boolean(tracking?.params?.[key]));
@@ -452,6 +507,57 @@ export default function LinkDetailClient({
                   />
                 </div>
 
+                {/* Social Preview Image & OpenGraph Metadata */}
+                <div className="rounded-xl bg-surface-2/60 border border-border p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-mono font-semibold text-foreground">
+                      Social Preview Image &amp; Meta
+                    </span>
+                    <button
+                      type="button"
+                      disabled={fetchingOg || !destination.trim()}
+                      onClick={() => void handleFetchOgMeta()}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border bg-surface-1 hover:bg-surface-3 text-[10.5px] font-semibold text-[#007A52] dark:text-[#00E9A3] cursor-pointer disabled:opacity-50 transition-colors"
+                    >
+                      {fetchingOg ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      <span>{fetchingOg ? 'Fetching…' : 'Auto-fetch from URL'}</span>
+                    </button>
+                  </div>
+                  {ogFetchError && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300">{ogFetchError}</p>
+                  )}
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={ogDraft.title}
+                    onChange={(e) => setOgDraft((prev) => ({ ...prev, title: e.target.value }))}
+                    placeholder="Custom OG Title (shown on WhatsApp, Slack, X, LinkedIn)"
+                    className="w-full h-9 rounded-lg bg-surface-1 border border-border px-2.5 text-xs text-foreground"
+                  />
+                  <textarea
+                    rows={2}
+                    maxLength={280}
+                    value={ogDraft.description}
+                    onChange={(e) => setOgDraft((prev) => ({ ...prev, description: e.target.value }))}
+                    placeholder="Custom OG Description (summary under the preview image)"
+                    className="w-full rounded-lg bg-surface-1 border border-border px-2.5 py-2 text-xs text-foreground resize-none"
+                  />
+                  <ImageUploadField
+                    label="OG Preview Image (Upload, Auto-fetched, or URL)"
+                    value={ogDraft.image}
+                    onChange={(url) => {
+                      setOgImgFailed(false);
+                      setOgDraft((prev) => ({ ...prev, image: url }));
+                    }}
+                    variant="banner"
+                    placeholder="https://.../opengraph-image.png"
+                  />
+                </div>
+
                 <div className="rounded-xl bg-surface-2/80 border border-border overflow-hidden">
                   <div className="px-3 py-2 border-b border-border/70 flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-muted-foreground">
@@ -519,62 +625,88 @@ export default function LinkDetailClient({
                     </div>
 
                     {/* Metadata / Campaign attribution preview card */}
-                    <div className="rounded-lg bg-surface-1 border border-border px-3 py-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono text-muted-foreground min-w-0">
-                          <Globe className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
-                          <span className="truncate">
-                            {previewMeta.host}
-                            {previewMeta.pathname}
+                    <div className="rounded-lg bg-surface-1 border border-border overflow-hidden">
+                      {ogDraft.image.trim() && !ogImgFailed ? (
+                        <div className="relative h-36 w-full overflow-hidden border-b border-border bg-surface-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={ogDraft.image.trim()}
+                            alt={ogDraft.title.trim() || label.trim() || 'Social preview image'}
+                            referrerPolicy="no-referrer"
+                            onLoad={() => setOgImgFailed(false)}
+                            onError={() => setOgImgFailed(true)}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : ogDraft.image.trim() && ogImgFailed ? (
+                        <div className="px-3 py-2 border-b border-border bg-amber-50/70 dark:bg-amber-950/30 text-[10.5px] text-amber-800 dark:text-amber-200">
+                          Could not load that preview image URL — upload an image or paste a direct PNG/JPG URL.
+                        </div>
+                      ) : null}
+
+                      <div className="px-3 py-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono text-muted-foreground min-w-0">
+                            <Globe className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
+                            <span className="truncate">
+                              {previewMeta.host}
+                              {previewMeta.pathname}
+                            </span>
                           </span>
-                        </span>
-                        <span className="text-[9.5px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 border border-border text-muted-foreground shrink-0">
-                          {utmDraft.conflictPolicy === 'overwrite' ? 'Overwrite' : 'Keep existing'}
-                        </span>
-                      </div>
+                          <span className="text-[9.5px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 border border-border text-muted-foreground shrink-0">
+                            {utmDraft.conflictPolicy === 'overwrite' ? 'Overwrite' : 'Keep existing'}
+                          </span>
+                        </div>
 
-                      <p className="text-xs font-semibold text-foreground truncate">
-                        {label.trim() || 'Untitled QR link'}
-                      </p>
+                        <p className="text-xs font-semibold text-foreground truncate">
+                          {ogDraft.title.trim() || label.trim() || 'Untitled QR link'}
+                        </p>
 
-                      {draftUtmEntries.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          {draftUtmEntries.map((entry) => (
-                            <span
-                              key={entry.key}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#007A52]/8 dark:bg-[#00E9A3]/12 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10px] text-foreground"
-                            >
-                              <span className="text-muted-foreground">{entry.fieldLabel}=</span>
-                              <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
-                                {entry.value}
+                        {ogDraft.description.trim() && (
+                          <p className="text-[11px] text-muted-foreground line-clamp-2">
+                            {ogDraft.description.trim()}
+                          </p>
+                        )}
+
+                        {draftUtmEntries.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {draftUtmEntries.map((entry) => (
+                              <span
+                                key={entry.key}
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#007A52]/8 dark:bg-[#00E9A3]/12 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10px] text-foreground"
+                              >
+                                <span className="text-muted-foreground">{entry.fieldLabel}=</span>
+                                <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                                  {entry.value}
+                                </span>
                               </span>
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-muted-foreground">
-                          Type a source, medium, or campaign above to preview how UTM metadata attaches.
-                        </p>
-                      )}
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            Type a source, medium, or campaign above to preview how UTM metadata attaches.
+                          </p>
+                        )}
 
-                      {previewTags.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                          {previewTags.map((tag, idx) => (
-                            <span
-                              key={`${tag}-${idx}`}
-                              className="px-1.5 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] text-muted-foreground"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                        {previewTags.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            {previewTags.map((tag, idx) => (
+                              <span
+                                key={`${tag}-${idx}`}
+                                className="px-1.5 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] text-muted-foreground"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
-                      {notes.trim() && (
-                        <p className="text-[11px] text-muted-foreground line-clamp-2 pt-0.5 border-t border-border/60">
-                          {notes.trim()}
-                        </p>
-                      )}
+                        {notes.trim() && (
+                          <p className="text-[11px] text-muted-foreground line-clamp-2 pt-0.5 border-t border-border/60">
+                            {notes.trim()}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -618,6 +750,35 @@ export default function LinkDetailClient({
                 <span>{activeUtmEntries.length > 0 ? 'Edit UTMs' : 'Add UTMs'}</span>
               </button>
             </div>
+
+            {(tracking?.og?.image || tracking?.og?.title || tracking?.og?.description) && (
+              <div className="rounded-xl border border-border bg-surface-2/50 overflow-hidden flex items-stretch gap-0">
+                {tracking.og.image && (
+                  <div className="w-24 sm:w-28 shrink-0 bg-surface-2 border-r border-border overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={tracking.og.image}
+                      alt={tracking.og.title || label || 'Social preview image'}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover min-h-[64px]"
+                    />
+                  </div>
+                )}
+                <div className="p-2.5 min-w-0 flex-1 space-y-0.5">
+                  <span className="text-[9.5px] font-mono uppercase tracking-wider text-muted-foreground block">
+                    Social Preview
+                  </span>
+                  <p className="text-xs font-semibold text-foreground truncate">
+                    {tracking.og.title || label || savedShortCode}
+                  </p>
+                  {tracking.og.description && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                      {tracking.og.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
             {activeUtmEntries.length > 0 ? (
               <div className="space-y-2">

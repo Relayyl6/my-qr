@@ -11,9 +11,16 @@ export interface TrackingParams {
   content?: string;
 }
 
+export interface LinkRecordOg {
+  title?: string;
+  description?: string;
+  image?: string;
+}
+
 export interface LinkRecordTracking {
   params: TrackingParams;
   conflictPolicy: 'keep_existing' | 'overwrite';
+  og?: LinkRecordOg;
 }
 
 const BLOCKED_SHORTENER_HOSTS = new Set([
