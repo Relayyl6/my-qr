@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Doc, Node, Bp, NodeType, NODE_TYPES } from '@/lib/builder/schema';
+import { getVisibleSubparts } from '@/lib/builder/subparts';
 import {
   Layers,
   PlusCircle,
@@ -45,9 +46,11 @@ interface LeftPanelProps {
   doc: Doc;
   bp: Bp;
   selection: string[];
+  selectedSubpart?: string | null;
   activePanel: 'layers' | 'add' | 'assets';
   onSelectPanel: (panel: 'layers' | 'add' | 'assets') => void;
   onSelectNode: (id: string, multi?: boolean) => void;
+  onSelectSubpart?: (nodeId: string, subpart: string | null) => void;
   onRenameNode: (id: string, name: string) => void;
   onToggleLock: (id: string) => void;
   onToggleHidden: (id: string, bp: Bp) => void;
@@ -94,9 +97,11 @@ export function LeftPanel({
   doc,
   bp,
   selection,
+  selectedSubpart = null,
   activePanel,
   onSelectPanel,
   onSelectNode,
+  onSelectSubpart,
   onRenameNode,
   onToggleLock,
   onToggleHidden,
@@ -264,10 +269,12 @@ export function LeftPanel({
       return null;
     }
 
-    const isSelected = selection.includes(node.id);
+    const isSelected = selection.includes(node.id) && !selectedSubpart;
+    const isParentOfSubpart = selection.includes(node.id) && Boolean(selectedSubpart);
     const isHiddenOnBp = Boolean(node.hidden?.[bp]);
     const isLocked = Boolean(node.locked);
-    const hasChildren = node.children && node.children.length > 0;
+    const subparts = getVisibleSubparts(node);
+    const hasChildren = (node.children && node.children.length > 0) || subparts.length > 0;
     const isCollapsed = Boolean(collapsedNodes[node.id]);
 
     return (
@@ -277,6 +284,8 @@ export function LeftPanel({
           className={`group flex items-center justify-between px-2 py-1.5 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer select-none ${
             isSelected
               ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 font-semibold'
+              : isParentOfSubpart
+              ? 'bg-violet-500/10 text-violet-300 border border-violet-500/20'
               : 'hover:bg-white/5 text-white/80'
           }`}
           style={{ paddingLeft: `${depth * 14 + 8}px` }}
@@ -376,10 +385,51 @@ export function LeftPanel({
           </div>
         </div>
 
-        {/* Render Children */}
+        {/* Render Children & Atomic Sub-elements */}
         {hasChildren && !isCollapsed && (
           <div className="flex flex-col">
             {node.children.map((cid) => renderLayerItem(cid, depth + 1))}
+            {subparts.map((sp) => {
+              const isSpSelected = selection.includes(node.id) && selectedSubpart === sp.key;
+              const hasOverride = Boolean(
+                node.subpartStyles?.[sp.key]?.mobile ||
+                  node.subpartStyles?.[sp.key]?.tablet ||
+                  node.subpartStyles?.[sp.key]?.desktop
+              );
+              return (
+                <button
+                  key={`${node.id}:${sp.key}`}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectSubpart?.(node.id, sp.key);
+                  }}
+                  className={`flex items-center justify-between py-1 pr-2 rounded-md text-[11px] transition-colors cursor-pointer text-left ${
+                    isSpSelected
+                      ? 'bg-violet-600/25 text-violet-200 border border-violet-400/40 font-semibold'
+                      : 'text-white/55 hover:text-white/90 hover:bg-white/5'
+                  }`}
+                  style={{ paddingLeft: `${(depth + 1) * 14 + 14}px` }}
+                  title={`Edit atomic element "${sp.label}" inside ${getDisplayNodeName(node)}`}
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        isSpSelected
+                          ? 'bg-violet-300'
+                          : hasOverride
+                          ? 'bg-emerald-400'
+                          : 'bg-white/30'
+                      }`}
+                    />
+                    <span className="truncate">{sp.label}</span>
+                  </span>
+                  {hasOverride && (
+                    <span className="text-[9px] font-mono text-emerald-300/80">•</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

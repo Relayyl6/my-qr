@@ -15,7 +15,9 @@ export interface BuilderUIState {
   bp: Bp;
   zoom: number; // e.g. 1.0 = 100%, 0.75 = 75%
   selection: string[]; // Node IDs currently selected
+  selectedSubpart: string | null; // Optional atomic subpart inside selection[0]
   hoverId?: string;
+  hoverSubpart?: string | null;
   mode: 'edit' | 'preview';
   frameWidth: number; // Exact width in px: 390, 820, 1280 or custom
   isRotated: boolean; // For tablet rotation (1180px)
@@ -54,8 +56,9 @@ export interface BuilderState {
   toggleRotateTablet: () => void;
   setZoom: (zoom: number) => void;
   selectNode: (id: string, multi?: boolean) => void;
+  selectSubpart: (nodeId: string, subpart: string | null) => void;
   clearSelection: () => void;
-  setHoverId: (id?: string) => void;
+  setHoverId: (id?: string, subpart?: string | null) => void;
   setMode: (mode: 'edit' | 'preview') => void;
   setLeftPanel: (panel: 'layers' | 'add' | 'assets') => void;
   setRightPanel: (panel: 'inspector' | 'ai') => void;
@@ -63,6 +66,9 @@ export interface BuilderState {
   // Node Editing Commands
   updateNodeProps: (id: string, props: Record<string, unknown>) => void;
   updateNodeStyle: (id: string, bp: Bp, style: Partial<Style>) => void;
+  updateSubpartStyle: (id: string, subpart: string, bp: Bp, style: Partial<Style>) => void;
+  resetSubpartStyles: (id: string, subpart: string, bp?: Bp) => void;
+  nudgeSelection: (dx: number, dy: number) => void;
   resetNodeOverride: (id: string, bp: Bp, key: keyof Style) => void;
   copyStylesToBreakpoint: (id: string, fromBp: Bp, toBp: Bp) => void;
   renameNode: (id: string, name: string) => void;
@@ -83,7 +89,9 @@ export const createBuilderStore = (initialDoc: Doc) => {
       bp: 'mobile',
       zoom: 1,
       selection: initialDoc.root ? [initialDoc.root] : [],
+      selectedSubpart: null,
       hoverId: undefined,
+      hoverSubpart: null,
       mode: 'edit',
       frameWidth: BREAKPOINTS.mobile.frameWidth,
       isRotated: false,
@@ -229,28 +237,43 @@ export const createBuilderStore = (initialDoc: Doc) => {
       set((state) => {
         // Empty string means deselect all
         if (!id || !state.doc.nodes[id]) {
-          return { ui: { ...state.ui, selection: [] } };
+          return { ui: { ...state.ui, selection: [], selectedSubpart: null } };
         }
         if (multi) {
           const exists = state.ui.selection.includes(id);
           const selection = exists
             ? state.ui.selection.filter((item) => item !== id)
             : [...state.ui.selection, id];
-          return { ui: { ...state.ui, selection } };
+          return { ui: { ...state.ui, selection, selectedSubpart: null } };
         }
-        return { ui: { ...state.ui, selection: [id] } };
+        return { ui: { ...state.ui, selection: [id], selectedSubpart: null } };
+      });
+    },
+
+    selectSubpart: (nodeId: string, subpart: string | null) => {
+      set((state) => {
+        if (!nodeId || !state.doc.nodes[nodeId]) {
+          return { ui: { ...state.ui, selection: [], selectedSubpart: null } };
+        }
+        return {
+          ui: {
+            ...state.ui,
+            selection: [nodeId],
+            selectedSubpart: subpart,
+          },
+        };
       });
     },
 
     clearSelection: () => {
       set((state) => ({
-        ui: { ...state.ui, selection: [] },
+        ui: { ...state.ui, selection: [], selectedSubpart: null },
       }));
     },
 
-    setHoverId: (id?: string) => {
+    setHoverId: (id?: string, subpart?: string | null) => {
       set((state) => ({
-        ui: { ...state.ui, hoverId: id },
+        ui: { ...state.ui, hoverId: id, hoverSubpart: subpart ?? null },
       }));
     },
 
@@ -308,6 +331,95 @@ export const createBuilderStore = (initialDoc: Doc) => {
             } else {
               (targetStyle as any)[k] = v;
             }
+          }
+        },
+      });
+    },
+
+    updateSubpartStyle: (id: string, subpart: string, bp: Bp, style: Partial<Style>) => {
+      get().exec({
+        label: `Update ${bp} style for ${id}:${subpart}`,
+        run: (draft) => {
+          const node = draft.nodes[id];
+          if (!node || !subpart) return;
+          if (!node.subpartStyles) node.subpartStyles = {};
+          if (!node.subpartStyles[subpart]) node.subpartStyles[subpart] = {};
+          const targetStyle = (node.subpartStyles[subpart][bp] ||= {});
+          for (const [k, v] of Object.entries(style)) {
+            if (v === undefined) {
+              delete (targetStyle as any)[k];
+            } else {
+              (targetStyle as any)[k] = v;
+            }
+          }
+        },
+      });
+    },
+
+    resetSubpartStyles: (id: string, subpart: string, bp?: Bp) => {
+      get().exec({
+        label: `Reset subpart styles for ${id}:${subpart}`,
+        run: (draft) => {
+          const node = draft.nodes[id];
+          if (!node?.subpartStyles?.[subpart]) return;
+          if (bp) {
+            delete node.subpartStyles[subpart][bp];
+          } else {
+            delete node.subpartStyles[subpart];
+          }
+        },
+      });
+    },
+
+    nudgeSelection: (dx: number, dy: number) => {
+      const { ui, doc } = get();
+      const id = ui.selection[0];
+      if (!id) return;
+      const node = doc.nodes[id];
+      if (!node || node.locked) return;
+      const bp = ui.bp;
+
+      if (ui.selectedSubpart) {
+        const sub = ui.selectedSubpart;
+        get().exec({
+          label: `Nudge ${id}:${sub}`,
+          run: (draft) => {
+            const n = draft.nodes[id];
+            if (!n) return;
+            if (!n.subpartStyles) n.subpartStyles = {};
+            if (!n.subpartStyles[sub]) n.subpartStyles[sub] = {};
+            const target = (n.subpartStyles[sub][bp] ||= {});
+            const baseTx = n.subpartStyles[sub][bp]?.translateX ?? n.subpartStyles[sub].mobile?.translateX ?? 0;
+            const baseTy = n.subpartStyles[sub][bp]?.translateY ?? n.subpartStyles[sub].mobile?.translateY ?? 0;
+            target.translateX = Math.max(-500, Math.min(500, Math.round(baseTx + dx)));
+            target.translateY = Math.max(-500, Math.min(500, Math.round(baseTy + dy)));
+          },
+        });
+        return;
+      }
+
+      const parentNode = node.parent ? doc.nodes[node.parent] : null;
+      const isFree =
+        parentNode?.type === 'free' ||
+        node.style[bp]?.position === 'absolute' ||
+        node.style.mobile?.position === 'absolute';
+
+      get().exec({
+        label: `Nudge ${id}`,
+        run: (draft) => {
+          const n = draft.nodes[id];
+          if (!n) return;
+          const target = bp === 'mobile' ? n.style.mobile : (n.style[bp] ||= {});
+          if (isFree) {
+            const bx = n.style[bp]?.x ?? n.style.mobile?.x ?? 0;
+            const by = n.style[bp]?.y ?? n.style.mobile?.y ?? 0;
+            target.x = Math.round(bx + dx);
+            target.y = Math.round(by + dy);
+          } else {
+            const btx = n.style[bp]?.translateX ?? n.style.mobile?.translateX ?? 0;
+            const bty = n.style[bp]?.translateY ?? n.style.mobile?.translateY ?? 0;
+            target.translateX = Math.max(-500, Math.min(500, Math.round(btx + dx)));
+            target.translateY = Math.max(-500, Math.min(500, Math.round(bty + dy)));
           }
         },
       });

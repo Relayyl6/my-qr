@@ -97,7 +97,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
       ticket: 0,
       coupon: 0,
       signup_widget: 0,
-      landing_page: 3,
+      landing_page: 1,
     },
     routing: {
       time_scheduled: false,

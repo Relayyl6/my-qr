@@ -77,12 +77,17 @@ export const StyleSchema = z
     y: z.number().min(-2000).max(4000),
     zIndex: z.number().int().min(0).max(100),
     rotate: z.number().min(-180).max(180),
+    translateX: z.number().min(-500).max(500),
+    translateY: z.number().min(-500).max(500),
+    scale: z.number().min(0.2).max(4),
     // look
     bg: ColorToken,
     bgImage: z.string().uuid(), // media id, never a raw URL
     bgOverlay: z.number().min(0).max(0.9),
+    backdropBlur: z.number().min(0).max(40),
     radius: z.number().min(0).max(999),
     border: z.object({ w: z.number().min(0).max(8), color: ColorToken }),
+    borderStyle: z.enum(['solid', 'dashed', 'dotted']),
     shadow: z.enum(['none', 'sm', 'md', 'lg']),
     opacity: z.number().min(0).max(1),
     // type
@@ -220,6 +225,16 @@ export const NodeSchema = z.object({
     tablet: StyleSchema.optional(), // overrides at >= 768px
     desktop: StyleSchema.optional(), // overrides at >= 1024px
   }),
+  subpartStyles: z
+    .record(
+      z.string().regex(/^[a-zA-Z0-9_-]{1,32}$/),
+      z.object({
+        mobile: StyleSchema.optional(),
+        tablet: StyleSchema.optional(),
+        desktop: StyleSchema.optional(),
+      })
+    )
+    .optional(),
   props: z.record(z.unknown()), // validated per type using PROP_SCHEMAS[node.type]
 });
 export type Node = z.infer<typeof NodeSchema>;

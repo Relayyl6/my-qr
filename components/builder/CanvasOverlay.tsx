@@ -3,21 +3,25 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Doc, Bp, NodeType } from '@/lib/builder/schema';
 import { calculateDropTarget, DropTarget } from '@/lib/builder/drag-drop';
+import { getSubpartLabel } from '@/lib/builder/subparts';
 
 interface CanvasOverlayProps {
   doc: Doc;
   bp: Bp;
   selection: string[];
+  selectedSubpart?: string | null;
   hoverId?: string;
   zoom: number;
   mode: 'edit' | 'preview';
   iframeRef: React.RefObject<HTMLIFrameElement>;
   onSelectNode: (id: string, multi?: boolean) => void;
-  onHoverNode: (id?: string) => void;
+  onSelectSubpart?: (nodeId: string, subpart: string | null) => void;
+  onHoverNode: (id?: string, subpart?: string | null) => void;
   onCommitResize?: (nodeId: string, dims: { width?: number; height?: number }) => void;
   onResetDimensionToHug?: (nodeId: string, dims: { width?: boolean; height?: boolean }) => void;
   onReorderNode?: (id: string, parentId: string, targetIndex: number) => void;
   onMoveFreeNode?: (id: string, x: number, y: number) => void;
+  onMoveSubpart?: (nodeId: string, subpart: string, translateX: number, translateY: number) => void;
   activePaletteDragType?: NodeType | null;
   palettePlacementMode?: 'flow' | 'free';
   onDropPaletteNode?: (
@@ -67,23 +71,37 @@ export function CanvasOverlay({
   doc,
   bp,
   selection,
+  selectedSubpart = null,
   hoverId,
   zoom,
   mode,
   iframeRef,
   onSelectNode,
+  onSelectSubpart,
   onHoverNode,
   onCommitResize,
   onResetDimensionToHug,
   onReorderNode,
   onMoveFreeNode,
+  onMoveSubpart,
   activePaletteDragType = null,
   palettePlacementMode = 'flow',
   onDropPaletteNode,
 }: CanvasOverlayProps) {
   const [rects, setRects] = useState<Record<string, NodeRect>>({});
+  const [subpartRects, setSubpartRects] = useState<Record<string, { top: number; left: number; width: number; height: number; nodeId: string; subpart: string }>>({});
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
   const [dragMoveState, setDragMoveState] = useState<DragMoveState | null>(null);
+  const [subpartDragState, setSubpartDragState] = useState<{
+    nodeId: string;
+    subpart: string;
+    startPointerX: number;
+    startPointerY: number;
+    initialTx: number;
+    initialTy: number;
+    deltaX: number;
+    deltaY: number;
+  } | null>(null);
   const [paletteDropState, setPaletteDropState] = useState<{
     nodeType: NodeType;
     relX: number;
@@ -96,6 +114,7 @@ export function CanvasOverlay({
     startX: number;
     startY: number;
     hitNodeIds: string[];
+    hitSubpart: { nodeId: string; subpart: string } | null;
     shiftKey: boolean;
     pointerId: number;
   } | null>(null);
@@ -133,7 +152,32 @@ export function CanvasOverlay({
       };
     });
 
+    // Also measure every atomic [data-subpart] element for sub-node precision selection
+    const newSubRects: Record<string, { top: number; left: number; width: number; height: number; nodeId: string; subpart: string }> = {};
+    const subEls = iframeDoc.querySelectorAll<HTMLElement>('[data-subpart]');
+    subEls.forEach((subEl) => {
+      const part = subEl.getAttribute('data-subpart');
+      if (!part) return;
+      const host = subEl.closest('[class*="n_"]') as HTMLElement | null;
+      const match = host?.className?.match?.(/\bn_([a-z0-9_-]+)\b/);
+      const nodeId = match ? match[1] : null;
+      if (!nodeId || !doc.nodes[nodeId]) return;
+      const key = `${nodeId}:${part}`;
+      if (newSubRects[key]) return; // keep first occurrence for repeated chips/rows
+      const sr = subEl.getBoundingClientRect();
+      if (sr.width < 1 && sr.height < 1) return;
+      newSubRects[key] = {
+        top: sr.top,
+        left: sr.left,
+        width: Math.max(8, sr.width),
+        height: Math.max(8, sr.height),
+        nodeId,
+        subpart: part,
+      };
+    });
+
     setRects(newRects);
+    setSubpartRects(newSubRects);
   }, [doc.nodes, iframeRef, mode]);
 
   // Keep rects synchronized with layout changes, scroll, resize, and DOM mutations
@@ -204,7 +248,19 @@ export function CanvasOverlay({
 
     const elements = iframe.contentDocument.elementsFromPoint(relX, relY);
     const hitNodeIds: string[] = [];
+    let hitSubpart: { nodeId: string; subpart: string } | null = null;
     for (const el of elements) {
+      if (!hitSubpart) {
+        const subEl = (el as HTMLElement).closest?.('[data-subpart]') as HTMLElement | null;
+        if (subEl) {
+          const part = subEl.getAttribute('data-subpart');
+          const host = subEl.closest?.('[class*="n_"]') as HTMLElement | null;
+          const hm = host?.className?.match?.(/\bn_([a-z0-9_-]+)\b/);
+          if (part && hm && doc.nodes[hm[1]]) {
+            hitSubpart = { nodeId: hm[1], subpart: part };
+          }
+        }
+      }
       const match = el.className?.match?.(/\bn_([a-z0-9_-]+)\b/);
       const nodeId = match ? match[1] : el.getAttribute('data-node-id');
       if (nodeId && doc.nodes[nodeId] && !hitNodeIds.includes(nodeId)) {
@@ -220,6 +276,7 @@ export function CanvasOverlay({
       startX: e.clientX,
       startY: e.clientY,
       hitNodeIds,
+      hitSubpart,
       shiftKey: e.shiftKey,
       pointerId: e.pointerId,
     };
@@ -291,6 +348,15 @@ export function CanvasOverlay({
       return;
     }
 
+    if (subpartDragState) {
+      const rawDx = (e.clientX - subpartDragState.startPointerX) / zoom;
+      const rawDy = (e.clientY - subpartDragState.startPointerY) / zoom;
+      const deltaX = e.shiftKey ? Math.round(rawDx / 10) * 10 : Math.round(rawDx);
+      const deltaY = e.shiftKey ? Math.round(rawDy / 10) * 10 : Math.round(rawDy);
+      setSubpartDragState((prev) => (prev ? { ...prev, deltaX, deltaY } : null));
+      return;
+    }
+
     if (dragMoveState) {
       handleActiveDragMove(e);
       return;
@@ -300,7 +366,25 @@ export function CanvasOverlay({
       const dx = e.clientX - dragCandidateRef.current.startX;
       const dy = e.clientY - dragCandidateRef.current.startY;
       if (Math.hypot(dx, dy) > 3) {
-        // Pointer moved > 3px: initiate dragging!
+        // If user drags an already-selected atomic subpart, nudge it freely via translateX/Y
+        if (selectedSubpart && selection[0]) {
+          const spNode = doc.nodes[selection[0]];
+          const spStyle = spNode?.subpartStyles?.[selectedSubpart];
+          const initTx = spStyle?.[bp]?.translateX ?? spStyle?.mobile?.translateX ?? 0;
+          const initTy = spStyle?.[bp]?.translateY ?? spStyle?.mobile?.translateY ?? 0;
+          setSubpartDragState({
+            nodeId: selection[0],
+            subpart: selectedSubpart,
+            startPointerX: dragCandidateRef.current.startX,
+            startPointerY: dragCandidateRef.current.startY,
+            initialTx: initTx,
+            initialTy: initTy,
+            deltaX: Math.round(dx / zoom),
+            deltaY: Math.round(dy / zoom),
+          });
+          return;
+        }
+        // Pointer moved > 3px: initiate node dragging!
         const { hitNodeIds } = dragCandidateRef.current;
         const selectedHit = hitNodeIds.find((id) => selection.includes(id));
         const dragTargetId = selectedHit || hitNodeIds[0];
@@ -377,13 +461,22 @@ export function CanvasOverlay({
     }
 
     if (dragCandidateRef.current) {
-      const { pointerId, hitNodeIds, shiftKey } = dragCandidateRef.current;
+      const { pointerId, hitNodeIds, hitSubpart, shiftKey } = dragCandidateRef.current;
       try {
         (overlayRef.current as HTMLElement)?.releasePointerCapture(pointerId);
       } catch {}
 
+      if (subpartDragState) {
+        const finalTx = Math.max(-500, Math.min(500, Math.round(subpartDragState.initialTx + subpartDragState.deltaX)));
+        const finalTy = Math.max(-500, Math.min(500, Math.round(subpartDragState.initialTy + subpartDragState.deltaY)));
+        onMoveSubpart?.(subpartDragState.nodeId, subpartDragState.subpart, finalTx, finalTy);
+        setSubpartDragState(null);
+        dragCandidateRef.current = null;
+        return;
+      }
+
       if (dragMoveState && dragMoveState.hasMoved) {
-        // Commit drag gesture
+        // Commit drag gesture — never silently convert a flow node to absolute if no drop target hit
         if (dragMoveState.isFree) {
           const finalX = Math.round(dragMoveState.initialNodeX + dragMoveState.currentDeltaX);
           const finalY = Math.round(dragMoveState.initialNodeY + dragMoveState.currentDeltaY);
@@ -394,17 +487,19 @@ export function CanvasOverlay({
             dragMoveState.dropTarget.containerId,
             dragMoveState.dropTarget.index
           );
-        } else {
-          // If no drop target was hit, treat as free move so drag is never lost
-          const finalX = Math.round(dragMoveState.initialNodeX + dragMoveState.currentDeltaX);
-          const finalY = Math.round(dragMoveState.initialNodeY + dragMoveState.currentDeltaY);
-          onMoveFreeNode?.(dragMoveState.nodeId, finalX, finalY);
         }
       } else {
         // Pointer moved <= 3px: IT IS A CLICK!
         if (hitNodeIds.length === 0) {
           // Empty canvas click clears selection
           onSelectNode('', false);
+        } else if (hitSubpart && !shiftKey && onSelectSubpart) {
+          // If clicking an already-selected subpart, step up to its parent node
+          if (selection[0] === hitSubpart.nodeId && selectedSubpart === hitSubpart.subpart) {
+            onSelectSubpart(hitSubpart.nodeId, null);
+          } else {
+            onSelectSubpart(hitSubpart.nodeId, hitSubpart.subpart);
+          }
         } else {
           const deepest = hitNodeIds[0];
           const currentSelected = selection[0];
@@ -420,7 +515,7 @@ export function CanvasOverlay({
               // An ancestor was selected and user clicked a child: select the deepest child
               onSelectNode(deepest, false);
             } else {
-              // Deepest child was already selected: cycle to parent (spec 6.3)
+              // Deepest child was already selected: cycle to parent
               const nextIndex = (currentIndex + 1) % hitNodeIds.length;
               onSelectNode(hitNodeIds[nextIndex], false);
             }
@@ -918,6 +1013,98 @@ export function CanvasOverlay({
           </div>
         );
       })}
+
+      {/* 5. Atomic Subpart Precision Highlight & Micro-Drag Box */}
+      {selection[0] && selectedSubpart && (() => {
+        const key = `${selection[0]}:${selectedSubpart}`;
+        const sr = subpartRects[key];
+        const parentNode = doc.nodes[selection[0]];
+        if (!sr || !parentNode) return null;
+        const isDraggingSub = subpartDragState?.nodeId === selection[0] && subpartDragState.subpart === selectedSubpart;
+        const top = sr.top + (isDraggingSub ? subpartDragState.deltaY : 0);
+        const left = sr.left + (isDraggingSub ? subpartDragState.deltaX : 0);
+        const nextTx = isDraggingSub ? Math.round(subpartDragState.initialTx + subpartDragState.deltaX) : null;
+        const nextTy = isDraggingSub ? Math.round(subpartDragState.initialTy + subpartDragState.deltaY) : null;
+
+        return (
+          <div
+            className="absolute border-2 border-violet-400 bg-violet-500/12 ring-2 ring-violet-400/25 rounded-[3px] pointer-events-none z-50"
+            style={{
+              top: `${top - 2}px`,
+              left: `${left - 2}px`,
+              width: `${sr.width + 4}px`,
+              height: `${sr.height + 4}px`,
+            }}
+          >
+            <div
+              className="absolute px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9.5px] font-mono font-semibold whitespace-nowrap shadow-md flex items-center gap-1"
+              style={{
+                top: top < 22 ? `${sr.height + 6}px` : '-20px',
+                left: '0px',
+              }}
+            >
+              <span>{parentNode.type}</span>
+              <span className="opacity-60">›</span>
+              <span>{getSubpartLabel(parentNode.type, selectedSubpart)}</span>
+            </div>
+            {isDraggingSub && nextTx !== null && nextTy !== null && (
+              <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/90 text-violet-200 text-[9.5px] font-mono whitespace-nowrap shadow-md">
+                ΔX {nextTx >= 0 ? `+${nextTx}` : nextTx}px · ΔY {nextTy >= 0 ? `+${nextTy}` : nextTy}px
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* 6. Active Hierarchy Breadcrumb Strip */}
+      {selection[0] && doc.nodes[selection[0]] && (() => {
+        const chain: Array<{ id: string; label: string }> = [];
+        let cursor: string | null = selection[0];
+        let guard = 0;
+        while (cursor && doc.nodes[cursor] && guard < 8) {
+          const n: Doc['nodes'][string] = doc.nodes[cursor];
+          chain.unshift({ id: n.id, label: n.name || n.type });
+          cursor = n.parent;
+          guard++;
+        }
+        return (
+          <div className="absolute bottom-2 left-2 right-2 flex items-center gap-1 pointer-events-none z-50 overflow-hidden">
+            <div className="pointer-events-auto inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none px-2 py-1 rounded-lg bg-[#0C100E]/90 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white/75 shadow-lg">
+              {chain.map((item, idx) => {
+                const isLast = idx === chain.length - 1 && !selectedSubpart;
+                return (
+                  <React.Fragment key={item.id}>
+                    {idx > 0 && <span className="opacity-35">›</span>}
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectNode(item.id, false);
+                      }}
+                      className={`whitespace-nowrap px-1 py-0.5 rounded cursor-pointer transition-colors ${
+                        isLast
+                          ? 'bg-emerald-500/25 text-emerald-300 font-bold'
+                          : 'hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+              {selectedSubpart && (
+                <>
+                  <span className="opacity-35">›</span>
+                  <span className="whitespace-nowrap px-1 py-0.5 rounded bg-violet-500/25 text-violet-200 font-bold">
+                    {getSubpartLabel(doc.nodes[selection[0]].type, selectedSubpart)}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

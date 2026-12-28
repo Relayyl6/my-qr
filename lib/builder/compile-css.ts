@@ -156,19 +156,39 @@ export function serializeStyleDeclarations(style: Style): Record<string, string>
   } else if (style.position === 'absolute' || style.x !== undefined || style.y !== undefined) {
     decls['z-index'] = '10';
   }
+  const transforms: string[] = [];
+  if (style.translateX !== undefined && style.translateX !== 0) {
+    transforms.push(`translateX(${Number(style.translateX)}px)`);
+  }
+  if (style.translateY !== undefined && style.translateY !== 0) {
+    transforms.push(`translateY(${Number(style.translateY)}px)`);
+  }
   if (style.rotate !== undefined && style.rotate !== 0) {
-    decls['transform'] = `rotate(${Number(style.rotate)}deg)`;
+    transforms.push(`rotate(${Number(style.rotate)}deg)`);
+  }
+  if (style.scale !== undefined && style.scale !== 1) {
+    transforms.push(`scale(${Number(style.scale)})`);
+  }
+  if (transforms.length > 0) {
+    decls['transform'] = transforms.join(' ');
   }
 
   // Look
   if (style.bg) {
     decls['background-color'] = serializeColor(style.bg);
   }
+  if (style.backdropBlur !== undefined && style.backdropBlur > 0) {
+    decls['backdrop-filter'] = `blur(${Number(style.backdropBlur)}px)`;
+    decls['-webkit-backdrop-filter'] = `blur(${Number(style.backdropBlur)}px)`;
+  }
   if (style.radius !== undefined) {
     decls['border-radius'] = `${Number(style.radius)}px`;
   }
   if (style.border) {
-    decls['border'] = `${Number(style.border.w)}px solid ${serializeColor(style.border.color)}`;
+    const bStyle = style.borderStyle || 'solid';
+    decls['border'] = `${Number(style.border.w)}px ${bStyle} ${serializeColor(style.border.color)}`;
+  } else if (style.borderStyle) {
+    decls['border-style'] = sanitizeCssString(style.borderStyle);
   }
   if (style.shadow && style.shadow !== 'none') {
     const shadows: Record<string, string> = {
@@ -332,6 +352,51 @@ export function compileDocumentCss(doc: Doc): string {
       rulesByBp.desktop.push(
         `${className}{${desktopDiffEntries.map(([k, v]) => `${k}:${v}`).join(';')}}`
       );
+    }
+
+    // 4. Atomic subpart rules (.n_<id> [data-subpart="<part>"])
+    if (node.subpartStyles) {
+      for (const [partKey, bpMap] of Object.entries(node.subpartStyles)) {
+        if (!/^[a-zA-Z0-9_-]{1,32}$/.test(partKey) || !bpMap) continue;
+        const selector = `${className} [data-subpart="${partKey}"]`;
+        const mStyle = bpMap.mobile || {};
+        const tStyle = { ...mStyle, ...(bpMap.tablet || {}) };
+        const dStyle = { ...tStyle, ...(bpMap.desktop || {}) };
+
+        const mDecls = serializeStyleDeclarations(mStyle);
+        const tDecls = serializeStyleDeclarations(tStyle);
+        const dDecls = serializeStyleDeclarations(dStyle);
+
+        // Ensure CSS transforms apply even on inline leaf spans / icons
+        if (mDecls['transform'] && !mDecls['display']) {
+          mDecls['display'] = 'inline-block';
+        }
+        if (tDecls['transform'] && !tDecls['display']) {
+          tDecls['display'] = 'inline-block';
+        }
+        if (dDecls['transform'] && !dDecls['display']) {
+          dDecls['display'] = 'inline-block';
+        }
+
+        const mEntries = Object.entries(mDecls);
+        if (mEntries.length > 0) {
+          rulesByBp.mobile.push(
+            `${selector}{${mEntries.map(([k, v]) => `${k}:${v}`).join(';')}}`
+          );
+        }
+        const tDiff = Object.entries(tDecls).filter(([k, v]) => mDecls[k] !== v);
+        if (tDiff.length > 0) {
+          rulesByBp.tablet.push(
+            `${selector}{${tDiff.map(([k, v]) => `${k}:${v}`).join(';')}}`
+          );
+        }
+        const dDiff = Object.entries(dDecls).filter(([k, v]) => tDecls[k] !== v);
+        if (dDiff.length > 0) {
+          rulesByBp.desktop.push(
+            `${selector}{${dDiff.map(([k, v]) => `${k}:${v}`).join(';')}}`
+          );
+        }
+      }
     }
   }
 

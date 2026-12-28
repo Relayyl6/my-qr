@@ -127,6 +127,7 @@ export default function PageEditor({
     cta: true,
     links: false,
     services: false,
+    boxStyle: false,
     contact: false,
   });
 
@@ -894,13 +895,223 @@ export default function PageEditor({
             )}
           </div>
 
-          {/* Section 5: Contact & Socials */}
+          {/* Section 5: Box & Content Layout */}
+          <div className="rounded-xl border border-[#11140F]/10 dark:border-white/10 p-4 space-y-3">
+            <div
+              className="flex items-center justify-between cursor-pointer select-none"
+              onClick={() => toggleSection('boxStyle')}
+            >
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-bold">5. Box &amp; Content Layout</h3>
+                <span className="text-[10.5px] opacity-55 font-mono">v2 styling</span>
+              </div>
+              {openSections.boxStyle ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </div>
+
+            {openSections.boxStyle && (
+              <div className="space-y-3 pt-1 text-[12px]">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Box Corners</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['sharp', 'rounded', 'pill'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), cardRadius: v } }))
+                          }
+                          className={`py-1.5 rounded-lg border capitalize cursor-pointer font-medium ${
+                            (page.boxStyle?.cardRadius || 'rounded') === v
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Box Padding</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['compact', 'normal', 'spacious'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), cardPadding: v } }))
+                          }
+                          className={`py-1.5 rounded-lg border capitalize cursor-pointer font-medium ${
+                            (page.boxStyle?.cardPadding || 'normal') === v
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v === 'spacious' ? 'Large' : v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Box Border</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['none', 'subtle', 'strong'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), cardBorder: v } }))
+                          }
+                          className={`py-1.5 rounded-lg border capitalize cursor-pointer font-medium ${
+                            (page.boxStyle?.cardBorder || 'subtle') === v
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Box Shadow</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['none', 'soft', 'lifted'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), cardShadow: v } }))
+                          }
+                          className={`py-1.5 rounded-lg border capitalize cursor-pointer font-medium ${
+                            (page.boxStyle?.cardShadow || 'none') === v
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Page Width</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([
+                        { id: 'narrow', label: 'S' },
+                        { id: 'standard', label: 'M' },
+                        { id: 'wide', label: 'L' },
+                      ] as const).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), contentWidth: v.id } }))
+                          }
+                          className={`py-1.5 rounded-lg border cursor-pointer font-semibold ${
+                            (page.boxStyle?.contentWidth || 'standard') === v.id
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Header Align</label>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(['left', 'center'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), headerAlign: v } }))
+                          }
+                          className={`py-1.5 rounded-lg border capitalize cursor-pointer font-medium ${
+                            (page.boxStyle?.headerAlign || 'center') === v
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-semibold uppercase opacity-60 mb-1">Text Size</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {([
+                        { id: 'compact', label: 'S' },
+                        { id: 'normal', label: 'M' },
+                        { id: 'large', label: 'L' },
+                      ] as const).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, boxStyle: { ...(p.boxStyle || {}), textScale: v.id } }))
+                          }
+                          className={`py-1.5 rounded-lg border cursor-pointer font-semibold ${
+                            (page.boxStyle?.textScale || 'normal') === v.id
+                              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                              : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <label className="text-[10.5px] font-semibold uppercase opacity-60">Custom Accent Override</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={page.boxStyle?.accentColor || palette.accent}
+                      onChange={(e) =>
+                        setPage((p) => ({
+                          ...p,
+                          boxStyle: { ...(p.boxStyle || {}), accentColor: e.target.value },
+                        }))
+                      }
+                      className="w-7 h-7 rounded cursor-pointer border border-[#11140F]/15 bg-transparent"
+                    />
+                    {page.boxStyle?.accentColor && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPage((p) => ({
+                            ...p,
+                            boxStyle: { ...(p.boxStyle || {}), accentColor: undefined },
+                          }))
+                        }
+                        className="text-[11px] opacity-65 hover:opacity-100 underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section 6: Contact & Socials */}
           <div className="rounded-xl border border-[#11140F]/10 dark:border-white/10 p-4 space-y-3">
             <div
               className="flex items-center justify-between cursor-pointer select-none"
               onClick={() => toggleSection('contact')}
             >
-              <h3 className="text-[14px] font-bold">5. Contact & Socials</h3>
+              <h3 className="text-[14px] font-bold">6. Contact &amp; Socials</h3>
               {openSections.contact ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </div>
 

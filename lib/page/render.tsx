@@ -20,8 +20,48 @@ export interface RenderPageProps {
 }
 
 export function RenderPage({ page, pageId, isLivePreview = false }: RenderPageProps) {
-  const { brand, cta, links, services, contact } = page;
+  const { brand, cta, links, services, contact, boxStyle } = page;
   const palette = PALETTES[brand.palette as PaletteKey] || PALETTES.ink;
+  const accent = boxStyle?.accentColor || palette.accent;
+  const maxW =
+    boxStyle?.contentWidth === "narrow"
+      ? "360px"
+      : boxStyle?.contentWidth === "wide"
+      ? "600px"
+      : "480px";
+  const cardRadiusClass =
+    boxStyle?.cardRadius === "sharp"
+      ? "rounded-none"
+      : boxStyle?.cardRadius === "pill"
+      ? "rounded-3xl"
+      : "rounded-xl";
+  const cardPadClass =
+    boxStyle?.cardPadding === "compact"
+      ? "p-2.5"
+      : boxStyle?.cardPadding === "spacious"
+      ? "p-4 sm:p-5"
+      : "p-3 sm:p-3.5";
+  const cardBorderWidth =
+    boxStyle?.cardBorder === "none" ? "0px" : boxStyle?.cardBorder === "strong" ? "2px" : "1px";
+  const cardShadowClass =
+    boxStyle?.cardShadow === "soft"
+      ? "shadow-sm"
+      : boxStyle?.cardShadow === "lifted"
+      ? "shadow-md"
+      : "shadow-none";
+  const headerAlignClass = boxStyle?.headerAlign === "left" ? "text-left" : "text-center";
+  const headlineScaleClass =
+    boxStyle?.textScale === "compact"
+      ? "text-xl sm:text-2xl"
+      : boxStyle?.textScale === "large"
+      ? "text-3xl sm:text-4xl"
+      : "text-2xl sm:text-3xl";
+  const bodyScaleClass =
+    boxStyle?.textScale === "compact"
+      ? "text-[13px]"
+      : boxStyle?.textScale === "large"
+      ? "text-[16px]"
+      : "text-[14.5px]";
 
   // Trackable redirect URLs or direct fallback
   const ctaUrl = pageId && !isLivePreview ? `/r/${pageId}/cta` : cta.url;
@@ -38,15 +78,15 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
           '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
       }}
     >
-      {/* Centered Single-Column Container (Guaranteed Max 480px across Mobile, Tablet, Desktop) */}
+      {/* Centered Single-Column Container (configurable narrow/standard/wide) */}
       <main
-        className="w-full max-w-[480px] space-y-6 animate-in fade-in duration-300 mx-auto"
-        style={{ maxWidth: '480px' }}
+        className="w-full space-y-6 animate-in fade-in duration-300 mx-auto"
+        style={{ maxWidth: maxW }}
       >
         {/* 1. Brand Header */}
-        <header className="text-center space-y-2 pt-2 pb-1">
+        <header className={`${headerAlignClass} space-y-2 pt-2 pb-1`}>
           {brand.logoUrl && (
-            <div className="flex justify-center mb-3">
+            <div className={`flex mb-3 ${boxStyle?.headerAlign === "left" ? "justify-start" : "justify-center"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={brand.logoUrl}
@@ -58,16 +98,16 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
           <p
             className="text-[12px] font-bold tracking-wider uppercase"
             style={{
-              color: palette.bg === '#0F172A' ? '#38BDF8' : palette.accent,
+              color: palette.bg === '#0F172A' && !boxStyle?.accentColor ? '#38BDF8' : accent,
             }}
           >
             {brand.name}
           </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-normal leading-tight">
+          <h1 className={`${headlineScaleClass} font-extrabold tracking-normal leading-tight`}>
             {brand.headline}
           </h1>
           {brand.tagline && (
-            <p className="text-[14.5px] opacity-80 leading-relaxed max-w-[400px] mx-auto">
+            <p className={`${bodyScaleClass} opacity-80 leading-relaxed max-w-[400px] ${boxStyle?.headerAlign === "left" ? "" : "mx-auto"}`}>
               {brand.tagline}
             </p>
           )}
@@ -84,18 +124,18 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
                 cta.style === "pill"
                   ? "rounded-full"
                   : cta.style === "outline"
-                  ? "rounded-2xl border-2 shadow-none"
-                  : "rounded-2xl"
+                  ? `${cardRadiusClass} border-2 shadow-none`
+                  : cardRadiusClass
               }`}
               style={
                 cta.style === "outline"
                   ? {
                       backgroundColor: "transparent",
-                      borderColor: palette.accent,
-                      color: palette.bg === "#0F172A" ? "#F8FAFC" : palette.accent,
+                      borderColor: accent,
+                      color: palette.bg === "#0F172A" && !boxStyle?.accentColor ? "#F8FAFC" : accent,
                     }
                   : {
-                      backgroundColor: palette.accent,
+                      backgroundColor: accent,
                       color: "#FFFFFF",
                     }
               }
@@ -115,9 +155,11 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
                 href={getLinkUrl(idx, link.url)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between w-full p-3.5 px-4 rounded-xl border transition-all duration-150 text-[14px] font-medium shadow-2xs hover:shadow-sm"
+                className={`group flex items-center justify-between w-full ${cardPadClass} px-4 ${cardRadiusClass} ${cardShadowClass} transition-all duration-150 text-[14px] font-medium hover:shadow-md`}
                 style={{
                   backgroundColor: palette.cardBg,
+                  borderStyle: "solid",
+                  borderWidth: cardBorderWidth,
                   borderColor: palette.border,
                   color: palette.fg,
                 }}
@@ -153,11 +195,13 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
               {services.map((item, idx) => (
                 <div
                   key={idx}
-                  className={`p-3 sm:p-3.5 rounded-xl border transition-all min-w-0 ${
+                  className={`${cardPadClass} ${cardRadiusClass} ${cardShadowClass} transition-all min-w-0 ${
                     page.servicesLayout === "grid" ? "flex flex-col justify-between gap-1.5" : ""
                   }`}
                   style={{
                     backgroundColor: palette.cardBg,
+                    borderStyle: "solid",
+                    borderWidth: cardBorderWidth,
                     borderColor: palette.border,
                   }}
                 >
@@ -169,8 +213,8 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
                       <span
                         className="text-[11.5px] sm:text-[12.5px] font-bold px-2 py-0.5 rounded-md inline-flex flex-shrink-0 w-fit"
                         style={{
-                          backgroundColor: `${palette.accent}1A`,
-                          color: palette.accent,
+                          backgroundColor: `${accent}1A`,
+                          color: accent,
                         }}
                       >
                         {item.price}

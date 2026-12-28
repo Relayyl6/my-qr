@@ -62,6 +62,7 @@ export function BuilderShell({
     toggleRotateTablet,
     setZoom,
     selectNode,
+    selectSubpart,
     clearSelection,
     setHoverId,
     setMode,
@@ -69,6 +70,9 @@ export function BuilderShell({
     setRightPanel,
     updateNodeProps,
     updateNodeStyle,
+    updateSubpartStyle,
+    resetSubpartStyles,
+    nudgeSelection,
     resetNodeOverride,
     copyStylesToBreakpoint,
     renameNode,
@@ -76,6 +80,7 @@ export function BuilderShell({
     toggleHiddenNode,
     reorderNode,
     deleteNode,
+    duplicateNode,
     exec,
   } = useStore();
 
@@ -289,8 +294,25 @@ export function BuilderShell({
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && ui.selection.length > 0) {
+        e.preventDefault();
+        duplicateNode(ui.selection[0]);
+      } else if (
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) &&
+        ui.selection.length > 0
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        if (e.key === 'ArrowLeft') nudgeSelection(-step, 0);
+        if (e.key === 'ArrowRight') nudgeSelection(step, 0);
+        if (e.key === 'ArrowUp') nudgeSelection(0, -step);
+        if (e.key === 'ArrowDown') nudgeSelection(0, step);
       } else if (e.key === 'Escape') {
-        clearSelection();
+        if (ui.selectedSubpart && ui.selection[0]) {
+          selectSubpart(ui.selection[0], null);
+        } else {
+          clearSelection();
+        }
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && ui.selection.length > 0) {
         e.preventDefault();
         ui.selection.forEach(deleteNode);
@@ -299,7 +321,7 @@ export function BuilderShell({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [clearSelection, deleteNode, redo, setBreakpoint, ui.selection, undo]);
+  }, [clearSelection, deleteNode, duplicateNode, nudgeSelection, redo, selectSubpart, setBreakpoint, ui.selectedSubpart, ui.selection, undo]);
 
   const handleAddNode = (
     type: NodeType,
@@ -753,9 +775,16 @@ export function BuilderShell({
           doc={doc}
           bp={ui.bp}
           selection={ui.selection}
+          selectedSubpart={ui.selectedSubpart}
           activePanel={ui.panels.left}
           onSelectPanel={setLeftPanel}
           onSelectNode={selectNode}
+          onSelectSubpart={(nodeId, sp) => {
+            selectSubpart(nodeId, sp);
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setMobilePane('inspector');
+            }
+          }}
           onRenameNode={renameNode}
           onToggleLock={toggleLockNode}
           onToggleHidden={toggleHiddenNode}
@@ -795,16 +824,21 @@ export function BuilderShell({
                 doc={doc}
                 bp={ui.bp}
                 selection={ui.selection}
+                selectedSubpart={ui.selectedSubpart}
                 hoverId={ui.hoverId}
                 zoom={ui.zoom}
                 mode={ui.mode}
                 iframeRef={iframeRef}
                 onSelectNode={selectNode}
+                onSelectSubpart={selectSubpart}
                 onHoverNode={setHoverId}
                 onCommitResize={handleCommitResize}
                 onResetDimensionToHug={handleResetDimensionToHug}
                 onReorderNode={reorderNode}
                 onMoveFreeNode={handleMoveFreeNode}
+                onMoveSubpart={(nodeId, subpart, tx, ty) =>
+                  updateSubpartStyle(nodeId, subpart, ui.bp, { translateX: tx, translateY: ty })
+                }
                 activePaletteDragType={paletteDragType}
                 palettePlacementMode={palettePlacementMode}
                 onDropPaletteNode={handleDropPaletteNode}
@@ -858,11 +892,17 @@ export function BuilderShell({
           <RightInspector
             doc={doc}
             selectedId={ui.selection[0]}
+            selectedSubpart={ui.selectedSubpart}
             bp={ui.bp}
             activeTab={activeInspectorTab}
             onSelectTab={setActiveInspectorTab}
             onUpdateProps={updateNodeProps}
             onUpdateStyle={updateNodeStyle}
+            onUpdateSubpartStyle={updateSubpartStyle}
+            onResetSubpartStyles={resetSubpartStyles}
+            onSelectSubpart={selectSubpart}
+            onNudge={nudgeSelection}
+            onDuplicateNode={duplicateNode}
             onResetOverride={resetNodeOverride}
             onCopyStyles={copyStylesToBreakpoint}
             onSelectNode={(id) => (id ? selectNode(id) : clearSelection())}

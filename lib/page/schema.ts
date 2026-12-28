@@ -50,6 +50,21 @@ export const PageSchema = z.object({
     .max(LIMITS.links)
     .default([]),
   servicesLayout: z.enum(["list", "grid"]).optional(),
+  boxStyle: z
+    .object({
+      cardRadius: z.enum(["sharp", "rounded", "pill"]).optional(),
+      cardPadding: z.enum(["compact", "normal", "spacious"]).optional(),
+      cardBorder: z.enum(["none", "subtle", "strong"]).optional(),
+      cardShadow: z.enum(["none", "soft", "lifted"]).optional(),
+      contentWidth: z.enum(["narrow", "standard", "wide"]).optional(),
+      headerAlign: z.enum(["left", "center"]).optional(),
+      textScale: z.enum(["compact", "normal", "large"]).optional(),
+      accentColor: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+    })
+    .optional(),
   services: z
     .array(
       z.object({

@@ -74,8 +74,10 @@ export function RenderDoc({
         if (mode === 'editor') {
           return (
             <div key={node.id} className={className} role="button" aria-disabled="true">
-              <span>{label}</span>
-              <ArrowRight className="w-4 h-4 ml-2 inline-block opacity-80" />
+              <span data-subpart="label">{label}</span>
+              <span data-subpart="icon" style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '8px' }}>
+                <ArrowRight className="w-4 h-4 opacity-80" />
+              </span>
             </div>
           );
         }
@@ -88,8 +90,10 @@ export function RenderDoc({
             rel="noopener noreferrer"
             className={className}
           >
-            <span>{label}</span>
-            <ArrowRight className="w-4 h-4 ml-2 inline-block opacity-80" />
+            <span data-subpart="label">{label}</span>
+            <span data-subpart="icon" style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '8px' }}>
+              <ArrowRight className="w-4 h-4 opacity-80" />
+            </span>
           </a>
         );
       }
@@ -110,10 +114,12 @@ export function RenderDoc({
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', textDecoration: 'none', color: 'inherit' }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', paddingRight: '8px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-              {subtitle && <span style={{ fontSize: '12px', opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</span>}
+              <span data-subpart="label" style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+              {subtitle && <span data-subpart="subtitle" style={{ fontSize: '12px', opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</span>}
             </div>
-            <ExternalLink className="w-4 h-4 opacity-50 flex-shrink-0" style={{ width: '16px', height: '16px', opacity: 0.5, flexShrink: 0 }} />
+            <span data-subpart="icon" style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+              <ExternalLink className="w-4 h-4 opacity-50 flex-shrink-0" style={{ width: '16px', height: '16px', opacity: 0.5, flexShrink: 0 }} />
+            </span>
           </a>
         );
       }
@@ -182,7 +188,9 @@ export function RenderDoc({
                 href={mode === 'editor' ? undefined : `tel:${phone}`}
                 className="flex items-center gap-2 text-[13px] opacity-80 hover:opacity-100 transition-opacity"
               >
-                <Phone className="w-3.5 h-3.5" />
+                <span data-subpart="phone-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <Phone className="w-3.5 h-3.5" />
+                </span>
                 <span>{phone}</span>
               </a>
             )}
@@ -192,7 +200,9 @@ export function RenderDoc({
                 href={mode === 'editor' ? undefined : `mailto:${email}`}
                 className="flex items-center gap-2 text-[13px] opacity-80 hover:opacity-100 transition-opacity"
               >
-                <Mail className="w-3.5 h-3.5" />
+                <span data-subpart="email-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <Mail className="w-3.5 h-3.5" />
+                </span>
                 <span>{email}</span>
               </a>
             )}
@@ -208,13 +218,17 @@ export function RenderDoc({
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-[13px] opacity-80 hover:opacity-100 transition-opacity"
               >
-                <MessageCircle className="w-3.5 h-3.5" />
+                <span data-subpart="whatsapp-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <MessageCircle className="w-3.5 h-3.5" />
+                </span>
                 <span>WhatsApp ({whatsapp})</span>
               </a>
             )}
             {address && (
               <div data-subpart="address" className="flex items-center gap-2 text-[13px] opacity-80">
-                <MapPin className="w-3.5 h-3.5" />
+                <span data-subpart="address-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <MapPin className="w-3.5 h-3.5" />
+                </span>
                 <span>{address}</span>
               </div>
             )}
@@ -236,13 +250,13 @@ export function RenderDoc({
         const role = (props.role as string) || '';
         return (
           <div key={node.id} className={className} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ color: 'var(--c-accent)', fontSize: '14px', letterSpacing: '2px' }}>★★★★★</div>
-            <p style={{ fontSize: '14px', lineHeight: 1.6, margin: 0, fontStyle: 'italic' }}>
+            <div data-subpart="stars" style={{ color: 'var(--c-accent)', fontSize: '14px', letterSpacing: '2px', display: 'inline-block', width: 'fit-content' }}>★★★★★</div>
+            <p data-subpart="quote" style={{ fontSize: '14px', lineHeight: 1.6, margin: 0, fontStyle: 'italic' }}>
               &ldquo;{quote}&rdquo;
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 700 }}>{name}</span>
-              {role && <span style={{ fontSize: '11.5px', opacity: 0.65 }}>{role}</span>}
+              <span data-subpart="name" style={{ fontSize: '13px', fontWeight: 700, display: 'inline-block', width: 'fit-content' }}>{name}</span>
+              {role && <span data-subpart="role" style={{ fontSize: '11.5px', opacity: 0.65, display: 'inline-block', width: 'fit-content' }}>{role}</span>}
             </div>
           </div>
         );
@@ -265,10 +279,10 @@ export function RenderDoc({
                   background: 'var(--c-surface)',
                 }}
               >
-                <summary style={{ fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', listStyle: 'none' }}>
+                <summary data-subpart="question" style={{ fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', listStyle: 'none' }}>
                   {item.question}
                 </summary>
-                <p style={{ fontSize: '12.5px', opacity: 0.78, marginTop: '8px', marginBottom: 0, lineHeight: 1.5 }}>
+                <p data-subpart="answer" style={{ fontSize: '12.5px', opacity: 0.78, marginTop: '8px', marginBottom: 0, lineHeight: 1.5 }}>
                   {item.answer}
                 </p>
               </details>
@@ -286,6 +300,7 @@ export function RenderDoc({
             {links.map((s, idx) => (
               <span
                 key={idx}
+                data-subpart="chip"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -325,17 +340,17 @@ export function RenderDoc({
               gap: '6px',
             }}
           >
-            <div style={{ width: '96px', height: '96px', borderRadius: '8px', border: '2px dashed #11140F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>
+            <div data-subpart="matrix" style={{ width: '96px', height: '96px', borderRadius: '8px', border: '2px dashed #11140F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, fontFamily: 'monospace' }}>
               QR CODE
             </div>
-            <span style={{ fontSize: '10px', opacity: 0.65, fontFamily: 'monospace' }}>Scan Destination</span>
+            <span data-subpart="label" style={{ fontSize: '10px', opacity: 0.65, fontFamily: 'monospace' }}>Scan Destination</span>
           </div>
         );
 
       case 'footer':
         return (
           <footer key={node.id} className={className}>
-            <span>Powered by DynamicQR</span>
+            <span data-subpart="text" style={{ display: 'inline-block' }}>Powered by DynamicQR</span>
           </footer>
         );
 
