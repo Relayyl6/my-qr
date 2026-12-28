@@ -41,44 +41,42 @@ const MORPH_WORDS: ReadonlyArray<{
  */
 function InlineQrMark() {
   return (
-    <span className="inline-flex items-center align-[-0.14em] mx-[0.04em] relative select-none">
+    <span className="inline-flex items-baseline mx-[0.04em] relative select-none">
       <span className="sr-only">QR</span>
-      <span className="relative inline-flex items-center">
-        {/* Q: larger transparent 3D Earth globe with a delicate rim-hugging ink tail */}
-        <span className="relative inline-block w-[1.06em] h-[1.06em] shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/earth-q.png"
-            alt=""
-            width={256}
-            height={256}
-            aria-hidden="true"
-            className="w-full h-full object-contain rounded-full select-none pointer-events-none drop-shadow-[0_3px_8px_rgba(0,0,0,0.22)] dark:drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
-          />
-          <svg
-            viewBox="0 0 36 36"
-            fill="none"
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
-          >
-            {/* Refined ink stroke exiting the lower-right rim cleanly without covering Africa */}
-            <path
-              d="M27.4 27.6 33.4 33.2"
-              className="stroke-foreground"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </span>
-
-        {/* R: bold native glyph optically matched to DYNAMIC cap height & stroke weight */}
-        <span
+      {/* Q: larger transparent 3D Earth globe optically centered to cap height without shifting R's baseline */}
+      <span className="relative inline-block w-[1.06em] h-[1.06em] shrink-0 translate-y-[0.18em]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/earth-q.png"
+          alt=""
+          width={256}
+          height={256}
           aria-hidden="true"
-          className="ml-[0.08em] font-bold leading-none text-foreground tracking-[-0.02em]"
-          style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif', fontSize: '0.92em' }}
+          className="w-full h-full object-contain rounded-full select-none pointer-events-none drop-shadow-[0_3px_8px_rgba(0,0,0,0.22)] dark:drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
+        />
+        <svg
+          viewBox="0 0 36 36"
+          fill="none"
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
         >
-          R
-        </span>
+          {/* Refined ink stroke exiting the lower-right rim cleanly without covering Africa */}
+          <path
+            d="M28.2 28.4 33.8 33.6"
+            className="stroke-foreground"
+            strokeWidth="2.9"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
+
+      {/* R: sits on the exact same baseline & cap height as DYNAMIC and code */}
+      <span
+        aria-hidden="true"
+        className="ml-[0.08em] font-bold leading-none text-foreground tracking-[-0.02em]"
+        style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif' }}
+      >
+        R
       </span>
     </span>
   );
