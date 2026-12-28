@@ -36,16 +36,16 @@ const MORPH_WORDS: ReadonlyArray<{
 ];
 
 /**
- * Hyper-realistic 3D Earth globe forming the "Q" with a sleek emerald diagonal tail,
- * paired with a clean geometric "R" (no top-right dot).
+ * Clean, editorial 3D Earth globe forming the "Q" with a refined foreground tail
+ * hugging its lower-right rim, paired with a weight-matched bold "R".
  */
 function InlineQrMark() {
   return (
-    <span className="inline-flex items-center align-[-0.1em] mx-[0.06em] relative select-none">
+    <span className="inline-flex items-center align-[-0.14em] mx-[0.04em] relative select-none">
       <span className="sr-only">QR</span>
-      <span className="relative inline-flex items-center gap-[0.06em]">
-        {/* Q: transparent 3D Earth globe + diagonal emerald Q tail drawn over it */}
-        <span className="relative inline-block w-[0.86em] h-[0.86em] shrink-0">
+      <span className="relative inline-flex items-center">
+        {/* Q: larger transparent 3D Earth globe with a delicate rim-hugging ink tail */}
+        <span className="relative inline-block w-[1.06em] h-[1.06em] shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/earth-q.png"
@@ -53,47 +53,32 @@ function InlineQrMark() {
             width={256}
             height={256}
             aria-hidden="true"
-            className="w-full h-full object-contain rounded-full select-none pointer-events-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.22)]"
+            className="w-full h-full object-contain rounded-full select-none pointer-events-none drop-shadow-[0_3px_8px_rgba(0,0,0,0.22)] dark:drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
           />
           <svg
-            viewBox="0 0 32 32"
+            viewBox="0 0 36 36"
             fill="none"
             aria-hidden="true"
             className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
           >
-            {/* Subtle contrast halo so the emerald Q tail reads crisply over ocean & clouds */}
+            {/* Refined ink stroke exiting the lower-right rim cleanly without covering Africa */}
             <path
-              d="M20.2 20.6 29.8 29.8"
-              stroke="rgba(255,255,255,0.45)"
-              className="dark:stroke-black/50"
-              strokeWidth="5.4"
-              strokeLinecap="round"
-            />
-            {/* Sleek emerald Q tail */}
-            <path
-              d="M20.2 20.6 29.8 29.8"
-              className="stroke-[#00A876] dark:stroke-[#00E9A3]"
-              strokeWidth="3.5"
+              d="M27.4 27.6 33.4 33.2"
+              className="stroke-foreground"
+              strokeWidth="3.2"
               strokeLinecap="round"
             />
           </svg>
         </span>
 
-        {/* R: clean stroke glyph echoing the Q weight, without the accent dot */}
-        <svg
-          viewBox="0 0 28 32"
-          fill="none"
+        {/* R: bold native glyph optically matched to DYNAMIC cap height & stroke weight */}
+        <span
           aria-hidden="true"
-          className="w-[0.74em] h-[0.84em] overflow-visible shrink-0"
+          className="ml-[0.08em] font-bold leading-none text-foreground tracking-[-0.02em]"
+          style={{ fontFamily: 'var(--font-display), var(--font-inter), system-ui, sans-serif', fontSize: '0.92em' }}
         >
-          <path
-            d="M4 28V5.5h10.8a7.4 7.4 0 0 1 0 14.8H4M14 20.3 22.5 28.2"
-            className="stroke-foreground"
-            strokeWidth="3.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+          R
+        </span>
       </span>
     </span>
   );
@@ -104,18 +89,18 @@ function InlineQrMark() {
  */
 function InlineCodeGlyphO() {
   return (
-    <span className="inline-flex items-center align-[-0.04em] mx-[0.02em] text-[#00A876] dark:text-[#00E9A3] select-none">
+    <span className="inline-flex items-center align-[-0.02em] mx-[0.02em] text-[#007A52] dark:text-[#00E9A3] select-none">
       <span className="sr-only">o</span>
       <svg
         viewBox="0 0 28 20"
         fill="none"
         aria-hidden="true"
-        className="w-[0.76em] h-[0.58em]"
+        className="w-[0.68em] h-[0.52em]"
       >
         <path
           d="M8.5 4.2 2.2 10l6.3 5.8M19.5 4.2l6.3 5.8-6.3 5.8M15.8 2.2l-3.6 15.6"
           stroke="currentColor"
-          strokeWidth="2.8"
+          strokeWidth="2.3"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -197,18 +182,13 @@ export default function HeroHeadline() {
         </span>
         <span> platform to </span>
         <span className="inline-flex items-baseline whitespace-nowrap">
-          <span
-            className="inline-block text-[1.1em] leading-none italic font-semibold text-[#007A52] dark:text-[#00E9A3] pr-[0.02em]"
-            style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
-          >
-            R
-          </span>
+          <span className="text-[#007A52] dark:text-[#00E9A3]">R</span>
           <span>oute</span>
         </span>
       </span>
       <span className="block sm:whitespace-nowrap mt-1 text-[1.12em] sm:text-[1.18em] leading-[1.08]">
         every possible{' '}
-        <span className="inline-flex items-baseline whitespace-nowrap gap-[0.14em]">
+        <span className="inline-flex items-baseline whitespace-nowrap gap-[0.06em]">
           <span
             className="font-bold tracking-[0.01em] text-[#007A52] dark:text-[#00E9A3]"
             style={{ fontFamily: 'var(--font-display), sans-serif' }}
