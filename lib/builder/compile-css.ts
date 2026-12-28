@@ -28,8 +28,8 @@ export function serializeColor(color?: string): string {
 export function serializeSize(size: any, prop: 'width' | 'height' | 'min-width' | 'max-width' | 'min-height'): string[] {
   if (!size) return [];
   if (size === 'fill') {
-    if (prop === 'width') return ['width:100%', 'flex:1 1 0%'];
-    if (prop === 'height') return ['height:100%', 'flex:1 1 0%'];
+    if (prop === 'width') return ['width:100%', 'min-width:0'];
+    if (prop === 'height') return ['height:100%'];
     return [`${prop}:100%`];
   }
   if (size === 'hug') {
@@ -45,16 +45,17 @@ export function serializeSize(size: any, prop: 'width' | 'height' | 'min-width' 
     if (!Number.isFinite(v)) return [];
     if (size.u === 'px') {
       if (prop === 'width') {
-        return [`width:${v}px`, `max-width:${v}px`, `flex:0 0 ${v}px`];
+        // Avoid setting `flex: 0 0 ${v}px` because in column-flex parents flex-basis controls vertical height.
+        return [`width:${v}px`, `max-width:100%`, `min-width:0`];
       }
       if (prop === 'height') {
-        return [`height:${v}px`, `max-height:${v}px`, `flex-shrink:0`];
+        return [`min-height:${v}px`, `flex-shrink:0`];
       }
       return [`${prop}:${v}px`];
     }
     if (size.u === '%') {
       if (prop === 'width') {
-        return [`width:${v}%`, `max-width:${v}%`, `flex:0 0 ${v}%`];
+        return [`width:${v}%`, `max-width:100%`, `min-width:0`];
       }
       return [`${prop}:${v}%`];
     }
@@ -263,20 +264,25 @@ export function compileDocumentCss(doc: Doc): string {
     const tabletDecls = serializeStyleDeclarations(tabletStyle);
     const desktopDecls = serializeStyleDeclarations(desktopStyle);
 
-    // Visibility handling
+    // Visibility handling — restore intrinsic display (`grid`, `flex`, or `block`)
+    const intrinsicDisplay =
+      node.type === 'grid'
+        ? 'grid'
+        : node.type === 'section' || node.type === 'stack' || node.type === 'card'
+        ? 'flex'
+        : 'block';
     if (node.hidden?.mobile) {
       mobileDecls['display'] = 'none';
     }
     if (node.hidden?.tablet) {
       tabletDecls['display'] = 'none';
     } else if (node.hidden?.mobile && !node.hidden?.tablet) {
-      // Restore visible display on tablet if hidden on mobile
-      tabletDecls['display'] = mobileStyle.display || (node.type === 'section' || node.type === 'stack' ? 'flex' : 'block');
+      tabletDecls['display'] = mobileStyle.display || intrinsicDisplay;
     }
     if (node.hidden?.desktop) {
       desktopDecls['display'] = 'none';
     } else if (node.hidden?.tablet && !node.hidden?.desktop) {
-      desktopDecls['display'] = tabletStyle.display || mobileStyle.display || 'block';
+      desktopDecls['display'] = tabletStyle.display || mobileStyle.display || intrinsicDisplay;
     }
 
     // Auto-center sections when max-width applies

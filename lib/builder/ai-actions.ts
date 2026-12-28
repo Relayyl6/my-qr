@@ -275,7 +275,7 @@ function buildV3DocFromArchitecture(
 }
 
 /**
- * Figma-grade AI Visual Design Copilot for DynamicQR Builder
+ * Precision AI Visual Design Copilot for DynamicQR Builder
  * Executes surgical mutations (updateProps, setStyle, setTheme, addNode, applyPalette)
  * or complete multi-section bespoke V3 AST page architecture.
  */
@@ -341,7 +341,7 @@ export async function runBuilderAICopilotAction({
     doc?.root ||
     'root_page';
 
-  const systemPrompt = `You are a Figma-grade AI Design Architect operating inside a live V3 Visual Web Builder.
+  const systemPrompt = `You are a precision AI Design Architect operating inside a live V3 Visual Web Builder.
 You do NOT output boring boilerplate. You craft bespoke typography, rich color palettes, responsive multi-column desktop/tablet/mobile grids, cards, badges, accordions, testimonials, hero sections, pricing tables, and interactive link rows.
 
 CURRENT DOCUMENT STATE:

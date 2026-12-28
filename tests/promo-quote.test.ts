@@ -163,7 +163,7 @@ test('below-zero clamp, yearly non-stacking, paused/archived, ineligible plan, a
   assert.equal(repeating.ok, true);
   if (repeating.ok) {
     assert.equal(repeating.quote.label, '40% OFF');
-    assert.equal(repeating.quote.dueNowMinor, 719);
-    assert.equal(repeating.quote.nextChargeMinor, 719);
+    assert.equal(repeating.quote.dueNowMinor, 539);
+    assert.equal(repeating.quote.nextChargeMinor, 539);
   }
 });

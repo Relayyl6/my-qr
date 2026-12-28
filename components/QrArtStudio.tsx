@@ -171,7 +171,6 @@ export default function QrArtStudio({
   const canPublishArt = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
   const [localPublished, setLocalPublished] = useState(published);
   const isDraft = localPublished === false;
-  const isPreviewProtected = isDraft || !canPublishArt;
 
   const [upgradeModalFeatures, setUpgradeModalFeatures] = useState<GatedFeatureKey[] | null>(null);
   const [studioNotice, setStudioNotice] = useState<string | null>(null);
@@ -538,6 +537,7 @@ export default function QrArtStudio({
 
   const isFreeBasicPng = exportMode === 'pure-qr' && !backdropArt?.src;
   const isPngGated = !canPublishArt && !isFreeBasicPng;
+  const isPreviewProtected = isDraft || isPngGated;
 
   const runProtectedArtExport = async (format: 'png' | 'svg' | 'pdf', filename: string) => {
     setStudioNotice(null);
@@ -1016,41 +1016,25 @@ export default function QrArtStudio({
             </div>
           </div>
 
-          <div className="space-y-3.5 flex-1 min-w-0 w-full">
-            {/* Output Style Switcher: Pure Clean QR (no big background) vs Framed Poster */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[11px] uppercase tracking-wider text-[#11140F]/55 dark:text-white/55 font-bold">
-                  Download &amp; Print Format
-                </span>
-                {exportMode === 'pure-qr' && (
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#11140F]/75 dark:text-white/75 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={transparentBg}
-                      onChange={(e) => setTransparentBg(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
-                    />
-                    <span>Transparent BG</span>
-                  </label>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#11140F]/5 dark:bg-white/[0.06] text-[11.5px] font-semibold">
+          <div className="space-y-2.5 flex-1 min-w-0 w-full">
+            {/* Compact Output Switcher + Transparent BG */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11140F]/5 dark:bg-white/[0.06] text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setExportMode('pure-qr')}
-                  className={`py-1.5 px-2.5 rounded-lg cursor-pointer transition-all text-center ${
+                  className={`py-1 px-2.5 rounded-lg cursor-pointer transition-all whitespace-nowrap ${
                     exportMode === 'pure-qr'
                       ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs'
                       : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
                   }`}
                 >
-                  Pure QR (Clean)
+                  Pure QR
                 </button>
                 <button
                   type="button"
                   onClick={() => setExportMode('poster')}
-                  className={`py-1.5 px-2.5 rounded-lg cursor-pointer transition-all text-center ${
+                  className={`py-1 px-2.5 rounded-lg cursor-pointer transition-all whitespace-nowrap ${
                     exportMode === 'poster'
                       ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-xs'
                       : 'text-[#11140F]/60 dark:text-white/60 hover:text-[#11140F] dark:hover:text-white'
@@ -1059,45 +1043,56 @@ export default function QrArtStudio({
                   Poster Card
                 </button>
               </div>
+              {exportMode === 'pure-qr' && (
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#11140F]/75 dark:text-white/75 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={transparentBg}
+                    onChange={(e) => setTransparentBg(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+                  />
+                  <span>Transparent BG</span>
+                </label>
+              )}
             </div>
 
-            {/* Scannability Rating */}
+            {/* Slim Scannability Bar */}
             {scannability && (
-              <div className="space-y-1.5 p-3 rounded-xl bg-white dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/10">
-                <div className="flex items-center justify-between text-[12px]">
+              <div className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/10 space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[11.5px]">
                   <span className="flex items-center gap-1.5 font-semibold text-[#11140F]/85 dark:text-white/85">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    ISO Scannability Score
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>ISO Scannability</span>
+                    <span className="font-mono font-normal text-[10.5px] text-[#11140F]/55 dark:text-white/55">
+                      {scannability.contrastRatio}:1
+                    </span>
                   </span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
                     {scannability.score}/100
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
                   <div
                     className="h-full bg-emerald-600 dark:bg-emerald-400 rounded-full transition-all duration-300"
                     style={{ width: `${scannability.score}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-[#11140F]/55 dark:text-white/55 flex items-center justify-between">
-                  <span>Contrast Ratio: {scannability.contrastRatio}:1</span>
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">Verified Readable</span>
-                </p>
               </div>
             )}
 
-            {/* Actions */}
+            {/* Status Notice */}
             {studioNotice && (
-              <div className="rounded-xl border border-[#11140F]/12 dark:border-white/12 bg-white dark:bg-white/[0.04] px-3 py-2 text-[12px] text-[#11140F]/80 dark:text-white/80">
+              <div className="rounded-lg border border-[#007A52]/25 dark:border-[#00E9A3]/30 bg-[#007A52]/8 dark:bg-[#00E9A3]/10 px-2.5 py-1.5 text-[11.5px] text-[#007A52] dark:text-[#00E9A3] font-medium">
                 {studioNotice}
               </div>
             )}
 
+            {/* Primary Save / Publish Bar */}
             <PublishDraftBar
               evaluation={evaluatePublishRequirements({
                 userTier,
                 isAdmin,
-                features: ['ai_qr_art'],
+                features: isFreeBasicPng ? [] : ['ai_qr_art'],
               })}
               onSaveDraft={handleSaveArtwork}
               onPublish={async () => {
@@ -1120,52 +1115,47 @@ export default function QrArtStudio({
               returnTo="/#workspace?section=links"
             />
 
-            {!canPublishArt && (
-              <div className="rounded-xl border border-[#007A52]/25 dark:border-[#00E9A3]/30 bg-[#00E9A3]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                <span className="text-[#11140F]/85 dark:text-white/85">
-                  <strong>Colors, shapes, gradients &amp; Pure QR PNG are free.</strong> Edit &amp; save any draft freely — unlock Poster PDF, SVG &amp; full-array art export on Plus.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setUpgradeModalFeatures(['ai_qr_art', 'svg_export'])}
-                  className="font-semibold text-[#007A52] dark:text-[#00E9A3] hover:underline cursor-pointer shrink-0"
-                >
-                  Unlock Plus →
-                </button>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 pt-1 flex-wrap">
+            {/* Single Clean Export Row — drafts can never be downloaded */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
               <button
                 type="button"
+                disabled={isDraft}
                 onClick={handleDownloadPng}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[12px] font-semibold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-sm"
+                title={isDraft ? 'Publish this QR link first to download' : 'Download PNG'}
+                className="h-9 px-3 rounded-xl bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] text-[11.5px] font-semibold hover:bg-[#2A2E25] dark:hover:bg-white/90 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{exportMode === 'pure-qr' ? (isFreeBasicPng ? 'PNG (Free)' : 'PNG') : 'Poster PNG'}</span>
-                {isPngGated && <PremiumTag tier="plus" inverted />}
+                <span>{exportMode === 'pure-qr' ? (isFreeBasicPng && !isDraft ? 'PNG (Free)' : 'PNG') : 'Poster PNG'}</span>
+                {!isDraft && isPngGated && <PremiumTag tier="plus" inverted />}
               </button>
               <button
                 type="button"
+                disabled={isDraft}
                 onClick={handlePrintQr}
-                className="min-h-[44px] px-3 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12px] font-medium hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="Download PDF"
+                title={isDraft ? 'Publish this QR link first to download PDF' : 'Download PDF'}
+                className="h-9 px-2.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[11.5px] font-medium hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Printer className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
                 <span>PDF</span>
-                {!canPublishArt && <PremiumTag tier="plus" />}
+                {!isDraft && !canPublishArt && <PremiumTag tier="plus" />}
               </button>
               <button
                 type="button"
+                disabled={isDraft}
                 onClick={handleDownloadSvg}
-                className="min-h-[44px] px-3 py-2 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[12px] font-medium hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="Download scalable SVG"
+                title={isDraft ? 'Publish this QR link first to download SVG' : 'Download scalable SVG'}
+                className="h-9 px-2.5 rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#11140F] dark:text-white text-[11.5px] font-medium hover:bg-[#EEF0EA] dark:hover:bg-white/10 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <FileCode className="w-3.5 h-3.5 text-[#007A52] dark:text-[#00E9A3]" />
                 <span>SVG</span>
-                {!canPublishArt && <PremiumTag tier="plus" />}
+                {!isDraft && !canPublishArt && <PremiumTag tier="plus" />}
               </button>
             </div>
+            <p className="text-[10.5px] text-[#11140F]/55 dark:text-white/50">
+              {isDraft
+                ? 'Draft preview only — publish this link to unlock downloads.'
+                : 'Colors, shapes, gradients & Pure QR PNG are free. Poster PDF, SVG & full-array art unlock on Plus.'}
+            </p>
           </div>
         </div>
       )}

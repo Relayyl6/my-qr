@@ -169,9 +169,9 @@ export const SECTION_LIBRARY: PrebuiltSection[] = [
         parent: 'sec_feat_1',
         children: ['crd_feat_a', 'crd_feat_b', 'crd_feat_c'],
         style: {
-          mobile: { display: 'grid', columns: 1, gap: 12, width: 'fill' },
-          tablet: { columns: 2, gap: 16 },
-          desktop: { columns: 3, gap: 20 },
+          mobile: { display: 'grid', columns: 1, gap: 12, width: 'fill', align: 'start' },
+          tablet: { columns: 2, gap: 16, align: 'start' },
+          desktop: { columns: 3, gap: 20, align: 'start' },
         },
         props: {},
       },

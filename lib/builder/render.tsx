@@ -124,16 +124,31 @@ export function RenderDoc({
         const desc = props.desc as string | undefined;
 
         return (
-          <div key={node.id} className={className}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', width: '100%' }}>
-              <span style={{ fontWeight: 700, fontSize: '14.5px', wordBreak: 'break-word', flex: 1, minWidth: 0 }}>{name}</span>
+          <div key={node.id} className={className} style={{ maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px 12px', width: '100%', minWidth: 0 }}>
+              <span
+                data-subpart="name"
+                style={{ fontWeight: 700, fontSize: '14.5px', overflowWrap: 'break-word', flex: '1 1 120px', minWidth: 0 }}
+              >
+                {name}
+              </span>
               {price && (
-                <span style={{ fontWeight: 600, fontSize: '13px', padding: '2px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.12)', whiteSpace: 'nowrap', flexShrink: 0, marginLeft: '8px' }}>
+                <span
+                  data-subpart="price"
+                  style={{ fontWeight: 600, fontSize: '13px', padding: '2px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.12)', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '100%' }}
+                >
                   {price}
                 </span>
               )}
             </div>
-            {desc && <p style={{ fontSize: '12.5px', opacity: 0.75, marginTop: '4px', lineHeight: 1.6, margin: '4px 0 0 0' }}>{desc}</p>}
+            {desc && (
+              <p
+                data-subpart="desc"
+                style={{ fontSize: '12.5px', opacity: 0.75, lineHeight: 1.6, margin: '4px 0 0 0', overflowWrap: 'break-word' }}
+              >
+                {desc}
+              </p>
+            )}
           </div>
         );
       }
@@ -163,6 +178,7 @@ export function RenderDoc({
           <div key={node.id} className={className}>
             {phone && (
               <a
+                data-subpart="phone"
                 href={mode === 'editor' ? undefined : `tel:${phone}`}
                 className="flex items-center gap-2 text-[13px] opacity-80 hover:opacity-100 transition-opacity"
               >
@@ -172,6 +188,7 @@ export function RenderDoc({
             )}
             {email && (
               <a
+                data-subpart="email"
                 href={mode === 'editor' ? undefined : `mailto:${email}`}
                 className="flex items-center gap-2 text-[13px] opacity-80 hover:opacity-100 transition-opacity"
               >
@@ -181,6 +198,7 @@ export function RenderDoc({
             )}
             {whatsapp && (
               <a
+                data-subpart="whatsapp"
                 href={
                   mode === 'editor'
                     ? undefined
@@ -195,7 +213,7 @@ export function RenderDoc({
               </a>
             )}
             {address && (
-              <div className="flex items-center gap-2 text-[13px] opacity-80">
+              <div data-subpart="address" className="flex items-center gap-2 text-[13px] opacity-80">
                 <MapPin className="w-3.5 h-3.5" />
                 <span>{address}</span>
               </div>

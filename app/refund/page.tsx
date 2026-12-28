@@ -34,12 +34,12 @@ const sections: LegalSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Monthly plans:</strong> Renew every 30 days (Pro $4.99/mo, Plus $11.99/mo,
-            Ultra $19.99/mo).
+            <strong>Monthly plans:</strong> Renew every 30 days (Pro $4.99/mo, Plus $8.99/mo,
+            Ultra $11.99/mo).
           </li>
           <li>
             <strong>Annual plans (20% off):</strong> Billed once upfront (Pro $47.99/yr, Plus
-            $119.99/yr, Ultra $191.99/yr). Paying the annual fee locks in your plan tier and
+            $86.28/yr, Ultra $115.08/yr). Paying the annual fee locks in your plan tier and
             features for <strong>12 full months (365 days)</strong> with no monthly renewal
             interruptions.
           </li>

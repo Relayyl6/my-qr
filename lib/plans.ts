@@ -24,16 +24,16 @@ export const TIER_PRICING: Record<'pro' | 'plus' | 'ultra', TierPricing> = {
   plus: {
     id: 'plus',
     name: 'Plus',
-    monthlyUsd: 11.99,
-    yearlyMonthlyUsd: 9.99,
-    yearlyUsd: 119.99,
+    monthlyUsd: 8.99,
+    yearlyMonthlyUsd: 7.19,
+    yearlyUsd: 86.28,
   },
   ultra: {
     id: 'ultra',
     name: 'Ultra',
-    monthlyUsd: 19.99,
-    yearlyMonthlyUsd: 15.99,
-    yearlyUsd: 191.99,
+    monthlyUsd: 11.99,
+    yearlyMonthlyUsd: 9.59,
+    yearlyUsd: 115.08,
   },
 };
 
@@ -222,6 +222,7 @@ export type GatedFeatureKey =
   | 'pdf_print_export'
   | 'white_label'
   | 'landing_page'
+  | 'visual_studio'
   | 'bulk_import'
   | 'campaign_analyst'
   | 'csv_export'
@@ -280,9 +281,9 @@ export const FEATURE_REQUIREMENTS: Record<GatedFeatureKey, FeatureRequirementSpe
   },
   ai_qr_art: {
     key: 'ai_qr_art',
-    label: 'AI QR Art Studio',
+    label: 'QR Art Studio Pro Export',
     requiredTier: 'plus',
-    summary: 'Custom gradient fills, artistic presets, and center emblems',
+    summary: 'Full-array backdrop art, club logo painter, Poster PDF & vector SVG exports (colors, shapes, gradients & Pure QR PNG are free)',
   },
   svg_export: {
     key: 'svg_export',
@@ -304,9 +305,15 @@ export const FEATURE_REQUIREMENTS: Record<GatedFeatureKey, FeatureRequirementSpe
   },
   landing_page: {
     key: 'landing_page',
-    label: 'Mobile Landing Page Builder',
+    label: 'Micro-Landing Page Builder (v2)',
+    requiredTier: 'free',
+    summary: 'Templates, list/grid services, logo upload & hosted mobile pages included free',
+  },
+  visual_studio: {
+    key: 'visual_studio',
+    label: 'Visual Studio Engine (v3)',
     requiredTier: 'plus',
-    summary: 'Hosted mobile showcase & Prompt-to-Page layouts',
+    summary: 'Drag-and-drop canvas, 3 breakpoints, deep layer inspection & custom layout controls',
   },
   bulk_import: {
     key: 'bulk_import',

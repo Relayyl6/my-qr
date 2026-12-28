@@ -504,8 +504,16 @@ export function CanvasOverlay({
       }
     }
 
-    newWidth = Math.max(16, Math.round(newWidth));
-    newHeight = Math.max(16, Math.round(newHeight));
+    const targetNode = doc.nodes[resizeState.nodeId];
+    const minW =
+      targetNode && ['priceItem', 'card', 'contact', 'button', 'linkRow'].includes(targetNode.type)
+        ? 120
+        : targetNode && ['heading', 'text'].includes(targetNode.type)
+        ? 64
+        : 24;
+    const minH = 24;
+    newWidth = Math.max(minW, Math.round(newWidth));
+    newHeight = Math.max(minH, Math.round(newHeight));
 
     setResizeState((prev) =>
       prev ? { ...prev, currentWidth: newWidth, currentHeight: newHeight } : null
@@ -522,11 +530,14 @@ export function CanvasOverlay({
     const { handle, nodeId, currentWidth, currentHeight } = resizeState;
     const hasHoriz = ['e', 'w', 'se', 'sw', 'ne', 'nw'].includes(handle);
     const hasVert = ['s', 'n', 'se', 'sw', 'ne', 'nw'].includes(handle);
+    const resizedNode = doc.nodes[nodeId];
+    const isFlowTextNode =
+      resizedNode && ['heading', 'text', 'priceItem', 'card', 'contact'].includes(resizedNode.type);
 
-    // Commit as ONE undo step on pointer up
+    // Commit as ONE undo step on pointer up; keep natural height for horizontal resizes of text-flow blocks
     onCommitResize?.(nodeId, {
       width: hasHoriz ? currentWidth : undefined,
-      height: hasVert ? currentHeight : undefined,
+      height: hasVert && !(isFlowTextNode && !['s', 'n'].includes(handle)) ? currentHeight : undefined,
     });
 
     setResizeState(null);

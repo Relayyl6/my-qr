@@ -246,16 +246,22 @@ export function LeftPanel({
     }
   };
 
+  const subtreeMatchesSearch = (id: string, q: string): boolean => {
+    const n = doc.nodes[id];
+    if (!n) return false;
+    const ql = q.toLowerCase();
+    if (n.name?.toLowerCase().includes(ql) || n.type.toLowerCase().includes(ql)) return true;
+    return Boolean(n.children?.some((cid) => subtreeMatchesSearch(cid, q)));
+  };
+
   // Recursive tree node renderer
   const renderLayerItem = (nodeId: string, depth: number = 0): React.ReactNode => {
     const node = doc.nodes[nodeId];
     if (!node) return null;
 
-    // Filter by search query
-    if (searchQuery) {
-      const matchName = node.name?.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchType = node.type.toLowerCase().includes(searchQuery.toLowerCase());
-      if (!matchName && !matchType) return null;
+    // Filter by search query while preserving ancestor chain for matching descendants
+    if (searchQuery && !subtreeMatchesSearch(nodeId, searchQuery)) {
+      return null;
     }
 
     const isSelected = selection.includes(node.id);

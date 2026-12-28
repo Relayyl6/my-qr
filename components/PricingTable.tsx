@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, Sparkles, ArrowRight, Loader2, Tag, X } from 'lucide-react';
+import { Check, ArrowRight, Loader2, Tag, X } from 'lucide-react';
 import { TIER_PRICING } from '@/lib/plans';
 import { computeTierDisplayPrice } from '@/lib/promos/display';
 
@@ -277,7 +277,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
 
       {interval === 'year' && (
         <p className="text-center text-[11.5px] text-muted-foreground">
-          Billed once upfront — locks in your plan and all tier features for 12 full months (365 days).
+          Billed once upfront in a single payment — ${formatUsd(proAnnualTotal.discounted)}/yr Pro, ${formatUsd(plusAnnualTotal.discounted)}/yr Plus, or ${formatUsd(ultraAnnualTotal.discounted)}/yr Ultra for 12 full months.
         </p>
       )}
 
@@ -362,16 +362,17 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span>300 DPI PNG print exports</span>
+                <span>Micro-Landing Page Builder (v2)</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                <span>1-click RFC 8058 unsubscribe</span>
+                <span>Pure QR PNG + colors &amp; shapes</span>
               </li>
             </ul>
             {expandedPlanFeatures.free && (
               <ul className="space-y-1.5 pt-2 border-t border-border text-[12px] text-muted-foreground">
                 <li>&bull; 7-day analytics &amp; 100-row CSV export</li>
+                <li>&bull; 6 page templates, logo upload &amp; list/grid layout</li>
                 <li>&bull; 14-day live Business Profile trial (+7d ext)</li>
                 <li>&bull; 3 vCard Looks &amp; 2 Business Looks</li>
               </ul>
@@ -399,8 +400,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
         {/* PRO PLAN (Featured / Most Popular) */}
         <div className={`${activeCardIdx === 1 ? 'flex' : 'hidden md:flex'} rounded-3xl border-2 border-[#11140F] dark:border-[#34D399] bg-white dark:bg-[#121811] p-6 flex-col justify-between shadow-lg relative ring-4 ring-[#11140F]/5 dark:ring-[#34D399]/15`}>
           {/* Most Popular Badge */}
-          <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap z-10 px-3.5 py-0.5 rounded-full bg-[#11140F] dark:bg-[#34D399] text-[#96A689] dark:text-[#11140F] text-[10.5px] font-mono font-bold uppercase tracking-wider shadow-sm border border-white/20 flex items-center gap-1.5">
-            <Sparkles className="w-3 h-3 text-[#96A689] dark:text-[#11140F]" />
+          <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap z-10 px-3.5 py-0.5 rounded-full bg-[#11140F] dark:bg-[#34D399] text-[#96A689] dark:text-[#11140F] text-[10.5px] font-mono font-bold uppercase tracking-wider shadow-sm border border-white/20">
             Most Popular
           </div>
 
@@ -432,8 +432,8 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-[#2F6B4F] dark:text-[#34D399]">
-                ₦{calcNgn(interval === 'year' ? proAnnualTotal.discounted : proMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                {interval === 'year' && ` · $${formatUsd(proAnnualTotal.discounted)}/yr`}
+                ₦{calcNgn(interval === 'year' ? proAnnualTotal.discounted : proMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr upfront' : '/mo'}
+                {interval === 'year' && ` · $${formatUsd(proAnnualTotal.discounted)} billed once`}
               </p>
             </div>
 
@@ -537,8 +537,8 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-blue-700 dark:text-blue-300">
-                ₦{calcNgn(interval === 'year' ? plusAnnualTotal.discounted : plusMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                {interval === 'year' && ` · $${formatUsd(plusAnnualTotal.discounted)}/yr`}
+                ₦{calcNgn(interval === 'year' ? plusAnnualTotal.discounted : plusMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr upfront' : '/mo'}
+                {interval === 'year' && ` · $${formatUsd(plusAnnualTotal.discounted)} billed once`}
               </p>
             </div>
 
@@ -568,11 +568,11 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                  <span>Vector SVG export &amp; AI QR Art</span>
+                  <span>Visual Studio (v3) responsive canvas</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="w-4 h-4 text-[#2F6B4F] dark:text-[#34D399] shrink-0 mt-0.5" />
-                  <span>5 lists &amp; 10 Landing Pages</span>
+                  <span>Full-array QR art, SVG &amp; PDF exports</span>
                 </li>
               </ul>
               {expandedPlanFeatures.plus && (
@@ -642,8 +642,8 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
                 <span className="text-[13px] text-[#11140F]/50 dark:text-white/50">/mo</span>
               </div>
               <p className="mt-1 text-[11.5px] font-mono text-purple-700 dark:text-purple-300">
-                ₦{calcNgn(interval === 'year' ? ultraAnnualTotal.discounted : ultraMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr' : '/mo'}
-                {interval === 'year' && ` · $${formatUsd(ultraAnnualTotal.discounted)}/yr`}
+                ₦{calcNgn(interval === 'year' ? ultraAnnualTotal.discounted : ultraMonthly.discounted).toLocaleString()} {interval === 'year' ? '/yr upfront' : '/mo'}
+                {interval === 'year' && ` · $${formatUsd(ultraAnnualTotal.discounted)} billed once`}
               </p>
             </div>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, ExternalLink } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Lock } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import type { QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
 
@@ -28,11 +28,13 @@ export default function LinkQrCardActions({
   shortUrl,
   shortCode,
   qrStyle,
+  published = true,
 }: {
   linkId?: string;
   shortUrl: string;
   shortCode: string;
   qrStyle?: SavedQrStyle | null;
+  published?: boolean;
 }) {
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -57,9 +59,13 @@ export default function LinkQrCardActions({
   }, [linkId]);
 
   const activeStyle = liveStyle;
+  const hasSavedDraftArt = Boolean(isFreshDraft || activeStyle?.backdropArt?.src);
+  const downloadsLocked = !published || hasSavedDraftArt;
   const size = 184;
   const fgColor = activeStyle?.fgColor || '#11140F';
-  const bgColor = activeStyle?.transparentBg ? 'transparent' : activeStyle?.bgColor || '#FFFFFF';
+  const rawBg = activeStyle?.transparentBg ? 'transparent' : activeStyle?.bgColor || '#FFFFFF';
+  // Keep readable preview canvas when dark theme preset is saved as a draft
+  const bgColor = rawBg;
   const gradientColors =
     activeStyle?.gradientType &&
     activeStyle.gradientType !== 'none' &&
@@ -98,6 +104,7 @@ export default function LinkQrCardActions({
   };
 
   const handleDownloadSvg = () => {
+    if (downloadsLocked) return;
     const svg = svgWrapRef.current?.querySelector('svg');
     if (!svg) return;
     const serialized = new XMLSerializer().serializeToString(svg);
@@ -111,6 +118,7 @@ export default function LinkQrCardActions({
   };
 
   const handleDownloadPng = () => {
+    if (downloadsLocked) return;
     const svg = svgWrapRef.current?.querySelector('svg');
     if (!svg) return;
     const serialized = new XMLSerializer().serializeToString(svg);
@@ -147,16 +155,17 @@ export default function LinkQrCardActions({
     <div className="space-y-3">
       <div
         ref={svgWrapRef}
-        className="relative p-4 rounded-xl flex items-center justify-center border border-border"
+        className="relative p-4 rounded-xl flex items-center justify-center border border-border overflow-hidden"
         style={{ backgroundColor: activeStyle?.transparentBg ? '#F7F8F5' : bgColor }}
       >
-        {(isFreshDraft || activeStyle?.backdropArt?.src) && (
-          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-amber-500/18 border border-amber-500/35 text-[9.5px] font-mono font-semibold text-amber-800 dark:text-amber-200">
+        {hasSavedDraftArt && (
+          <span className="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded bg-amber-500/90 text-[#11140F] text-[9.5px] font-mono font-bold shadow-xs">
             {isFreshDraft ? 'Draft saved' : 'Saved draft'}
           </span>
         )}
         <StyledQrCode
           value={shortUrl}
+          isPreviewProtected={downloadsLocked}
           size={size}
           level={activeStyle?.errorCorrectionLevel || (imageSettings ? 'H' : 'M')}
           fgColor={fgColor}
@@ -171,24 +180,31 @@ export default function LinkQrCardActions({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5">
-        <button
-          type="button"
-          onClick={handleDownloadPng}
-          className="h-8 rounded-lg bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#06110C] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>PNG (HD)</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleDownloadSvg}
-          className="h-8 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>SVG Vector</span>
-        </button>
-      </div>
+      {downloadsLocked ? (
+        <div className="rounded-lg border border-dashed border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-center gap-1.5 font-medium text-center">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          <span>{!published ? 'Publish this link to unlock downloads' : 'Draft preview only — publish to download'}</span>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            className="h-8 rounded-lg bg-[#11140F] dark:bg-[#34D399] text-white dark:text-[#06110C] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>PNG (HD)</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadSvg}
+            className="h-8 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>SVG Vector</span>
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-1.5">
         <button

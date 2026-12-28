@@ -37,27 +37,27 @@ export default function LandingPageEditor({
 
   return (
     <div className="space-y-3 w-full max-w-6xl mx-auto">
-      {/* Studio switcher banner */}
-      <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-purple-500/15 to-blue-500/15 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3 text-[#11140F] dark:text-white shadow-sm">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+      {/* Studio switcher banner — crisp contrast in both light and dark modes */}
+      <div className="p-3 sm:p-4 rounded-2xl bg-emerald-50 dark:bg-[#0C1713] border border-[#007A52]/25 dark:border-[#00E9A3]/30 flex flex-wrap items-center justify-between gap-3 text-[#11140F] dark:text-[#EEF0EA] shadow-sm">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-[#007A52]/15 dark:bg-[#00E9A3]/15 text-[#007A52] dark:text-[#00E9A3] flex items-center justify-center shrink-0">
             <Smartphone className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[13.5px]">Visual Studio Engine (v3)</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold uppercase">
-                Studio Canvas
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-[13.5px] text-[#11140F] dark:text-white">Visual Studio Engine (v3)</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/18 text-[#007A52] dark:text-[#00E9A3] font-mono text-[10px] font-bold uppercase">
+                Plus Canvas
               </span>
             </div>
-            <p className="text-[11.5px] opacity-75">
+            <p className="text-[11.5px] text-[#11140F]/70 dark:text-white/70">
               Drag-and-drop canvas, 3 exact breakpoints (390px, 820px, 1280px), device bezels, and auto-layout.
             </p>
           </div>
         </div>
         <Link
           href={`/builder/${linkId}`}
-          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[12px] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer ml-auto"
+          className="px-3.5 py-2 rounded-xl bg-[#007A52] hover:bg-[#006644] dark:bg-[#00E9A3] dark:hover:bg-[#34D59A] text-white dark:text-[#05120C] font-semibold text-[12px] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer ml-auto shrink-0"
         >
           <span>Open in Visual Studio</span>
           <ArrowRight className="w-3.5 h-3.5" />

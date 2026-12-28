@@ -146,7 +146,7 @@ export default function TesseractCube({
 
       const cx = width / 2;
       const cy = height / 2;
-      const baseScale = Math.min(width, height) * 0.25;
+      const baseScale = Math.min(width, height) * 0.125;
 
       // Ambient radial halo directly behind the hypercube
       const halo = ctx.createRadialGradient(cx, cy, baseScale * 0.12, cx, cy, baseScale * 2.15);

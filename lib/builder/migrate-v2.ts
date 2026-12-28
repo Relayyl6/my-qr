@@ -303,6 +303,7 @@ export function migrateV2(page: Page, fallbackDestinationUrl?: string): Doc {
         mobile: {
           display: 'grid',
           columns: 1,
+          align: 'start',
           gap: 12,
           width: 'fill',
           margin: [18, 0, 0, 0],

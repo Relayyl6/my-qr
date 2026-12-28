@@ -261,18 +261,22 @@ export function BuilderShell({
   // Keyboard shortcuts (1, 2, 3, Ctrl+Z, Undo, Redo, Delete)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in an input or textarea
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
+      // Ignore if typing in an input, textarea, select, or contenteditable
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (['INPUT', 'TEXTAREA', 'SELECT'].includes(targetEl.tagName) || targetEl.isContentEditable)
+      ) {
         return;
       }
 
-      if (e.key === '1') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '1') {
         e.preventDefault();
         setBreakpoint('mobile');
-      } else if (e.key === '2') {
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '2') {
         e.preventDefault();
         setBreakpoint('tablet');
-      } else if (e.key === '3') {
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '3') {
         e.preventDefault();
         setBreakpoint('desktop');
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {

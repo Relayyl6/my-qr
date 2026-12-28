@@ -791,6 +791,98 @@ export function RightInspector({
               </div>
             )}
 
+            {/* Contact Info Editor — edit every individual row (phone, email, WhatsApp, address) */}
+            {node.type === 'contact' && (
+              <div className="space-y-2.5">
+                {(
+                  [
+                    { key: 'phone', label: 'Phone Number', placeholder: '+234 801 234 5678' },
+                    { key: 'email', label: 'Email Address', placeholder: 'hello@company.com' },
+                    { key: 'whatsapp', label: 'WhatsApp Number', placeholder: '2348012345678' },
+                    { key: 'address', label: 'Physical Address', placeholder: '14 Victoria Island, Lagos' },
+                  ] as const
+                ).map(({ key, label, placeholder }) => (
+                  <div key={key}>
+                    <label className="text-[10.5px] font-semibold uppercase opacity-60 block mb-1">{label}</label>
+                    <SmoothInput
+                      type="text"
+                      value={(node.props[key] as string) || ''}
+                      placeholder={placeholder}
+                      onChangeValue={(val) => onUpdateProps(node.id, { [key]: val })}
+                      className="w-full bg-[#181D1A] border border-white/10 rounded-lg px-2.5 py-1.5 text-white placeholder:text-white/25"
+                    />
+                  </div>
+                ))}
+                <p className="text-[10.5px] text-white/45 pt-0.5">
+                  Leave any field empty to hide that contact row on the published page.
+                </p>
+              </div>
+            )}
+
+            {/* Testimonial Editor */}
+            {node.type === 'testimonial' && (
+              <div className="space-y-2.5">
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase opacity-60 block mb-1">Quote</label>
+                  <SmoothTextarea
+                    rows={3}
+                    value={(node.props.quote as string) || ''}
+                    onChangeValue={(val) => onUpdateProps(node.id, { quote: val })}
+                    className="w-full bg-[#181D1A] border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase opacity-60 block mb-1">Author Name</label>
+                  <SmoothInput
+                    type="text"
+                    value={(node.props.name as string) || ''}
+                    onChangeValue={(val) => onUpdateProps(node.id, { name: val })}
+                    className="w-full bg-[#181D1A] border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-semibold uppercase opacity-60 block mb-1">Role / Title</label>
+                  <SmoothInput
+                    type="text"
+                    value={(node.props.role as string) || ''}
+                    onChangeValue={(val) => onUpdateProps(node.id, { role: val })}
+                    className="w-full bg-[#181D1A] border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Spacer Editor */}
+            {node.type === 'spacer' && (
+              <div className="space-y-2">
+                <label className="text-[10.5px] font-semibold uppercase opacity-60 block">
+                  Height ({typeof node.props.height === 'number' ? node.props.height : 24}px)
+                </label>
+                <input
+                  type="range"
+                  min={8}
+                  max={160}
+                  step={4}
+                  value={typeof node.props.height === 'number' ? node.props.height : 24}
+                  onChange={(e) => onUpdateProps(node.id, { height: Number(e.target.value) })}
+                  className="w-full accent-emerald-500"
+                />
+              </div>
+            )}
+
+            {/* Footer Editor */}
+            {node.type === 'footer' && (
+              <div className="space-y-2">
+                <label className="text-[10.5px] font-semibold uppercase opacity-60 block">Footer Text</label>
+                <SmoothInput
+                  type="text"
+                  value={(node.props.text as string) || ''}
+                  onChangeValue={(val) => onUpdateProps(node.id, { text: val })}
+                  className="w-full bg-[#181D1A] border border-white/10 rounded-lg px-2.5 py-1.5 text-white"
+                />
+              </div>
+            )}
+
             {/* Container Info & Quick Child Selector */}
             {['section', 'card', 'stack', 'grid', 'free'].includes(node.type) && (
               <div className="space-y-3">

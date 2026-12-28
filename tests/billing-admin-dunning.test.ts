@@ -125,12 +125,12 @@ test('Pricing differentiation: $1 fixed discount + annual toggle matches server 
 
   // Plus & Ultra stackable yearly math check
   const plusYearly = computeTierDisplayPrice({ ...TIER_PRICING.plus, interval: 'year', promo: stackablePromo });
-  assert.equal(plusYearly.discountedTotal, 118.99);
-  assert.equal(plusYearly.discountedMonthlyEq, 9.92);
+  assert.equal(plusYearly.discountedTotal, 85.28);
+  assert.equal(plusYearly.discountedMonthlyEq, 7.11);
 
   const ultraYearly = computeTierDisplayPrice({ ...TIER_PRICING.ultra, interval: 'year', promo: stackablePromo });
-  assert.equal(ultraYearly.discountedTotal, 190.99);
-  assert.equal(ultraYearly.discountedMonthlyEq, 15.92);
+  assert.equal(ultraYearly.discountedTotal, 114.08);
+  assert.equal(ultraYearly.discountedMonthlyEq, 9.51);
 });
 
 test('Failed payment opens a 10-day grace window with consistent reminders and downgrade email', () => {

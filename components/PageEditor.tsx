@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/features/landing-page-builder';
 import { evaluatePublishRequirements } from '@/lib/plans';
 import { savePendingDraft } from '@/lib/drafts';
+import { compressImageDataUrl } from '@/lib/qr/compressImage';
 import { PublishDraftBar, PremiumTag } from '@/components/PublishDraftBar';
 import {
   Sparkles,
@@ -28,6 +29,9 @@ import {
   Undo2,
   Palette as PaletteIcon,
   HelpCircle,
+  Upload,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 
 interface PageEditorProps {
@@ -95,8 +99,6 @@ export default function PageEditor({
   onReverted,
   onClose,
 }: PageEditorProps) {
-  const isEligible = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
-
   // Form State
   const [page, setPage] = useState<Page>(() => initialPage || defaultPage(destinationUrl));
   const [isActive, setIsActive] = useState(isCurrentlyActive);
@@ -266,9 +268,8 @@ export default function PageEditor({
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-bold text-[17px]">Micro-Landing Page Engine</h2>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold uppercase">
-                v2 Single-Column
+                v2 · Free
               </span>
-              {!isEligible && <PremiumTag tier="plus" label="Mobile Landing Page" />}
             </div>
             <p className="text-[12px] opacity-60">
               Templates first • AI copy assist • 480px WCAG AA responsive layout
@@ -294,7 +295,10 @@ export default function PageEditor({
             title="Open in visual builder canvas"
           >
             <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>Visual Studio</span>
+            <span>Visual Studio (v3)</span>
+            {!['plus', 'ultra'].includes(userTier.toLowerCase()) && !isAdmin && (
+              <PremiumTag tier="plus" />
+            )}
           </Link>
 
           <PublishDraftBar
@@ -436,19 +440,28 @@ export default function PageEditor({
                   <label className="block text-[11.5px] font-semibold uppercase opacity-60 mb-1.5">
                     Template Archetype
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['creator', 'restaurant'] as PageTemplate[]).map((tmpl) => (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'creator', label: 'Creator / Bio' },
+                        { id: 'restaurant', label: 'Menu / Shop' },
+                        { id: 'service', label: 'Service Biz' },
+                        { id: 'event', label: 'Event / RSVP' },
+                        { id: 'product', label: 'Product Drop' },
+                        { id: 'portfolio', label: 'Portfolio' },
+                      ] as Array<{ id: PageTemplate; label: string }>
+                    ).map((tmpl) => (
                       <button
-                        key={tmpl}
+                        key={tmpl.id}
                         type="button"
-                        onClick={() => setPage((p) => ({ ...p, template: tmpl }))}
-                        className={`py-2 px-3 rounded-lg border text-center font-medium capitalize text-[13px] transition-all cursor-pointer ${
-                          page.template === tmpl
+                        onClick={() => setPage((p) => ({ ...p, template: tmpl.id }))}
+                        className={`py-2 px-2.5 rounded-lg border text-center font-medium text-[12.5px] transition-all cursor-pointer ${
+                          page.template === tmpl.id
                             ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
-                            : 'border-[#11140F]/10 dark:border-white/10 opacity-70 hover:opacity-100'
+                            : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
                         }`}
                       >
-                        {tmpl === 'creator' ? '👤 Creator / Bio Links' : '🍽️ Restaurant / Shop'}
+                        {tmpl.label}
                       </button>
                     ))}
                   </div>
@@ -476,21 +489,62 @@ export default function PageEditor({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11.5px] font-semibold uppercase opacity-60 mb-1">
-                      Logo Image URL (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={page.brand.logoUrl || ''}
-                      onChange={(e) =>
-                        setPage((p) => ({
-                          ...p,
-                          brand: { ...p.brand, logoUrl: e.target.value.trim() || undefined },
-                        }))
-                      }
-                      placeholder="https://..."
-                      className="w-full px-3 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/12 bg-transparent"
-                    />
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="text-[11.5px] font-semibold uppercase opacity-60">
+                        Logo Image (URL or Upload)
+                      </label>
+                      {page.brand.logoUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPage((p) => ({ ...p, brand: { ...p.brand, logoUrl: undefined } }))
+                          }
+                          className="text-[10.5px] text-red-500 hover:underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={page.brand.logoUrl?.startsWith('data:') ? '' : page.brand.logoUrl || ''}
+                        onChange={(e) =>
+                          setPage((p) => ({
+                            ...p,
+                            brand: { ...p.brand, logoUrl: e.target.value.trim() || undefined },
+                          }))
+                        }
+                        placeholder={page.brand.logoUrl?.startsWith('data:') ? 'Uploaded logo active' : 'https://...'}
+                        className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-[#11140F]/15 dark:border-white/12 bg-transparent"
+                      />
+                      <label className="h-[34px] px-2.5 rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-[#11140F]/[0.04] dark:bg-white/[0.06] hover:bg-[#11140F]/[0.08] dark:hover:bg-white/[0.12] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === 'string') {
+                                void compressImageDataUrl(reader.result, 256, 0.85).then((compact) => {
+                                  setPage((p) => ({
+                                    ...p,
+                                    brand: { ...p.brand, logoUrl: compact },
+                                  }));
+                                });
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
 
@@ -609,6 +663,26 @@ export default function PageEditor({
                   />
                 </div>
 
+                <div className="space-y-1.5">
+                  <label className="block text-[11.5px] font-semibold uppercase opacity-60">Button Style</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['solid', 'outline', 'pill'] as const).map((styleId) => (
+                      <button
+                        key={styleId}
+                        type="button"
+                        onClick={() => setPage((p) => ({ ...p, cta: { ...p.cta, style: styleId } }))}
+                        className={`py-1.5 px-2.5 rounded-lg border text-[12px] font-medium capitalize cursor-pointer transition-all ${
+                          (page.cta.style || 'solid') === styleId
+                            ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                            : 'border-[#11140F]/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        {styleId}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="p-3 rounded-lg bg-[#11140F]/5 dark:bg-white/5 border border-[#11140F]/10 dark:border-white/10 space-y-1">
                   <div className="flex items-center gap-1.5 text-[12px] font-semibold">
                     <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -710,6 +784,35 @@ export default function PageEditor({
 
             {openSections.services && (
               <div className="space-y-3 pt-1 text-[13px]">
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <span className="text-[11px] font-semibold uppercase opacity-60">Display Layout</span>
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#11140F]/5 dark:bg-white/[0.06] border border-[#11140F]/10 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => ({ ...p, servicesLayout: 'list' }))}
+                      className={`h-7 px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        (page.servicesLayout || 'list') === 'list'
+                          ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-2xs'
+                          : 'opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <List className="w-3 h-3" />
+                      <span>List</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => ({ ...p, servicesLayout: 'grid' }))}
+                      className={`h-7 px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        page.servicesLayout === 'grid'
+                          ? 'bg-white dark:bg-white/15 text-[#11140F] dark:text-white shadow-2xs'
+                          : 'opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <LayoutGrid className="w-3 h-3" />
+                      <span>Grid</span>
+                    </button>
+                  </div>
+                </div>
                 {page.services.map((item, idx) => (
                   <div
                     key={idx}

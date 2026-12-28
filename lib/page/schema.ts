@@ -2,10 +2,14 @@
 import { z } from "zod";
 import { TEMPLATES, PALETTES, LIMITS } from "./config";
 
-const https = z
+const httpsOrImageData = z
   .string()
-  .url()
-  .refine((u) => u.startsWith("https://") || u.startsWith("http://"), "must be a valid URL");
+  .refine(
+    (u) =>
+      /^https?:\/\//i.test(u) ||
+      /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(u),
+    "must be a valid http(s) URL or uploaded image"
+  );
 
 const words = (max: number) => (s: string) =>
   s.trim().split(/\s+/).filter(Boolean).length <= max;
@@ -24,7 +28,7 @@ export const PageSchema = z.object({
       .max(200)
       .refine(words(LIMITS.taglineWords), `tagline must be ${LIMITS.taglineWords} words max`)
       .default(""),
-    logoUrl: https.optional(),
+    logoUrl: httpsOrImageData.optional(),
     palette: z.enum(Object.keys(PALETTES) as [keyof typeof PALETTES, ...(keyof typeof PALETTES)[]]),
   }),
   cta: z.object({
@@ -33,17 +37,19 @@ export const PageSchema = z.object({
       .min(1)
       .max(40)
       .refine(words(LIMITS.ctaWords), `CTA label must be ${LIMITS.ctaWords} words max`),
-    url: https, // overwritten by code after AI generation
+    url: z.string().url().refine((u) => u.startsWith("https://") || u.startsWith("http://"), "must be a valid URL"), // overwritten by code after AI generation
+    style: z.enum(["solid", "outline", "pill"]).optional(),
   }),
   links: z
     .array(
       z.object({
         label: z.string().min(1).max(60),
-        url: https,
+        url: z.string().url().refine((u) => u.startsWith("https://") || u.startsWith("http://"), "must be a valid URL"),
       })
     )
     .max(LIMITS.links)
     .default([]),
+  servicesLayout: z.enum(["list", "grid"]).optional(),
   services: z
     .array(
       z.object({

@@ -716,7 +716,7 @@ export default function MicroSaasHub({
                     next[idx] = { ...next[idx], subtitle: e.target.value };
                     onUpdate({ showcaseItems: next });
                   }}
-                  placeholder="Short Tagline (e.g. Instant PDF + Figma)"
+                  placeholder="Short Tagline (e.g. Instant PDF + Vector SVG)"
                   className="px-2.5 py-1.5 text-xs rounded-lg border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#1a1d26] text-[#11140F] dark:text-white"
                 />
                 <input

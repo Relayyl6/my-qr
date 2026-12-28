@@ -126,6 +126,14 @@ export function calculateDropTarget({
     }
   }
 
+  // Adjust downward reorder index inside same container so removing source first stays exact
+  if (source.type === 'canvas' && source.nodeId) {
+    const oldIndex = children.indexOf(source.nodeId);
+    if (oldIndex !== -1 && oldIndex < insertIndex) {
+      insertIndex = Math.max(0, insertIndex - 1);
+    }
+  }
+
   // Compute blue insertion line coordinates
   let lineRect: DropTarget['lineRect'] = undefined;
   if (containerRect) {

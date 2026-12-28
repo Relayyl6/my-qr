@@ -10,7 +10,6 @@ import {
   LayoutTemplate,
   ArrowRight,
   Plus,
-  Sparkles,
 } from 'lucide-react';
 import { playAudioClick } from '@/lib/theme';
 import { FluidReveal } from '@/components/motion/FluidReveal';
@@ -22,6 +21,7 @@ interface PlatformTool {
   name: string;
   shortDesc: string;
   ctaLabel: string;
+  href: string;
   icon: typeof Store;
   screenshot: string;
   screenshotAlt: string;
@@ -33,6 +33,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     name: 'Storefronts & Menus',
     shortDesc: 'Live catalogs, cart & wishlist drawer, WhatsApp checkout and order tracking.',
     ctaLabel: 'Explore storefronts',
+    href: '/#workspace?section=menu',
     icon: Store,
     screenshot: '/images/tool-storefront.jpg',
     screenshotAlt: 'Live digital storefront powered by DynamicQR',
@@ -42,6 +43,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     name: 'vCards & Bio Hubs',
     shortDesc: 'One-tap contact save, WhatsApp & social dock, and spam-hardened lead forms.',
     ctaLabel: 'Explore vCards',
+    href: '/#workspace?section=vcard',
     icon: Contact,
     screenshot: '/images/tool-vcard.jpg',
     screenshotAlt: 'Executive digital vCard powered by DynamicQR',
@@ -51,6 +53,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     name: 'Mailing Lists',
     shortDesc: 'Turn QR scans into double opt-in subscribers and send block-built broadcasts.',
     ctaLabel: 'Explore mailing lists',
+    href: '/#workspace?section=mailing',
     icon: Mail,
     screenshot: '/images/tool-mailing.png',
     screenshotAlt: 'QR subscriber opt-in page powered by DynamicQR',
@@ -60,6 +63,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     name: 'Smart Short Links',
     shortDesc: 'Branded short links with UTM tagging, device OS routing and live metrics.',
     ctaLabel: 'Explore short links',
+    href: '/#workspace?section=shortener',
     icon: Link2,
     screenshot: '/images/tool-shortener.png',
     screenshotAlt: 'Smart link shortener workspace view',
@@ -69,6 +73,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     name: 'Guest Wi-Fi QR',
     shortDesc: 'One-scan WPA2/WPA3 camera join cards and printable tabletop tent sheets.',
     ctaLabel: 'Explore Guest Wi-Fi',
+    href: '/#workspace?section=wifi',
     icon: Wifi,
     screenshot: '/images/tool-wifi.png',
     screenshotAlt: 'Instant guest Wi-Fi QR access card',
@@ -78,6 +83,7 @@ const PLATFORM_TOOLS: PlatformTool[] = [
     name: 'Visual Page Builder',
     shortDesc: 'Prompt and visually refine hosted landing pages behind any dynamic QR code.',
     ctaLabel: 'Explore Page Builder',
+    href: '/pages',
     icon: LayoutTemplate,
     screenshot: '/images/tool-visual-builder.jpg',
     screenshotAlt: 'Visual Page Builder editor with layers and live preview',
@@ -252,7 +258,6 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
           <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-brand">
             <span className="text-foreground/35">02</span>
             <span aria-hidden="true" className="text-foreground/25">/</span>
-            <Sparkles className="w-3.5 h-3.5" />
             <span>Complete Platform Suite</span>
           </div>
           <h2 className="text-[clamp(1.75rem,1.2rem+2.2vw,2.5rem)] font-bold tracking-tight leading-[1.08] text-foreground">
@@ -310,14 +315,20 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                       <p className="text-[14.5px] text-foreground leading-relaxed">
                         {tool.shortDesc}
                       </p>
-                      <button
-                        type="button"
-                        onClick={onOpenWorkspace}
+                      <a
+                        href={tool.href}
+                        onClick={(e) => {
+                          if (typeof window !== 'undefined' && tool.href.startsWith('/#workspace')) {
+                            e.preventDefault();
+                            window.location.hash = tool.href.slice(2);
+                            onOpenWorkspace();
+                          }
+                        }}
                         className="self-start min-h-[40px] px-5 rounded-full bg-brand text-brand-foreground text-[13px] font-semibold inline-flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
                       >
                         <span>{tool.ctaLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      </a>
                     </div>
                   </div>
                 ) : (
@@ -357,7 +368,6 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
           <div className="flex items-end justify-between gap-2">
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-wider text-brand">
-                <Sparkles className="w-3 h-3" />
                 <span>Complete Platform Suite</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight leading-tight text-foreground">
@@ -428,14 +438,20 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                           className="w-full aspect-[16/9] max-h-[165px] object-cover object-top rounded-xl border border-border"
                         />
                         <p className="text-xs text-muted-foreground leading-relaxed">{tool.shortDesc}</p>
-                        <button
-                          type="button"
-                          onClick={onOpenWorkspace}
+                        <a
+                          href={tool.href}
+                          onClick={(e) => {
+                            if (typeof window !== 'undefined' && tool.href.startsWith('/#workspace')) {
+                              e.preventDefault();
+                              window.location.hash = tool.href.slice(2);
+                              onOpenWorkspace();
+                            }
+                          }}
                           className="h-9 px-4 rounded-full bg-brand text-brand-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <span>{tool.ctaLabel}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
+                        </a>
                       </div>
                     </div>
                   </div>

@@ -15,7 +15,7 @@ export type DomainActionState = {
   domain?: any;
 };
 
-// Custom domains are available on Plus ($11.99), Ultra ($19.99), and Admin accounts
+// Custom domains are available on Plus ($8.99), Ultra ($11.99), and Admin accounts
 const ALLOWED_TIERS = ['plus', 'ultra'];
 
 export async function addCustomDomain(prevState: DomainActionState, formData: FormData): Promise<DomainActionState> {

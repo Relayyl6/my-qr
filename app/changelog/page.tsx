@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CHANGELOG_ENTRIES, type ChangelogCategory } from '@/lib/changelog';
 import { FluidReveal } from '@/components/motion/FluidReveal';
 
@@ -54,10 +54,6 @@ export default function ChangelogPage() {
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 space-y-10">
         <FluidReveal preset="blurIn" className="space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#007A52]/10 dark:bg-[#00E9A3]/15 border border-[#007A52]/25 dark:border-[#00E9A3]/30 text-[11px] font-mono uppercase tracking-wider font-semibold text-[#007A52] dark:text-[#00E9A3]">
-            <Sparkles className="w-3 h-3" />
-            <span>Product Changelog</span>
-          </span>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">
             What&apos;s new in DynamicQR
           </h1>

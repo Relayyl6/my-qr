@@ -80,11 +80,25 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
               href={ctaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-center gap-2.5 w-full py-4 px-6 rounded-2xl font-bold text-[15px] sm:text-[16px] shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.99] text-center"
-              style={{
-                backgroundColor: palette.accent,
-                color: palette.bg === "#0F172A" || palette.accent === "#111111" ? "#FFFFFF" : "#FFFFFF",
-              }}
+              className={`group flex items-center justify-center gap-2.5 w-full py-4 px-6 font-bold text-[15px] sm:text-[16px] shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.99] text-center ${
+                cta.style === "pill"
+                  ? "rounded-full"
+                  : cta.style === "outline"
+                  ? "rounded-2xl border-2 shadow-none"
+                  : "rounded-2xl"
+              }`}
+              style={
+                cta.style === "outline"
+                  ? {
+                      backgroundColor: "transparent",
+                      borderColor: palette.accent,
+                      color: palette.bg === "#0F172A" ? "#F8FAFC" : palette.accent,
+                    }
+                  : {
+                      backgroundColor: palette.accent,
+                      color: "#FFFFFF",
+                    }
+              }
             >
               <span>{cta.label}</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
@@ -120,28 +134,40 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
           <section className="pt-2 space-y-2.5">
             <div className="flex items-center gap-2 pb-1">
               <span className="text-[12px] font-bold uppercase tracking-wider opacity-60">
-                {page.template === "restaurant" ? "Featured Menu" : "Services & Offerings"}
+                {page.template === "restaurant"
+                  ? "Featured Menu"
+                  : page.template === "event"
+                  ? "Schedule & Passes"
+                  : page.template === "product"
+                  ? "Product Lineup"
+                  : page.template === "portfolio"
+                  ? "Selected Work"
+                  : "Services & Offerings"}
               </span>
               <div
                 className="h-[1px] flex-1 opacity-20"
                 style={{ backgroundColor: palette.fg }}
               />
             </div>
-            <div className="space-y-2">
+            <div className={page.servicesLayout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2"}>
               {services.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-3.5 rounded-xl border transition-all"
+                  className={`p-3 sm:p-3.5 rounded-xl border transition-all min-w-0 ${
+                    page.servicesLayout === "grid" ? "flex flex-col justify-between gap-1.5" : ""
+                  }`}
                   style={{
                     backgroundColor: palette.cardBg,
                     borderColor: palette.border,
                   }}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="font-semibold text-[14px] leading-snug">{item.name}</span>
+                  <div className={page.servicesLayout === "grid" ? "space-y-1" : "flex items-start justify-between gap-3"}>
+                    <span className="font-semibold text-[13.5px] sm:text-[14px] leading-snug block break-words">
+                      {item.name}
+                    </span>
                     {item.price && (
                       <span
-                        className="text-[12.5px] font-bold px-2 py-0.5 rounded-md flex-shrink-0"
+                        className="text-[11.5px] sm:text-[12.5px] font-bold px-2 py-0.5 rounded-md inline-flex flex-shrink-0 w-fit"
                         style={{
                           backgroundColor: `${palette.accent}1A`,
                           color: palette.accent,
@@ -152,7 +178,9 @@ export function RenderPage({ page, pageId, isLivePreview = false }: RenderPagePr
                     )}
                   </div>
                   {item.desc && (
-                    <p className="text-[12.5px] opacity-75 mt-1 leading-normal">{item.desc}</p>
+                    <p className="text-[12px] sm:text-[12.5px] opacity-75 mt-1 leading-normal break-words">
+                      {item.desc}
+                    </p>
                   )}
                 </div>
               ))}

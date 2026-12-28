@@ -330,6 +330,10 @@ export default function WorkspaceShell({
     if (!targetSection) {
       if (hash.includes('section=')) {
         const match = hash.match(/section=([a-z0-9_-]+)/i);
+        if (match?.[1] === 'pages') {
+          router.push('/pages');
+          return;
+        }
         if (match && VALID_SECTIONS.includes(match[1] as WorkspaceSection)) {
           targetSection = match[1] as WorkspaceSection;
         }
@@ -403,6 +407,10 @@ export default function WorkspaceShell({
     const handleHashChange = () => {
       const h = window.location.hash;
       const match = h.match(/section=([a-z0-9_-]+)/i);
+      if (match?.[1] === 'pages') {
+        router.push('/pages');
+        return;
+      }
       if (match && VALID_SECTIONS.includes(match[1] as WorkspaceSection)) {
         handleSelectSection(match[1] === 'all' ? 'overview' : (match[1] as WorkspaceSection));
       }
