@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Check, Copy, Download, ExternalLink, Lock } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
 import type { QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
@@ -30,12 +31,16 @@ export default function LinkQrCardActions({
   shortCode,
   qrStyle,
   published = true,
+  userTier = 'free',
+  isAdmin = false,
 }: {
   linkId?: string;
   shortUrl: string;
   shortCode: string;
   qrStyle?: SavedQrStyle | null;
   published?: boolean;
+  userTier?: string;
+  isAdmin?: boolean;
 }) {
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -73,6 +78,7 @@ export default function LinkQrCardActions({
   const activeStyle = liveStyle;
   const hasSavedDraftArt = Boolean(isFreshDraft || activeStyle?.isDraft === true);
   const downloadsLocked = !livePublished || hasSavedDraftArt;
+  const canExportSvg = isAdmin || ['plus', 'ultra'].includes(userTier.toLowerCase());
   const size = 184;
   const fgColor = activeStyle?.fgColor || '#11140F';
   const rawBg = activeStyle?.transparentBg ? 'transparent' : activeStyle?.bgColor || '#FFFFFF';
@@ -116,7 +122,7 @@ export default function LinkQrCardActions({
   };
 
   const handleDownloadSvg = () => {
-    if (downloadsLocked) return;
+    if (downloadsLocked || !canExportSvg) return;
     const svg = svgWrapRef.current?.querySelector('svg');
     if (!svg) return;
     const serialized = new XMLSerializer().serializeToString(svg);
@@ -207,14 +213,25 @@ export default function LinkQrCardActions({
             <Download className="w-3.5 h-3.5" />
             <span>PNG (HD)</span>
           </button>
-          <button
-            type="button"
-            onClick={handleDownloadSvg}
-            className="h-8 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>SVG Vector</span>
-          </button>
+          {canExportSvg ? (
+            <button
+              type="button"
+              onClick={handleDownloadSvg}
+              className="h-8 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>SVG Vector</span>
+            </button>
+          ) : (
+            <Link
+              href={`/pricing?plan=plus&returnTo=${encodeURIComponent(linkId ? `/links/${linkId}` : '/#workspace?section=links')}`}
+              className="h-8 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+              title="SVG Vector export requires Plus"
+            >
+              <Lock className="w-3 h-3" />
+              <span>SVG (Plus)</span>
+            </Link>
+          )}
         </div>
       )}
 

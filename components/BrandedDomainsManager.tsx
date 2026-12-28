@@ -209,7 +209,7 @@ export default function BrandedDomainsManager({ initialDomains, userTier, isAdmi
                     Connect a domain you already own
                   </label>
                   <a
-                    href="#workspace?section=namelaunch"
+                    href="/#workspace?section=namelaunch"
                     onClick={(e) => {
                       e.preventDefault();
                       if (typeof window !== 'undefined') {

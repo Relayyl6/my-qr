@@ -152,7 +152,7 @@ export default function DomainFeatureComparisonMatrix() {
             </span>
           </div>
           <a
-            href="#workspace?section=namelaunch"
+            href="/#workspace?section=namelaunch"
             className="font-semibold text-[#2F6B4F] dark:text-[#34D399] hover:underline shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>Search Available Domains</span>

@@ -14,6 +14,7 @@ import { evaluatePublishRequirements } from '@/lib/plans';
 import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { compressImageDataUrl } from '@/lib/qr/compressImage';
 import { PublishDraftBar, PremiumTag } from '@/components/PublishDraftBar';
+import ConfirmModal from '@/components/ConfirmModal';
 import {
   Sparkles,
   Loader2,
@@ -103,6 +104,7 @@ export default function PageEditor({
   const [page, setPage] = useState<Page>(() => initialPage || defaultPage(destinationUrl));
   const [isActive, setIsActive] = useState(isCurrentlyActive);
   const [showPlaceholderWarning, setShowPlaceholderWarning] = useState(false);
+  const [showRevertConfirm, setShowRevertConfirm] = useState(false);
 
   const palette = PALETTES[page.brand.palette as PaletteKey] || PALETTES.ink;
 
@@ -244,17 +246,22 @@ export default function PageEditor({
     }
   };
 
-  const handleRevert = async () => {
-    if (!confirm('Revert this QR code to standard URL redirect? Visitors will directly open the destination link.')) return;
+  const handleRevert = () => {
+    setShowRevertConfirm(true);
+  };
+
+  const executeRevert = async () => {
     setIsReverting(true);
     setStatusMessage(null);
 
     try {
       await revertLandingPageAction(linkId);
       setIsActive(false);
+      setShowRevertConfirm(false);
       setStatusMessage({ text: 'Reverted to direct URL redirect.', type: 'success' });
       onReverted?.();
     } catch (err: any) {
+      setShowRevertConfirm(false);
       setStatusMessage({ text: err.message || 'Revert failed.', type: 'error' });
     } finally {
       setIsReverting(false);
@@ -1290,6 +1297,16 @@ export default function PageEditor({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={showRevertConfirm}
+        onClose={() => setShowRevertConfirm(false)}
+        onConfirm={executeRevert}
+        title="Revert to direct URL redirect?"
+        description="Visitors scanning this QR code will go straight to the destination link instead of seeing this mobile page."
+        confirmLabel="Revert Page"
+        loading={isReverting}
+      />
     </div>
   );
 }

@@ -30,6 +30,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
   const highlightedPlan = (searchParams.get('plan') || '').toLowerCase();
   const [interval, setInterval] = useState<'month' | 'year'>('month');
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [fxRate, setFxRate] = useState<number>(1400);
   const [activeCardIdx, setActiveCardIdx] = useState<number>(1);
   const cardsRowRef = useRef<HTMLDivElement>(null);
@@ -162,6 +163,7 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
     }
 
     setLoadingPlan(planId);
+    setCheckoutError(null);
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
@@ -178,10 +180,10 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
       if (data.url) {
         window.location.href = data.url;
       } else {
-        alert(data.error || 'Failed to start checkout');
+        setCheckoutError(data.error || 'Failed to start checkout. Please try again.');
       }
     } catch (err: any) {
-      alert('Checkout error: ' + err.message);
+      setCheckoutError('Checkout error: ' + (err?.message || 'Unable to reach billing service.'));
     } finally {
       setLoadingPlan(null);
     }
@@ -239,6 +241,22 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
             {highlightedPlan} Plan Recommended
           </span>{' '}
           to publish your saved draft. Your draft stays safe and will reopen after checkout.
+        </div>
+      )}
+      {checkoutError && (
+        <div
+          role="alert"
+          className="max-w-xl mx-auto rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs sm:text-[13px] font-medium text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
+        >
+          <span>{checkoutError}</span>
+          <button
+            type="button"
+            onClick={() => setCheckoutError(null)}
+            aria-label="Dismiss checkout error"
+            className="p-1 rounded-lg hover:bg-rose-500/15 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
       {/* Interval Toggle */}

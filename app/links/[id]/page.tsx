@@ -291,7 +291,15 @@ export default async function LinkDetailsPage({
               )}
             </div>
 
-            <LinkQrCardActions linkId={link.id} shortUrl={shortUrl} shortCode={link.shortCode} qrStyle={rawQrStyle} published={link.published} />
+            <LinkQrCardActions
+              linkId={link.id}
+              shortUrl={shortUrl}
+              shortCode={link.shortCode}
+              qrStyle={rawQrStyle}
+              published={link.published}
+              userTier={user.tier}
+              isAdmin={isAdmin}
+            />
 
             <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/[0.08] text-[11px] text-muted-foreground space-y-1.5">
               <p className="leading-relaxed">

@@ -240,7 +240,7 @@ export default function ComparisonSection() {
             </span>
           </div>
           <a
-            href="#workspace?section=namelaunch"
+            href="/#workspace?section=namelaunch"
             className="font-semibold text-[#007A52] dark:text-[#00E9A3] hover:underline shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>Explore Domains &amp; Tools</span>

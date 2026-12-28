@@ -102,7 +102,10 @@ export default function LinkList({
       setRevertTargetId(null);
       router.refresh();
     } catch (err: any) {
-      alert('Failed to revert: ' + err.message);
+      setLinkActionError((prev) => ({
+        ...prev,
+        [linkId]: 'Failed to revert: ' + (err?.message || 'Unexpected error'),
+      }));
       setRevertTargetId(null);
     } finally {
       setRevertingId(null);

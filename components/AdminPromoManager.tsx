@@ -161,13 +161,14 @@ export default function AdminPromoManager({
   };
 
   const handleToggleCode = async (id: string, currentActive: boolean) => {
+    setErrorMsg(null);
     try {
       await adminTogglePromoCode(id, !currentActive);
       setPromoCodes((prev) =>
         prev.map((c) => (c.id === id ? { ...c, active: !currentActive } : c))
       );
     } catch (err: any) {
-      alert(err.message || 'Failed to toggle promo code');
+      setErrorMsg(err.message || 'Failed to toggle promo code');
     }
   };
 
@@ -178,6 +179,7 @@ export default function AdminPromoManager({
   const executeDeleteCode = async () => {
     if (!codeToDelete) return;
     setDeletingCode(true);
+    setErrorMsg(null);
     try {
       await adminDeletePromoCode(codeToDelete.id);
       setPromoCodes((prev) => prev.filter((c) => c.id !== codeToDelete.id));
@@ -185,7 +187,8 @@ export default function AdminPromoManager({
       setTimeout(() => setStatusMsg(null), 3000);
       setCodeToDelete(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to delete promo code');
+      setErrorMsg(err.message || 'Failed to delete promo code');
+      setCodeToDelete(null);
     } finally {
       setDeletingCode(false);
     }

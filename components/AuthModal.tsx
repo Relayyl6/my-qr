@@ -201,7 +201,6 @@ export default function AuthModal({ isOpen, onClose, defaultTab = 'login', nextU
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-        onClick={() => handleClaimAction(true)}
       >
         <div
           className="relative w-full max-w-md rounded-3xl border border-border bg-surface-1 p-6 shadow-2xl space-y-4 text-foreground"
