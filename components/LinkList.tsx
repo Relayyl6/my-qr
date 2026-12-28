@@ -254,20 +254,27 @@ export default function LinkList({
                           const res = await publishQrLink(link.id);
                           setPublishingId(null);
                           if (!res.success) {
-                            const featuresUsed: GatedFeatureKey[] = [
-                              ...getRoutingFeatureKeys(link.routingRules),
-                            ];
-                            if (link.customDomain?.id) featuresUsed.push('custom_domain');
-                            if (link.type === 'landing-page' || link.landingPage?.published) {
-                              featuresUsed.push('landing_page');
+                            if (res.requiredPlan) {
+                              const featuresUsed: GatedFeatureKey[] = [
+                                ...getRoutingFeatureKeys(link.routingRules),
+                              ];
+                              if (link.customDomain?.id) featuresUsed.push('custom_domain');
+                              if (link.type === 'landing-page' || link.landingPage?.published) {
+                                featuresUsed.push('landing_page');
+                              }
+                              const publishedCount = links.filter(
+                                (l) => !l.isArchived && l.published !== false && l.id !== link.id
+                              ).length;
+                              setUpgradePrompt({
+                                features: featuresUsed,
+                                extraSlotNeeded: publishedCount + 1,
+                              });
+                            } else {
+                              setLinkActionError((prev) => ({
+                                ...prev,
+                                [link.id]: res.message || 'Could not publish link right now.',
+                              }));
                             }
-                            const publishedCount = links.filter(
-                              (l) => !l.isArchived && l.published !== false && l.id !== link.id
-                            ).length;
-                            setUpgradePrompt({
-                              features: featuresUsed,
-                              extraSlotNeeded: publishedCount + 1,
-                            });
                           } else {
                             router.refresh();
                           }

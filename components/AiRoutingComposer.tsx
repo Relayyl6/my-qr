@@ -9,7 +9,7 @@ import {
 } from '@/lib/ai/features/route-resolver';
 import { CompiledRule } from '@/lib/routing/types';
 import { evaluatePublishRequirements, getRoutingFeatureKeys } from '@/lib/plans';
-import { savePendingDraft } from '@/lib/drafts';
+import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { PublishDraftBar } from './PublishDraftBar';
 import { RoutingRulesSkeleton } from '@/components/WorkspaceSkeletons';
 import {
@@ -526,6 +526,7 @@ export default function AiRoutingComposer({
     setStatusMessage(null);
     try {
       await saveRoutingRulesAction(linkId, compiledRules, { saveMode: 'publish' });
+      clearPendingDraft('routing', linkId);
       setStatusMessage('Rules published! QR scans now route automatically.');
       onRulesUpdated?.();
       setTimeout(() => {

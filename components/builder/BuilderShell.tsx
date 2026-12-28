@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { evaluatePublishRequirements } from '@/lib/plans';
-import { savePendingDraft } from '@/lib/drafts';
+import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { FeatureUpgradeModal } from '@/components/PublishDraftBar';
 
 interface BuilderShellProps {
@@ -104,7 +104,7 @@ export function BuilderShell({
   const publishEvaluation = evaluatePublishRequirements({
     userTier,
     isAdmin,
-    features: ['landing_page'],
+    features: ['visual_studio'],
   });
 
   // Auto-fit zoom cleanly when viewport is smaller than device frame + bezel
@@ -536,6 +536,7 @@ export function BuilderShell({
       if (onSave) {
         await onSave(doc, true);
       }
+      clearPendingDraft('landing_page', pageId);
       setSaveBanner('Page published successfully!');
     } catch (err: any) {
       setSaveBanner(err.message || 'Failed to publish.');

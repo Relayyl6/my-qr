@@ -257,13 +257,6 @@ export default function LinkToolsGrid({
                 onSaved={(nextStyle) => {
                   if (nextStyle) {
                     setSavedQrStyle(nextStyle);
-                    if (typeof window !== 'undefined') {
-                      window.dispatchEvent(
-                        new CustomEvent('dqr-qr-style-updated', {
-                          detail: { linkId, style: nextStyle },
-                        })
-                      );
-                    }
                   }
                   router.refresh();
                 }}

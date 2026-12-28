@@ -178,7 +178,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
         const evalResult = evaluatePublishRequirements({
           userTier: user.tier,
           isAdmin: userIsAdmin,
-          features: ['landing_page'],
+          features: ['visual_studio'],
         });
         if (!evalResult.allowed) {
           throw new Error(`${evalResult.upgradeButtonLabel} to publish Visual Studio pages. You can Save to Draft cleanly.`);

@@ -11,7 +11,7 @@ import {
   revertLandingPageAction,
 } from '@/lib/ai/features/landing-page-builder';
 import { evaluatePublishRequirements } from '@/lib/plans';
-import { savePendingDraft } from '@/lib/drafts';
+import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { compressImageDataUrl } from '@/lib/qr/compressImage';
 import { PublishDraftBar, PremiumTag } from '@/components/PublishDraftBar';
 import {
@@ -216,12 +216,16 @@ export default function PageEditor({
       });
 
       await saveLandingPageAction(linkId, validated, !asDraft);
-      savePendingDraft({
-        tool: 'landing_page',
-        itemId: linkId,
-        section: 'links',
-        payload: validated,
-      });
+      if (asDraft) {
+        savePendingDraft({
+          tool: 'landing_page',
+          itemId: linkId,
+          section: 'links',
+          payload: validated,
+        });
+      } else {
+        clearPendingDraft('landing_page', linkId);
+      }
       setIsActive(!asDraft);
       setStatusMessage({
         text: asDraft
