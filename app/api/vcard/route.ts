@@ -51,7 +51,10 @@ export async function POST(req: NextRequest) {
     const isAdmin = user.email.toLowerCase() === adminEmail;
     const entitlements = getPlanEntitlements(user.tier);
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
     const wantsWhiteLabel = body.showBranding === false;
 

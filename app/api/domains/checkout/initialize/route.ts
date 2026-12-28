@@ -15,7 +15,10 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+    }
 
     const reference = `DOM_${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     let order: any = null;

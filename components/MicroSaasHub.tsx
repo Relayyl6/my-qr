@@ -158,6 +158,8 @@ export default function MicroSaasHub({
   const [printMenu, setPrintMenu] = useState<MicroItem | null>(null);
   const [printWifi, setPrintWifi] = useState<MicroItem | null>(null);
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{ id: string; title: string } | null>(null);
+  const [resetScansTarget, setResetScansTarget] = useState<MicroItem | null>(null);
+  const [resettingScans, setResettingScans] = useState(false);
   const [leadsModalCard, setLeadsModalCard] = useState<MicroItem | null>(null);
   const [copiedLeadKey, setCopiedLeadKey] = useState<string | null>(null);
   const [deletingLeadKey, setDeletingLeadKey] = useState<string | null>(null);
@@ -401,8 +403,14 @@ export default function MicroSaasHub({
     setTimeout(() => setCopiedLeadKey(null), 2000);
   };
 
-  const handleResetScans = async (item: MicroItem) => {
-    if (!window.confirm(`Reset scan/click counter for "${item.title}" to 0?`)) return;
+  const handleResetScans = (item: MicroItem) => {
+    setResetScansTarget(item);
+  };
+
+  const executeResetScans = async () => {
+    if (!resetScansTarget) return;
+    const item = resetScansTarget;
+    setResettingScans(true);
     try {
       const res = await fetch(`/api/microsaas/${item.id}`, {
         method: 'PATCH',
@@ -418,10 +426,14 @@ export default function MicroSaasHub({
       setShorteners((prev) => prev.map(clearCounter));
       setMenus((prev) => prev.map(clearCounter));
       setWifis((prev) => prev.map(clearCounter));
+      setResetScansTarget(null);
       setSuccessMsg(`Scan counter for "${item.title}" reset to 0.`);
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {
+      setResetScansTarget(null);
       setErrorMsg(err.message || 'Error resetting counter');
+    } finally {
+      setResettingScans(false);
     }
   };
 
@@ -4465,6 +4477,18 @@ export default function MicroSaasHub({
         cancelLabel="Cancel"
         isDestructive={true}
         loading={actionLoading}
+      />
+
+      <ConfirmModal
+        isOpen={!!resetScansTarget}
+        onClose={() => setResetScansTarget(null)}
+        onConfirm={executeResetScans}
+        title={`Reset scans for "${resetScansTarget?.title || 'this item'}"?`}
+        description="This clears the scan/click counter back to 0 and resets its recent event log."
+        confirmLabel="Reset Counter"
+        cancelLabel="Cancel"
+        isDestructive={true}
+        loading={resettingScans}
       />
 
       {/* VCARD EXCHANGED LEADS MODAL */}

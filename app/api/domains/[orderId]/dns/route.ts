@@ -69,7 +69,10 @@ export async function POST(
       return NextResponse.json({ error: 'Domain order not found or unauthorized' }, { status: 404 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
     const type = String(body.type || '').toUpperCase() as RecordType;
     const name = String(body.name || '@').trim();
     const content = String(body.content || '').trim();

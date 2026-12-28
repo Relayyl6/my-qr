@@ -17,7 +17,10 @@ export async function POST(
       return NextResponse.json({ error: "vCard not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const email = (body.email || "").toString().trim().toLowerCase();
     const firstName = (body.name || "").toString().trim().slice(0, 50);
     const phone = (body.phone || "").toString().trim().slice(0, 30);

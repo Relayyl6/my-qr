@@ -12,7 +12,10 @@ export async function POST(
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id: listId } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const subject = (body.subject || "").toString().trim();
     const bodyHtml = (body.bodyHtml || "").toString().trim();
 

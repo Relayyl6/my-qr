@@ -8,7 +8,10 @@ const ipRateLimits = new Map<string, { count: number; expiresAt: number }>();
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const rawEmail = (body.email || "").toString().trim().toLowerCase();
     const source = (body.source || "footer").toString().slice(0, 32);
 

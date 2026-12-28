@@ -107,15 +107,28 @@ export async function GET(
       }
     }
 
-    let target = spec.destinationUrl || APP_URL;
+    let target = String(spec.destinationUrl || APP_URL).trim();
 
-    // Guard against self-redirect loops
+    // Reject non-http(s) protocols (e.g., javascript:, data:)
+    try {
+      const parsedTarget = new URL(target);
+      if (parsedTarget.protocol !== "http:" && parsedTarget.protocol !== "https:") {
+        target = APP_URL;
+      }
+    } catch {
+      target = APP_URL;
+    }
+
+    // Guard against self-redirect loops (both /s/:slug and root /:slug)
     try {
       const targetUrl = new URL(target);
       const reqUrl = new URL(req.url);
       if (
         (targetUrl.hostname === reqUrl.hostname || targetUrl.hostname.includes('vercel.app')) &&
-        (targetUrl.pathname === `/s/${slug}` || targetUrl.pathname === `/s/${slug}/`)
+        (targetUrl.pathname === `/s/${slug}` ||
+          targetUrl.pathname === `/s/${slug}/` ||
+          targetUrl.pathname === `/${slug}` ||
+          targetUrl.pathname === `/${slug}/`)
       ) {
         return NextResponse.redirect(new URL("/?error=self_redirect_prevented", req.url));
       }
@@ -142,9 +155,15 @@ export async function GET(
     const isAndroid = /android/.test(userAgent);
 
     if (isIos && spec.iosUrl) {
-      target = spec.iosUrl;
+      try {
+        const u = new URL(String(spec.iosUrl));
+        if (u.protocol === "http:" || u.protocol === "https:") target = u.toString();
+      } catch {}
     } else if (isAndroid && spec.androidUrl) {
-      target = spec.androidUrl;
+      try {
+        const u = new URL(String(spec.androidUrl));
+        if (u.protocol === "http:" || u.protocol === "https:") target = u.toString();
+      } catch {}
     }
 
     // 5. UTM Parameter Injection
@@ -166,10 +185,29 @@ export async function GET(
     const ogImage = spec.ogImage || "";
 
     if (isCrawler || (spec.ogTitle && req.nextUrl.searchParams.get('preview') === 'true')) {
-      const escapedTitle = ogTitle.replace(/"/g, '&quot;');
-      const escapedDesc = ogDesc.replace(/"/g, '&quot;');
-      const escapedImage = ogImage.replace(/"/g, '&quot;');
-      const safeTarget = target.replace(/"/g, '&quot;');
+      const escapeHtml = (value: unknown) =>
+        String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+
+      const safeOgImage = (() => {
+        if (!ogImage) return '';
+        try {
+          const parsed = new URL(String(ogImage));
+          return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '';
+        } catch {
+          return '';
+        }
+      })();
+
+      const escapedTitle = escapeHtml(ogTitle);
+      const escapedDesc = escapeHtml(ogDesc);
+      const escapedImage = escapeHtml(safeOgImage);
+      const escapedReqUrl = escapeHtml(req.url);
+      const safeTarget = escapeHtml(target);
 
       return new NextResponse(
         `<!DOCTYPE html>
@@ -181,12 +219,12 @@ export async function GET(
             <meta property="og:type" content="website" />
             <meta property="og:title" content="${escapedTitle}" />
             <meta property="og:description" content="${escapedDesc}" />
-            ${ogImage ? `<meta property="og:image" content="${escapedImage}" />` : ''}
-            <meta property="og:url" content="${req.url}" />
+            ${safeOgImage ? `<meta property="og:image" content="${escapedImage}" />` : ''}
+            <meta property="og:url" content="${escapedReqUrl}" />
             <meta name="twitter:card" content="summary_large_image" />
             <meta name="twitter:title" content="${escapedTitle}" />
             <meta name="twitter:description" content="${escapedDesc}" />
-            ${ogImage ? `<meta name="twitter:image" content="${escapedImage}" />` : ''}
+            ${safeOgImage ? `<meta name="twitter:image" content="${escapedImage}" />` : ''}
             <meta http-equiv="refresh" content="0;url=${safeTarget}" />
           </head>
           <body style="font-family: sans-serif; background: #0c0f0d; color: #fff; padding: 40px; text-align: center;">

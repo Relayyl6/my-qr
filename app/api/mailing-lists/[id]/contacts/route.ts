@@ -55,7 +55,10 @@ export async function POST(
       );
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const rawEmail = (body.email || "").toString().trim().toLowerCase();
     const firstName = (body.firstName || "").toString().trim().slice(0, 50);
 
@@ -139,7 +142,10 @@ export async function PATCH(
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const { contactId, firstName, email, status } = body;
 
     if (!contactId) {

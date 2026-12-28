@@ -132,7 +132,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+    }
     const code = String(body.code || '').trim().toUpperCase();
     const rawPlan = String(body.plan || 'pro').toLowerCase();
     const planId: PlanTier =

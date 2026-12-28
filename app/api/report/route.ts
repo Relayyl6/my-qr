@@ -5,21 +5,31 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { targetType = 'vcard', targetSlug, targetTitle, reason = 'spam', details = '' } = body;
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+    }
+    const ALLOWED_TYPES = new Set(['vcard', 'link', 'menu', 'wifi']);
+    const rawTargetType = typeof body.targetType === 'string' ? body.targetType : 'vcard';
+    const targetType = ALLOWED_TYPES.has(rawTargetType) ? rawTargetType : 'vcard';
+    const targetSlug = typeof body.targetSlug === 'string' ? body.targetSlug.trim().slice(0, 120) : '';
+    const targetTitle = typeof body.targetTitle === 'string' ? body.targetTitle.trim().slice(0, 160) : '';
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 80) : 'spam';
+    const details = typeof body.details === 'string' ? body.details.slice(0, 500) : '';
 
-    if (!targetSlug || typeof targetSlug !== 'string') {
+    if (!targetSlug) {
       return NextResponse.json({ error: 'targetSlug is required.' }, { status: 400 });
     }
 
     const reportId = `rep_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const forwardedFor = req.headers.get('x-forwarded-for') || '';
     const reporterIp = forwardedFor.split(',')[0].trim() || 'unknown';
+    const encodedSlug = encodeURIComponent(targetSlug);
 
-    let targetUrl = `/c/${targetSlug}`;
-    if (targetType === 'link') targetUrl = `/id/${targetSlug}`;
-    else if (targetType === 'menu') targetUrl = `/m/${targetSlug}`;
-    else if (targetType === 'wifi') targetUrl = `/w/${targetSlug}`;
+    let targetUrl = `/c/${encodedSlug}`;
+    if (targetType === 'link') targetUrl = `/id/${encodedSlug}`;
+    else if (targetType === 'menu') targetUrl = `/m/${encodedSlug}`;
+    else if (targetType === 'wifi') targetUrl = `/w/${encodedSlug}`;
 
     const newReport = {
       id: reportId,
@@ -28,7 +38,7 @@ export async function POST(req: NextRequest) {
       targetTitle: targetTitle || targetSlug,
       targetUrl,
       reason,
-      details: typeof details === 'string' ? details.slice(0, 500) : '',
+      details,
       reporterIp,
       timestamp: new Date().toISOString(),
       status: 'pending',
