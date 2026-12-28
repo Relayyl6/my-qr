@@ -476,7 +476,58 @@ export default function QrArtStudio({
   const hasCenterGraphic = Boolean(activeCenterUri);
   const isGradientActive = styleSpec.gradientType !== 'none' && styleSpec.gradientColors[0] !== styleSpec.gradientColors[1];
 
-  const exportLiveSvgWithBackdrop = async (format: 'png' | 'svg', filename: string) => {
+  const buildJpegPdfBlob = (jpegBytes: Uint8Array, w: number, h: number): Blob => {
+    const encoder = new TextEncoder();
+    const parts: BlobPart[] = [];
+    const offsets: number[] = [0];
+    let bytePos = 0;
+
+    const pushBytes = (bytes: Uint8Array) => {
+      parts.push(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+      bytePos += bytes.byteLength;
+    };
+    const pushStr = (s: string) => pushBytes(encoder.encode(s));
+
+    // 8.5in x 8.5in print sheet with balanced quiet margin
+    const pagePts = 612;
+    const drawPts = 468;
+    const offsetPts = (pagePts - drawPts) / 2;
+    const contentStream = `q\n${drawPts} 0 0 ${drawPts} ${offsetPts} ${offsetPts} cm\n/Im1 Do\nQ\n`;
+
+    pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+    offsets.push(bytePos);
+    pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    offsets.push(bytePos);
+    pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+    offsets.push(bytePos);
+    pushStr(
+      `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pagePts} ${pagePts}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+    );
+
+    offsets.push(bytePos);
+    pushStr(
+      `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+    );
+    pushBytes(jpegBytes);
+    pushStr('\nendstream\nendobj\n');
+
+    offsets.push(bytePos);
+    pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+    const xrefPos = bytePos;
+    let xref = `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+    for (let i = 1; i < offsets.length; i++) {
+      xref += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pushStr(`${xref}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+
+    return new Blob(parts, { type: 'application/pdf' });
+  };
+
+  const exportLiveSvgWithBackdrop = async (format: 'png' | 'svg' | 'pdf', filename: string) => {
     const svgEl = svgRef.current;
     if (!svgEl) {
       setStudioNotice('QR preview not ready yet. Please try again.');
@@ -516,11 +567,32 @@ export default function QrArtStudio({
       canvas.height = outSize;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas 2D context unavailable');
-      if (!(transparentBg && exportMode === 'pure-qr')) {
+      if (format === 'pdf' || !(transparentBg && exportMode === 'pure-qr')) {
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, outSize, outSize);
       }
       ctx.drawImage(img, 0, 0, outSize, outSize);
+
+      if (format === 'pdf') {
+        const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.96);
+        const b64 = jpegDataUrl.split(',')[1] || '';
+        const bin = atob(b64);
+        const jpegBytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          jpegBytes[i] = bin.charCodeAt(i);
+        }
+        const pdfBlob = buildJpegPdfBlob(jpegBytes, outSize, outSize);
+        const pdfUrl = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = pdfUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(pdfUrl), 1500);
+        return;
+      }
+
       const pngUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = pngUrl;
@@ -529,7 +601,7 @@ export default function QrArtStudio({
       a.click();
       a.remove();
     } catch {
-      setStudioNotice('Could not export custom artwork PNG. Try SVG export instead.');
+      setStudioNotice(`Could not export custom artwork ${format.toUpperCase()}. Please try again.`);
     } finally {
       URL.revokeObjectURL(svgUrl);
     }
@@ -555,10 +627,6 @@ export default function QrArtStudio({
     }
 
     if (backdropArt?.src) {
-      if (format === 'pdf') {
-        setStudioNotice('Custom drawn & full-array club logo QR codes export as high-res PNG (1080px) or scalable SVG.');
-        return;
-      }
       await exportLiveSvgWithBackdrop(format, filename);
       return;
     }
