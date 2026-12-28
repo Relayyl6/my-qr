@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/motion';
 import { TOUR_SPLASH_COOLDOWN_MS, TOUR_SPLASH_STORAGE_KEY } from '@/lib/splashGate';
+import { warmLandingImages } from '@/lib/preloadAssets';
 
 const PREFIX_WORD = 'DYNAMIC';
 const SUFFIX_WORD = 'QR';
@@ -30,6 +31,9 @@ export default function BrandBootSplash() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    // Warm & decode all landing/product-tour images silently in the background
+    warmLandingImages();
 
     // Clear legacy broken sticky session flag from earlier build
     try {

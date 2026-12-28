@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import HeroSection from './landing/HeroSection';
+import { warmLandingImages } from '@/lib/preloadAssets';
 import GrowthTreeShowcase from './landing/GrowthTreeShowcase';
 import UseCaseProofStrip from './landing/UseCaseProofStrip';
 import LockscreenChangelogStack from './landing/LockscreenChangelogStack';
@@ -21,6 +23,10 @@ interface Props {
 }
 
 export default function AppleProductTour({ onOpenWorkspace }: Props) {
+  useEffect(() => {
+    warmLandingImages();
+  }, []);
+
   const handleOpenWorkspace = () => {
     if (onOpenWorkspace) {
       onOpenWorkspace();

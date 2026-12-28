@@ -813,7 +813,8 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                     <img
                       src="/images/mock-iphone.png"
                       alt="iPhone displaying DynamicQR Smart Routing rules"
-                      loading="lazy"
+                      loading="eager"
+                      decoding="async"
                       className="absolute inset-0 z-10 w-full h-full object-contain pointer-events-none select-none"
                     />
 
@@ -883,14 +884,16 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                         <img
                           src={card.imageLight}
                           alt={card.imageAlt}
-                          loading="lazy"
+                          loading="eager"
+                          decoding="async"
                           className="w-full h-full object-cover object-top dark:hidden transition-transform duration-700 ease-out group-hover:scale-105"
                         />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={card.imageDark}
                           alt={card.imageAlt}
-                          loading="lazy"
+                          loading="eager"
+                          decoding="async"
                           className="w-full h-full object-cover object-top hidden dark:block transition-transform duration-700 ease-out group-hover:scale-105"
                         />
                       </>
@@ -899,7 +902,8 @@ export default function GrowthTreeShowcase({ onOpenWorkspace }: GrowthTreeShowca
                       <img
                         src={card.imageLight}
                         alt={card.imageAlt}
-                        loading="lazy"
+                        loading="eager"
+                        decoding="async"
                         className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
                       />
                     )}

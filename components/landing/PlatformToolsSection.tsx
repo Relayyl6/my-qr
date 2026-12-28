@@ -287,7 +287,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                   alt={tool.screenshotAlt}
                   width={1200}
                   height={760}
-                  loading="lazy"
+                  loading="eager"
+                  decoding="async"
                   className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-300 ${
                     active ? 'opacity-100' : 'opacity-25'
                   }`}
@@ -404,7 +405,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                         alt=""
                         width={36}
                         height={36}
-                        loading="lazy"
+                        loading="eager"
+                        decoding="async"
                         aria-hidden="true"
                         className="w-8 h-8 rounded-lg object-cover object-top shrink-0 border border-border"
                       />
@@ -434,7 +436,8 @@ export default function PlatformToolsSection({ onOpenWorkspace }: PlatformToolsS
                           alt={tool.screenshotAlt}
                           width={960}
                           height={540}
-                          loading="lazy"
+                          loading="eager"
+                          decoding="async"
                           className="w-full aspect-[16/9] max-h-[165px] object-cover object-top rounded-xl border border-border"
                         />
                         <p className="text-xs text-muted-foreground leading-relaxed">{tool.shortDesc}</p>
