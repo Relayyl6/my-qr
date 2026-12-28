@@ -4,6 +4,7 @@ import { evaluateRules } from '@/lib/routing/evaluate';
 import { recordQrLinkScan, shouldIgnoreHit } from '@/lib/analytics/microSaasScan';
 import { normalizePlanTier } from '@/lib/plans';
 import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
+import { applyTracking, type LinkRecordTracking } from '@/lib/url/validateAndTrack';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -26,7 +27,15 @@ export async function GET(
   }
 
   // Sanitize and decode the incoming shortCode strictly (preserve original case for Base62!)
-  const rawDecoded = decodeURIComponent(rawShortCode).trim();
+  let rawDecoded: string;
+  try {
+    rawDecoded = decodeURIComponent(rawShortCode).trim();
+  } catch {
+    return NextResponse.redirect(new URL('/not-found', request.url));
+  }
+  if (!rawDecoded) {
+    return NextResponse.redirect(new URL('/not-found', request.url));
+  }
   const folded = rawDecoded.toLowerCase();
 
   // 1. Find link: exact Base62 match first, then case-folded slugFold / case-insensitive match
@@ -135,9 +144,14 @@ export async function GET(
     now: new Date(),
   });
 
+  const savedTracking =
+    link.tracking && typeof link.tracking === 'object' && !Array.isArray(link.tracking)
+      ? (link.tracking as unknown as LinkRecordTracking)
+      : null;
+
   const finalDestination = isLandingPage
     ? new URL(`/page/${link.shortCode}`, request.url).toString()
-    : evaluation.destination;
+    : applyTracking(evaluation.destination, savedTracking);
   const ruleFiredId = isLandingPage ? null : evaluation.ruleFiredId;
 
   // 4. Log detailed scan and increment count via shared deduped helper (cross-instance DB + memory debounce)

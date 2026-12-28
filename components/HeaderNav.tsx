@@ -345,7 +345,7 @@ export default function HeaderNav({
             {/* Left: Clean Brand Logo Only */}
             <div className="flex items-center shrink-0">
               <a
-                href="#workspace"
+                href="/#workspace"
                 onClick={(e) => {
                   if (onTabChange) {
                     e.preventDefault();

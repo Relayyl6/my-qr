@@ -1,11 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Edit3, Loader2, Pause, Play, Save, Tag, X } from 'lucide-react';
-import type { LinkRecordTracking } from '@/lib/url/validateAndTrack';
+import { useRouter } from 'next/navigation';
+import { Check, ChevronDown, ChevronUp, Copy, Edit3, Globe, Loader2, Pause, Play, Save, Tag, X } from 'lucide-react';
+import { applyTracking, type LinkRecordTracking } from '@/lib/url/validateAndTrack';
+import { formatShortUrl } from '@/lib/short-url';
 
 interface LinkDetailClientProps {
   id: string;
+  initialShortCode: string;
+  shortHost: string;
   initialLabel: string;
   initialDestination: string;
   initialPublished: boolean;
@@ -30,6 +34,8 @@ const UTM_FIELDS = [
  */
 export default function LinkDetailClient({
   id,
+  initialShortCode,
+  shortHost,
   initialLabel,
   initialDestination,
   initialPublished,
@@ -39,8 +45,11 @@ export default function LinkDetailClient({
   initialTags = [],
   aliases,
 }: LinkDetailClientProps) {
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [utmOpen, setUtmOpen] = useState(false);
+  const [shortCode, setShortCode] = useState(initialShortCode);
+  const [savedShortCode, setSavedShortCode] = useState(initialShortCode);
   const [label, setLabel] = useState(initialLabel);
   const [destination, setDestination] = useState(initialDestination);
   const [published, setPublished] = useState(initialPublished);
@@ -58,10 +67,12 @@ export default function LinkDetailClient({
   const [tags, setTags] = useState<string[]>(initialTags);
   const [tagsInput, setTagsInput] = useState(initialTags.join(', '));
   const [saving, setSaving] = useState(false);
+  const [copiedPreview, setCopiedPreview] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const patchLink = async (payload: {
     title?: string;
+    short_code?: string;
     destination?: string;
     status?: 'active' | 'paused';
     tracking?: LinkRecordTracking | null;
@@ -86,6 +97,10 @@ export default function LinkDetailClient({
       }
       if (json.data) {
         setLabel(json.data.title || '');
+        if (typeof json.data.code === 'string' && json.data.code) {
+          setShortCode(json.data.code);
+          setSavedShortCode(json.data.code);
+        }
         setDestination(json.data.destination || destination);
         setPublished(json.data.status === 'active');
         if (typeof json.data.version === 'number') setVersion(json.data.version);
@@ -107,7 +122,14 @@ export default function LinkDetailClient({
           setTagsInput(json.data.tags.join(', '));
         }
       }
-      setFeedback({ tone: 'ok', text: 'Saved. Your printed QR code stays unchanged.' });
+      const renamed = Boolean(payload.short_code && payload.short_code !== savedShortCode);
+      setFeedback({
+        tone: 'ok',
+        text: renamed
+          ? 'Saved! Your old short code is kept working automatically as an alias.'
+          : 'Saved. Your printed QR code stays unchanged.',
+      });
+      router.refresh();
       return true;
     } catch {
       setFeedback({ tone: 'err', text: 'Network error while saving changes.' });
@@ -135,8 +157,10 @@ export default function LinkDetailClient({
       .filter(Boolean)
       .slice(0, 12);
 
+    const nextShortCode = shortCode.trim();
     const ok = await patchLink({
       title: label,
+      ...(nextShortCode && nextShortCode !== savedShortCode ? { short_code: nextShortCode } : {}),
       destination,
       tracking: nextTracking,
       notes: notes.trim() || null,
@@ -154,22 +178,82 @@ export default function LinkDetailClient({
 
   const activeUtmEntries = UTM_FIELDS.filter(({ key }) => Boolean(tracking?.params?.[key]));
 
-  const buildUtmPreviewUrl = () => {
+  const draftUtmEntries = UTM_FIELDS.map(({ key, label: fieldLabel }) => ({
+    key,
+    fieldLabel,
+    value: utmDraft[key].trim(),
+  })).filter((entry) => Boolean(entry.value));
+
+  const previewTags = tagsInput
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+
+  const previewTracking: LinkRecordTracking | null =
+    draftUtmEntries.length > 0
+      ? {
+          params: Object.fromEntries(draftUtmEntries.map((e) => [e.key, e.value])),
+          conflictPolicy: utmDraft.conflictPolicy === 'overwrite' ? 'overwrite' : 'keep_existing',
+        }
+      : null;
+
+  const utmPreviewUrl = applyTracking(destination, previewTracking);
+
+  const previewMeta = (() => {
     try {
-      const u = new URL(destination);
-      for (const { key } of UTM_FIELDS) {
-        const val = utmDraft[key].trim();
-        if (!val) continue;
-        const paramName = `utm_${key}`;
-        if (utmDraft.conflictPolicy === 'overwrite' || !u.searchParams.has(paramName)) {
-          u.searchParams.set(paramName, val);
+      const parsed = new URL(utmPreviewUrl);
+      const baseParsed = new URL(destination);
+      const keptExistingKeys: string[] = [];
+      const appliedKeys: string[] = [];
+
+      for (const entry of draftUtmEntries) {
+        const paramName = `utm_${entry.key}`;
+        if (utmDraft.conflictPolicy === 'keep_existing' && baseParsed.searchParams.has(paramName)) {
+          keptExistingKeys.push(paramName);
+        } else {
+          appliedKeys.push(paramName);
         }
       }
-      return u.toString();
+
+      const highlightSet = new Set(appliedKeys);
+      const originAndPath = `${parsed.origin}${parsed.pathname}`;
+      const queryEntries = Array.from(parsed.searchParams.entries());
+      const hash = parsed.hash || '';
+
+      return {
+        host: parsed.hostname.replace(/^www\./, ''),
+        pathname: parsed.pathname === '/' ? '' : parsed.pathname,
+        originAndPath,
+        queryEntries,
+        hash,
+        highlightSet,
+        keptExistingKeys,
+        valid: true,
+      };
     } catch {
-      return destination;
+      return {
+        host: destination || 'your-destination.com',
+        pathname: '',
+        originAndPath: destination,
+        queryEntries: [] as Array<[string, string]>,
+        hash: '',
+        highlightSet: new Set<string>(),
+        keptExistingKeys: [] as string[],
+        valid: false,
+      };
     }
+  })();
+
+  const handleCopyPreviewUrl = async (urlToCopy: string) => {
+    try {
+      await navigator.clipboard.writeText(urlToCopy);
+      setCopiedPreview(true);
+      window.setTimeout(() => setCopiedPreview(false), 1800);
+    } catch {}
   };
+
+  const savedTaggedUrl = applyTracking(destination, tracking);
 
   return (
     <div className="space-y-3">
@@ -224,8 +308,38 @@ export default function LinkDetailClient({
       {editing ? (
         <form onSubmit={handleSave} className="rounded-xl bg-surface-2 border border-border p-3.5 space-y-3">
           <div className="space-y-1">
+            <label htmlFor="edit-link-shortcode" className="text-xs font-semibold text-muted-foreground">
+              Short code
+            </label>
+            <div className="flex items-center rounded-xl bg-surface-1 border border-border overflow-hidden focus-within:border-[#007A52] dark:focus-within:border-[#00E9A3] transition-colors">
+              <span className="px-3 min-h-[44px] inline-flex items-center text-sm font-mono text-muted-foreground border-r border-border bg-surface-2/60 select-none shrink-0">
+                /
+              </span>
+              <input
+                id="edit-link-shortcode"
+                type="text"
+                maxLength={40}
+                value={shortCode}
+                onChange={(e) => setShortCode(e.target.value.replace(/\s+/g, '-'))}
+                placeholder="googledrive"
+                className="w-full min-h-[44px] bg-transparent px-3 text-sm font-mono text-foreground outline-none"
+              />
+            </div>
+            <p className="text-[11px] font-mono text-muted-foreground break-all">
+              Preview:{' '}
+              <span className="text-[#007A52] dark:text-[#00E9A3] font-semibold">
+                {formatShortUrl({ code: shortCode.trim() || savedShortCode }, { domain: shortHost })}
+              </span>
+              {shortCode.trim() && shortCode.trim() !== savedShortCode && (
+                <span className="block font-sans text-[10.5px] text-amber-700 dark:text-amber-300 mt-0.5">
+                  Renaming keeps /{savedShortCode} active as a working alias so printed QR codes never break.
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="space-y-1">
             <label htmlFor="edit-link-title" className="text-xs font-semibold text-muted-foreground">
-              Title
+              Label <span className="font-normal text-muted-foreground/70">(optional)</span>
             </label>
             <input
               id="edit-link-title"
@@ -233,6 +347,7 @@ export default function LinkDetailClient({
               maxLength={80}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
+              placeholder="Google Drive"
               className="w-full min-h-[44px] rounded-xl bg-surface-1 border border-border px-3.5 text-sm text-foreground"
             />
           </div>
@@ -337,16 +452,132 @@ export default function LinkDetailClient({
                   />
                 </div>
 
-                {UTM_FIELDS.some(({ key }) => Boolean(utmDraft[key].trim())) && (
-                  <div className="rounded-lg bg-surface-2 border border-border px-3 py-2 space-y-0.5">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground block">
-                      Tagged Destination Preview
+                <div className="rounded-xl bg-surface-2/80 border border-border overflow-hidden">
+                  <div className="px-3 py-2 border-b border-border/70 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-muted-foreground">
+                      Live UTM &amp; Metadata Preview
                     </span>
-                    <p className="text-[11px] font-mono text-[#007A52] dark:text-[#00E9A3] break-all">
-                      {buildUtmPreviewUrl()}
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyPreviewUrl(utmPreviewUrl)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border bg-surface-1 hover:bg-surface-3 text-[10.5px] font-medium text-foreground transition-colors cursor-pointer"
+                    >
+                      {copiedPreview ? (
+                        <Check className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3]" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-muted-foreground" />
+                      )}
+                      <span>{copiedPreview ? 'Copied' : 'Copy URL'}</span>
+                    </button>
                   </div>
-                )}
+
+                  <div className="p-3 space-y-2.5">
+                    {/* Tagged destination URL with highlighted UTM parameters */}
+                    <div className="rounded-lg bg-surface-1 border border-border px-2.5 py-2 space-y-1">
+                      <span className="text-[9.5px] font-mono uppercase tracking-wider text-muted-foreground block">
+                        Redirect destination
+                      </span>
+                      {previewMeta.valid ? (
+                        <p className="text-[11px] font-mono break-all leading-relaxed text-foreground/85">
+                          <span>{previewMeta.originAndPath}</span>
+                          {previewMeta.queryEntries.length > 0 && (
+                            <>
+                              <span className="text-muted-foreground">?</span>
+                              {previewMeta.queryEntries.map(([k, v], idx) => {
+                                const isAdded = previewMeta.highlightSet.has(k);
+                                return (
+                                  <React.Fragment key={`${k}-${idx}`}>
+                                    {idx > 0 && <span className="text-muted-foreground">&amp;</span>}
+                                    <span
+                                      className={
+                                        isAdded
+                                          ? 'px-0.5 rounded bg-[#007A52]/12 dark:bg-[#00E9A3]/18 text-[#007A52] dark:text-[#00E9A3] font-semibold'
+                                          : 'text-foreground/75'
+                                      }
+                                    >
+                                      {k}={v}
+                                    </span>
+                                  </React.Fragment>
+                                );
+                              })}
+                            </>
+                          )}
+                          {previewMeta.hash && (
+                            <span className="text-muted-foreground">{previewMeta.hash}</span>
+                          )}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-mono break-all text-muted-foreground">
+                          {utmPreviewUrl}
+                        </p>
+                      )}
+                      {previewMeta.keptExistingKeys.length > 0 && (
+                        <p className="text-[10.5px] text-amber-700 dark:text-amber-300">
+                          Keeping destination value for {previewMeta.keptExistingKeys.join(', ')}. Switch policy to overwrite.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Metadata / Campaign attribution preview card */}
+                    <div className="rounded-lg bg-surface-1 border border-border px-3 py-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono text-muted-foreground min-w-0">
+                          <Globe className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3] shrink-0" />
+                          <span className="truncate">
+                            {previewMeta.host}
+                            {previewMeta.pathname}
+                          </span>
+                        </span>
+                        <span className="text-[9.5px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 border border-border text-muted-foreground shrink-0">
+                          {utmDraft.conflictPolicy === 'overwrite' ? 'Overwrite' : 'Keep existing'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-semibold text-foreground truncate">
+                        {label.trim() || 'Untitled QR link'}
+                      </p>
+
+                      {draftUtmEntries.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1">
+                          {draftUtmEntries.map((entry) => (
+                            <span
+                              key={entry.key}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#007A52]/8 dark:bg-[#00E9A3]/12 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10px] text-foreground"
+                            >
+                              <span className="text-muted-foreground">{entry.fieldLabel}=</span>
+                              <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                                {entry.value}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground">
+                          Type a source, medium, or campaign above to preview how UTM metadata attaches.
+                        </p>
+                      )}
+
+                      {previewTags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          {previewTags.map((tag, idx) => (
+                            <span
+                              key={`${tag}-${idx}`}
+                              className="px-1.5 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] text-muted-foreground"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {notes.trim() && (
+                        <p className="text-[11px] text-muted-foreground line-clamp-2 pt-0.5 border-t border-border/60">
+                          {notes.trim()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -389,18 +620,37 @@ export default function LinkDetailClient({
             </div>
 
             {activeUtmEntries.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {activeUtmEntries.map(({ key, label: fieldLabel }) => (
-                  <span
-                    key={key}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#007A52]/8 dark:bg-[#00E9A3]/10 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10.5px] text-foreground"
-                  >
-                    <span className="text-muted-foreground">{fieldLabel}=</span>
-                    <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
-                      {tracking?.params?.[key]}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeUtmEntries.map(({ key, label: fieldLabel }) => (
+                    <span
+                      key={key}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#007A52]/8 dark:bg-[#00E9A3]/10 border border-[#007A52]/20 dark:border-[#00E9A3]/25 font-mono text-[10.5px] text-foreground"
+                    >
+                      <span className="text-muted-foreground">{fieldLabel}=</span>
+                      <span className="font-semibold text-[#007A52] dark:text-[#00E9A3]">
+                        {tracking?.params?.[key]}
+                      </span>
                     </span>
-                  </span>
-                ))}
+                  ))}
+                </div>
+                <div className="rounded-lg bg-surface-2/70 border border-border px-2.5 py-1.5 flex items-center justify-between gap-2">
+                  <p className="text-[10.5px] font-mono text-[#007A52] dark:text-[#00E9A3] truncate" title={savedTaggedUrl}>
+                    {savedTaggedUrl}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPreviewUrl(savedTaggedUrl)}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-border bg-surface-1 hover:bg-surface-3 text-[10px] font-medium text-foreground shrink-0 cursor-pointer"
+                  >
+                    {copiedPreview ? (
+                      <Check className="w-2.5 h-2.5 text-[#007A52] dark:text-[#00E9A3]" />
+                    ) : (
+                      <Copy className="w-2.5 h-2.5 text-muted-foreground" />
+                    )}
+                    <span>{copiedPreview ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">

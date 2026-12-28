@@ -46,7 +46,10 @@ export async function POST(req: NextRequest) {
     const adminEmail = (process.env.ADMIN_EMAIL || '__NO_ADMIN_CONFIGURED__').toLowerCase();
     const isAdmin = user.email.toLowerCase() === adminEmail;
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const shouldPublish = body.saveMode === "publish" || (body.saveMode !== "draft" && body.active === true);
 
     if (shouldPublish) {
@@ -176,7 +179,10 @@ export async function PUT(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const id = body.id;
     if (!id) return NextResponse.json({ error: "Missing link ID" }, { status: 400 });
 

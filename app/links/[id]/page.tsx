@@ -395,7 +395,9 @@ export default async function LinkDetailsPage({
 
                 <LinkDetailClient
                   id={link.id}
-                  initialLabel={link.label || link.shortCode}
+                  initialShortCode={link.shortCode}
+                  shortHost={link.customDomain?.domain || APP_URL}
+                  initialLabel={link.label || ''}
                   initialDestination={link.destinationUrl}
                   initialPublished={link.published}
                   initialVersion={link.version}

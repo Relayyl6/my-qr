@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { problemResponse } from '@/lib/api/v1/problem';
@@ -9,7 +10,7 @@ import {
   validateDestinationUrl,
   type LinkRecordTracking,
 } from '@/lib/url/validateAndTrack';
-import { formatShortUrl } from '@/lib/short-url';
+import { formatShortUrl, validateCustomBackHalf } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
@@ -158,6 +159,7 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
   const body = (await req.json().catch(() => null)) as {
     destination?: string;
     title?: string;
+    short_code?: string;
     status?: 'active' | 'paused';
     tracking?: LinkRecordTracking | null;
     notes?: string | null;
@@ -167,6 +169,8 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
   const data: {
     destinationUrl?: string;
     label?: string;
+    shortCode?: string;
+    slugFold?: string;
     published?: boolean;
     tracking?: any;
     notes?: string | null;
@@ -175,6 +179,56 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
   } = {
     version: existing.version + 1,
   };
+
+  let previousShortCodeToAlias: string | null = null;
+  let reclaimOwnAliasId: string | null = null;
+
+  if (typeof body?.short_code === 'string') {
+    const requested = body.short_code.trim();
+    if (requested && requested !== existing.shortCode) {
+      const slugCheck = validateCustomBackHalf(requested);
+      if (!slugCheck.ok) {
+        return problemResponse({
+          code: 'slug_unavailable',
+          title: 'Invalid short code',
+          status: 400,
+          detail: slugCheck.message,
+          errors: [{ field: 'short_code', message: slugCheck.message }],
+        });
+      }
+
+      if (slugCheck.slugFold !== existing.slugFold) {
+        const [linkClash, aliasClash] = await Promise.all([
+          prisma.qrLink.findFirst({
+            where: { slugFold: slugCheck.slugFold, NOT: { id: existing.id } },
+            select: { id: true },
+          }),
+          prisma.linkAlias.findUnique({
+            where: { slugFold: slugCheck.slugFold },
+            select: { id: true, qrLinkId: true },
+          }),
+        ]);
+
+        if (linkClash || (aliasClash && aliasClash.qrLinkId !== existing.id)) {
+          return problemResponse({
+            code: 'slug_unavailable',
+            title: 'Short code already taken',
+            status: 409,
+            detail: `"/${slugCheck.code}" is already in use. Please choose another short code.`,
+            errors: [{ field: 'short_code', message: 'This short code is already taken.' }],
+          });
+        }
+
+        if (aliasClash && aliasClash.qrLinkId === existing.id) {
+          reclaimOwnAliasId = aliasClash.id;
+        }
+        previousShortCodeToAlias = existing.shortCode;
+      }
+
+      data.shortCode = slugCheck.code;
+      data.slugFold = slugCheck.slugFold;
+    }
+  }
 
   if (typeof body?.destination === 'string') {
     const check = validateDestinationUrl(body.destination);
@@ -243,23 +297,61 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     data.tags = Array.from(dedup);
   }
 
-  const updateRes = await prisma.qrLink.updateMany({
-    where: {
-      id: existing.id,
-      userId: auth.actor.workspaceOwnerId,
-      version: existing.version,
-    },
-    data,
-  });
+  try {
+    const updatedCount = await prisma.$transaction(async (tx) => {
+      const updateRes = await tx.qrLink.updateMany({
+        where: {
+          id: existing.id,
+          userId: auth.actor.workspaceOwnerId,
+          version: existing.version,
+        },
+        data,
+      });
 
-  if (updateRes.count !== 1) {
-    return problemResponse({
-      code: 'stale_version',
-      title: 'Version conflict',
-      status: 412,
-      detail: 'This link was modified concurrently. Refetch to obtain the latest ETag and retry.',
+      if (updateRes.count !== 1) return 0;
+
+      if (reclaimOwnAliasId) {
+        await tx.linkAlias.delete({ where: { id: reclaimOwnAliasId } });
+      }
+
+      if (previousShortCodeToAlias) {
+        const oldFold = previousShortCodeToAlias.toLowerCase();
+        await tx.linkAlias.upsert({
+          where: { slugFold: oldFold },
+          update: {},
+          create: {
+            qrLinkId: existing.id,
+            code: previousShortCodeToAlias,
+            slugFold: oldFold,
+            createdById: auth.actor.userId,
+          },
+        });
+      }
+
+      return 1;
     });
+
+    if (updatedCount !== 1) {
+      return problemResponse({
+        code: 'stale_version',
+        title: 'Version conflict',
+        status: 412,
+        detail: 'This link was modified concurrently. Refetch to obtain the latest ETag and retry.',
+      });
+    }
+  } catch (err: any) {
+    if (err?.code === 'P2002') {
+      return problemResponse({
+        code: 'slug_unavailable',
+        title: 'Short code already taken',
+        status: 409,
+        detail: 'That short code is already in use. Please choose another.',
+      });
+    }
+    throw err;
   }
+
+  revalidatePath(`/links/${existing.id}`);
 
   const updated = await prisma.qrLink.findUnique({ where: { id: existing.id } });
   if (!updated) {

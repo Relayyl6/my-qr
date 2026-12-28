@@ -72,6 +72,30 @@ export default function LinkToolsGrid({
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStyleUpdate = (e: Event) => {
+      const ce = e as CustomEvent<{
+        linkId?: string;
+        style?: Record<string, any>;
+        isDraft?: boolean;
+        published?: boolean;
+      }>;
+      if (ce.detail?.linkId === linkId && ce.detail?.style) {
+        const isDraftFlag =
+          ce.detail.published === true || ce.detail.isDraft === false
+            ? false
+            : true;
+        setSavedQrStyle({ ...ce.detail.style, isDraft: isDraftFlag });
+      }
+    };
+    window.addEventListener('dqr-qr-style-updated', onStyleUpdate);
+    return () => window.removeEventListener('dqr-qr-style-updated', onStyleUpdate);
+  }, [linkId]);
+
+  const hasSavedDraftArt = Boolean(savedQrStyle && savedQrStyle.isDraft === true);
+  const hasPublishedArt = Boolean(savedQrStyle && savedQrStyle.isDraft === false);
+
   const handlePingHealth = async () => {
     setCheckingHealth(true);
     try {
@@ -122,14 +146,22 @@ export default function LinkToolsGrid({
             <span className="min-w-0 flex-1">
               <span className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground truncate">QR Art Studio</span>
-                {savedQrStyle && (
+                {hasSavedDraftArt ? (
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-mono font-semibold text-amber-700 dark:text-amber-300 shrink-0">
                     Draft
                   </span>
-                )}
+                ) : hasPublishedArt ? (
+                  <span className="px-1.5 py-0.5 rounded bg-[#007A52]/12 dark:bg-[#00E9A3]/15 border border-[#007A52]/25 dark:border-[#00E9A3]/30 text-[9.5px] font-mono font-semibold text-[#007A52] dark:text-[#00E9A3] shrink-0">
+                    Styled
+                  </span>
+                ) : null}
               </span>
               <span className="block text-[11px] text-muted-foreground truncate mt-0.5">
-                {savedQrStyle ? 'Open saved artwork draft' : 'Shapes, canvas art & club logos'}
+                {hasSavedDraftArt
+                  ? 'Open saved artwork draft'
+                  : hasPublishedArt
+                  ? 'Edit live artwork & styles'
+                  : 'Shapes, canvas art & club logos'}
               </span>
             </span>
           </button>
