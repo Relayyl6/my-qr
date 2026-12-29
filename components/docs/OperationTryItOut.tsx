@@ -70,7 +70,9 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     contentType: string;
     headers: Array<[string, string]>;
     body: string;
+    blob?: Blob;
     isJson: boolean;
+    isBinary?: boolean;
     error?: string;
     requestUrl: string;
   } | null>(null);
@@ -82,6 +84,11 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
   }, []);
 
   useEffect(() => {
+    if (result?.blob && result.contentType.startsWith('image/')) {
+      const url = URL.createObjectURL(result.blob);
+      setSvgPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
     if (!result?.contentType?.includes('svg') || !result.body.trim().startsWith('<svg')) {
       setSvgPreviewUrl(null);
       return;
@@ -185,15 +192,27 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
       });
       const durationMs = Math.round(performance.now() - started);
       const contentType = res.headers.get('content-type') || 'text/plain';
-      const rawText = await res.text();
-      let formattedBody = rawText;
+      const isBinary =
+        (contentType.startsWith('image/') && !contentType.includes('svg')) ||
+        contentType.includes('application/pdf') ||
+        contentType.includes('application/postscript') ||
+        contentType.includes('octet-stream');
+      let blob: Blob | undefined;
+      let formattedBody = '';
       let isJson = false;
-      if (contentType.includes('json')) {
-        try {
-          formattedBody = JSON.stringify(JSON.parse(rawText), null, 2);
-          isJson = true;
-        } catch {
-          formattedBody = rawText;
+      if (isBinary) {
+        blob = await res.blob();
+        formattedBody = `[Binary ${contentType} response — ${blob.size.toLocaleString()} bytes. Use Download${contentType.startsWith('image/') ? ' or preview above' : ''}.]`;
+      } else {
+        const rawText = await res.text();
+        formattedBody = rawText;
+        if (contentType.includes('json')) {
+          try {
+            formattedBody = JSON.stringify(JSON.parse(rawText), null, 2);
+            isJson = true;
+          } catch {
+            formattedBody = rawText;
+          }
         }
       }
       const interestingHeaders: Array<[string, string]> = [];
@@ -218,7 +237,9 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
         contentType,
         headers: interestingHeaders,
         body: formattedBody,
+        blob,
         isJson,
+        isBinary,
         requestUrl: url,
       });
     } catch (err: any) {
@@ -262,12 +283,18 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     if (!result) return;
     const ext = result.contentType.includes('svg')
       ? 'svg'
+      : result.contentType.includes('png')
+      ? 'png'
+      : result.contentType.includes('pdf')
+      ? 'pdf'
+      : result.contentType.includes('postscript')
+      ? 'eps'
       : result.contentType.includes('vcard')
       ? 'vcf'
       : result.isJson
       ? 'json'
       : 'txt';
-    const blob = new Blob([result.body], { type: result.contentType });
+    const blob = result.blob || new Blob([result.body], { type: result.contentType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -409,7 +436,7 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
               )}
             </div>
             <div className="flex items-center gap-1.5">
-              {(result.contentType.includes('svg') || result.contentType.includes('vcard')) && (
+              {(result.contentType.includes('svg') || result.contentType.includes('vcard') || result.isBinary) && (
                 <button
                   type="button"
                   onClick={downloadResponse}

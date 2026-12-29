@@ -621,7 +621,7 @@ export function BuilderShell({
   return (
     <div className="flex flex-col h-[100dvh] w-full bg-[#0E110F] text-white overflow-hidden select-none">
       {/* 1. TOP NAVIGATION BAR (Responsive on mobile, tablet & desktop) */}
-      <header className="h-13 sm:h-14 bg-[#141815] border-b border-white/10 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30 flex-shrink-0">
+      <header className="h-13 sm:h-14 bg-[#141815] border-b border-white/10 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30 flex-shrink-0 overflow-x-auto no-scrollbar">
         {/* Left: Brand & Return */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link

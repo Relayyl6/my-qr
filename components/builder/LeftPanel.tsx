@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Doc, Node, Bp, NodeType, NODE_TYPES } from '@/lib/builder/schema';
 import { getVisibleSubparts } from '@/lib/builder/subparts';
 import {
@@ -123,21 +123,23 @@ export function LeftPanel({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
-  const [assets, setAssets] = useState<AssetItem[]>(() => {
-    if (typeof window === 'undefined') return [];
+  const [assets, setAssets] = useState<AssetItem[]>([]);
+
+  useEffect(() => {
     try {
       const saved = localStorage.getItem('builder_assets');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const saveAssets = (newAssets: AssetItem[]) => {
-    setAssets(newAssets);
-    try {
-      localStorage.setItem('builder_assets', JSON.stringify(newAssets));
+      if (saved) setAssets(JSON.parse(saved));
     } catch {}
+  }, []);
+
+  const saveAssets = (updater: AssetItem[] | ((prev: AssetItem[]) => AssetItem[])) => {
+    setAssets((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      try {
+        localStorage.setItem('builder_assets', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   };
 
   const handleFileUpload = async (file: File) => {
@@ -171,8 +173,7 @@ export function LeftPanel({
           size: file.size,
           date: Date.now(),
         };
-        const updated = [newItem, ...assets.filter((a) => a.url !== data.url)];
-        saveAssets(updated);
+        saveAssets((prev) => [newItem, ...prev.filter((a) => a.url !== data.url)]);
         if (onInsertImage) {
           onInsertImage(data.url, file.name);
         }

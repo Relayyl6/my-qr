@@ -340,7 +340,7 @@ export async function runInAppAgent(params: {
               after: {
                 label,
                 priority: 10,
-                conditions: { device: 'mobile' },
+                conditions: [{ type: 'device', value: 'ios' }],
                 destination,
               },
             };

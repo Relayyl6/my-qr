@@ -214,7 +214,13 @@ export async function POST(req: Request) {
               },
             });
 
-            // Persist Subscription row with reusable Paystack auth for next-cycle renewal
+            // Persist Subscription row with reusable Paystack auth & renewal amount (from PriceQuote, never discounted first charge)
+            const renewalNgnKobo =
+              typeof meta.nextChargeMinorUsd === 'number' && meta.nextChargeMinorUsd > 0
+                ? Math.ceil(((meta.nextChargeMinorUsd / 100) * Number(meta.effectiveFxRate || 1400)) / 100) * 100 * 100
+                : Number(event.data?.amount ?? 0);
+            const subCode = typeof event.data?.subscription_code === 'string' && event.data.subscription_code ? event.data.subscription_code : undefined;
+            const emailToken = typeof event.data?.email_token === 'string' && event.data.email_token ? event.data.email_token : undefined;
             await tx.subscription.upsert({
               where: { userId },
               create: {
@@ -226,10 +232,11 @@ export async function POST(req: Request) {
                 status: 'active',
                 providerCustomerCode: event.data?.customer?.customer_code ?? null,
                 providerAuthorizationCode: event.data?.authorization?.authorization_code ?? null,
+                providerSubscriptionCode: subCode ?? null,
+                providerEmailToken: emailToken ?? null,
                 currentPeriodStart: now,
                 currentPeriodEnd: periodEnd,
-                // Keep nextChargeMinor aligned with currency: 'NGN' (kobo)
-                nextChargeMinor: Number(event.data?.amount ?? 0),
+                nextChargeMinor: renewalNgnKobo,
               },
               update: {
                 provider: 'paystack',
@@ -239,9 +246,11 @@ export async function POST(req: Request) {
                 status: 'active',
                 providerCustomerCode: event.data?.customer?.customer_code ?? undefined,
                 providerAuthorizationCode: event.data?.authorization?.authorization_code ?? undefined,
+                providerSubscriptionCode: subCode,
+                providerEmailToken: emailToken,
                 currentPeriodStart: now,
                 currentPeriodEnd: periodEnd,
-                nextChargeMinor: Number(event.data?.amount ?? 0),
+                nextChargeMinor: renewalNgnKobo,
                 cancelAtPeriodEnd: false,
                 scheduledDowngradePlan: null,
               },
@@ -296,6 +305,34 @@ export async function POST(req: Request) {
               .catch(() => {});
           }
           return NextResponse.json({ error: 'Subscription upgrade failed, retry requested.' }, { status: 500 });
+        }
+      }
+    } else if (eventType === 'subscription.create') {
+      const subCode = typeof event.data?.subscription_code === 'string' ? event.data.subscription_code : '';
+      const emailToken = typeof event.data?.email_token === 'string' ? event.data.email_token : '';
+      const customerCode = typeof event.data?.customer?.customer_code === 'string' ? event.data.customer.customer_code : '';
+      const customerEmail = String(event.data?.customer?.email || '').toLowerCase();
+      if (subCode) {
+        const sub =
+          (customerCode
+            ? await prisma.subscription.findFirst({ where: { provider: 'paystack', providerCustomerCode: customerCode } }).catch(() => null)
+            : null) ||
+          (customerEmail
+            ? await prisma.user
+                .findFirst({ where: { email: { equals: customerEmail, mode: 'insensitive' } }, select: { id: true } })
+                .then((u) => (u ? prisma.subscription.findUnique({ where: { userId: u.id } }) : null))
+                .catch(() => null)
+            : null);
+        if (sub) {
+          await prisma.subscription
+            .update({
+              where: { id: sub.id },
+              data: {
+                providerSubscriptionCode: subCode,
+                ...(emailToken ? { providerEmailToken: emailToken } : {}),
+              },
+            })
+            .catch(() => {});
         }
       }
     } else if (eventType === 'subscription.disable' || eventType === 'invoice.payment_failed') {

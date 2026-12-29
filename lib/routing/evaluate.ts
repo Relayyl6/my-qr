@@ -114,6 +114,80 @@ export interface StoredRoutingRule {
   label?: string | null;
 }
 
+/**
+ * Normalizes legacy/API object-form routing conditions into canonical RuleCondition[]
+ * so rules created via REST API v1, AI Routing Designer, or UI all evaluate identically.
+ */
+export function normalizeRuleConditions(raw: unknown): RuleCondition[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((c): c is RuleCondition => Boolean(c && typeof c === 'object'));
+  }
+  if (!raw || typeof raw !== 'object') return [];
+  const obj = raw as Record<string, unknown>;
+  const out: RuleCondition[] = [];
+  const timezone =
+    typeof obj.timezone === 'string'
+      ? obj.timezone
+      : typeof obj.tz === 'string'
+      ? obj.tz
+      : 'UTC';
+  const toDevice = (v: string): 'ios' | 'android' | 'desktop' | null =>
+    v === 'ios' || v === 'android' || v === 'desktop' ? v : null;
+
+  if (typeof obj.device === 'string' && obj.device.trim()) {
+    const dev = obj.device.trim().toLowerCase();
+    if (dev === 'mobile') {
+      out.push({ type: 'device', value: 'ios,android' as 'ios' });
+    } else {
+      const valid = toDevice(dev);
+      if (valid) out.push({ type: 'device', value: valid });
+    }
+  }
+  if (typeof obj.os === 'string' && obj.os.trim()) {
+    const valid = toDevice(obj.os.trim().toLowerCase());
+    if (valid) out.push({ type: 'device', value: valid });
+  }
+  if (typeof obj.country === 'string' && obj.country.trim()) {
+    out.push({ type: 'country', value: obj.country.trim().toUpperCase() });
+  } else if (Array.isArray(obj.countries) && obj.countries.length > 0) {
+    out.push({
+      type: 'country',
+      value: obj.countries
+        .map((c) => String(c).trim().toUpperCase())
+        .filter(Boolean)
+        .join(','),
+    });
+  }
+  if (Array.isArray(obj.hours) && obj.hours.length === 2) {
+    const [s, e] = obj.hours.map(Number);
+    if (Number.isFinite(s) && Number.isFinite(e)) {
+      out.push({ type: 'timeRange', startHour: s, endHour: e });
+    }
+  } else if (obj.startHour !== undefined && obj.endHour !== undefined) {
+    const s = Number(obj.startHour);
+    const e = Number(obj.endHour);
+    if (Number.isFinite(s) && Number.isFinite(e)) {
+      out.push({ type: 'timeRange', startHour: s, endHour: e });
+    }
+  }
+  if (Array.isArray(obj.days) && obj.days.length > 0) {
+    out.push({
+      type: 'schedule',
+      daysOfWeek: obj.days.map(Number).filter(Number.isFinite),
+      startTime: typeof obj.startTime === 'string' ? obj.startTime : '00:00',
+      endTime: typeof obj.endTime === 'string' ? obj.endTime : '23:59',
+      timezone,
+    });
+  }
+  if (typeof obj.referrer === 'string' && obj.referrer.trim()) {
+    out.push({ type: 'referrer', contains: obj.referrer.trim() });
+  }
+  if (typeof obj.language === 'string' && obj.language.trim()) {
+    out.push({ type: 'language', value: obj.language.trim() });
+  }
+  return out;
+}
+
 export function evaluateRules(
   rules: StoredRoutingRule[],
   fallbackDestination: string,
@@ -123,11 +197,21 @@ export function evaluateRules(
   const sorted = [...rules].sort((a, b) => b.priority - a.priority);
 
   for (const rule of sorted) {
-    const rawConditions = Array.isArray(rule.conditions) ? rule.conditions : [];
+    const rawConditions = normalizeRuleConditions(rule.conditions);
     // All conditions must pass (AND)
-    const matchesAll = rawConditions.every((cond: RuleCondition) =>
-      evaluateCondition(cond, ctx)
-    );
+    const matchesAll = rawConditions.every((cond: RuleCondition) => {
+      if (cond.type === 'device' && typeof cond.value === 'string' && cond.value.includes(',')) {
+        const detected = detectDevice(ctx.userAgent);
+        return cond.value
+          .split(',')
+          .some((v) => v.trim().toLowerCase() === detected);
+      }
+      if (cond.type === 'country' && typeof cond.value === 'string' && cond.value.includes(',')) {
+        const cc = ctx.country?.toUpperCase() || '';
+        return Boolean(cc) && cond.value.split(',').some((v) => v.trim().toUpperCase() === cc);
+      }
+      return evaluateCondition(cond, ctx);
+    });
 
     if (matchesAll && rawConditions.length > 0) {
       return {

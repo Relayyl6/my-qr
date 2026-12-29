@@ -209,9 +209,9 @@ export async function executeProposalActions(params: {
       }
 
       const conditions =
-        payload.conditions && typeof payload.conditions === 'object'
+        Array.isArray(payload.conditions) || (payload.conditions && typeof payload.conditions === 'object')
           ? (payload.conditions as Prisma.InputJsonValue)
-          : ({ device: 'mobile' } as Prisma.InputJsonValue);
+          : ([{ type: 'device', value: 'ios' }] as Prisma.InputJsonValue);
 
       const priority = typeof payload.priority === 'number' ? Math.max(0, Math.min(100, Math.floor(payload.priority))) : 10;
       const label = String(payload.label || 'Smart Mobile Route').slice(0, 80);

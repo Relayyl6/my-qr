@@ -19,7 +19,7 @@ export const TIER_PRICING: Record<'pro' | 'plus' | 'ultra', TierPricing> = {
     name: 'Pro',
     monthlyUsd: 4.99,
     yearlyMonthlyUsd: 3.99,
-    yearlyUsd: 47.99,
+    yearlyUsd: 47.88,
   },
   plus: {
     id: 'plus',
@@ -119,7 +119,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     subscribers_max: 50,
     campaigns_per_month: 5,
     custom_domains: 0,
-    branded_footer: false,
+    branded_footer: true,
     microsaas: {
       shortener: 10,
       vcard: 5,
@@ -300,7 +300,7 @@ export const FEATURE_REQUIREMENTS: Record<GatedFeatureKey, FeatureRequirementSpe
   white_label: {
     key: 'white_label',
     label: 'Remove DynamicQR Watermark',
-    requiredTier: 'pro',
+    requiredTier: 'plus',
     summary: 'Hide DynamicQR branding on exports and hosted pages',
   },
   landing_page: {

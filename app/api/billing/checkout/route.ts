@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { PLANS } from "@/lib/stripe";
+import { PLANS, stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { getDomainPricingConfig } from "@/lib/domains/fxEngine";
 import { getAppUrl } from "@/lib/config";
@@ -29,6 +29,7 @@ function sanitizeReturnTo(raw: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  let reservedQuoteId: string | null = null;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
             code: "PROMO_NOT_FOUND",
           };
         }
-        if (!promo.active || promo.status === "paused" || promo.status === "archived") {
+        if (!promo.active || promo.status !== "active") {
           return {
             ok: false as const,
             status: 400,
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
           accountRedemptionsUsed: userUsedCount,
           newSubscribersOnly: promo.newSubscribersOnly,
           stackableWithYearly: promo.stackableWithYearly,
-          status: promo.active ? "active" : "paused",
+          status: promo.status as "active" | "paused" | "archived",
           version: promo.version || 1,
         };
       }
@@ -195,7 +196,7 @@ export async function POST(req: NextRequest) {
         fxRateNgnPerUsd: effectiveRate,
         promo: promoSpec,
         now,
-        isExistingSubscriber: Boolean(billingOwner.tier && billingOwner.tier !== "free"),
+        isExistingSubscriber: Boolean(billingOwner.tier && billingOwner.tier !== "free" && billingOwner.tier !== "anonymous"),
       });
 
       if (!quoteRes.ok) {
@@ -211,7 +212,7 @@ export async function POST(req: NextRequest) {
       const finalUsd = Math.max(0, Number((q.dueNowMinor / 100).toFixed(2)));
       const finalPriceNgn = finalUsd <= 0 ? 0 : Math.ceil((finalUsd * effectiveRate) / 100) * 100;
       const amountKobo = finalPriceNgn * 100;
-      const reference = `SUB_${planId.toUpperCase()}_${billingOwnerId.slice(-6)}_${Date.now()}`;
+      const reference = `SUB_${planId.toUpperCase()}_${billingOwnerId.slice(-6)}_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
       const expiresAt = new Date(now.getTime() + QUOTE_TTL_MS);
 
       const createdQuote = await tx.priceQuote.create({
@@ -342,6 +343,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { persistedQuote, q, promoSpec, finalUsd, finalPriceNgn, amountKobo, reference } = txResult;
+    reservedQuoteId = persistedQuote.id;
 
     // 3. Handle 100%-off promo cleanly without sending a 0-amount request to Paystack
     if (amountKobo === 0) {
@@ -419,7 +421,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ url: paystackData.data.authorization_url, quoteId: persistedQuote.id });
     }
 
-    // Release reservation if gateway is unconfigured in this environment
+    // 5. Fallback to Stripe Checkout if Paystack is unconfigured and Stripe IS configured
+    const stripeSecret = process.env.STRIPE_SECRET_KEY;
+    if (stripeSecret && !stripeSecret.includes("placeholder")) {
+      const unitAmountCents = Math.max(50, Math.round(q.dueNowMinor));
+      const stripeSession = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer_email: user.email,
+        line_items: [
+          {
+            price_data: {
+              currency: "usd",
+              unit_amount: unitAmountCents,
+              product_data: {
+                name: `DynamicQR ${plan.name} (${interval === "year" ? "Annual" : "Monthly"})`,
+              },
+            },
+            quantity: 1,
+          },
+        ],
+        success_url: `${origin}/billing/success?tier=${planId}&session_id={CHECKOUT_SESSION_ID}${
+          returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""
+        }`,
+        cancel_url: `${origin}/pricing?plan=${planId}&interval=${interval}${
+          returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""
+        }`,
+        metadata: {
+          userId: billingOwnerId,
+          initiatedByUserId: user.id,
+          workspaceId: perm.ctx.workspaceId,
+          planId,
+          tier: planId,
+          interval,
+          quoteId: persistedQuote.id,
+          promoCode: promoSpec?.code || "",
+          nextChargeMinorUsd: String(q.nextChargeMinor),
+        },
+      });
+      if (stripeSession.url) {
+        await prisma.priceQuote
+          .update({
+            where: { id: persistedQuote.id },
+            data: { checkoutRef: stripeSession.id },
+          })
+          .catch(() => {});
+        return NextResponse.json({ url: stripeSession.url, quoteId: persistedQuote.id, provider: "stripe" });
+      }
+    }
+
+    // Release reservation if neither gateway is configured in this environment
     await prisma.promoRedemption
       .updateMany({
         where: { quoteId: persistedQuote.id, state: "reserved" },
@@ -435,6 +485,14 @@ export async function POST(req: NextRequest) {
       { status: 503 }
     );
   } catch (error) {
+    if (reservedQuoteId) {
+      await prisma.promoRedemption
+        .updateMany({
+          where: { quoteId: reservedQuoteId, state: "reserved" },
+          data: { state: "released", releasedAt: new Date(), releaseReason: "gateway_exception" },
+        })
+        .catch(() => {});
+    }
     console.error("[Paystack Checkout Error]:", error);
     return NextResponse.json(
       { error: "Failed to create checkout session." },

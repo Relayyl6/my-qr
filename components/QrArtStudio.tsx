@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useId } from 'react';
+import { useState, useRef, useId, useEffect } from 'react';
 import Link from 'next/link';
 import { generateQrArtSpecAction } from '@/lib/ai/features/qr-artist';
 import { QrStyleSpec } from '@/lib/ai/prompts/qr-artist.v1';
@@ -215,6 +215,19 @@ export default function QrArtStudio({
   );
   const [transparentBg, setTransparentBg] = useState<boolean>(() => Boolean(initialStyle?.transparentBg));
   const [qrShape, setQrShape] = useQrShapePreference(shortCode);
+  useEffect(() => {
+    const s = initialStyle as Record<string, unknown> | null | undefined;
+    if (!s) return;
+    if (s.bodyShape || s.eyeFrameShape || s.eyeBallShape) {
+      setQrShape({
+        bodyShape: (typeof s.bodyShape === 'string' ? s.bodyShape : qrShape.bodyShape) as typeof qrShape.bodyShape,
+        eyeFrameShape: (typeof s.eyeFrameShape === 'string' ? s.eyeFrameShape : qrShape.eyeFrameShape) as typeof qrShape.eyeFrameShape,
+        eyeBallShape: (typeof s.eyeBallShape === 'string' ? s.eyeBallShape : qrShape.eyeBallShape) as typeof qrShape.eyeBallShape,
+      });
+    }
+    // Hydrate once on mount from server-saved artwork
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [showShapeStudio, setShowShapeStudio] = useState(true);
   const [backdropArt, setBackdropArt] = useState<QrBackdropArtConfig | null>(() =>
     initialStyle?.backdropArt && typeof initialStyle.backdropArt === 'object'

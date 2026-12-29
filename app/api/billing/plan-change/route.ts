@@ -71,11 +71,12 @@ export const POST = withProblemHandler('billing/plan-change POST', async (req: N
   const recentGraceCutoff = new Date(now.getTime() - GRACE_COOLDOWN_WINDOW_DAYS * 86_400_000);
   const recentGraces = await prisma.graceWindow.findMany({
     where: { userId: owner.id, graceEndsAt: { gte: recentGraceCutoff } },
-    select: { effectiveAt: true, graceEndsAt: true },
+    select: { effectiveAt: true, graceEndsAt: true, restoredAt: true },
   });
   const usedGraceDays = recentGraces.reduce((sum, gw) => {
     const startMs = Math.max(gw.effectiveAt.getTime(), recentGraceCutoff.getTime());
-    const endMs = Math.min(gw.graceEndsAt.getTime(), now.getTime());
+    const rawEnd = gw.restoredAt ? Math.min(gw.restoredAt.getTime(), gw.graceEndsAt.getTime()) : gw.graceEndsAt.getTime();
+    const endMs = Math.min(rawEnd, now.getTime());
     return endMs > startMs ? sum + Math.ceil((endMs - startMs) / 86_400_000) : sum;
   }, 0);
   const remainingGraceDays = Math.max(0, GRACE_DAYS - usedGraceDays);

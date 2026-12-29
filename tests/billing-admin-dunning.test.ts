@@ -73,25 +73,25 @@ test('Pricing differentiation: $1 fixed discount + annual toggle matches server 
   assert.equal(proMonthly.discountedMonthlyEq, 3.99);
   assert.equal(proMonthly.isDiscounted, true);
 
-  // Yearly Pro with NON-stackable $1 promo: stays at $47.99/yr ($3.99/mo) and flags blocked
+  // Yearly Pro with NON-stackable $1 promo: stays at $47.88/yr ($3.99/mo) and flags blocked
   const proYearlyBlocked = computeTierDisplayPrice({
     ...TIER_PRICING.pro,
     interval: 'year',
     promo: nonStackablePromo,
   });
-  assert.equal(proYearlyBlocked.discountedTotal, 47.99);
+  assert.equal(proYearlyBlocked.discountedTotal, 47.88);
   assert.equal(proYearlyBlocked.discountedMonthlyEq, 3.99);
   assert.equal(proYearlyBlocked.isDiscounted, false);
   assert.equal(proYearlyBlocked.promoBlockedOnYearly, true);
 
-  // Yearly Pro with STACKABLE $1 promo: $47.99 - $1.00 = $46.99/yr -> $3.92/mo (NOT $2.99/mo!)
+  // Yearly Pro with STACKABLE $1 promo: $47.88 - $1.00 = $46.88/yr -> $3.91/mo (NOT $2.99/mo!)
   const proYearlyStackable = computeTierDisplayPrice({
     ...TIER_PRICING.pro,
     interval: 'year',
     promo: stackablePromo,
   });
-  assert.equal(proYearlyStackable.discountedTotal, 46.99);
-  assert.equal(proYearlyStackable.discountedMonthlyEq, 3.92);
+  assert.equal(proYearlyStackable.discountedTotal, 46.88);
+  assert.equal(proYearlyStackable.discountedMonthlyEq, 3.91);
   assert.equal(proYearlyStackable.isDiscounted, true);
   assert.equal(proYearlyStackable.promoBlockedOnYearly, false);
 

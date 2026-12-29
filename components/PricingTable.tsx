@@ -157,8 +157,10 @@ function PricingTableContent({ currentTier, isLoggedIn }: PricingTableProps) {
     }
 
     if (!isLoggedIn) {
-      const target = returnTo || '/#workspace';
-      window.location.href = target;
+      const nextUrl = `/pricing?plan=${encodeURIComponent(planId)}&interval=${encodeURIComponent(interval)}${
+        returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ''
+      }`;
+      window.location.href = `/?auth=signin&next=${encodeURIComponent(nextUrl)}`;
       return;
     }
 

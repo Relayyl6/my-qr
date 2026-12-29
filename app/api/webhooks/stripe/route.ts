@@ -115,7 +115,10 @@ export async function POST(req: NextRequest) {
                 providerSubscriptionCode: subscriptionId || null,
                 currentPeriodStart: now,
                 currentPeriodEnd: new Date(now.getTime() + periodDays * 86_400_000),
-                nextChargeMinor: session.amount_total || 0,
+                nextChargeMinor:
+                  session.metadata?.nextChargeMinorUsd && Number(session.metadata.nextChargeMinorUsd) > 0
+                    ? Number(session.metadata.nextChargeMinorUsd)
+                    : session.amount_total || 0,
               },
               update: {
                 provider: "stripe",
@@ -127,7 +130,10 @@ export async function POST(req: NextRequest) {
                 providerSubscriptionCode: subscriptionId || undefined,
                 currentPeriodStart: now,
                 currentPeriodEnd: new Date(now.getTime() + periodDays * 86_400_000),
-                nextChargeMinor: session.amount_total ?? undefined,
+                nextChargeMinor:
+                  session.metadata?.nextChargeMinorUsd && Number(session.metadata.nextChargeMinorUsd) > 0
+                    ? Number(session.metadata.nextChargeMinorUsd)
+                    : session.amount_total ?? undefined,
                 cancelAtPeriodEnd: false,
                 scheduledDowngradePlan: null,
               },
@@ -209,6 +215,50 @@ export async function POST(req: NextRequest) {
                 });
               }
             }
+          });
+        }
+        break;
+      }
+
+      case "invoice.paid":
+      case "invoice.payment_succeeded": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const subscriptionId =
+          typeof (invoice as any).subscription === "string"
+            ? (invoice as any).subscription
+            : (invoice as any).subscription?.id || null;
+        const customerId =
+          typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id || null;
+        const user =
+          (subscriptionId
+            ? await prisma.user.findFirst({ where: { stripeSubscriptionId: subscriptionId } })
+            : null) ||
+          (customerId
+            ? await prisma.user.findFirst({ where: { stripeCustomerId: customerId } })
+            : null);
+        if (user) {
+          const now = new Date();
+          await prisma.$transaction(async (tx) => {
+            await tx.subscription.updateMany({
+              where: { userId: user.id, status: { in: ["past_due", "trialing"] } },
+              data: { status: "active" },
+            });
+            await tx.graceWindow.updateMany({
+              where: { userId: user.id, status: "active", reason: "payment_failed" },
+              data: { status: "cancelled_by_upgrade", restoredAt: now },
+            });
+            await tx.customDomain.updateMany({
+              where: { userId: user.id, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
+            await tx.customerMailList.updateMany({
+              where: { userId: user.id, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
+            await tx.workspaceMember.updateMany({
+              where: { workspace: { ownerId: user.id }, frozenAt: { not: null } },
+              data: { frozenAt: null },
+            });
           });
         }
         break;
