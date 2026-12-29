@@ -45,6 +45,7 @@ import {
   Send,
 } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
+import ShareQrModal from '@/components/ShareQrModal';
 import QrShapeSelector from '@/components/QrShapeSelector';
 import ScanAnalyticsModal from '@/components/ScanAnalyticsModal';
 import CatalogFrontEditorModal, { type CatalogStatePayload } from '@/components/CatalogFrontEditorModal';
@@ -164,6 +165,29 @@ export default function MicroSaasHub({
   const [copiedLeadKey, setCopiedLeadKey] = useState<string | null>(null);
   const [deletingLeadKey, setDeletingLeadKey] = useState<string | null>(null);
   const [quickQrItem, setQuickQrItem] = useState<MicroItem | null>(null);
+  const [shareTarget, setShareTarget] = useState<{
+    url: string;
+    title: string;
+    subtitle?: string;
+    kindLabel: string;
+    shortCode: string;
+    isDraft?: boolean;
+  } | null>(null);
+
+  const openShareModal = (pathOrUrl: string, item: { title?: string | null; slug: string; active?: boolean }, kindLabel: string, subtitle?: string) => {
+    const fullUrl =
+      pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')
+        ? pathOrUrl
+        : `${typeof window !== 'undefined' ? window.location.origin : ''}${pathOrUrl}`;
+    setShareTarget({
+      url: fullUrl,
+      title: item.title || `/${item.slug}`,
+      subtitle,
+      kindLabel,
+      shortCode: item.slug,
+      isDraft: item.active === false,
+    });
+  };
   const [analyticsItem, setAnalyticsItem] = useState<MicroItem | null>(null);
   const [showQuickQrShapes, setShowQuickQrShapes] = useState(false);
   const [quickQrShape, setQuickQrShape] = useQrShapePreference(quickQrItem?.slug);
@@ -1591,18 +1615,20 @@ export default function MicroSaasHub({
                         <button
                           type="button"
                           onClick={() =>
-                            handleCopyLink(
+                            openShareModal(
                               `/c/${card.slug}${
                                 card.updatedAt ? `?v=${new Date(card.updatedAt).getTime()}` : ''
                               }`,
-                              card.id
+                              card,
+                              'Digital Card',
+                              card.spec?.role || card.spec?.company || 'Digital contact card'
                             )
                           }
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
-                          title="Copy Link"
+                          title="Share card & QR"
                         >
-                          {copiedId === card.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
-                          <span>{copiedId === card.id ? 'Copied' : 'Share'}</span>
+                          <Share2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Share</span>
                         </button>
                         <button
                           type="button"
@@ -1789,7 +1815,7 @@ export default function MicroSaasHub({
                       </div>
 
                       <div className="pt-3 border-t border-[#11140F]/8 dark:border-white/10 space-y-2">
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                           <a
                             href={shortPath}
                             target="_blank"
@@ -1799,6 +1825,17 @@ export default function MicroSaasHub({
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                             <span>Open</span>
                           </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openShareModal(shortPath, link, 'Short Link', link.spec?.destinationUrl || undefined)
+                            }
+                            className="min-h-[36px] px-2 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer border border-[#11140F]/8 dark:border-white/10"
+                            title="Share link & QR"
+                          >
+                            <Share2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Share</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleCopyLink(shortPath, link.id)}
@@ -1991,6 +2028,17 @@ export default function MicroSaasHub({
                               title="Analytics"
                             >
                               <BarChart3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openShareModal(shortPath, link, 'Short Link', link.spec?.destinationUrl || undefined)
+                              }
+                              className={iconBtn}
+                              title="Share link & QR"
+                              aria-label="Share link and QR"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
@@ -2197,12 +2245,19 @@ export default function MicroSaasHub({
                         </a>
                         <button
                           type="button"
-                          onClick={() => handleCopyLink(`/m/${menu.slug}`, menu.id)}
+                          onClick={() =>
+                            openShareModal(
+                              `/m/${menu.slug}`,
+                              menu,
+                              'Business Profile',
+                              menu.spec?.subtitle || 'Menu & business catalog'
+                            )
+                          }
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
-                          title="Copy Link"
+                          title="Share page & QR"
                         >
-                          {copiedId === menu.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
-                          <span>{copiedId === menu.id ? 'Copied' : 'Share'}</span>
+                          <Share2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Share</span>
                         </button>
                         <button
                           type="button"
@@ -2427,12 +2482,19 @@ export default function MicroSaasHub({
                         </a>
                         <button
                           type="button"
-                          onClick={() => handleCopyLink(`/w/${wifi.slug}`, wifi.id)}
+                          onClick={() =>
+                            openShareModal(
+                              `/w/${wifi.slug}`,
+                              wifi,
+                              'Wi-Fi QR',
+                              wifi.spec?.ssid ? `Network: ${wifi.spec.ssid}` : 'Guest Wi-Fi access'
+                            )
+                          }
                           className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#F4F6F2] dark:bg-white/[0.06] hover:bg-[#E8EBE3] dark:hover:bg-white/[0.12] text-[#11140F] dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#11140F]/8 dark:border-white/10"
-                          title="Copy Link"
+                          title="Share Wi-Fi QR"
                         >
-                          {copiedId === wifi.id ? <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
-                          <span>{copiedId === wifi.id ? 'Copied' : 'Share'}</span>
+                          <Share2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Share</span>
                         </button>
                         <button
                           type="button"
@@ -4818,10 +4880,41 @@ export default function MicroSaasHub({
                     setQuickQrItem(null);
                   }
                 }}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                className="col-span-2 min-h-[44px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const qPath =
+                    quickQrItem.type === 'vcard'
+                      ? `/c/${quickQrItem.slug}`
+                      : quickQrItem.type === 'menu'
+                      ? `/m/${quickQrItem.slug}`
+                      : quickQrItem.type === 'wifi'
+                      ? `/w/${quickQrItem.slug}`
+                      : quickQrItem.spec?.rootShortCode
+                      ? `/${quickQrItem.spec.rootShortCode}`
+                      : `/s/${quickQrItem.slug}`;
+                  openShareModal(
+                    qPath,
+                    quickQrItem,
+                    quickQrItem.type === 'menu'
+                      ? 'Business Profile'
+                      : quickQrItem.type === 'wifi'
+                      ? 'Wi-Fi QR'
+                      : quickQrItem.type === 'vcard'
+                      ? 'Digital Card'
+                      : 'Short Link',
+                    quickQrItem.spec?.destinationUrl || quickQrItem.spec?.ssid || undefined
+                  );
+                }}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#007A52]/10 dark:bg-[#00E9A3]/15 hover:bg-[#007A52]/18 dark:hover:bg-[#00E9A3]/25 text-[#007A52] dark:text-[#00E9A3] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share</span>
               </button>
               <button
                 type="button"
@@ -4835,6 +4928,17 @@ export default function MicroSaasHub({
           </div>
         </div>
       )}
+
+      <ShareQrModal
+        open={Boolean(shareTarget)}
+        onClose={() => setShareTarget(null)}
+        url={shareTarget?.url || ''}
+        title={shareTarget?.title || ''}
+        subtitle={shareTarget?.subtitle}
+        kindLabel={shareTarget?.kindLabel}
+        shortCode={shareTarget?.shortCode}
+        isDraft={Boolean(shareTarget?.isDraft)}
+      />
 
       <FeatureUpgradeModal
         open={Boolean(cardUpgradePrompt)}

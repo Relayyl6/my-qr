@@ -2,8 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, Download, ExternalLink, Lock } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Lock, Share2 } from 'lucide-react';
 import StyledQrCode from '@/components/StyledQrCode';
+import ShareQrModal from '@/components/ShareQrModal';
 import type { QrCenterImageCrop, QrShapeConfig } from '@/lib/qr/qrShapeEngine';
 
 export interface SavedQrStyle {
@@ -44,6 +45,7 @@ export default function LinkQrCardActions({
 }) {
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [liveStyle, setLiveStyle] = useState<SavedQrStyle | null | undefined>(qrStyle);
   const [livePublished, setLivePublished] = useState<boolean>(published);
   const [isFreshDraft, setIsFreshDraft] = useState(false);
@@ -235,11 +237,19 @@ export default function LinkQrCardActions({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          onClick={() => setShareOpen(true)}
+          className="h-7 rounded-lg border border-[#007A52]/25 dark:border-[#00E9A3]/30 bg-[#007A52]/8 dark:bg-[#00E9A3]/10 hover:bg-[#007A52]/15 dark:hover:bg-[#00E9A3]/20 text-[#007A52] dark:text-[#00E9A3] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+        >
+          <Share2 className="w-3 h-3" />
+          <span>Share</span>
+        </button>
         <button
           type="button"
           onClick={handleCopy}
-          className="h-7 rounded-lg border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          className="h-7 rounded-lg border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer"
         >
           {copied ? <Check className="w-3 h-3 text-brand" /> : <Copy className="w-3 h-3" />}
           <span>{copied ? 'Copied!' : 'Copy URL'}</span>
@@ -248,12 +258,24 @@ export default function LinkQrCardActions({
           href={shortUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="h-7 rounded-lg border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-medium inline-flex items-center justify-center gap-1.5"
+          className="h-7 rounded-lg border border-border bg-surface-1 hover:bg-surface-2 text-[11px] font-medium inline-flex items-center justify-center gap-1"
         >
           <ExternalLink className="w-3 h-3" />
           <span>Test link</span>
         </a>
       </div>
+
+      <ShareQrModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        url={shortUrl}
+        title={`/${shortCode}`}
+        subtitle="Dynamic QR code — updates never alter printed code"
+        kindLabel="QR Code"
+        shortCode={shortCode}
+        qrStyle={activeStyle}
+        isDraft={downloadsLocked}
+      />
     </div>
   );
 }

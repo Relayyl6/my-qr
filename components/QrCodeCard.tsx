@@ -1,9 +1,10 @@
 'use client';
 
 import { useRef, useState, useEffect } from 'react';
-import { Download, ChevronDown, FileImage, FileCode, Printer, Sliders, Crop } from 'lucide-react';
+import { Download, ChevronDown, FileImage, FileCode, Printer, Sliders, Crop, Share2 } from 'lucide-react';
 import PrintTemplateModal from '@/components/PrintTemplateModal';
 import ExportCustomizerModal from '@/components/ExportCustomizerModal';
+import ShareQrModal from '@/components/ShareQrModal';
 import StyledQrCode from '@/components/StyledQrCode';
 import { FeatureUpgradeModal, PremiumTag } from '@/components/PublishDraftBar';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
@@ -41,6 +42,7 @@ export default function QrCodeCard({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [upgradeModalFeatures, setUpgradeModalFeatures] = useState<GatedFeatureKey[] | null>(null);
   const [qrShape] = useQrShapePreference(shortCode);
@@ -223,6 +225,21 @@ export default function QrCodeCard({
               </button>
 
               <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  setIsShareModalOpen(true);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-[11px] font-medium text-[#11140F] dark:text-white rounded-xl hover:bg-[#EEF0EA] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5 text-[#2F6B4F] shrink-0" />
+                <div className="leading-tight text-left">
+                  <div>Share Link &amp; QR</div>
+                  <div className="text-[9px] text-[#11140F]/50 dark:text-white/50">Social channels &amp; QR image</div>
+                </div>
+              </button>
+
+              <button
                 onClick={handleOpenPrintTemplates}
                 className="w-full flex items-center gap-2 px-2.5 py-1.5 text-[11px] font-medium text-[#11140F] dark:text-white rounded-xl hover:bg-[#EEF0EA] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
               >
@@ -241,6 +258,17 @@ export default function QrCodeCard({
           </p>
         )}
       </div>
+
+      <ShareQrModal
+        open={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        url={url}
+        title={label || `/${shortCode}`}
+        subtitle={`Scan or share /${shortCode}`}
+        kindLabel="QR Code"
+        shortCode={shortCode}
+        isDraft={isDraft}
+      />
 
       {/* Export & Print Customizer Modal */}
       <ExportCustomizerModal
