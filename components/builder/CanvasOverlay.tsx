@@ -1077,12 +1077,12 @@ export function CanvasOverlay({
               height: `${boxHeight}px`,
             }}
           >
-            {/* Selection Label Chip — compact single-line so it never obscures the drop zone */}
+            {/* Selection Label Chip — compact single-line so it never obscures the drop zone or clips past right edge */}
             <div
-              className="absolute px-2 py-0.5 rounded-t-md bg-emerald-600 text-white text-[10px] font-semibold font-mono leading-tight flex items-center gap-1 shadow-sm pointer-events-none whitespace-nowrap max-w-[200px] overflow-hidden"
+              className="absolute px-2 py-0.5 rounded-t-md bg-emerald-600 text-white text-[10px] font-semibold font-mono leading-tight flex items-center gap-1 shadow-sm pointer-events-none whitespace-nowrap max-w-[180px] overflow-hidden"
               style={{
                 top: r.top < 24 ? '0px' : '-21px',
-                left: '0px',
+                ...(boxLeft + 180 > (rects[doc.root]?.width ?? 390) ? { right: '0px' } : { left: '0px' }),
               }}
             >
               <span className="capitalize shrink-0">{r.type}</span>

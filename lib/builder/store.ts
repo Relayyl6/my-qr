@@ -590,7 +590,7 @@ export const createBuilderStore = (initialDoc: Doc) => {
             return;
           }
 
-          // Otherwise wrap both into a crisp side-by-side row stack (equal 50/50 split)
+          // Normalize container when placing side-by-side inside a grid (grid children inherit flexGrow only inside row wrapper)
           const rowId = `row_${Math.random().toString(36).substring(2, 8)}`;
           const ordered = side === 'left' ? [sourceId, targetId] : [targetId, sourceId];
           draft.nodes[rowId] = {

@@ -107,10 +107,12 @@ export function calculateDropTarget({
   let insertIndex = children.length;
   const isRow = container.style.mobile?.direction === 'row';
 
-  // Detect side-by-side drop zones beside ANY sibling inside a column stack/section.
+  // Detect side-by-side drop zones beside ANY sibling inside a column stack, section, card, or 1-column grid.
   // Crucially, extend the left/right hit zone all the way to the container edges so dragging
   // into the empty space beside a narrowed element always triggers side-by-side placement.
-  if (!isRow && ['section', 'stack'].includes(container.type)) {
+  const isSingleColGrid =
+    container.type === 'grid' && (container.style.mobile?.columns ?? 1) <= 1;
+  if (!isRow && (['section', 'stack', 'card'].includes(container.type) || isSingleColGrid)) {
     const px = relX * zoom;
     const py = relY * zoom;
     const zoneLeft = containerRect ? containerRect.left : 0;

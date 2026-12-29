@@ -11,7 +11,7 @@ import {
   revertLandingPageAction,
 } from '@/lib/ai/features/landing-page-builder';
 import { evaluatePublishRequirements } from '@/lib/plans';
-import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
+import { savePendingDraft, loadPendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { compressImageDataUrl } from '@/lib/qr/compressImage';
 import { PublishDraftBar, PremiumTag } from '@/components/PublishDraftBar';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -100,11 +100,38 @@ export default function PageEditor({
   onReverted,
   onClose,
 }: PageEditorProps) {
-  // Form State
+  // Form State — hydrate matching v2 draft (never overwrite with a v3 doc)
   const [page, setPage] = useState<Page>(() => initialPage || defaultPage(destinationUrl));
   const [isActive, setIsActive] = useState(isCurrentlyActive);
   const [showPlaceholderWarning, setShowPlaceholderWarning] = useState(false);
   const [showRevertConfirm, setShowRevertConfirm] = useState(false);
+  const hydratedRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (hydratedRef.current === linkId) return;
+    hydratedRef.current = linkId;
+    const saved = loadPendingDraft<any>('landing_page', linkId);
+    if (saved?.payload && saved.payload.schemaVersion === 1 && saved.payload.brand) {
+      const parsed = PageSchema.safeParse(saved.payload);
+      if (parsed.success) {
+        setPage(parsed.data);
+        setStatusMessage({ text: 'Restored your unsaved Quick Page draft.', type: 'success' });
+      }
+    }
+  }, [linkId]);
+
+  React.useEffect(() => {
+    if (hydratedRef.current !== linkId) return;
+    const t = window.setTimeout(() => {
+      savePendingDraft({
+        tool: 'landing_page',
+        itemId: linkId,
+        section: 'links',
+        payload: page,
+      });
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [page, linkId]);
 
   const palette = PALETTES[page.brand.palette as PaletteKey] || PALETTES.ink;
 

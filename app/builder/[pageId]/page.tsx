@@ -1,4 +1,5 @@
 import React from 'react';
+import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { evaluatePublishRequirements, PLANS, PlanTier } from '@/lib/plans';
 import { prisma } from '@/lib/prisma';
@@ -165,7 +166,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
     initialDoc = migrateV2(initialV2Page, destinationUrl);
   }
 
-  const handleSave = async (doc: any, publish: boolean = true) => {
+  const handleSave = async (doc: any, publish: boolean = true, preservePublishedStatus: boolean = false) => {
     'use server';
     if (pageId && pageId !== 'demo') {
       const user = await getCurrentUser();
@@ -174,7 +175,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
       }
       const userIsAdmin = user.email.toLowerCase() === adminEmail;
 
-      if (publish) {
+      if (publish && !preservePublishedStatus) {
         const evalResult = evaluatePublishRequirements({
           userTier: user.tier,
           isAdmin: userIsAdmin,
@@ -200,7 +201,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
         if (existing.qrLink.userId !== user.id && !userIsAdmin) {
           throw new Error('Access denied.');
         }
-        if (publish && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
+        if (publish && !preservePublishedStatus && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
           const allowedPages = PLANS[(user.tier || 'free').toLowerCase() as PlanTier]?.microsaas.landing_page ?? 1;
           const publishedCount = await prisma.landingPage.count({
             where: {
@@ -217,13 +218,20 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
           where: { id: existing.id },
           data: {
             spec: doc as any,
-            published: publish,
+            ...(preservePublishedStatus ? {} : { published: publish }),
           },
         });
-        await prisma.qrLink.update({
-          where: { id: existing.qrLinkId },
-          data: { type: 'landing-page', published: publish },
-        });
+        if (!preservePublishedStatus) {
+          await prisma.qrLink.update({
+            where: { id: existing.qrLinkId },
+            data: { type: 'landing-page', published: publish },
+          });
+        }
+        revalidatePath(`/builder/${pageId}`);
+        revalidatePath(`/links/${existing.qrLinkId}`);
+        revalidatePath(`/page/${existing.qrLink.shortCode}`);
+        revalidatePath(`/id/${existing.qrLink.shortCode}`);
+        revalidatePath('/');
       } else {
         const existingPage = await prisma.page.findFirst({
           where: {
@@ -251,7 +259,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
               doc: doc as any,
               docVersion: { increment: 1 },
               docSchemaVersion: 3,
-              ...(publish
+              ...(publish && !preservePublishedStatus
                 ? {
                     publicationState: nextState,
                     publishedDoc: doc as any,
@@ -261,6 +269,9 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
                 : {}),
             },
           });
+          revalidatePath(`/builder/${pageId}`);
+          revalidatePath(`/p/${existingPage.slug}`);
+          revalidatePath('/pages');
           return;
         }
         const link = await prisma.qrLink.findFirst({
@@ -272,7 +283,7 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
           if (link.userId !== user.id && !userIsAdmin) {
             throw new Error('Access denied.');
           }
-          if (publish && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
+          if (publish && !preservePublishedStatus && !userIsAdmin && (user.tier || 'free').toLowerCase() !== 'ultra') {
             const allowedPages = PLANS[(user.tier || 'free').toLowerCase() as PlanTier]?.microsaas.landing_page ?? 1;
             const publishedCount = await prisma.landingPage.count({
               where: {
@@ -284,17 +295,23 @@ export default async function BuilderPage({ params }: BuilderPageProps) {
               throw new Error(`Published landing page limit reached (${allowedPages}). Save as draft or upgrade.`);
             }
           }
+          const effectivePublish = preservePublishedStatus ? false : publish;
           await prisma.landingPage.create({
             data: {
               qrLinkId: link.id,
               spec: doc as any,
-              published: publish,
+              published: effectivePublish,
             },
           });
           await prisma.qrLink.update({
             where: { id: link.id },
-            data: { type: 'landing-page', published: publish },
+            data: { type: 'landing-page', ...(preservePublishedStatus ? {} : { published: effectivePublish }) },
           });
+          revalidatePath(`/builder/${pageId}`);
+          revalidatePath(`/links/${link.id}`);
+          revalidatePath(`/page/${link.shortCode}`);
+          revalidatePath(`/id/${link.shortCode}`);
+          revalidatePath('/');
         }
       }
     }

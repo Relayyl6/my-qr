@@ -180,6 +180,8 @@ export async function saveLandingPageAction(
   ]);
 
   revalidatePath('/');
+  revalidatePath(`/links/${linkId}`);
+  revalidatePath(`/builder/${linkId}`);
   revalidatePath(`/page/${link.shortCode}`);
   revalidatePath(`/id/${link.shortCode}`);
 

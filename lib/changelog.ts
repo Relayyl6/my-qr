@@ -16,9 +16,99 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    id: 'v2-v3-persistence-and-grid-canvas',
+    date: 'Dec 29, 2026',
+    timeAgo: 'Just now',
+    version: 'v3.15',
+    category: 'Fix',
+    title: 'Canvas Editor & Quick Page Autosave, Grid Snap & Drag-to-Beside',
+    summary:
+      'Edits across Quick Page (v2) and Canvas Editor (v3) now autosave and persist cleanly across refreshes, with an 8px design grid, off-grid override, and reliable side-by-side dropping.',
+    details: [
+      'Added debounced local + database autosave and draft hydration in BuilderShell (v3) and PageEditor (v2), plus Next.js revalidatePath calls so refreshes and /page/[code] always reflect the latest saved state.',
+      'Prevented Quick Page from silently wiping v3 Canvas Editor pages by showing an explicit banner with a direct "Continue in Canvas Editor" link.',
+      'Expanded drag-to-beside hit zones across the full container width with a dashed "Drop beside" ghost slot preview, fixed Slot Right overflow, cleared stale coordinates on row split, and added automatic empty-row cleanup.',
+      'Added an 8px design grid overlay and Grid / Off-Grid toggle (hold Alt for 1px free placement), plus a Snap 8px shortcut in the atomic element inspector.',
+      'Swapped and renamed the link-detail page builder buttons to Quick Page (Free) and Canvas Editor (Plus).',
+    ],
+    href: '/#workspace?section=links',
+    ctaLabel: 'Open workspace',
+    badge: 'New',
+  },
+  {
+    id: 'unified-modals-and-smart-router-redesign',
+    date: 'Dec 29, 2026',
+    timeAgo: '15m ago',
+    version: 'v3.14',
+    category: 'Design',
+    title: 'Unified Modal Width Scale & Redesigned Smart Router',
+    summary:
+      'Standardized modal widths across the app into four semantic tiers and rebuilt the Smart Router & Schedule modal with single-line tabs and light/dark parity.',
+    details: [
+      'Introduced shared MODAL_SIZES (compact, standard, wide, studio) across Smart Router, QR Art Studio, Scan Analytics, Export Customizer, Print Studio, and Quick Page modals.',
+      'Widened Smart Router & Schedule to the studio tier with crisp non-wrapping tab pills and a light/dark-adaptive Schedule Matrix card.',
+    ],
+    href: '/#workspace?section=links',
+    ctaLabel: 'Try Smart Router',
+  },
+  {
+    id: 'link-details-utm-og-and-editable-slug',
+    date: 'Dec 29, 2026',
+    timeAgo: '40m ago',
+    version: 'v3.13',
+    category: 'Feature',
+    title: 'Live UTM Metadata Preview, OG Images & Editable Short Codes',
+    summary:
+      'Link Details now includes an editable short code with automatic alias preservation, live UTM redirect highlighting, OpenGraph image upload/auto-fetch, and working Replace controls.',
+    details: [
+      'Added editable Short code (with live URL preview and automatic LinkAlias retention so previously printed QR codes never break) and optional Label on /links/[id].',
+      'Added live UTM & Metadata Preview highlighting added utm_* query params, conflict-policy warnings, tags, notes, and a one-click Copy URL button; wired applyTracking() into live /id/[shortCode] redirects.',
+      'Added OpenGraph preview image, title, and description stored in tracking.og with auto-fetch from URL, upload support, and properly escaped crawler meta tags.',
+      'Fixed ImageUploadField Replace button (hidden file input stayed unmounted after attaching an image), added no-referrer thumbnail fallback, and corrected External URL / raster format labels.',
+    ],
+    href: '/#workspace?section=links',
+    ctaLabel: 'Manage links',
+  },
+  {
+    id: 'security-exports-and-bug-hunt-sweeps',
+    date: 'Dec 29, 2026',
+    timeAgo: '1h ago',
+    version: 'v3.12',
+    category: 'Fix',
+    title: '4-Round Bug Hunt: Security, PDF/SVG Exports & Publish State',
+    summary:
+      'Hardened redirects and API routes against XSS, malformed JSON, and protocol abuse while fixing QR Art Studio publishing, PDF export, and blocking browser dialogs.',
+    details: [
+      'Fixed Publish Artwork saving as draft and added real client-side print-ready PDF export (DCTDecode JPEG PDF) for custom backdrop and club-logo QR codes.',
+      'Enforced Plus SVG export gating on /links/[id], cleared stale local drafts on publish, and eliminated duplicate dqr-qr-style-updated events and false Draft badges on styled QRs.',
+      'Escaped all OpenGraph/redirect HTML in /s/[slug], blocked javascript:/data: URLs, expanded self-redirect protection, validated abuse reports, and guarded malformed JSON with 400 responses across 19 API routes.',
+      'Replaced remaining native alert() and confirm() dialogs with inline error banners and the shared ConfirmModal, fixed cross-route #workspace links, and stopped AuthModal backdrop clicks from auto-claiming links.',
+    ],
+    href: '/changelog',
+    ctaLabel: 'Read notes',
+  },
+  {
+    id: 'hero-globe-atomic-v3-pricing-and-contact',
+    date: 'Dec 28, 2026',
+    timeAgo: '1d ago',
+    version: 'v3.11',
+    category: 'Feature',
+    title: '3D Earth Q Mark, Atomic Canvas Controls, Contact Cube & Pricing Update',
+    summary:
+      'Upgraded the hero headline with a transparent 3D Earth Q globe, added atomic sub-element editing in Canvas Editor, shipped the glassmorphic /contact page, and refreshed Plus/Ultra pricing.',
+    details: [
+      'Replaced the square Q mark with a hyper-realistic transparent 3D Earth globe + rim tail aligned flush with R, removed the R dot, and added idle asset preloading for faster tour media display.',
+      'Upgraded Canvas Editor (v3) with atomic subpart selection, resize handles, side-by-side layout controls, and alignment tools; set Free Quick Page (v2) limit to 1 with box reshaping controls.',
+      'Updated subscription pricing to Plus $8.99/mo ($86.28/yr upfront) and Ultra $11.99/mo ($115.08/yr upfront), keeping upgrade nudges price-free outside /pricing.',
+      'Launched the full-viewport glassmorphic /contact page with the animated 4D tesseract cube, shared live PromoModalSurface parity in Admin, and smooth mobile sidebar slide-in animations.',
+    ],
+    href: '/contact',
+    ctaLabel: 'Visit /contact',
+  },
+  {
     id: 'home-launchpad-default-with-restore',
     date: 'Dec 26, 2026',
-    timeAgo: 'Just now',
+    timeAgo: '3d ago',
     version: 'v3.10',
     category: 'Fix',
     title: 'Home Launchpad Login Default & Last-Section Restore',
@@ -31,7 +121,6 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     ],
     href: '/#workspace?section=overview',
     ctaLabel: 'Open Home',
-    badge: 'New',
   },
   {
     id: 'prod-ready-tour-thesis-and-pricing',

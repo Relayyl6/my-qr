@@ -33,10 +33,26 @@ export default function LandingPageEditor({
   onReverted,
   onClose,
 }: LandingPageEditorProps) {
-  const initialPage = initialSpec ? migrateLegacySpec(initialSpec, destinationUrl) : null;
+  const isV3Doc = Boolean(initialSpec && typeof initialSpec === 'object' && initialSpec.schemaVersion === 3 && initialSpec.nodes);
+  const initialPage = initialSpec && !isV3Doc ? migrateLegacySpec(initialSpec, destinationUrl) : null;
 
   return (
     <div className="space-y-3 w-full max-w-6xl mx-auto">
+      {/* Warning when link currently uses a v3 Canvas Editor layout so users don't accidentally overwrite it */}
+      {isV3Doc && (
+        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-400/50 text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span>
+            This QR link currently uses a <strong>Canvas Editor (v3)</strong> design. Publishing from Quick Page will replace it.
+          </span>
+          <Link
+            href={`/builder/${linkId}`}
+            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold whitespace-nowrap shrink-0"
+          >
+            Continue in Canvas Editor →
+          </Link>
+        </div>
+      )}
+
       {/* Studio switcher banner — crisp contrast in both light and dark modes */}
       <div className="p-3 sm:p-4 rounded-2xl bg-emerald-50 dark:bg-[#0C1713] border border-[#007A52]/25 dark:border-[#00E9A3]/30 flex flex-wrap items-center justify-between gap-3 text-[#11140F] dark:text-[#EEF0EA] shadow-sm">
         <div className="flex items-center gap-2.5 min-w-0">

@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { evaluatePublishRequirements } from '@/lib/plans';
-import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
+import { savePendingDraft, loadPendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { FeatureUpgradeModal } from '@/components/PublishDraftBar';
 
 interface BuilderShellProps {
@@ -37,7 +37,7 @@ interface BuilderShellProps {
   pageId: string;
   userTier?: string;
   isAdmin?: boolean;
-  onSave?: (doc: Doc, publish?: boolean) => Promise<void>;
+  onSave?: (doc: Doc, publish?: boolean, preservePublishedStatus?: boolean) => Promise<void>;
 }
 
 export function BuilderShell({
@@ -47,13 +47,80 @@ export function BuilderShell({
   isAdmin = false,
   onSave,
 }: BuilderShellProps) {
-  // Initialize zustand store
-  const useStore = React.useMemo(() => createBuilderStore(initialDoc), [initialDoc]);
+  // Initialize zustand store ONCE per pageId so revalidation never wipes active edits
+  const storeRef = React.useRef<{ pageId: string; store: ReturnType<typeof createBuilderStore> } | null>(null);
+  if (!storeRef.current || storeRef.current.pageId !== pageId) {
+    storeRef.current = { pageId, store: createBuilderStore(initialDoc) };
+  }
+  const useStore = storeRef.current.store;
 
   const doc = useStore((s) => s.doc);
   const ui = useStore((s) => s.ui);
   const canUndo = useStore((s) => s.canUndo());
   const canRedo = useStore((s) => s.canRedo());
+  const hydratedDraftRef = useRef<string | null>(null);
+  const lastSavedJsonRef = useRef<string>('');
+  const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+
+  // Hydrate any unsaved v3 local draft for this pageId once on mount
+  useEffect(() => {
+    if (hydratedDraftRef.current === pageId) return;
+    hydratedDraftRef.current = pageId;
+    const saved = loadPendingDraft<Doc>('landing_page', pageId);
+    if (saved?.payload && saved.payload.schemaVersion === 3 && saved.payload.nodes && saved.payload.root) {
+      const savedJson = JSON.stringify(saved.payload);
+      const initialJson = JSON.stringify(initialDoc);
+      lastSavedJsonRef.current = initialJson;
+      if (savedJson !== initialJson) {
+        useStore.setState({ doc: saved.payload });
+        setSaveBanner('Restored your latest unsaved Canvas Editor edits.');
+        setTimeout(() => setSaveBanner(null), 4000);
+      }
+    } else {
+      lastSavedJsonRef.current = JSON.stringify(initialDoc);
+    }
+  }, [pageId, initialDoc, useStore]);
+
+  // Debounced persistence: immediately caches v3 edits in localStorage and syncs spec to DB
+  useEffect(() => {
+    if (!hydratedDraftRef.current || hydratedDraftRef.current !== pageId) return;
+    const currentJson = JSON.stringify(doc);
+    if (!lastSavedJsonRef.current) {
+      lastSavedJsonRef.current = currentJson;
+      return;
+    }
+    if (currentJson === lastSavedJsonRef.current) return;
+
+    const localTimer = window.setTimeout(() => {
+      savePendingDraft({
+        tool: 'landing_page',
+        itemId: pageId,
+        section: 'links',
+        payload: doc,
+      });
+    }, 350);
+
+    const dbTimer = window.setTimeout(async () => {
+      if (!onSave || pageId === 'demo') {
+        lastSavedJsonRef.current = currentJson;
+        setAutosaveStatus('saved');
+        return;
+      }
+      setAutosaveStatus('saving');
+      try {
+        await onSave(doc, false, true);
+        lastSavedJsonRef.current = currentJson;
+        setAutosaveStatus('saved');
+      } catch {
+        setAutosaveStatus('error');
+      }
+    }, 1500);
+
+    return () => {
+      window.clearTimeout(localTimer);
+      window.clearTimeout(dbTimer);
+    };
+  }, [doc, pageId, onSave]);
 
   const {
     undo,
@@ -510,6 +577,8 @@ export function BuilderShell({
       if (onSave) {
         await onSave(doc, false);
       }
+      lastSavedJsonRef.current = JSON.stringify(doc);
+      setAutosaveStatus('saved');
       setSaveBanner('Draft saved! Publish anytime.');
     } catch (err: any) {
       setSaveBanner(err.message || 'Failed to save draft.');
@@ -538,7 +607,9 @@ export function BuilderShell({
       if (onSave) {
         await onSave(doc, true);
       }
+      lastSavedJsonRef.current = JSON.stringify(doc);
       clearPendingDraft('landing_page', pageId);
+      setAutosaveStatus('saved');
       setSaveBanner('Page published successfully!');
     } catch (err: any) {
       setSaveBanner(err.message || 'Failed to publish.');
@@ -697,6 +768,23 @@ export function BuilderShell({
           </button>
 
           {/* Save to Draft & Publish */}
+          {autosaveStatus !== 'idle' && (
+            <span
+              className={`hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-mono ${
+                autosaveStatus === 'saving'
+                  ? 'bg-white/8 text-white/60'
+                  : autosaveStatus === 'error'
+                  ? 'bg-amber-500/15 text-amber-300'
+                  : 'bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              {autosaveStatus === 'saving'
+                ? 'Saving…'
+                : autosaveStatus === 'error'
+                ? 'Saved locally'
+                : 'Saved'}
+            </span>
+          )}
           <button
             type="button"
             onClick={handleSaveDraft}
