@@ -15,6 +15,18 @@ const FORBIDDEN_UI_PATTERNS = [
 
 const FILES_TO_CHECK = [
   'components/MicroSaasHub.tsx',
+  'components/microsaas/types.ts',
+  'components/microsaas/QuickQrModal.tsx',
+  'components/microsaas/VCardSection.tsx',
+  'components/microsaas/ShortenerSection.tsx',
+  'components/microsaas/MenuSection.tsx',
+  'components/microsaas/WifiSection.tsx',
+  'components/microsaas/VCardModals.tsx',
+  'components/microsaas/VCardStyleSections.tsx',
+  'components/microsaas/ShortenerModals.tsx',
+  'components/microsaas/MenuCreateModal.tsx',
+  'components/microsaas/WifiModals.tsx',
+  'components/microsaas/LeadsModal.tsx',
   'components/LandingPageEditor.tsx',
   'components/LinkList.tsx',
   'components/builder/BuilderShell.tsx',

@@ -95,8 +95,15 @@ test('How it works interactive walkthrough covers every tool and is wired into t
   assert.ok(TOOL_TOURS.wifi.steps.length >= 8, 'wifi tour must walk full modal');
   assert.ok(TOOL_TOURS.mailing.steps.length >= 7, 'mailing tour must walk full modal');
 
-  // Real DOM anchors wired in tool components
-  const microSaas = fs.readFileSync(path.join(root, 'components/MicroSaasHub.tsx'), 'utf8');
+  // Real DOM anchors wired in tool components (MicroSaasHub + extracted microsaas modules)
+  const microSaasDir = path.join(root, 'components/microsaas');
+  const microSaasFiles = fs.existsSync(microSaasDir)
+    ? fs.readdirSync(microSaasDir).filter((f) => f.endsWith('.tsx')).map((f) => path.join(microSaasDir, f))
+    : [];
+  const microSaas = [
+    fs.readFileSync(path.join(root, 'components/MicroSaasHub.tsx'), 'utf8'),
+    ...microSaasFiles.map((f) => fs.readFileSync(f, 'utf8')),
+  ].join('\n');
   for (const attr of [
     'data-tour="vcard-create-btn"',
     'data-tour="vcard-first-name"',
