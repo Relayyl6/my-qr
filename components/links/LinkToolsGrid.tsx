@@ -20,6 +20,7 @@ import { checkDestinationHealth } from '@/app/actions';
 import AiRoutingComposer from '@/components/AiRoutingComposer';
 import QrArtStudio from '@/components/QrArtStudio';
 import LandingPageEditor from '@/components/LandingPageEditor';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 
 interface LinkToolsGridProps {
   linkId: string;
@@ -248,7 +249,7 @@ export default function LinkToolsGrid({
               if (e.target === e.currentTarget) setActiveRouterTab(null);
             }}
           >
-            <div className="w-full max-w-xl my-auto">
+            <div className={`${MODAL_SIZES.studio} my-auto`}>
               <AiRoutingComposer
                 linkId={linkId}
                 shortCode={shortCode}
@@ -276,7 +277,7 @@ export default function LinkToolsGrid({
               if (e.target === e.currentTarget) setArtOpen(false);
             }}
           >
-            <div className="w-full max-w-2xl my-auto">
+            <div className={`${MODAL_SIZES.wide} my-auto`}>
               <QrArtStudio
                 linkId={linkId}
                 published={published}
@@ -310,7 +311,7 @@ export default function LinkToolsGrid({
               if (e.target === e.currentTarget) setPageOpen(false);
             }}
           >
-            <div className="w-full max-w-6xl mb-12">
+            <div className={`${MODAL_SIZES.studio} mb-12`}>
               <LandingPageEditor
                 linkId={linkId}
                 shortCode={shortCode}

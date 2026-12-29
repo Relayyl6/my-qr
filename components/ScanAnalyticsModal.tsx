@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 import {
   X,
   BarChart3,
@@ -279,7 +280,7 @@ export default function ScanAnalyticsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl my-auto rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0E1017] text-[#11140F] dark:text-white shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col animate-in zoom-in-95 fade-in duration-150"
+        className={`${MODAL_SIZES.wide} my-auto rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0E1017] text-[#11140F] dark:text-white shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col animate-in zoom-in-95 fade-in duration-150`}
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#11140F]/10 dark:border-white/10 flex items-center justify-between gap-3 shrink-0">

@@ -745,15 +745,32 @@ export function RightInspector({
                 <Move className="w-3.5 h-3.5" />
                 <span>Position &amp; Transform</span>
               </span>
-              {(tx !== 0 || ty !== 0 || sc !== 1 || rot !== 0) && (
-                <button
-                  type="button"
-                  onClick={() => updateSp({ translateX: 0, translateY: 0, scale: 1, rotate: 0 })}
-                  className="text-[10px] text-violet-300 hover:underline cursor-pointer"
-                >
-                  Zero
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {(tx !== 0 || ty !== 0) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSp({
+                        translateX: Math.round(tx / 8) * 8,
+                        translateY: Math.round(ty / 8) * 8,
+                      })
+                    }
+                    className="text-[10px] text-emerald-300 hover:underline cursor-pointer"
+                    title="Snap X/Y offset to nearest 8px grid line"
+                  >
+                    Snap 8px
+                  </button>
+                )}
+                {(tx !== 0 || ty !== 0 || sc !== 1 || rot !== 0) && (
+                  <button
+                    type="button"
+                    onClick={() => updateSp({ translateX: 0, translateY: 0, scale: 1, rotate: 0 })}
+                    className="text-[10px] text-violet-300 hover:underline cursor-pointer"
+                  >
+                    Zero
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">

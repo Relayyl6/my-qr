@@ -5,6 +5,7 @@ import StyledQrCode from '@/components/StyledQrCode';
 import QrShapeSelector from '@/components/QrShapeSelector';
 import { QrCenterImageCrop } from '@/lib/qr/qrShapeEngine';
 import { useQrShapePreference } from '@/lib/qr/qrShapePrefs';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 import {
   Printer,
   X,
@@ -1003,7 +1004,7 @@ export default function PrintTemplateModal({
       {/* Container Card */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-[#0E1017] rounded-none sm:rounded-3xl max-w-6xl xl:max-w-7xl w-full border-0 sm:border border-[#11140F]/15 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col h-[100dvh] sm:h-[92vh] sm:max-h-[960px] text-[#11140F] dark:text-white"
+        className={`bg-white dark:bg-[#0E1017] rounded-none sm:rounded-3xl ${MODAL_SIZES.studio} border-0 sm:border border-[#11140F]/15 dark:border-white/15 shadow-2xl overflow-hidden flex flex-col h-[100dvh] sm:h-[92vh] sm:max-h-[960px] text-[#11140F] dark:text-white`}
       >
         {/* Top Header Bar */}
         <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#11140F]/10 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#0E1017] z-10">

@@ -28,6 +28,8 @@ interface CanvasOverlayProps {
   onResetSubpartDimension?: (nodeId: string, subpart: string, dims: { width?: boolean; height?: boolean }) => void;
   activePaletteDragType?: NodeType | null;
   palettePlacementMode?: 'flow' | 'free';
+  gridSnapEnabled?: boolean;
+  gridSize?: number;
   onDropPaletteNode?: (
     type: NodeType,
     target: { containerId?: string; index?: number; freeX?: number; freeY?: number; isFree: boolean }
@@ -94,8 +96,14 @@ export function CanvasOverlay({
   onResetSubpartDimension,
   activePaletteDragType = null,
   palettePlacementMode = 'flow',
+  gridSnapEnabled = true,
+  gridSize = 8,
   onDropPaletteNode,
 }: CanvasOverlayProps) {
+  const snapCoord = (value: number, bypass: boolean) => {
+    if (!gridSnapEnabled || bypass || gridSize <= 1) return Math.round(value);
+    return Math.round(value / gridSize) * gridSize;
+  };
   const [rects, setRects] = useState<Record<string, NodeRect>>({});
   const [subpartRects, setSubpartRects] = useState<Record<string, { top: number; left: number; width: number; height: number; nodeId: string; subpart: string }>>({});
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
@@ -309,13 +317,15 @@ export function CanvasOverlay({
     const deltaY = (e.clientY - dragMoveState.startPointerY) / zoom;
 
     if (dragMoveState.isFree) {
+      const snappedDx = snapCoord(dragMoveState.initialNodeX + deltaX, e.altKey) - dragMoveState.initialNodeX;
+      const snappedDy = snapCoord(dragMoveState.initialNodeY + deltaY, e.altKey) - dragMoveState.initialNodeY;
       setDragMoveState((prev) =>
         prev
           ? {
               ...prev,
               hasMoved: true,
-              currentDeltaX: deltaX,
-              currentDeltaY: deltaY,
+              currentDeltaX: snappedDx,
+              currentDeltaY: snappedDy,
             }
           : null
       );
@@ -377,8 +387,9 @@ export function CanvasOverlay({
       if (h === 'w' || h === 'sw') nextW -= dx;
       if (h === 's' || h === 'se' || h === 'sw') nextH += dy;
       if (h === 'n') nextH -= dy;
-      nextW = Math.max(24, Math.round(e.shiftKey ? nextW / 8 : nextW) * (e.shiftKey ? 8 : 1));
-      nextH = Math.max(16, Math.round(e.shiftKey ? nextH / 8 : nextH) * (e.shiftKey ? 8 : 1));
+      const snapResize = gridSnapEnabled && !e.altKey;
+      nextW = Math.max(24, snapResize ? Math.round(nextW / gridSize) * gridSize : Math.round(nextW));
+      nextH = Math.max(16, snapResize ? Math.round(nextH / gridSize) * gridSize : Math.round(nextH));
       setSubpartResizeState((prev) => (prev ? { ...prev, currentWidth: nextW, currentHeight: nextH } : null));
       return;
     }
@@ -386,8 +397,14 @@ export function CanvasOverlay({
     if (subpartDragState) {
       const rawDx = (e.clientX - subpartDragState.startPointerX) / zoom;
       const rawDy = (e.clientY - subpartDragState.startPointerY) / zoom;
-      const deltaX = e.shiftKey ? Math.round(rawDx / 10) * 10 : Math.round(rawDx);
-      const deltaY = e.shiftKey ? Math.round(rawDy / 10) * 10 : Math.round(rawDy);
+      // Snap to 8px design grid by default; hold Alt (or turn off Grid Snap) for 1px free placement
+      const bypassSnap = e.altKey || !gridSnapEnabled;
+      const deltaX = bypassSnap
+        ? Math.round(rawDx)
+        : snapCoord(subpartDragState.initialTx + rawDx, false) - subpartDragState.initialTx;
+      const deltaY = bypassSnap
+        ? Math.round(rawDy)
+        : snapCoord(subpartDragState.initialTy + rawDy, false) - subpartDragState.initialTy;
       setSubpartDragState((prev) => (prev ? { ...prev, deltaX, deltaY } : null));
       return;
     }
@@ -528,10 +545,10 @@ export function CanvasOverlay({
       }
 
       if (dragMoveState && dragMoveState.hasMoved) {
-        // Commit drag gesture — support free move, side-by-side placement, row split, and reorder
+        // Commit drag gesture — support free move (snapped to grid unless Alt held), side-by-side placement, row split, and reorder
         if (dragMoveState.isFree) {
-          const finalX = Math.round(dragMoveState.initialNodeX + dragMoveState.currentDeltaX);
-          const finalY = Math.round(dragMoveState.initialNodeY + dragMoveState.currentDeltaY);
+          const finalX = snapCoord(dragMoveState.initialNodeX + dragMoveState.currentDeltaX, e.altKey);
+          const finalY = snapCoord(dragMoveState.initialNodeY + dragMoveState.currentDeltaY, e.altKey);
           onMoveFreeNode?.(dragMoveState.nodeId, finalX, finalY);
         } else if (
           dragMoveState.dropTarget &&
@@ -678,8 +695,9 @@ export function CanvasOverlay({
         ? 64
         : 24;
     const minH = 24;
-    newWidth = Math.max(minW, Math.round(newWidth));
-    newHeight = Math.max(minH, Math.round(newHeight));
+    const snapResize = gridSnapEnabled && !e.altKey;
+    newWidth = Math.max(minW, snapResize ? Math.round(newWidth / gridSize) * gridSize : Math.round(newWidth));
+    newHeight = Math.max(minH, snapResize ? Math.round(newHeight / gridSize) * gridSize : Math.round(newHeight));
 
     setResizeState((prev) =>
       prev ? { ...prev, currentWidth: newWidth, currentHeight: newHeight } : null
@@ -851,6 +869,25 @@ export function CanvasOverlay({
       }}
       className="absolute inset-0 pointer-events-auto z-20 select-none overflow-hidden"
     >
+      {/* 00. Design Grid Overlay (visible whenever dragging/resizing with Grid Snap active so elements conform cleanly) */}
+      {gridSnapEnabled && (dragMoveState?.hasMoved || subpartDragState || resizeState || subpartResizeState || paletteDropState) && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none z-10"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(16,185,129,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.16) 1px, transparent 1px)',
+            backgroundSize: `${gridSize * 2}px ${gridSize * 2}px`,
+          }}
+        >
+          {/* Center vertical axis guide */}
+          <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-px bg-emerald-400/35" />
+          {/* 3-column guide lines */}
+          <div className="absolute top-0 bottom-0 left-1/3 -translate-x-1/2 w-px bg-emerald-400/15" />
+          <div className="absolute top-0 bottom-0 left-2/3 -translate-x-1/2 w-px bg-emerald-400/15" />
+        </div>
+      )}
+
       {/* 0. Palette Drag-Over Preview Indicator */}
       {paletteDropState && (
         <>
@@ -933,7 +970,7 @@ export function CanvasOverlay({
         );
       })()}
 
-      {/* 2B. Horizontal Drag-to-Split-Row Hint */}
+      {/* 2B. Horizontal Drag-to-Split-Row Hint (anchored cleanly above the active container edge) */}
       {dragMoveState?.hasMoved &&
         !dragMoveState.isFree &&
         Math.abs(dragMoveState.currentDeltaX) > 64 &&
@@ -944,11 +981,11 @@ export function CanvasOverlay({
           <div
             className="absolute z-50 pointer-events-none px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-mono font-bold shadow-lg whitespace-nowrap"
             style={{
-              top: `${Math.max(6, rects[dragMoveState.nodeId].top - 28)}px`,
-              left: `${Math.max(6, rects[dragMoveState.nodeId].left)}px`,
+              top: `${Math.max(8, rects[dragMoveState.nodeId].top + rects[dragMoveState.nodeId].height + 6)}px`,
+              left: `${Math.max(6, Math.min(rects[dragMoveState.nodeId].left, 180))}px`,
             }}
           >
-            {dragMoveState.currentDeltaX > 0 ? 'Shift right + add slot on left →' : '← Shift left + add slot on right'}
+            {dragMoveState.currentDeltaX > 0 ? 'Split row · slot on left →' : '← Split row · slot on right'}
           </div>
         )}
 
@@ -1032,7 +1069,7 @@ export function CanvasOverlay({
             {/* Live Free Coordinate Pill During Drag */}
             {isDragging && dragMoveState.isFree && (
               <div className="absolute -bottom-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-black/90 text-white text-[10.5px] font-mono whitespace-nowrap shadow-md pointer-events-none z-50">
-                X: {Math.round(dragMoveState.initialNodeX + dragMoveState.currentDeltaX)}px, Y: {Math.round(dragMoveState.initialNodeY + dragMoveState.currentDeltaY)}px
+                X: {Math.round(dragMoveState.initialNodeX + dragMoveState.currentDeltaX)}px, Y: {Math.round(dragMoveState.initialNodeY + dragMoveState.currentDeltaY)}px · {gridSnapEnabled ? '8px Grid (Alt=Free)' : 'Free'}
               </div>
             )}
 

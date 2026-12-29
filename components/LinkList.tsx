@@ -17,6 +17,7 @@ import { evaluatePublishRequirements, getRoutingFeatureKeys, type GatedFeatureKe
 import { Sparkles, Compass, Palette, Smartphone, Activity, CheckCircle2, AlertTriangle, Download, ExternalLink, Clock, RotateCcw, BarChart3, Send } from 'lucide-react';
 import { revertLinkToDirectDestinationAction } from '@/lib/ai/features/route-resolver';
 import { APP_URL } from '@/lib/config';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 import { formatShortUrl } from '@/lib/short-url';
 import { playAudioClick } from '@/lib/theme';
 
@@ -529,7 +530,7 @@ export default function LinkList({
             if (e.target === e.currentTarget) setActiveRouterLink(null);
           }}
         >
-          <div className="w-full max-w-xl my-auto">
+          <div className={`${MODAL_SIZES.studio} my-auto`}>
             <AiRoutingComposer
               linkId={activeRouterLink.link.id}
               shortCode={activeRouterLink.link.shortCode}
@@ -556,7 +557,7 @@ export default function LinkList({
             if (e.target === e.currentTarget) setActiveArtLink(null);
           }}
         >
-          <div className="w-full max-w-2xl my-auto">
+          <div className={`${MODAL_SIZES.wide} my-auto`}>
             <QrArtStudio
               linkId={activeArtLink.id}
               published={activeArtLink.published !== false}
@@ -580,7 +581,7 @@ export default function LinkList({
             if (e.target === e.currentTarget) setActivePageLink(null);
           }}
         >
-          <div className="w-full max-w-6xl mb-12">
+          <div className={`${MODAL_SIZES.studio} mb-12`}>
             <LandingPageEditor
               linkId={activePageLink.id}
               shortCode={activePageLink.shortCode}

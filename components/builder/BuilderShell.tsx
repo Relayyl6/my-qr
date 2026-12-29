@@ -25,6 +25,7 @@ import {
   Loader2,
   Layers,
   SlidersHorizontal,
+  Grid3x3,
 } from 'lucide-react';
 import Link from 'next/link';
 import { evaluatePublishRequirements } from '@/lib/plans';
@@ -93,6 +94,7 @@ export function BuilderShell({
   const [mobilePane, setMobilePane] = useState<'canvas' | 'layers' | 'inspector'>('canvas');
   const [paletteDragType, setPaletteDragType] = useState<NodeType | null>(null);
   const [palettePlacementMode, setPalettePlacementMode] = useState<'flow' | 'free'>('flow');
+  const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
   const [aiPrompt, setAiPrompt] = useState('');
   const [isPrompting, setIsPrompting] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -612,6 +614,25 @@ export function BuilderShell({
             </button>
           )}
 
+          {/* Grid Snap / Free Off-Grid Toggle */}
+          <button
+            type="button"
+            onClick={() => setGridSnapEnabled((prev) => !prev)}
+            title={
+              gridSnapEnabled
+                ? 'Grid snap active (8px). Click to allow free off-grid placement, or hold Alt while dragging.'
+                : 'Off-grid free placement active. Click to snap elements back to the 8px design grid.'
+            }
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              gridSnapEnabled
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                : 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+            }`}
+          >
+            <Grid3x3 className="w-3.5 h-3.5 shrink-0" />
+            <span>{gridSnapEnabled ? 'Grid' : 'Off-Grid'}</span>
+          </button>
+
           {/* Zoom Controls */}
           <div className="flex items-center bg-[#1D221F] border border-white/10 rounded-xl p-1 gap-1 text-[11px] font-mono">
             <button
@@ -746,6 +767,18 @@ export function BuilderShell({
               <span>{ui.isRotated ? 'Land.' : 'Port.'}</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setGridSnapEnabled((prev) => !prev)}
+            className={`px-2 py-1 rounded-lg border text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer ${
+              gridSnapEnabled
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+            }`}
+          >
+            <Grid3x3 className="w-3 h-3" />
+            <span>{gridSnapEnabled ? 'Grid' : 'Free'}</span>
+          </button>
           <div className="flex items-center bg-[#1D221F] border border-white/10 rounded-lg p-0.5 gap-0.5 text-[10.5px] font-mono">
             <button type="button" onClick={() => setZoom(ui.zoom - 0.1)} className="p-1 hover:bg-white/10 rounded cursor-pointer">
               <ZoomOut className="w-3 h-3" />
@@ -859,6 +892,8 @@ export function BuilderShell({
                 }}
                 activePaletteDragType={paletteDragType}
                 palettePlacementMode={palettePlacementMode}
+                gridSnapEnabled={gridSnapEnabled}
+                gridSize={8}
                 onDropPaletteNode={handleDropPaletteNode}
               />
             </CanvasFrame>

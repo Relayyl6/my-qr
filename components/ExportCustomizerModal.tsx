@@ -18,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { downloadSvgFile } from '@/lib/qr/exportVector';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 import QrShapeSelector from '@/components/QrShapeSelector';
 import {
   drawCenterImageOnCanvas,
@@ -410,7 +411,7 @@ export default function ExportCustomizerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0E1017] p-5 sm:p-7 shadow-2xl max-w-4xl w-full max-h-[94vh] flex flex-col space-y-5 my-auto text-[#11140F] dark:text-white"
+        className={`rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#0E1017] p-5 sm:p-7 shadow-2xl ${MODAL_SIZES.wide} max-h-[94vh] flex flex-col space-y-5 my-auto text-[#11140F] dark:text-white`}
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[#11140F]/10 dark:border-white/10 shrink-0">

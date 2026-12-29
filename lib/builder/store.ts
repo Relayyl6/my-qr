@@ -518,6 +518,25 @@ export const createBuilderStore = (initialDoc: Doc) => {
           const tgt = draft.nodes[targetId];
           if (!src || !tgt || !tgt.parent || !draft.nodes[tgt.parent]) return;
 
+          const normalizeIntoRowSlot = (item: typeof src) => {
+            for (const bpKey of ['mobile', 'tablet', 'desktop'] as const) {
+              const s = item.style[bpKey];
+              if (!s) continue;
+              delete s.x;
+              delete s.y;
+              delete s.translateX;
+              delete s.translateY;
+              delete s.alignSelf;
+              if (s.position === 'absolute') s.position = 'static';
+              if (s.width === 'fill' || typeof s.width === 'object') delete s.width;
+            }
+            item.style.mobile = {
+              ...item.style.mobile,
+              position: 'static',
+              flexGrow: 1,
+            };
+          };
+
           // Remove source from its previous parent first
           if (src.parent && draft.nodes[src.parent]) {
             draft.nodes[src.parent].children = draft.nodes[src.parent].children.filter((cid) => cid !== sourceId);
@@ -527,16 +546,17 @@ export const createBuilderStore = (initialDoc: Doc) => {
           const tgtIdx = parent.children.indexOf(targetId);
           if (tgtIdx === -1) return;
 
-          // If target's parent is already a horizontal row, just insert beside it
+          // If target's parent is already a horizontal row, insert beside it cleanly
           if (parent.type === 'stack' && parent.style.mobile?.direction === 'row') {
             src.parent = parent.id;
-            src.style.mobile = { ...src.style.mobile, flexGrow: 1, width: 'fill', position: 'static' };
-            tgt.style.mobile = { ...tgt.style.mobile, flexGrow: 1, width: 'fill' };
+            parent.style.mobile = { ...parent.style.mobile, wrap: false };
+            normalizeIntoRowSlot(src);
+            normalizeIntoRowSlot(tgt);
             parent.children.splice(side === 'left' ? tgtIdx : tgtIdx + 1, 0, sourceId);
             return;
           }
 
-          // Otherwise wrap both into a responsive side-by-side row stack
+          // Otherwise wrap both into a crisp side-by-side row stack (equal 50/50 split)
           const rowId = `row_${Math.random().toString(36).substring(2, 8)}`;
           const ordered = side === 'left' ? [sourceId, targetId] : [targetId, sourceId];
           draft.nodes[rowId] = {
@@ -549,7 +569,7 @@ export const createBuilderStore = (initialDoc: Doc) => {
               mobile: {
                 display: 'flex',
                 direction: 'row',
-                wrap: true,
+                wrap: false,
                 align: 'stretch',
                 gap: 10,
                 width: 'fill',
@@ -561,8 +581,8 @@ export const createBuilderStore = (initialDoc: Doc) => {
           parent.children.splice(tgtIdx, 1, rowId);
           src.parent = rowId;
           tgt.parent = rowId;
-          src.style.mobile = { ...src.style.mobile, flexGrow: 1, width: 'fill', position: 'static' };
-          tgt.style.mobile = { ...tgt.style.mobile, flexGrow: 1, width: 'fill', position: 'static' };
+          normalizeIntoRowSlot(src);
+          normalizeIntoRowSlot(tgt);
         },
       });
     },
@@ -576,6 +596,20 @@ export const createBuilderStore = (initialDoc: Doc) => {
           const parent = draft.nodes[node.parent];
           const idx = parent.children.indexOf(nodeId);
           if (idx === -1) return;
+
+          // Clear stale free/absolute coordinates and fixed/fill widths across ALL breakpoints
+          // so the node slots neatly into its half of the row without overflowing the canvas.
+          for (const bpKey of ['mobile', 'tablet', 'desktop'] as const) {
+            const s = node.style[bpKey];
+            if (!s) continue;
+            delete s.x;
+            delete s.y;
+            delete s.translateX;
+            delete s.translateY;
+            delete s.alignSelf;
+            if (s.position === 'absolute') s.position = 'static';
+            if (s.width === 'fill' || typeof s.width === 'object') delete s.width;
+          }
 
           const slotId = `crd_${Math.random().toString(36).substring(2, 8)}`;
           const slotTextId = `txt_${Math.random().toString(36).substring(2, 8)}`;
@@ -609,7 +643,7 @@ export const createBuilderStore = (initialDoc: Doc) => {
                 align: 'center',
                 justify: 'center',
                 flexGrow: 1,
-                width: 'fill',
+                position: 'static',
                 padding: [12, 12, 12, 12],
                 radius: 12,
                 border: { w: 1, color: 'border' },
@@ -622,7 +656,8 @@ export const createBuilderStore = (initialDoc: Doc) => {
 
           if (parent.type === 'stack' && parent.style.mobile?.direction === 'row') {
             draft.nodes[slotId].parent = parent.id;
-            node.style.mobile = { ...node.style.mobile, flexGrow: 1, width: 'fill' };
+            parent.style.mobile = { ...parent.style.mobile, wrap: false };
+            node.style.mobile = { ...node.style.mobile, position: 'static', flexGrow: 1 };
             parent.children.splice(slotSide === 'left' ? idx : idx + 1, 0, slotId);
             return;
           }
@@ -640,7 +675,7 @@ export const createBuilderStore = (initialDoc: Doc) => {
               mobile: {
                 display: 'flex',
                 direction: 'row',
-                wrap: true,
+                wrap: false,
                 align: 'stretch',
                 gap: 10,
                 width: 'fill',
@@ -651,7 +686,7 @@ export const createBuilderStore = (initialDoc: Doc) => {
 
           parent.children.splice(idx, 1, rowId);
           node.parent = rowId;
-          node.style.mobile = { ...node.style.mobile, flexGrow: 1, width: 'fill' };
+          node.style.mobile = { ...node.style.mobile, position: 'static', flexGrow: 1 };
         },
       });
     },

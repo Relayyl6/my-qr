@@ -111,9 +111,11 @@ export function serializeStyleDeclarations(style: Style): Record<string, string>
   if (style.flexGrow !== undefined) {
     const fg = Math.max(0, Math.min(4, Number(style.flexGrow)));
     decls['flex-grow'] = `${fg}`;
-    if (fg > 0 && !style.width) {
+    if (fg > 0 && (!style.width || style.width === 'fill')) {
       decls['flex-basis'] = '0%';
+      decls['width'] = 'auto';
       decls['min-width'] = '0';
+      decls['max-width'] = '100%';
     }
   }
   if (style.justify) {
@@ -133,8 +135,9 @@ export function serializeStyleDeclarations(style: Style): Record<string, string>
     decls['grid-template-columns'] = `repeat(${c},minmax(0,1fr))`;
   }
 
-  // Box dimensions
-  for (const item of serializeSize(style.width, 'width')) {
+  // Box dimensions (skip width:100% when flexGrow > 0 so side-by-side row children share space cleanly)
+  const hasActiveFlexGrow = style.flexGrow !== undefined && Number(style.flexGrow) > 0;
+  for (const item of serializeSize(hasActiveFlexGrow && style.width === 'fill' ? undefined : style.width, 'width')) {
     const [k, v] = item.split(':');
     decls[k] = v;
   }
@@ -168,21 +171,24 @@ export function serializeStyleDeclarations(style: Style): Record<string, string>
     decls['overflow'] = sanitizeCssString(style.overflow);
   }
 
-  // Positioning
+  // Positioning — only emit left/top/z-index when element is actually absolute/free-positioned
+  const isAbsPositioned =
+    style.position === 'absolute' ||
+    (style.position !== 'static' && (style.x !== undefined || style.y !== undefined));
   if (style.position) {
     decls['position'] = style.position === 'absolute' ? 'absolute' : 'static';
   } else if (style.x !== undefined || style.y !== undefined) {
     decls['position'] = 'absolute';
   }
-  if (style.x !== undefined) {
+  if (isAbsPositioned && style.x !== undefined) {
     decls['left'] = `${Number(style.x)}px`;
   }
-  if (style.y !== undefined) {
+  if (isAbsPositioned && style.y !== undefined) {
     decls['top'] = `${Number(style.y)}px`;
   }
   if (style.zIndex !== undefined) {
     decls['z-index'] = `${Number(style.zIndex)}`;
-  } else if (style.position === 'absolute' || style.x !== undefined || style.y !== undefined) {
+  } else if (isAbsPositioned) {
     decls['z-index'] = '10';
   }
   const transforms: string[] = [];
@@ -340,6 +346,11 @@ export function compileDocumentCss(doc: Doc): string {
         mobileDecls['margin-left'] = 'auto';
         mobileDecls['margin-right'] = 'auto';
       }
+    }
+
+    // Ensure direct children of flex rows can shrink cleanly without overflowing the canvas
+    if (node.type === 'stack' && mobileStyle.direction === 'row') {
+      rulesByBp.mobile.push(`${className}>*{min-width:0;box-sizing:border-box}`);
     }
 
     // Ensure containers establish a positioning context for absolute/freely positioned children

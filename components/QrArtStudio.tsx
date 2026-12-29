@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { generateQrArtSpecAction } from '@/lib/ai/features/qr-artist';
 import { QrStyleSpec } from '@/lib/ai/prompts/qr-artist.v1';
 import { ScannabilityResult } from '@/lib/qr/scannability';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 import {
   Sparkles,
   Download,
@@ -710,7 +711,7 @@ export default function QrArtStudio({
   };
 
   return (
-    <div className="rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#121610] p-3.5 sm:p-7 shadow-2xl space-y-4 sm:space-y-5 max-w-2xl w-full max-h-[92vh] overflow-y-auto text-[#11140F] dark:text-white">
+    <div className={`rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#121610] p-3.5 sm:p-7 shadow-2xl space-y-4 sm:space-y-5 ${MODAL_SIZES.wide} max-h-[92vh] overflow-y-auto text-[#11140F] dark:text-white`}>
       {/* Header */}
       <div className="flex items-start sm:items-center justify-between gap-2 pb-3 border-b border-[#11140F]/10 dark:border-white/10">
         <div className="flex items-center gap-2.5 min-w-0">

@@ -12,6 +12,7 @@ import { evaluatePublishRequirements, getRoutingFeatureKeys } from '@/lib/plans'
 import { savePendingDraft, clearPendingDraft } from '@/lib/drafts';
 import { PublishDraftBar } from './PublishDraftBar';
 import { RoutingRulesSkeleton } from '@/components/WorkspaceSkeletons';
+import { MODAL_SIZES } from '@/lib/modalSizes';
 import {
   Sparkles,
   Loader2,
@@ -668,48 +669,53 @@ export default function AiRoutingComposer({
   );
 
   return (
-    <div className="rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#121610] p-5 sm:p-7 shadow-2xl space-y-5 max-w-2xl w-full max-h-[92vh] flex flex-col text-[#11140F] dark:text-white">
+    <div className={`rounded-3xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#101411] p-4 sm:p-6 shadow-2xl space-y-4 ${MODAL_SIZES.studio} max-h-[92dvh] flex flex-col text-[#11140F] dark:text-white`}>
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#11140F]/10 dark:border-white/10 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 flex items-center justify-center">
-            <Zap className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400" />
+      <div className="flex items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#11140F]/10 dark:border-white/10 shrink-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/12 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
+            <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div>
-            <h3 className="text-[16px] font-semibold text-[#11140F] dark:text-white flex items-center gap-2">
-              Autonomous Ingress & Router for <span className="font-mono text-emerald-600 dark:text-emerald-400">/id/{shortCode}</span>
+          <div className="min-w-0">
+            <h3 className="text-[15.5px] sm:text-[17px] font-semibold text-[#11140F] dark:text-white flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
+              <span>Smart Router &amp; Schedule</span>
+              <span className="font-mono text-xs sm:text-[13px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                /id/{shortCode}
+              </span>
             </h3>
-            <p className="text-[12px] text-[#11140F]/55 dark:text-white/60">
-              Switch destinations automatically by hour, day of week, device, and region without reprinting physical QR materials
+            <p className="text-[12px] text-[#11140F]/55 dark:text-white/60 mt-0.5">
+              Switch destinations by time, day, device, or region without reprinting your QR code.
             </p>
           </div>
         </div>
         {onClose && (
           <button
+            type="button"
             onClick={onClose}
-            className="text-[#11140F]/40 dark:text-white/40 hover:text-[#11140F] dark:hover:text-white p-1.5 rounded-xl hover:bg-[#11140F]/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close router modal"
+            className="text-[#11140F]/45 dark:text-white/45 hover:text-[#11140F] dark:hover:text-white p-2 rounded-xl hover:bg-[#11140F]/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Tabs + Action Bar stacked cleanly on mobile */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-2.5 shrink-0 gap-2">
-        <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-0">
+      {/* Tabs + Action Bar — crisp single-line pills on desktop, smooth scroll on mobile */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between border-b border-[#11140F]/10 dark:border-white/10 pb-3 shrink-0 gap-2.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 lg:pb-0">
           <button
             type="button"
             onClick={() => setActiveTab('schedule')}
-            className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTab === 'schedule'
                 ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
                 : 'text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/5 dark:hover:bg-white/10'
             }`}
           >
-            <Clock className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
+            <Clock className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
             <span>Schedule Matrix</span>
             {scheduleRules.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-mono font-bold leading-none">
                 {scheduleRules.length}
               </span>
             )}
@@ -718,20 +724,20 @@ export default function AiRoutingComposer({
           <button
             type="button"
             onClick={() => setActiveTab('ai')}
-            className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTab === 'ai'
                 ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
                 : 'text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/5 dark:hover:bg-white/10'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400" />
+            <Sparkles className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400 shrink-0" />
             <span>AI Composer</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
-            className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTab === 'rules'
                 ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
                 : 'text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/5 dark:hover:bg-white/10'
@@ -739,7 +745,7 @@ export default function AiRoutingComposer({
           >
             <span>All Rules</span>
             {compiledRules.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 dark:bg-white/15 text-slate-800 dark:text-white font-mono font-bold">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 dark:bg-white/15 text-slate-800 dark:text-white font-mono font-bold leading-none">
                 {compiledRules.length}
               </span>
             )}
@@ -748,26 +754,26 @@ export default function AiRoutingComposer({
           <button
             type="button"
             onClick={() => setActiveTab('simulator')}
-            className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               activeTab === 'simulator'
                 ? 'bg-[#11140F] dark:bg-white text-white dark:text-[#11140F] shadow-xs'
                 : 'text-[#11140F]/70 dark:text-white/70 hover:bg-[#11140F]/5 dark:hover:bg-white/10'
             }`}
           >
-            <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400 fill-emerald-600 dark:fill-emerald-400" />
+            <Play className="w-3 h-3 text-emerald-600 dark:text-emerald-400 fill-emerald-600 dark:fill-emerald-400 shrink-0" />
             <span>Simulator</span>
           </button>
         </div>
 
-        <div className="flex items-start gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 lg:justify-end">
           <button
             type="button"
             onClick={handleRevertToDirect}
             disabled={saving}
             title={`Clear all routing rules and route straight to ${defaultDestination}`}
-            className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11.5px] font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-300/80 dark:border-red-500/40 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11.5px] font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <RotateCcw className="w-3 h-3" />
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
             <span>Revert to Direct</span>
           </button>
           {compiledRules.length > 0 && (
@@ -867,13 +873,13 @@ export default function AiRoutingComposer({
               </div>
             </div>
 
-            {/* Apple / Titanium Matrix Showcase Card (matching user screenshot) */}
-            <div className="rounded-2xl border border-[#11140F]/15 bg-[#0C0F0A] p-4 sm:p-5 text-white shadow-xl space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono tracking-wider font-bold text-emerald-400 uppercase">
-                  AUTONOMOUS INGRESS MATRIX:
+            {/* Light/Dark-Adaptive Schedule Matrix Card */}
+            <div className="rounded-2xl border border-[#11140F]/12 dark:border-white/12 bg-[#F7F8F5] dark:bg-[#0C0F0A] p-4 sm:p-5 text-[#11140F] dark:text-white shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono tracking-wider font-bold text-[#007A52] dark:text-emerald-400 uppercase">
+                  Schedule Matrix
                 </span>
-                <span className="text-[11px] text-white/50 font-mono">
+                <span className="text-[11px] text-[#11140F]/55 dark:text-white/50 font-mono">
                   Timezone: {newSlotTimezone}
                 </span>
               </div>
@@ -881,11 +887,11 @@ export default function AiRoutingComposer({
               {initialLoading ? (
                 <RoutingRulesSkeleton />
               ) : scheduleRules.length === 0 ? (
-                <div className="py-6 text-center space-y-2 border border-dashed border-white/10 rounded-xl">
-                  <Clock className="w-7 h-7 text-white/30 mx-auto" />
-                  <p className="text-[12.5px] text-white/70 font-medium">No scheduled time slots configured</p>
-                  <p className="text-[11px] text-white/40 max-w-sm mx-auto">
-                    All scans currently route to default URL. Use the presets below or add a custom time & day window.
+                <div className="py-7 text-center space-y-2 border border-dashed border-[#11140F]/15 dark:border-white/12 bg-white/70 dark:bg-white/[0.02] rounded-xl px-4">
+                  <Clock className="w-7 h-7 text-[#11140F]/30 dark:text-white/30 mx-auto" />
+                  <p className="text-[13px] text-[#11140F]/80 dark:text-white/80 font-semibold">No scheduled time slots configured</p>
+                  <p className="text-[11.5px] text-[#11140F]/55 dark:text-white/45 max-w-md mx-auto">
+                    All scans currently route to your default destination. Pick a template below or add a custom time &amp; day window.
                   </p>
                 </div>
               ) : (
@@ -904,43 +910,43 @@ export default function AiRoutingComposer({
                         key={idx}
                         className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
                           isActive
-                            ? 'bg-emerald-950/40 border-emerald-500/60 shadow-lg shadow-emerald-950/30 ring-1 ring-emerald-500/30'
-                            : 'bg-white/[0.04] border-white/10 hover:border-white/20'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/60 ring-1 ring-emerald-500/25'
+                            : 'bg-white dark:bg-white/[0.04] border-[#11140F]/10 dark:border-white/10 hover:border-[#11140F]/20 dark:hover:border-white/20'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
                             className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                               isActive
-                                ? 'bg-emerald-500 text-black'
-                                : 'bg-white/10 text-white/50'
+                                ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black'
+                                : 'bg-[#11140F]/8 dark:bg-white/10 text-[#11140F]/45 dark:text-white/50'
                             }`}
                           >
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono text-[13px] font-semibold text-emerald-300">
+                              <span className="font-mono text-[13px] font-semibold text-[#007A52] dark:text-emerald-300">
                                 {formatFriendlyTime(cond?.startTime)} – {formatFriendlyTime(cond?.endTime)}
                               </span>
-                              <span className="text-[11px] text-white/40 font-mono">
+                              <span className="text-[11px] text-[#11140F]/45 dark:text-white/40 font-mono">
                                 ({cond?.startTime} – {cond?.endTime})
                               </span>
-                              <span className="text-white/40 font-mono text-[12px]">&rarr;</span>
-                              <span className="font-semibold text-[13px] text-white truncate">
+                              <span className="text-[#11140F]/35 dark:text-white/40 font-mono text-[12px]">&rarr;</span>
+                              <span className="font-semibold text-[13px] text-[#11140F] dark:text-white truncate">
                                 {rule.label}
                               </span>
                               {isActive && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold tracking-wider uppercase border border-emerald-500/30">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono font-bold tracking-wider uppercase border border-emerald-500/30">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
                                   Active Now
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-2 text-[11px] text-white/50 mt-0.5 truncate">
+                            <div className="flex items-center gap-2 text-[11px] text-[#11140F]/55 dark:text-white/50 mt-0.5 truncate">
                               <span>Days: {daysLabel}</span>
                               <span>&middot;</span>
-                              <span className="font-mono truncate text-emerald-400/90">{rule.destination}</span>
+                              <span className="font-mono truncate text-[#007A52] dark:text-emerald-400/90">{rule.destination}</span>
                             </div>
                           </div>
                         </div>
@@ -951,7 +957,7 @@ export default function AiRoutingComposer({
                             const originalIdx = compiledRules.indexOf(rule);
                             if (originalIdx !== -1) handleDeleteRule(originalIdx);
                           }}
-                          className="text-white/40 hover:text-red-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors shrink-0"
+                          className="text-[#11140F]/40 dark:text-white/40 hover:text-red-600 dark:hover:text-red-400 p-1.5 rounded-lg hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer"
                           title="Remove time slot"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -963,9 +969,9 @@ export default function AiRoutingComposer({
               )}
 
               {/* Default Fallback Display */}
-              <div className="p-2.5 rounded-lg bg-white/[0.03] border border-white/5 flex items-center justify-between text-[11.5px] text-white/60">
-                <span className="font-mono">Outside Scheduled Windows &rarr; Default Destination:</span>
-                <span className="font-mono text-emerald-400 truncate max-w-[240px] font-medium">{defaultDestination}</span>
+              <div className="p-2.5 sm:px-3.5 rounded-xl bg-white dark:bg-white/[0.04] border border-[#11140F]/8 dark:border-white/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11.5px] text-[#11140F]/65 dark:text-white/60">
+                <span className="font-mono shrink-0">Outside scheduled windows &rarr; Default:</span>
+                <span className="font-mono text-[#007A52] dark:text-emerald-400 truncate sm:max-w-[380px] font-semibold">{defaultDestination}</span>
               </div>
             </div>
 
