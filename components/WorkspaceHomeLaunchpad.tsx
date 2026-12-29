@@ -654,7 +654,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
   })();
 
   return (
-    <div className="w-full flex-1 min-h-[calc(100dvh-7rem)] flex flex-col items-center justify-start sm:justify-center px-1 sm:px-6 py-4 sm:py-14">
+    <div className="w-full flex-1 min-h-[calc(100dvh-9rem)] flex flex-col items-center justify-center px-2 sm:px-6 py-6 sm:py-14">
       <FluidStaggerGroup stepMs={60} className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-7">
         {/* Warm, uncluttered headline */}
         <div data-fluid-item className="text-center space-y-1.5 sm:space-y-2 max-w-xl px-1">
@@ -1077,7 +1077,7 @@ export function WorkspaceHomeLaunchpad({ user, onNavigateSection }: WorkspaceHom
             )}
 
             {!errorMsg && !noticeMsg && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-center sm:justify-between text-center sm:text-left gap-2 px-1">
                 <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
                   {current.helper}
                 </p>
