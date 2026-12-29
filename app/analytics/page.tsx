@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { HowItWorksButton } from '@/components/ToolWalkthroughOverlay';
 import ScanWorldMap, { type CountryScanStat } from '@/components/links/ScanWorldMap';
 import TierBlurPreview from '@/components/TierBlurPreview';
+import { sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
 import {
   DevicesDonutChart,
   EngagementsOverTimeChart,
@@ -1014,8 +1015,15 @@ export default function AnalyticsHubPage() {
                                   </Link>
                                 </td>
                                 <td className="py-2 px-3 whitespace-nowrap">
-                                  {s.city ? `${s.city}, ` : ''}
-                                  <span className="font-mono text-[11px] text-muted-foreground">{s.country || '—'}</span>
+                                  {(() => {
+                                    const loc = sanitizeDisplayLocation(s.city, null, s.country);
+                                    return (
+                                      <>
+                                        {loc.city ? `${loc.city}, ` : ''}
+                                        <span className="font-mono text-[11px] text-muted-foreground">{loc.country || '—'}</span>
+                                      </>
+                                    );
+                                  })()}
                                 </td>
                                 <td className="py-2 px-3 whitespace-nowrap">{formatDeviceLabel(s.device || 'unknown')}</td>
                                 <td className="py-2 px-3 truncate max-w-[160px] text-muted-foreground">{s.referrer || 'Direct'}</td>

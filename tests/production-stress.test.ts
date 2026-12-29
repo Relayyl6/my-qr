@@ -135,7 +135,7 @@ describe('Round-2 Production Stress Audit — Settings Validation & Problem Deta
 
   it('keeps OpenAPI ProblemDetails and webhook paths aligned with implementation', () => {
     const spec = generateOpenApiSpec();
-    assert.equal(spec.servers[0].url, 'https://dynamicqr.co/api/v1');
+    assert.equal(spec.servers[0].url, 'https://my-qr-sandy.vercel.app/api/v1');
     assert.ok(spec.components.schemas.ProblemDetails.required.includes('request_id'));
     assert.ok(spec.components.schemas.ProblemDetails.required.includes('code'));
     assert.ok('/webhooks/{id}' in spec.paths);

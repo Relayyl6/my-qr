@@ -85,7 +85,11 @@ test('Agent 1: Every endpoint called by WorkspaceHomeLaunchpad exists, accepts b
   const v1Links = read('app/api/v1/links/route.ts');
   assert.ok(v1Links.includes("resolveV1Auth(req, 'links:write')"), 'POST /api/v1/links must use resolveV1Auth');
   assert.ok(v1Auth.includes('getCurrentUser()'), 'resolveV1Auth must fall back to browser session cookie auth via getCurrentUser()');
-  assert.match(v1Links, /return NextResponse\.json\(\s*\{\s*id:\s*created\.id,/, 'POST /api/v1/links must return top-level id matching launchpad data?.id');
+  assert.match(
+    v1Links,
+    /(?:return NextResponse\.json\(\s*|const responseBody\s*=\s*)\{\s*id:\s*created\.id,/,
+    'POST /api/v1/links must return top-level id matching launchpad data?.id'
+  );
   assert.ok(launchpad.includes('if (!res.ok || !data?.id)'), 'Launchpad must check data?.id from /api/v1/links');
   assert.ok(launchpad.includes('router.push(`/links/${data.id}`)'), 'Launchpad must navigate to /links/${data.id}');
   assert.ok(fs.existsSync(path.join(ROOT, 'app/links/[id]/page.tsx')), '/links/[id] route must exist');

@@ -9,6 +9,7 @@ import { isReservedRootSlug } from '@/lib/short-url-reserved';
 import { ENTITLEMENTS } from '@/lib/entitlements';
 import { recordAuditEvent } from '@/lib/rbac/workspace';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
+import { hashCanonicalPayload, parseIdempotencyKey } from '@/lib/api/v1/idempotency';
 
 export const dynamic = 'force-dynamic';
 
@@ -141,36 +142,111 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
   );
   const summary = validateBulkLinkRows(normalizedInput, existingCodes);
 
+  const rawIdemCandidate =
+    req.headers.get('idempotency-key') ??
+    (typeof body.idempotencyKey === 'string' ? body.idempotencyKey : null);
+  const parsedIdem = parseIdempotencyKey(rawIdemCandidate);
+  if (!parsedIdem.ok) {
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Invalid Idempotency-Key',
+      status: 400,
+      detail: parsedIdem.message,
+    });
+  }
+  const rawIdem = parsedIdem.key || '';
+
+  const requestBodyHash = hashCanonicalPayload({
+    kind: body.kind || 'dynamic_link',
+    mode: body.mode || 'create',
+    commit: Boolean(body.commit),
+    save_draft: Boolean(body.save_draft || body.persist_draft),
+    environment: auth.actor.environment,
+    rows: normalizedInput,
+  });
+
   if (!body.commit) {
     if (body.save_draft || body.persist_draft) {
-      const draftKey = `v1_draft_${crypto.randomBytes(16).toString('hex')}`;
-      const draftJob = await prisma.importJob.create({
-        data: {
-          userId: auth.actor.workspaceOwnerId,
-          workspaceId: auth.actor.workspaceId,
-          kind: body.kind || 'dynamic_link',
-          mode: body.mode || 'create',
-          status: 'draft',
-          idempotencyKey: draftKey,
-          options: { commit: false, via: 'api_v1', environment: auth.actor.environment },
-          totalRows: summary.total,
-          rows: {
-            create: summary.rows.map((row) => ({
-              rowNumber: row.rowNumber,
-              naturalKey: (row.customBackHalf || '').toLowerCase() || null,
-              action: row.ok && row.normalizedUrl ? 'create' : 'error',
-              status: row.ok && row.normalizedUrl ? 'pending' : 'failed',
-              normalizedData: {
-                label: row.label,
-                shortCode: row.customBackHalf || undefined,
-                destinationUrl: row.normalizedUrl || undefined,
-              },
-              errors: row.errors,
-              warnings: row.warnings,
-            })),
+      const draftKey = rawIdem
+        ? `v1_drf_${crypto.createHash('sha256').update(`${auth.actor.workspaceId}:${rawIdem}`).digest('hex').slice(0, 32)}`
+        : `v1_draft_${crypto.randomBytes(16).toString('hex')}`;
+
+      if (rawIdem) {
+        const priorDraft = await prisma.importJob.findUnique({ where: { idempotencyKey: draftKey } });
+        if (priorDraft) {
+          const priorHash = (priorDraft.options as { requestBodyHash?: string } | null)?.requestBodyHash;
+          if (priorHash && priorHash !== requestBodyHash) {
+            return problemResponse({
+              code: 'idempotency_conflict',
+              title: 'Idempotency key conflict',
+              status: 409,
+              detail: 'This Idempotency-Key was already used with a different import draft payload.',
+            });
+          }
+          return NextResponse.json(
+            {
+              data: { id: priorDraft.id, status: priorDraft.status, dry_run: true, summary, idempotent_replay: true },
+              request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+            },
+            { status: 200, headers: { 'X-Idempotent-Replay': 'true' } }
+          );
+        }
+      }
+
+      let draftJob;
+      try {
+        draftJob = await prisma.importJob.create({
+          data: {
+            userId: auth.actor.workspaceOwnerId,
+            workspaceId: auth.actor.workspaceId,
+            kind: body.kind || 'dynamic_link',
+            mode: body.mode || 'create',
+            status: 'draft',
+            idempotencyKey: draftKey,
+            options: { commit: false, via: 'api_v1', environment: auth.actor.environment, requestBodyHash },
+            totalRows: summary.total,
+            rows: {
+              create: summary.rows.map((row) => ({
+                rowNumber: row.rowNumber,
+                naturalKey: (row.customBackHalf || '').toLowerCase() || null,
+                action: row.ok && row.normalizedUrl ? 'create' : 'error',
+                status: row.ok && row.normalizedUrl ? 'pending' : 'failed',
+                normalizedData: {
+                  label: row.label,
+                  shortCode: row.customBackHalf || undefined,
+                  destinationUrl: row.normalizedUrl || undefined,
+                },
+                errors: row.errors,
+                warnings: row.warnings,
+              })),
+            },
           },
-        },
-      });
+        });
+      } catch (err: any) {
+        if (err?.code === 'P2002' && rawIdem) {
+          const priorDraft = await prisma.importJob.findUnique({ where: { idempotencyKey: draftKey } });
+          if (priorDraft) {
+            const priorHash = (priorDraft.options as { requestBodyHash?: string } | null)?.requestBodyHash;
+            if (priorHash && priorHash !== requestBodyHash) {
+              return problemResponse({
+                code: 'idempotency_conflict',
+                title: 'Idempotency key conflict',
+                status: 409,
+                detail: 'This Idempotency-Key was already used with a different import draft payload.',
+              });
+            }
+            return NextResponse.json(
+              {
+                data: { id: priorDraft.id, status: priorDraft.status, dry_run: true, summary, idempotent_replay: true },
+                request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+              },
+              { status: 200, headers: { 'X-Idempotent-Replay': 'true' } }
+            );
+          }
+        }
+        throw err;
+      }
+
       return NextResponse.json(
         {
           data: { id: draftJob.id, status: 'draft', dry_run: true, summary },
@@ -197,9 +273,6 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
     }
   }
 
-  const rawIdem =
-    req.headers.get('idempotency-key')?.trim() ||
-    (typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '');
   const idemKey = rawIdem
     ? `v1_imp_${crypto.createHash('sha256').update(`${auth.actor.workspaceId}:${rawIdem}`).digest('hex').slice(0, 32)}`
     : `v1_imp_${crypto.randomBytes(16).toString('hex')}`;
@@ -207,17 +280,29 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
   if (rawIdem) {
     const prior = await prisma.importJob.findUnique({ where: { idempotencyKey: idemKey } });
     if (prior) {
-      return NextResponse.json({
-        data: {
-          id: prior.id,
-          status: prior.status,
-          total_rows: prior.totalRows,
-          created_count: prior.createdCount,
-          failed_count: prior.failedCount,
-          idempotent_replay: true,
+      const priorHash = (prior.options as { requestBodyHash?: string } | null)?.requestBodyHash;
+      if (priorHash && priorHash !== requestBodyHash) {
+        return problemResponse({
+          code: 'idempotency_conflict',
+          title: 'Idempotency key conflict',
+          status: 409,
+          detail: 'This Idempotency-Key was already used with a different import payload.',
+        });
+      }
+      return NextResponse.json(
+        {
+          data: {
+            id: prior.id,
+            status: prior.status,
+            total_rows: prior.totalRows,
+            created_count: prior.createdCount,
+            failed_count: prior.failedCount,
+            idempotent_replay: true,
+          },
+          request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
         },
-        request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
-      });
+        { headers: { 'X-Idempotent-Replay': 'true' } }
+      );
     }
   }
 
@@ -231,7 +316,7 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
         mode: body.mode || 'create',
         status: 'running',
         idempotencyKey: idemKey,
-        options: { commit: true, via: 'api_v1', environment: auth.actor.environment },
+        options: { commit: true, via: 'api_v1', environment: auth.actor.environment, requestBodyHash },
         totalRows: summary.total,
         startedAt: new Date(),
       },
@@ -240,17 +325,29 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
     if (err?.code === 'P2002' && rawIdem) {
       const prior = await prisma.importJob.findUnique({ where: { idempotencyKey: idemKey } });
       if (prior) {
-        return NextResponse.json({
-          data: {
-            id: prior.id,
-            status: prior.status,
-            total_rows: prior.totalRows,
-            created_count: prior.createdCount,
-            failed_count: prior.failedCount,
-            idempotent_replay: true,
+        const priorHash = (prior.options as { requestBodyHash?: string } | null)?.requestBodyHash;
+        if (priorHash && priorHash !== requestBodyHash) {
+          return problemResponse({
+            code: 'idempotency_conflict',
+            title: 'Idempotency key conflict',
+            status: 409,
+            detail: 'This Idempotency-Key was already used with a different import payload.',
+          });
+        }
+        return NextResponse.json(
+          {
+            data: {
+              id: prior.id,
+              status: prior.status,
+              total_rows: prior.totalRows,
+              created_count: prior.createdCount,
+              failed_count: prior.failedCount,
+              idempotent_replay: true,
+            },
+            request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
           },
-          request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
-        });
+          { headers: { 'X-Idempotent-Replay': 'true' } }
+        );
       }
     }
     throw err;

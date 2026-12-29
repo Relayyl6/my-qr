@@ -41,8 +41,8 @@ If a call fails 2–3 times, stop. Read the `code` and `detail` in the error bod
 **5. Read before you write, and respect concurrency.**
 `GET /links/{id}` returns `ETag: "<version>"`. Send it back as `If-Match: "<version>"` on `PATCH`. A `412 stale_version` means someone else changed it — re-read, re-apply, retry once.
 
-**6. Make bulk imports safely retryable.**
-Send `Idempotency-Key: <uuid>` on committed `POST /imports` (`commit: true`). A retried request with the same key replays the original job instead of duplicating links. (For `POST /links`, check before retrying — `Idempotency-Key` is not persisted there.)
+**6. Make writes safely retryable.**
+Send `Idempotency-Key: <uuid>` on `POST /links` and `POST /imports` (`save_draft: true` or `commit: true`). Retrying with the same key and identical payload replays the original response with `X-Idempotent-Replay: true`; reusing the key with a different payload returns `409 idempotency_conflict`.
 
 **7. Security checklist.** Run through this whenever a task touches keys, webhooks, routing, or user data:
 

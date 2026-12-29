@@ -192,13 +192,13 @@ const METRICS_QUERY_PARAMS = [
   },
 ];
 
-const LINK_EXAMPLE = {
+const LINK_EXAMPLE_BASE = {
   id: 'cm4x9a1b2c3d4e5f6g7h8i9j',
   title: 'Spring Launch QR',
   kind: 'qr_code',
   status: 'active',
   code: 'spring26',
-  short_url: 'https://dynamicqr.co/spring26',
+  short_url: 'https://my-qr-sandy.vercel.app/spring26',
   destination: 'https://example.com/launch?ref=poster',
   tracking: {
     params: {
@@ -221,12 +221,12 @@ const LINK_EXAMPLE = {
   updated_at: '2026-04-12T14:22:31.000Z',
 };
 
-const PAGE_EXAMPLE = {
+const PAGE_EXAMPLE_BASE = {
   id: 'pg_01j8k2m3n4p5q6r7s8t9',
   slug: 'velvet-roastery',
   title: 'Velvet Roastery',
   kind: 'business_profile',
-  url: 'https://dynamicqr.co/p/velvet-roastery',
+  url: 'https://my-qr-sandy.vercel.app/p/velvet-roastery',
   public_url: '/p/velvet-roastery',
   look_id: 'minimal-ledger',
   publication_state: 'live_paid',
@@ -252,9 +252,11 @@ const WEBHOOK_EXAMPLE = {
   created_at: '2026-04-02T11:20:00.000Z',
 };
 
-export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
+export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') {
   const origin = baseUrl.replace(/\/$/, '');
   const ERROR_RESPONSES = buildErrorResponses(origin);
+  const LINK_EXAMPLE = { ...LINK_EXAMPLE_BASE, short_url: `${origin}/spring26` };
+  const PAGE_EXAMPLE = { ...PAGE_EXAMPLE_BASE, url: `${origin}/p/velvet-roastery` };
 
   return {
     openapi: '3.1.0',
@@ -1145,9 +1147,25 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
         get: {
           tags: ['Links & QR'],
           summary: 'List workspace links (environment-isolated)',
-          description: 'Returns up to 50 non-archived dynamic links for the active workspace and environment (`live` or `sandbox`), ordered newest first.',
+          description: 'Returns non-archived dynamic links for the active workspace and environment (`live` or `sandbox`), ordered newest first with keyset cursor pagination.',
           operationId: 'listLinks',
           'x-required-scopes': ['links:read'],
+          parameters: [
+            {
+              name: 'limit',
+              in: 'query',
+              required: false,
+              schema: { type: 'integer', minimum: 1, maximum: 100, default: 50, example: 25 },
+              description: 'Maximum number of links to return per page (1–100, default 50).',
+            },
+            {
+              name: 'cursor',
+              in: 'query',
+              required: false,
+              schema: { type: 'string' },
+              description: 'Opaque pagination cursor from a previous `next_cursor` field.',
+            },
+          ],
           responses: {
             '200': jsonResponse(
               'Paginated list of workspace links',
@@ -1164,9 +1182,10 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
         post: {
           tags: ['Links & QR'],
           summary: 'Create a dynamic short link and QR code',
-          description: 'Creates a live or sandbox short link, assigns a short code (or validates your custom `back_half` on Pro+), evaluates default QR scannability, and emits `link.created` webhooks in live mode. Note: `POST /links` returns the created link object at the top level rather than inside a `data` envelope.',
+          description: 'Creates a live or sandbox short link, assigns a short code (or validates your custom `back_half` on Pro+), evaluates default QR scannability, persists `Idempotency-Key` replays for 24h (`X-Idempotent-Replay: true`), and emits `link.created` webhooks in live mode. Note: `POST /links` returns the created link object at the top level rather than inside a `data` envelope.',
           operationId: 'createLink',
           'x-required-scopes': ['links:write'],
+          parameters: [IDEMPOTENCY_HEADER],
           requestBody: jsonBody(
             'Destination URL and optional metadata for the new short link.',
             {
@@ -1204,7 +1223,7 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
               }
             ),
             '402': problemResponseSpec('Active link quota reached for your workspace plan', 'limit_reached', 'Link limit reached', 402, 'Your free plan includes 5 active links.', origin),
-            '409': problemResponseSpec('Requested custom back-half is already taken or reserved', 'slug_unavailable', 'Custom back-half already taken', 409, 'The code "spring26" is already in use.', origin),
+            '409': problemResponseSpec('Custom back-half is already taken or Idempotency-Key reused with a different payload', 'slug_unavailable', 'Conflict', 409, 'The code "spring26" is already in use, or Idempotency-Key was reused with a different request body.', origin),
             ...ERROR_RESPONSES,
           },
         },
@@ -2294,9 +2313,10 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
         post: {
           tags: ['Bulk Imports'],
           summary: 'Dry-run, save draft, or commit a bulk import job',
-          description: 'Validates rows in dry-run mode by default (`commit: false`), optionally saves a reviewable draft (`save_draft: true` -> 201), or immediately creates links (`commit: true` -> 201) with 24h revert support. Requires Pro+.',
+          description: 'Validates rows in dry-run mode by default (`commit: false`), optionally saves a reviewable draft (`save_draft: true` -> 201), or immediately creates links (`commit: true` -> 201) with 24h revert support. Both `save_draft` and `commit: true` persist `Idempotency-Key` with payload-hash conflict detection (`409 idempotency_conflict`).',
           operationId: 'createImport',
           'x-required-scopes': ['links:write'],
+          parameters: [IDEMPOTENCY_HEADER],
           requestBody: jsonBody(
             'Bulk link rows and execution flags.',
             {
@@ -2366,6 +2386,7 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
               { data: { id: 'imp_01j8k2m3', status: 'completed', total_rows: 2, created_count: 2, failed_count: 0 }, request_id: 'req_a1b2c3d4' }
             ),
             '402': problemResponseSpec('Row count or resulting total links exceeds plan limit', 'limit_reached', 'Import row limit exceeded', 402, 'Your plan allows up to 250 rows per bulk import job.', origin),
+            '409': problemResponseSpec('Idempotency-Key reused with a different import payload', 'idempotency_conflict', 'Idempotency key conflict', 409, 'This Idempotency-Key was already used with a different import payload.', origin),
             ...ERROR_RESPONSES,
           },
         },

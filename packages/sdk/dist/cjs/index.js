@@ -80,12 +80,13 @@ class DynamicQR {
     async request(path, init = {}) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+        const onAbort = () => controller.abort();
         if (init.signal) {
             if (init.signal.aborted) {
                 controller.abort();
             }
             else {
-                init.signal.addEventListener('abort', () => controller.abort(), { once: true });
+                init.signal.addEventListener('abort', onAbort, { once: true });
             }
         }
         const headers = new Headers(init.headers);
@@ -120,6 +121,7 @@ class DynamicQR {
         }
         finally {
             clearTimeout(timer);
+            init.signal?.removeEventListener('abort', onAbort);
         }
         const requestIdHeader = res.headers.get('x-request-id') || undefined;
         if (res.status === 204) {
@@ -181,15 +183,28 @@ class DynamicQR {
                 back_half: input.backHalf,
             }),
         }),
-        update: (id, input) => this.request(`/api/v1/links/${encodeURIComponent(id)}`, {
-            method: 'PATCH',
-            headers: input.ifMatch ? { 'If-Match': input.ifMatch } : undefined,
-            body: JSON.stringify({
-                destination: input.destination,
-                title: input.title,
-                status: input.status,
-            }),
-        }),
+        update: (id, input) => {
+            const payload = {};
+            if (input.destination !== undefined)
+                payload.destination = input.destination;
+            if (input.title !== undefined)
+                payload.title = input.title;
+            if (input.shortCode !== undefined)
+                payload.short_code = input.shortCode;
+            if (input.status !== undefined)
+                payload.status = input.status;
+            if (input.tracking !== undefined)
+                payload.tracking = input.tracking;
+            if (input.notes !== undefined)
+                payload.notes = input.notes;
+            if (input.tags !== undefined)
+                payload.tags = input.tags;
+            return this.request(`/api/v1/links/${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                headers: input.ifMatch ? { 'If-Match': input.ifMatch } : undefined,
+                body: JSON.stringify(payload),
+            });
+        },
         archive: (id) => this.request(`/api/v1/links/${encodeURIComponent(id)}/archive`, {
             method: 'POST',
         }),

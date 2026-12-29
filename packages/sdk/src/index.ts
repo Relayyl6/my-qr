@@ -17,7 +17,11 @@ export interface CreateLinkInput {
 export interface UpdateLinkInput {
   destination?: string;
   title?: string;
+  shortCode?: string;
   status?: 'active' | 'paused';
+  tracking?: Record<string, unknown> | null;
+  notes?: string | null;
+  tags?: string[];
   ifMatch?: string;
 }
 
@@ -239,16 +243,21 @@ export class DynamicQR {
           back_half: input.backHalf,
         }),
       }),
-    update: (id: string, input: UpdateLinkInput) =>
-      this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}`, {
+    update: (id: string, input: UpdateLinkInput) => {
+      const payload: Record<string, unknown> = {};
+      if (input.destination !== undefined) payload.destination = input.destination;
+      if (input.title !== undefined) payload.title = input.title;
+      if (input.shortCode !== undefined) payload.short_code = input.shortCode;
+      if (input.status !== undefined) payload.status = input.status;
+      if (input.tracking !== undefined) payload.tracking = input.tracking;
+      if (input.notes !== undefined) payload.notes = input.notes;
+      if (input.tags !== undefined) payload.tags = input.tags;
+      return this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers: input.ifMatch ? { 'If-Match': input.ifMatch } : undefined,
-        body: JSON.stringify({
-          destination: input.destination,
-          title: input.title,
-          status: input.status,
-        }),
-      }),
+        body: JSON.stringify(payload),
+      });
+    },
     archive: (id: string) =>
       this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}/archive`, {
         method: 'POST',

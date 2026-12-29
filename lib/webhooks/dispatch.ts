@@ -171,17 +171,42 @@ export async function dispatchWebhookEvent(options: {
   return { dispatched: matched.length, succeeded, failed };
 }
 
+type VercelRequestContext = {
+  get?: () => { waitUntil?: (promise: Promise<unknown>) => void } | undefined;
+};
+
+const VERCEL_REQUEST_CONTEXT_SYMBOL = Symbol.for('@vercel/request-context');
+
 /**
- * Non-blocking fire-and-forget wrapper for API mutations.
+ * Registers background work with the serverless platform `waitUntil` hook when available
+ * (keeping Vercel functions alive after the HTTP response flushes on Next.js 14),
+ * falling back cleanly to non-blocking fire-and-forget in standard Node/dev runtimes.
+ */
+export function scheduleBackgroundTask(promise: Promise<unknown>): boolean {
+  const safePromise = promise.catch((err) => {
+    console.error('[webhook dispatch]', err);
+  });
+  const ctx = (globalThis as Record<symbol, VercelRequestContext | undefined>)[
+    VERCEL_REQUEST_CONTEXT_SYMBOL
+  ];
+  const waitUntil = ctx?.get?.()?.waitUntil;
+  if (typeof waitUntil === 'function') {
+    waitUntil(safePromise);
+    return true;
+  }
+  void safePromise;
+  return false;
+}
+
+/**
+ * Non-blocking wrapper for API mutations that uses platform `waitUntil` on serverless runtimes.
  */
 export function emitWebhookEventAsync(options: {
   workspaceId: string;
   eventType: string;
   payload: Record<string, unknown>;
 }) {
-  void dispatchWebhookEvent(options).catch((err) => {
-    console.error('[webhook dispatch]', err);
-  });
+  scheduleBackgroundTask(dispatchWebhookEvent(options));
 }
 
 const BACKOFF_MS = [5 * 60_000, 15 * 60_000, 45 * 60_000, 2 * 60 * 60_000, 6 * 60 * 60_000];

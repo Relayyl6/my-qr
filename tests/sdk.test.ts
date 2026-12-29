@@ -156,6 +156,39 @@ test('SDK request handles RFC 9457 DynamicQRError, HTML 502, 204, and timeout cl
   );
 });
 
+test('SDK links.update sends short_code, tracking, notes, tags and preserves null clears', async () => {
+  let capturedBody: Record<string, unknown> | null = null;
+  let capturedIfMatch: string | null = null;
+  const client = new DynamicQR({
+    apiKey: 'dqr_test_key123',
+    baseUrl: 'https://example.test',
+    fetch: async (_url, init) => {
+      capturedIfMatch = new Headers(init?.headers).get('If-Match');
+      capturedBody = JSON.parse(String(init?.body || '{}'));
+      return new Response(JSON.stringify({ data: { id: 'lnk_1' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+
+  await client.links.update('lnk_1', {
+    shortCode: 'summer26',
+    tracking: { params: { source: 'flyer' } },
+    notes: null,
+    tags: ['print', 'summer'],
+    ifMatch: '"2"',
+  });
+
+  assert.equal(capturedIfMatch, '"2"');
+  assert.deepEqual(capturedBody, {
+    short_code: 'summer26',
+    tracking: { params: { source: 'flyer' } },
+    notes: null,
+    tags: ['print', 'summer'],
+  });
+});
+
 test('SDK built dist/cjs export loads cleanly via CommonJS require()', () => {
   const req = createRequire(import.meta.url);
   const cjsPath = path.resolve(process.cwd(), 'packages/sdk/dist/cjs/index.js');

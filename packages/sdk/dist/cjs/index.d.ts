@@ -13,7 +13,11 @@ export interface CreateLinkInput {
 export interface UpdateLinkInput {
     destination?: string;
     title?: string;
+    shortCode?: string;
     status?: 'active' | 'paused';
+    tracking?: Record<string, unknown> | null;
+    notes?: string | null;
+    tags?: string[];
     ifMatch?: string;
 }
 export interface UpdateWebhookInput {
@@ -87,9 +91,7 @@ export declare class DynamicQR {
         get: (id: string) => Promise<{
             data: unknown;
         }>;
-        create: (input: CreateLinkInput) => Promise<{
-            data: unknown;
-        }>;
+        create: (input: CreateLinkInput) => Promise<Record<string, unknown>>;
         update: (id: string, input: UpdateLinkInput) => Promise<{
             data: unknown;
         }>;

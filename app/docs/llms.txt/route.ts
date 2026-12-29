@@ -20,14 +20,14 @@ ${base}
 ## Authentication & Isolation
 - REST API v1: \`Authorization: Bearer dqr_live_<token>\` (or \`dqr_test_<token>\` for isolated sandbox) or OAuth 2.0 bearer (\`dqr_oat_<token>\`)
 - Sandbox (\`dqr_test_\`): isolated from live data; blocks live page creation/publish, live Wi-Fi creation, and live webhook mutations (\`403 sandbox_restricted\`)
-- Idempotency: \`Idempotency-Key: <uuid>\` on committed \`POST /api/v1/imports\`
+- Idempotency: \`Idempotency-Key: <uuid>\` on \`POST /api/v1/links\` and \`POST /api/v1/imports\` (\`save_draft: true\` or \`commit: true\`) — payload mismatch returns \`409 idempotency_conflict\`
 - Optimistic Concurrency: bare integer \`ETag: "1"\` and \`If-Match: "1"\` on \`GET/PATCH /api/v1/links/{id}\`
 - Errors: RFC 9457 \`application/problem+json\` with stable \`code\` and \`request_id\` fields
 
 ## REST API v1 Endpoints
 - \`GET ${base}/api/v1/openapi.json\` — OpenAPI 3.1.0 specification (public)
 - \`GET ${base}/api/v1/me\` — Authenticated workspace actor, role, environment, and scopes
-- \`GET / POST ${base}/api/v1/links\` — List or create dynamic links & QR codes
+- \`GET / POST ${base}/api/v1/links\` — List (keyset \`limit\`/\`cursor\` pagination) or create dynamic links & QR codes
 - \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination without reprinting (\`If-Match\`), or archive
 - \`POST ${base}/api/v1/links/{id}/archive\` — Archive a link explicitly
 - \`GET ${base}/api/v1/links/{id}/qr?format=svg|json\` — Render SVG QR or JSON scan-check metadata

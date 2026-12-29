@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { formatShortUrl } from '@/lib/short-url';
 import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
+import { sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
 import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { WorkspaceSubpageLayout } from '@/components/WorkspaceSubpageLayout';
@@ -116,8 +117,9 @@ export default async function LinkDetailsPage({
     const dev = (s.device || 'direct').toLowerCase();
     deviceMap.set(dev, (deviceMap.get(dev) || 0) + 1);
 
-    const country = safeDecodeGeoLabel(s.country);
-    const decodedCity = safeDecodeGeoLabel(s.city);
+    const sanitizedLoc = sanitizeDisplayLocation(s.city, null, s.country);
+    const country = sanitizedLoc.country || '';
+    const decodedCity = sanitizedLoc.city || '';
     if (country) {
       const existing = countryMap.get(country) || { count: 0, cities: new Set<string>() };
       existing.count += 1;
@@ -555,14 +557,17 @@ export default async function LinkDetailsPage({
           userTier={user.tier || 'free'}
           isAdmin={isAdmin}
           olderScansCount={olderScansCount}
-          recentScans={recentScans.map((r) => ({
-            id: r.id,
-            scannedAt: r.scannedAt.toISOString(),
-            country: safeDecodeGeoLabel(r.country) || null,
-            city: safeDecodeGeoLabel(r.city) || null,
-            device: r.device,
-            referrer: r.referrer,
-          }))}
+          recentScans={recentScans.map((r) => {
+            const loc = sanitizeDisplayLocation(r.city, null, r.country);
+            return {
+              id: r.id,
+              scannedAt: r.scannedAt.toISOString(),
+              country: loc.country,
+              city: loc.city,
+              device: r.device,
+              referrer: r.referrer,
+            };
+          })}
         />
       </div>
     </WorkspaceSubpageLayout>

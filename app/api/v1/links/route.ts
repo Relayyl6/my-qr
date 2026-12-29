@@ -11,6 +11,13 @@ import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
+import {
+  hashCanonicalPayload,
+  parseIdempotencyKey,
+  readIdempotencyRecord,
+  storeIdempotencyRecord,
+} from '@/lib/api/v1/idempotency';
+import { decodeLinkCursor, encodeLinkCursor, parseListLimit } from '@/lib/api/v1/pagination';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,15 +35,45 @@ export const GET = withProblemHandler('v1/links GET', async (req: NextRequest) =
     });
   }
 
-  const links = await prisma.qrLink.findMany({
+  const sp = req.nextUrl.searchParams;
+  const limit = parseListLimit(sp.get('limit'), 50, 100);
+  const rawCursor = sp.get('cursor');
+  const decodedCursor = rawCursor ? decodeLinkCursor(rawCursor) : null;
+  if (rawCursor && !decodedCursor) {
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Invalid pagination cursor',
+      status: 400,
+      detail: 'The provided cursor query parameter is malformed or expired.',
+      errors: [{ field: 'cursor', message: 'Pass the opaque next_cursor value returned by a previous GET /api/v1/links response.' }],
+    });
+  }
+
+  const fetched = await prisma.qrLink.findMany({
     where: {
       userId: auth.actor.workspaceOwnerId,
       environment: auth.actor.environment,
       isArchived: false,
+      ...(decodedCursor
+        ? {
+            OR: [
+              { createdAt: { lt: decodedCursor.createdAt } },
+              { createdAt: decodedCursor.createdAt, id: { lt: decodedCursor.id } },
+            ],
+          }
+        : {}),
     },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
   });
+
+  const hasMore = fetched.length > limit;
+  const links = hasMore ? fetched.slice(0, limit) : fetched;
+  const lastLink = links[links.length - 1];
+  const nextCursor =
+    hasMore && lastLink
+      ? encodeLinkCursor({ createdAt: lastLink.createdAt, id: lastLink.id })
+      : null;
 
   return NextResponse.json({
     data: links.map((l) => ({
@@ -51,7 +88,7 @@ export const GET = withProblemHandler('v1/links GET', async (req: NextRequest) =
       created_at: l.createdAt.toISOString(),
       updated_at: l.updatedAt.toISOString(),
     })),
-    next_cursor: null,
+    next_cursor: nextCursor,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
 });
@@ -70,11 +107,55 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     });
   }
 
+  const parsedIdem = parseIdempotencyKey(req.headers.get('idempotency-key'));
+  if (!parsedIdem.ok) {
+    return problemResponse({
+      code: 'invalid_request',
+      title: 'Invalid Idempotency-Key',
+      status: 400,
+      detail: parsedIdem.message,
+    });
+  }
+  const idempotencyKey = parsedIdem.key;
+
   const body = (await req.json().catch(() => null)) as {
     destination?: string;
     title?: string;
     back_half?: string;
   } | null;
+
+  const requestBodyHash = idempotencyKey
+    ? hashCanonicalPayload({
+        destination: typeof body?.destination === 'string' ? body.destination.trim() : body?.destination ?? null,
+        title: typeof body?.title === 'string' ? body.title.trim() : null,
+        back_half: typeof body?.back_half === 'string' ? body.back_half.trim() : null,
+        environment: auth.actor.environment,
+      })
+    : null;
+
+  if (idempotencyKey && requestBodyHash) {
+    const lookup = await readIdempotencyRecord({
+      workspaceId: auth.actor.workspaceId,
+      key: idempotencyKey,
+      method: 'POST',
+      path: '/api/v1/links',
+      requestBodyHash,
+    });
+    if (lookup.hit === 'conflict') {
+      return problemResponse({
+        code: 'idempotency_conflict',
+        title: 'Idempotency key conflict',
+        status: 409,
+        detail: 'This Idempotency-Key was already used with a different request payload. Use a new key for a different link.',
+      });
+    }
+    if (lookup.hit === 'replay') {
+      return NextResponse.json(lookup.responseBody, {
+        status: lookup.statusCode,
+        headers: { ...lookup.responseHeaders, 'X-Idempotent-Replay': 'true' },
+      });
+    }
+  }
 
   const urlCheck = validateDestinationUrl(body?.destination || '');
   if (!urlCheck.ok) {
@@ -209,27 +290,38 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     errorCorrection: 'M',
   });
 
-  return NextResponse.json(
-    {
-      id: created.id,
-      title: created.label,
-      kind: 'qr_code',
-      status: 'active',
-      code: created.shortCode,
-      short_url: shortUrl,
-      destination: created.destinationUrl,
-      qr: {
-        payload: shortUrl,
-        scan_check: {
-          decodes: scanCheck.grade !== 'risky',
-          contrast_ratio: scanCheck.contrastRatio,
-        },
+  const responseBody = {
+    id: created.id,
+    title: created.label,
+    kind: 'qr_code',
+    status: 'active',
+    code: created.shortCode,
+    short_url: shortUrl,
+    destination: created.destinationUrl,
+    qr: {
+      payload: shortUrl,
+      scan_check: {
+        decodes: scanCheck.grade !== 'risky',
+        contrast_ratio: scanCheck.contrastRatio,
       },
-      version: 1,
-      created_at: created.createdAt.toISOString(),
-      updated_at: created.updatedAt.toISOString(),
-      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
     },
-    { status: 201 }
-  );
+    version: 1,
+    created_at: created.createdAt.toISOString(),
+    updated_at: created.updatedAt.toISOString(),
+    request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+  };
+
+  if (idempotencyKey && requestBodyHash) {
+    await storeIdempotencyRecord({
+      workspaceId: auth.actor.workspaceId,
+      key: idempotencyKey,
+      method: 'POST',
+      path: '/api/v1/links',
+      requestBodyHash,
+      statusCode: 201,
+      responseBody,
+    });
+  }
+
+  return NextResponse.json(responseBody, { status: 201 });
 });

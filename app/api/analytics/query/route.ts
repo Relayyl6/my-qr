@@ -5,6 +5,7 @@ import { ENTITLEMENTS, normalizeActorTier } from '@/lib/entitlements';
 import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
 import { runAnalyticsQuery } from '@/lib/analytics/query';
 import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
+import { sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
 
 export const dynamic = 'force-dynamic';
 
@@ -265,9 +266,10 @@ export async function POST(req: NextRequest) {
       const refHost = normalizeReferrerHost(s.referrer);
       referrerAgg.set(refHost, (referrerAgg.get(refHost) || 0) + 1);
 
-      const cty = safeDecodeGeoLabel(s.country).toUpperCase();
-      const city = safeDecodeGeoLabel(s.city);
-      if (cty && cty !== 'UNKNOWN') {
+      const sanitized = sanitizeDisplayLocation(s.city, null, s.country);
+      const cty = sanitized.country && sanitized.country !== 'UNKNOWN' ? sanitized.country : '';
+      const city = sanitized.city || '';
+      if (cty) {
         const entry = countryCities.get(cty) || { count: 0, cities: new Set<string>() };
         entry.count += 1;
         if (city) entry.cities.add(city);
@@ -291,11 +293,12 @@ export async function POST(req: NextRequest) {
 
     const recentScans = rawWindowScans.slice(0, 30).map((s) => {
       const lnk = linkMap.get(s.qrLinkId);
+      const sanitized = sanitizeDisplayLocation(s.city, null, s.country);
       return {
         id: s.id,
         scannedAt: s.scannedAt.toISOString(),
-        country: safeDecodeGeoLabel(s.country) || null,
-        city: safeDecodeGeoLabel(s.city) || null,
+        country: sanitized.country,
+        city: sanitized.city,
         device: s.device,
         referrer: normalizeReferrerHost(s.referrer),
         linkId: s.qrLinkId,

@@ -1007,7 +1007,7 @@ export default function DeveloperDocsPage() {
                   <pre className="text-xs font-mono leading-relaxed">{SNIPPETS[lang]}</pre>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  <code className="font-mono">POST /api/v1/imports</code> supports <code className="font-mono">Idempotency-Key</code> so safe retries never duplicate bulk jobs. Pass <code className="font-mono">If-Match: &quot;1&quot;</code> on link <code className="font-mono">PATCH</code> requests to guard against concurrent edits.
+                  <code className="font-mono">POST /api/v1/links</code> and <code className="font-mono">POST /api/v1/imports</code> support <code className="font-mono">Idempotency-Key</code> so safe retries never duplicate records (reusing a key with a different payload returns <code className="font-mono">409 idempotency_conflict</code>). Pass <code className="font-mono">If-Match: &quot;1&quot;</code> on link <code className="font-mono">PATCH</code> requests to guard against concurrent edits.
                 </p>
               </div>
 
@@ -1538,11 +1538,20 @@ export default function DeveloperDocsPage() {
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold">Client Setup Guides</h3>
-                  <div className="flex flex-wrap items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
+                  <div
+                    role="tablist"
+                    aria-label="MCP client setup guides"
+                    className="flex flex-wrap items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border"
+                  >
                     {([['antigravity', 'Antigravity'], ['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['cursor', 'Cursor']] as const).map(([id, label]) => (
                       <button
                         key={id}
+                        id={`mcp-tab-${id}`}
                         type="button"
+                        role="tab"
+                        aria-selected={mcpClient === id}
+                        aria-pressed={mcpClient === id}
+                        aria-controls={`mcp-panel-${id}`}
                         onClick={() => setMcpClient(id)}
                         className={`h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
                           mcpClient === id ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:text-foreground'
@@ -1553,6 +1562,11 @@ export default function DeveloperDocsPage() {
                     ))}
                   </div>
                 </div>
+                <div
+                  id={`mcp-panel-${mcpClient}`}
+                  role="tabpanel"
+                  aria-labelledby={`mcp-tab-${mcpClient}`}
+                >
                 {mcpClient === 'antigravity' && (
                   <ol className="list-decimal pl-5 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
                     <li>Open <code className="font-mono text-foreground">~/.gemini/config/mcp_config.json</code> and add <code className="font-mono text-foreground">&quot;dynamicqr&quot;: &#123; &quot;url&quot;: &quot;{BASE_ORIGIN}/api/mcp&quot;, &quot;headers&quot;: &#123; &quot;Authorization&quot;: &quot;Bearer $&#123;DYNAMICQR_API_KEY&#125;&quot; &#125; &#125;</code>.</li>
@@ -1585,6 +1599,7 @@ export default function DeveloperDocsPage() {
                     <li>Reload Cursor MCP tools and invoke <code className="font-mono">list_links</code> or <code className="font-mono">validate_url</code> directly in Agent chat.</li>
                   </ol>
                 )}
+                </div>
               </div>
 
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-2.5">

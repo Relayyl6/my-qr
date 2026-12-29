@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getDomainPricingConfig } from '@/lib/domains/fxEngine';
 import { calculateDomainSalesProfit } from '@/lib/domains/profit';
+import { sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
 
 export interface EntryPageMetric {
   path: string;
@@ -399,13 +400,15 @@ export async function getAdminTelemetry(
 
   geoRecords.forEach((item) => {
     if (item.city || item.country || (item.lat && item.lng)) {
-      const cityLabel = item.city || (item.lat ? `Coords ${item.lat.toFixed(2)}, ${item.lng?.toFixed(2)}` : 'Unknown City');
-      const key = `${cityLabel}_${item.region || ''}_${item.country || ''}`;
+      const clean = sanitizeDisplayLocation(item.city, item.region, item.country);
+      const cityLabel =
+        clean.city || (item.lat ? `Coords ${item.lat.toFixed(2)}, ${item.lng?.toFixed(2)}` : 'Unknown City');
+      const key = `${cityLabel}_${clean.region || ''}_${clean.country || ''}`;
       if (!locationMap[key]) {
         locationMap[key] = {
           city: cityLabel,
-          region: item.region,
-          country: item.country,
+          region: clean.region,
+          country: clean.country,
           lat: item.lat,
           lng: item.lng,
           isp: item.isp,
@@ -494,13 +497,14 @@ export async function getAdminTelemetry(
   const cityCounts: Record<string, { country: string | null; count: number }> = {};
   
   [...allVisits, ...allScans].forEach((item) => {
-    if (item.country) {
-      const c = item.country.toUpperCase();
-      countryCounts[c] = (countryCounts[c] || 0) + 1;
+    const region = 'region' in item ? (item.region as string | null | undefined) : null;
+    const clean = sanitizeDisplayLocation(item.city, region, item.country);
+    if (clean.country) {
+      countryCounts[clean.country] = (countryCounts[clean.country] || 0) + 1;
     }
-    if (item.city) {
-      const k = `${item.city}`;
-      if (!cityCounts[k]) cityCounts[k] = { country: item.country, count: 0 };
+    if (clean.city) {
+      const k = `${clean.city}`;
+      if (!cityCounts[k]) cityCounts[k] = { country: clean.country, count: 0 };
       cityCounts[k].count += 1;
     }
   });
