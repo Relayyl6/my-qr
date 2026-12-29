@@ -278,7 +278,7 @@ export default function PageEditor({
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-bold text-[17px]">Micro-Landing Page Engine</h2>
+              <h2 className="font-bold text-[17px]">Quick Page Builder</h2>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold uppercase">
                 v2 · Free
               </span>
@@ -307,7 +307,7 @@ export default function PageEditor({
             title="Open in visual builder canvas"
           >
             <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>Visual Studio (v3)</span>
+            <span>Canvas Editor (v3)</span>
             {!['plus', 'ultra'].includes(userTier.toLowerCase()) && !isAdmin && (
               <PremiumTag tier="plus" />
             )}

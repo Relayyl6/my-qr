@@ -184,20 +184,29 @@ export default function LinkToolsGrid({
             Pages &amp; Diagnostics
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <Link href={`/builder/${linkId}`} className={utilityPill}>
-              <Sparkles className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
-              <span className="text-[11.5px] font-medium truncate">Visual Studio</span>
-            </Link>
-
-            <button type="button" onClick={() => setPageOpen(true)} className={utilityPill}>
+            <button
+              type="button"
+              onClick={() => setPageOpen(true)}
+              className={utilityPill}
+              title="Template-first mobile page builder (Free)"
+            >
               <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="text-[11.5px] font-medium truncate">Prompt-to-Page</span>
+              <span className="text-[11.5px] font-medium truncate">Quick Page</span>
               {Boolean(landingPageSpec) && !landingPagePublished && (
                 <span className="px-1 py-0.5 rounded bg-amber-500/15 text-[9px] font-mono font-semibold text-amber-700 dark:text-amber-300 shrink-0">
                   Draft
                 </span>
               )}
             </button>
+
+            <Link
+              href={`/builder/${linkId}`}
+              className={utilityPill}
+              title="Drag-and-drop responsive visual page editor (Plus)"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+              <span className="text-[11.5px] font-medium truncate">Canvas Editor</span>
+            </Link>
 
             <button
               type="button"

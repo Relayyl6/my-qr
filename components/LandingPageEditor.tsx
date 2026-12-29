@@ -45,7 +45,7 @@ export default function LandingPageEditor({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-[13.5px] text-[#11140F] dark:text-white">Visual Studio Engine (v3)</span>
+              <span className="font-bold text-[13.5px] text-[#11140F] dark:text-white">Canvas Editor (v3)</span>
               <span className="px-2 py-0.5 rounded-full bg-[#007A52]/12 dark:bg-[#00E9A3]/18 text-[#007A52] dark:text-[#00E9A3] font-mono text-[10px] font-bold uppercase">
                 Plus Canvas
               </span>
@@ -59,7 +59,7 @@ export default function LandingPageEditor({
           href={`/builder/${linkId}`}
           className="px-3.5 py-2 rounded-xl bg-[#007A52] hover:bg-[#006644] dark:bg-[#00E9A3] dark:hover:bg-[#34D59A] text-white dark:text-[#05120C] font-semibold text-[12px] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer ml-auto shrink-0"
         >
-          <span>Open in Visual Studio</span>
+          <span>Open Canvas Editor</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
