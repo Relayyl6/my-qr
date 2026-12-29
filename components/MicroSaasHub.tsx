@@ -256,6 +256,11 @@ export default function MicroSaasHub({
     welcomeMessage: '',
     bannerUrl: '',
     logoUrl: '',
+    sovereignMode: false,
+    revoked: false,
+    accessCode: '',
+    expiresAt: '',
+    maxConnections: '',
   });
 
   // Form states
@@ -370,6 +375,10 @@ export default function MicroSaasHub({
     slug: '',
     bannerUrl: '',
     logoUrl: '',
+    sovereignMode: false,
+    accessCode: '',
+    expiresAt: '',
+    maxConnections: '',
   });
 
   const exportLeadsCsv = (card: MicroItem) => {
@@ -1115,14 +1124,31 @@ export default function MicroSaasHub({
       const res = await fetch('/api/wifi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...wifiForm, saveMode }),
+        body: JSON.stringify({
+          ...wifiForm,
+          maxConnections: wifiForm.maxConnections ? Number(wifiForm.maxConnections) : null,
+          saveMode,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create Wi-Fi network QR');
       clearPendingDraft('wifi');
       clearActiveDraftReturnTarget();
       setShowWifiModal(false);
-      setWifiForm({ ssid: '', password: '', authType: 'WPA', location: '', welcomeMessage: '', slug: '', bannerUrl: '', logoUrl: '' });
+      setWifiForm({
+        ssid: '',
+        password: '',
+        authType: 'WPA',
+        location: '',
+        welcomeMessage: '',
+        slug: '',
+        bannerUrl: '',
+        logoUrl: '',
+        sovereignMode: false,
+        accessCode: '',
+        expiresAt: '',
+        maxConnections: '',
+      });
       setSuccessMsg(
         saveMode === 'publish'
           ? 'Wi-Fi access card published!'
@@ -1337,6 +1363,11 @@ export default function MicroSaasHub({
       welcomeMessage: spec.welcomeMessage || '',
       bannerUrl: spec.bannerUrl || '',
       logoUrl: spec.logoUrl || '',
+      sovereignMode: Boolean(spec.sovereignMode),
+      revoked: Boolean(spec.revoked),
+      accessCode: spec.accessCode || '',
+      expiresAt: spec.expiresAt ? String(spec.expiresAt).slice(0, 16) : '',
+      maxConnections: spec.maxConnections ? String(spec.maxConnections) : '',
     });
     setShowEditModal('wifi');
   };
@@ -1347,7 +1378,15 @@ export default function MicroSaasHub({
     setActionLoading(true);
     setErrorMsg(null);
     try {
-      const wifiQrString = `WIFI:T:${editWifiForm.authType};S:${editWifiForm.ssid};P:${editWifiForm.password};H:${editWifiForm.isHidden ? 'true' : 'false'};;`;
+      const escWifi = (v: string) => v.replace(/[\r\n\0]/g, '').replace(/([\\;,:"])/g, '\\$1');
+      const wifiQrString =
+        editWifiForm.authType === 'nopass'
+          ? `WIFI:T:nopass;S:${escWifi(editWifiForm.ssid)};P:;H:${editWifiForm.isHidden ? 'true' : 'false'};;`
+          : `WIFI:T:${editWifiForm.authType};S:${escWifi(editWifiForm.ssid)};P:${escWifi(editWifiForm.password)};H:${editWifiForm.isHidden ? 'true' : 'false'};;`;
+      const rawExp = editWifiForm.expiresAt.trim();
+      const expiresAtIso = rawExp && Number.isFinite(Date.parse(rawExp)) ? new Date(rawExp).toISOString() : null;
+      const maxConnNum = Number(editWifiForm.maxConnections);
+      const maxConnections = Number.isFinite(maxConnNum) && maxConnNum > 0 ? Math.floor(maxConnNum) : null;
       const res = await fetch(`/api/microsaas/${editingItem.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -1356,6 +1395,9 @@ export default function MicroSaasHub({
           spec: {
             ...editingItem.spec,
             ...editWifiForm,
+            accessCode: editWifiForm.accessCode.trim() || null,
+            expiresAt: expiresAtIso,
+            maxConnections,
             wifiQrString,
           },
         }),
@@ -3686,6 +3728,62 @@ export default function MicroSaasHub({
               />
               </div>
 
+              {/* Sovereign / Revocable Access Controls */}
+              <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
+                <label className="flex items-start justify-between gap-3 cursor-pointer rounded-xl border border-[#2F6B4F]/25 dark:border-emerald-500/30 bg-[#2F6B4F]/6 dark:bg-emerald-950/25 p-3">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-[#11140F] dark:text-white flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-emerald-400" />
+                      Sovereign / Revocable Mode
+                    </span>
+                    <p className="text-[11px] text-[#11140F]/65 dark:text-white/60 leading-snug">
+                      Never embeds your password inside the initial HTML or printed QR. Every scan checks live status, access code, expiry &amp; scan cap before revealing credentials or iOS profile.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={wifiForm.sovereignMode}
+                    onChange={(e) => setWifiForm({ ...wifiForm, sovereignMode: e.target.checked })}
+                    className="mt-1 h-4 w-4 accent-[#2F6B4F] shrink-0"
+                  />
+                </label>
+
+                {wifiForm.sovereignMode && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Guest Access Code</label>
+                      <input
+                        type="text"
+                        value={wifiForm.accessCode}
+                        onChange={(e) => setWifiForm({ ...wifiForm, accessCode: e.target.value })}
+                        placeholder="Optional PIN"
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Expires At</label>
+                      <input
+                        type="datetime-local"
+                        value={wifiForm.expiresAt}
+                        onChange={(e) => setWifiForm({ ...wifiForm, expiresAt: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Max Scans</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={wifiForm.maxConnections}
+                        onChange={(e) => setWifiForm({ ...wifiForm, maxConnections: e.target.value })}
+                        placeholder="Unlimited"
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Wi-Fi Venue Branding Images */}
               <div data-tour="wifi-branding" className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
                 <span className="text-[11px] font-bold text-[#11140F] dark:text-white uppercase tracking-wider block">
@@ -4399,6 +4497,75 @@ export default function MicroSaasHub({
                   placeholder="Welcome message displayed on mobile"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white focus:outline-hidden focus:border-[#2F6B4F] dark:focus:border-emerald-500"
                 />
+              </div>
+
+              {/* Sovereign / Revocable Access Controls */}
+              <div className="pt-2 border-t border-[#11140F]/10 dark:border-white/10 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <label className="flex-1 flex items-center justify-between gap-3 cursor-pointer rounded-xl border border-[#2F6B4F]/25 dark:border-emerald-500/30 bg-[#2F6B4F]/6 dark:bg-emerald-950/25 p-3">
+                    <span className="text-xs font-bold text-[#11140F] dark:text-white flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 text-[#2F6B4F] dark:text-emerald-400" />
+                      Sovereign / Revocable Mode
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={editWifiForm.sovereignMode}
+                      onChange={(e) => setEditWifiForm({ ...editWifiForm, sovereignMode: e.target.checked })}
+                      className="h-4 w-4 accent-[#2F6B4F] shrink-0"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setEditWifiForm({ ...editWifiForm, revoked: !editWifiForm.revoked })}
+                    className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                      editWifiForm.revoked
+                        ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-500'
+                        : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
+                    }`}
+                  >
+                    {editWifiForm.revoked ? 'Restore Access' : 'Revoke Access Now'}
+                  </button>
+                </div>
+
+                {editWifiForm.sovereignMode && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Guest Access Code</label>
+                        <input
+                          type="text"
+                          value={editWifiForm.accessCode}
+                          onChange={(e) => setEditWifiForm({ ...editWifiForm, accessCode: e.target.value })}
+                          placeholder="Optional PIN"
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Expires At</label>
+                        <input
+                          type="datetime-local"
+                          value={editWifiForm.expiresAt}
+                          onChange={(e) => setEditWifiForm({ ...editWifiForm, expiresAt: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-[#11140F]/80 dark:text-white/80">Max Scans</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={editWifiForm.maxConnections}
+                          onChange={(e) => setEditWifiForm({ ...editWifiForm, maxConnections: e.target.value })}
+                          placeholder="Unlimited"
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-[#11140F]/15 dark:border-white/15 bg-white dark:bg-[#14161F] text-[#11140F] dark:text-white"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10.5px] text-[#11140F]/55 dark:text-white/55">
+                      Revoking or deleting blocks every new scan and profile download immediately. To kick devices that already cached a shared WPA2 password, rotate the password on your router too.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Wi-Fi Venue Branding Images */}

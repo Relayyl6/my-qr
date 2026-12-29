@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { APP_URL } from '@/lib/config';
 import { recordMicroSaasScanStatus, type ScanRecordStatus } from '@/lib/analytics/microSaasScan';
+import { buildWifiQrPayload, evaluateWifiSovereignAccess, type WifiSpecLike } from '@/lib/wifi/sovereign';
 import WifiInteractiveView from '@/components/WifiInteractiveView';
 import MicroSaasTelemetryBeacon from '@/components/MicroSaasTelemetryBeacon';
 import DraftPreviewBanner from '@/components/DraftPreviewBanner';
@@ -107,7 +108,28 @@ export default async function WifiPublicPage({
     } catch {}
   }
 
-  const spec = (item.spec as any) || {};
+  const spec = (item.spec as WifiSpecLike) || {};
+  const isSovereign = Boolean(spec.sovereignMode);
+  const ssid = String(spec.ssid || item.title);
+  const gate = isSovereign
+    ? evaluateWifiSovereignAccess({
+        active: item.active || isOwner,
+        scansCount: item.scansCount,
+        spec,
+        requireCodeMatch: false,
+      })
+    : { allowed: true as const, requiresAccessCode: false };
+
+  const fallbackQr =
+    !isSovereign
+      ? spec.wifiQrString ||
+        buildWifiQrPayload({
+          authType: spec.authType || 'WPA',
+          ssid,
+          password: spec.password || '',
+          isHidden: spec.isHidden,
+        })
+      : '';
 
   return (
     <>
@@ -121,18 +143,20 @@ export default async function WifiPublicPage({
       )}
       <MicroSaasTelemetryBeacon itemId={item.id} ssrHitStatus={ssrHitStatus} />
       <WifiInteractiveView
-        ssid={spec.ssid || item.title}
-        password={spec.password || ''}
-        authType={spec.authType || 'WPA'}
-        welcomeMessage={spec.welcomeMessage}
-        location={spec.location}
+        slug={slug}
+        ssid={ssid}
+        password={isSovereign ? '' : String(spec.password || '')}
+        authType={String(spec.authType || 'WPA')}
+        welcomeMessage={spec.welcomeMessage || undefined}
+        location={spec.location || undefined}
         bannerUrl={spec.bannerUrl || ''}
         logoUrl={spec.logoUrl || ''}
-        wifiQrString={
-          spec.wifiQrString ||
-          `WIFI:T:${spec.authType || 'WPA'};S:${String(spec.ssid || item.title).replace(/([\\;,:"])/g, '\\$1')};P:${String(spec.password || '').replace(/([\\;,:"])/g, '\\$1')};;`
-        }
+        wifiQrString={fallbackQr}
         showBranding={spec.showBranding !== false}
+        sovereignMode={isSovereign}
+        requiresAccessCode={gate.allowed ? gate.requiresAccessCode : false}
+        sovereignBlocked={!gate.allowed ? { code: gate.code, message: gate.message } : null}
+        expiresAt={spec.expiresAt || null}
       />
     </>
   );

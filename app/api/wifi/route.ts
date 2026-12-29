@@ -96,6 +96,13 @@ export async function POST(req: NextRequest) {
     const isHidden = Boolean(body.isHidden);
     const location = (body.location || "").toString().trim();
     const welcomeMessage = (body.welcomeMessage || "").toString().trim();
+    const sovereignMode = Boolean(body.sovereignMode);
+    const revoked = Boolean(body.revoked);
+    const accessCode = typeof body.accessCode === "string" ? body.accessCode.trim().slice(0, 64) : "";
+    const rawExpires = typeof body.expiresAt === "string" && body.expiresAt.trim() ? body.expiresAt.trim() : "";
+    const expiresAt = rawExpires && Number.isFinite(Date.parse(rawExpires)) ? new Date(rawExpires).toISOString() : null;
+    const rawMaxConn = Number(body.maxConnections);
+    const maxConnections = Number.isFinite(rawMaxConn) && rawMaxConn > 0 ? Math.floor(rawMaxConn) : null;
 
     if (!ssid) {
       return NextResponse.json({ error: "Wi-Fi SSID network name is required" }, { status: 400 });
@@ -117,8 +124,11 @@ export async function POST(req: NextRequest) {
     const finalSlug = slugResult.slug;
 
     // Standard Wi-Fi connection string with RFC escaping: WIFI:T:WPA;S:MySSID;P:MyPassword;H:false;;
-    const escWifi = (v: string) => v.replace(/([\\;,:"])/g, '\\$1');
-    const wifiQrString = `WIFI:T:${authType};S:${escWifi(ssid)};P:${escWifi(password)};H:${isHidden ? "true" : "false"};;`;
+    const escWifi = (v: string) => v.replace(/[\r\n\0]/g, '').replace(/([\\;,:"])/g, '\\$1');
+    const wifiQrString =
+      authType === "nopass"
+        ? `WIFI:T:nopass;S:${escWifi(ssid)};P:;H:${isHidden ? "true" : "false"};;`
+        : `WIFI:T:${authType};S:${escWifi(ssid)};P:${escWifi(password)};H:${isHidden ? "true" : "false"};;`;
 
     const specPayload = {
       ssid,
@@ -131,6 +141,11 @@ export async function POST(req: NextRequest) {
       logoUrl: body.logoUrl || null,
       wifiQrString,
       showBranding: body.showBranding === false ? false : entitlements.branded_footer,
+      sovereignMode,
+      revoked,
+      accessCode: accessCode || null,
+      expiresAt,
+      maxConnections,
     };
 
     const created = await prisma.microSaasItem.create({
