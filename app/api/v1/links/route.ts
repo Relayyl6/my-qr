@@ -12,6 +12,14 @@ import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 import {
+  buildQrImageUrls,
+  DEFAULT_STORED_QR_STYLE,
+  evaluateStoredQrScannability,
+  parseQrStyleInput,
+  serializeQrStyle,
+  validateQrStyleForTier,
+} from '@/lib/qr/apiStyle';
+import {
   hashCanonicalPayload,
   parseIdempotencyKey,
   readIdempotencyRecord,
@@ -76,18 +84,32 @@ export const GET = withProblemHandler('v1/links GET', async (req: NextRequest) =
       : null;
 
   return NextResponse.json({
-    data: links.map((l) => ({
-      id: l.id,
-      title: l.label,
-      kind: l.type === 'landing-page' ? 'page' : 'qr_code',
-      status: l.published ? 'active' : 'paused',
-      code: l.shortCode,
-      short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
-      destination: l.destinationUrl,
-      scan_count: l.scanCount,
-      created_at: l.createdAt.toISOString(),
-      updated_at: l.updatedAt.toISOString(),
-    })),
+    data: links.map((l) => {
+      const shortUrl = formatShortUrl({ code: l.shortCode }, { domain: APP_URL });
+      const qrUrls = buildQrImageUrls({
+        origin: APP_URL,
+        linkId: l.id,
+        shortCode: l.shortCode,
+        version: l.version,
+      });
+      return {
+        id: l.id,
+        title: l.label,
+        kind: l.type === 'landing-page' ? 'page' : 'qr_code',
+        status: l.published ? 'active' : 'paused',
+        code: l.shortCode,
+        short_url: shortUrl,
+        destination: l.destinationUrl,
+        qr: {
+          payload: shortUrl,
+          ...qrUrls,
+          style: serializeQrStyle(l.qrStyle),
+        },
+        scan_count: l.scanCount,
+        created_at: l.createdAt.toISOString(),
+        updated_at: l.updatedAt.toISOString(),
+      };
+    }),
     next_cursor: nextCursor,
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
   });
@@ -122,6 +144,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     destination?: string;
     title?: string;
     back_half?: string;
+    qr_style?: unknown;
   } | null;
 
   const requestBodyHash = idempotencyKey
@@ -129,6 +152,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
         destination: typeof body?.destination === 'string' ? body.destination.trim() : body?.destination ?? null,
         title: typeof body?.title === 'string' ? body.title.trim() : null,
         back_half: typeof body?.back_half === 'string' ? body.back_half.trim() : null,
+        qr_style: body?.qr_style ?? null,
         environment: auth.actor.environment,
       })
     : null;
@@ -169,6 +193,37 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
   }
 
   const tier = auth.actor.tier;
+
+  // Validate optional qr_style BEFORE allocating short code or inserting link
+  let validatedStyle = DEFAULT_STORED_QR_STYLE;
+  let scanCheck = evaluateStoredQrScannability(validatedStyle);
+  if (body?.qr_style !== undefined && body.qr_style !== null) {
+    const parsedStyle = parseQrStyleInput(body.qr_style);
+    if (!parsedStyle.ok) {
+      return problemResponse({
+        code: parsedStyle.code,
+        title: parsedStyle.title,
+        status: 400,
+        detail: parsedStyle.detail,
+        errors: [{ field: parsedStyle.field, message: parsedStyle.detail }],
+      });
+    }
+    const checkedStyle = validateQrStyleForTier({
+      style: parsedStyle.style,
+      tier,
+    });
+    if (!checkedStyle.ok) {
+      return problemResponse({
+        code: checkedStyle.code,
+        title: checkedStyle.title,
+        status: checkedStyle.status,
+        detail: checkedStyle.detail,
+      });
+    }
+    validatedStyle = checkedStyle.style;
+    scanCheck = checkedStyle.scanCheck;
+  }
+
   // Preserve `null` (unlimited) — never use `?? 5` because `null ?? 5 === 5`.
   const entLinks = ENTITLEMENTS[tier]?.links_total;
   const maxLinks = entLinks === undefined ? 5 : entLinks;
@@ -254,6 +309,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
         label: body?.title?.trim().slice(0, 80) || code,
         userId: auth.actor.workspaceOwnerId,
         published: true,
+        ...(body?.qr_style ? { qrStyle: validatedStyle as any } : {}),
       },
     });
   } catch (err: any) {
@@ -282,12 +338,11 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
   }
 
   const shortUrl = formatShortUrl({ code: created.shortCode }, { domain: APP_URL });
-  const scanCheck = evaluateQrScannability({
-    fgHex: '#11140F',
-    bgHex: '#FFFFFF',
-    quietZoneModules: 4,
-    logoCoveragePct: 0,
-    errorCorrection: 'M',
+  const qrUrls = buildQrImageUrls({
+    origin: APP_URL,
+    linkId: created.id,
+    shortCode: created.shortCode,
+    version: created.version,
   });
 
   const responseBody = {
@@ -300,12 +355,17 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     destination: created.destinationUrl,
     qr: {
       payload: shortUrl,
+      ...qrUrls,
+      style: serializeQrStyle(validatedStyle),
       scan_check: {
         decodes: scanCheck.grade !== 'risky',
+        score: scanCheck.score,
+        grade: scanCheck.grade,
         contrast_ratio: scanCheck.contrastRatio,
+        issues: scanCheck.issues,
       },
     },
-    version: 1,
+    version: created.version,
     created_at: created.createdAt.toISOString(),
     updated_at: created.updatedAt.toISOString(),
     request_id: `req_${crypto.randomBytes(4).toString('hex')}`,

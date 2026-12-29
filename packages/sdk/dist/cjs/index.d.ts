@@ -4,10 +4,28 @@ export interface DynamicQROptions {
     timeoutMs?: number;
     fetch?: typeof fetch;
 }
+export interface QrStyleInput {
+    fg?: string;
+    bg?: string;
+    eye_frame_color?: string | null;
+    eye_ball_color?: string | null;
+    gradient?: [string, string] | {
+        from: string;
+        to: string;
+    } | null;
+    dot_shape?: string;
+    eye_frame?: string;
+    eye_ball?: string;
+    ecc?: 'L' | 'M' | 'Q' | 'H';
+    margin_modules?: number;
+    logo_size_pct?: number;
+    logo_url?: string | null;
+}
 export interface CreateLinkInput {
     destination: string;
     title?: string;
     backHalf?: string;
+    qrStyle?: QrStyleInput;
     idempotencyKey?: string;
 }
 export interface UpdateLinkInput {
@@ -16,6 +34,7 @@ export interface UpdateLinkInput {
     shortCode?: string;
     status?: 'active' | 'paused';
     tracking?: Record<string, unknown> | null;
+    qrStyle?: QrStyleInput | null;
     notes?: string | null;
     tags?: string[];
     ifMatch?: string;
@@ -94,6 +113,9 @@ export declare class DynamicQR {
         create: (input: CreateLinkInput) => Promise<Record<string, unknown>>;
         update: (id: string, input: UpdateLinkInput) => Promise<{
             data: unknown;
+        }>;
+        updateQrStyle: (id: string, style: QrStyleInput) => Promise<{
+            data: Record<string, unknown>;
         }>;
         archive: (id: string) => Promise<{
             data: unknown;

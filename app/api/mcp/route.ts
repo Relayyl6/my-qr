@@ -10,6 +10,14 @@ import { isReservedRootSlug } from '@/lib/short-url-reserved';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
+import {
+  buildQrImageUrls,
+  DEFAULT_STORED_QR_STYLE,
+  evaluateStoredQrScannability,
+  parseQrStyleInput,
+  serializeQrStyle,
+  validateQrStyleForTier,
+} from '@/lib/qr/apiStyle';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,22 +80,37 @@ const MCP_TOOLS = [
   },
   {
     name: 'create_link',
-    description: 'Create a new dynamic short link (counts against your daily workspace write limit).',
+    description: 'Create a new dynamic short link with optional QR color/shape styling and get embeddable PNG/SVG/PDF QR image URLs (counts against your daily workspace write limit).',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     inputSchema: {
       type: 'object',
       required: ['destination'],
-      properties: { destination: { type: 'string' }, title: { type: 'string' } },
+      properties: {
+        destination: { type: 'string' },
+        title: { type: 'string' },
+        qr_style: {
+          type: 'object',
+          description: 'Optional QR customization: fg, bg, eye_frame_color, eye_ball_color, gradient ([hex1, hex2]), dot_shape, eye_frame, eye_ball, ecc (L|M|Q|H), margin_modules (0-12), logo_size_pct (0-40), logo_url.',
+        },
+      },
     },
   },
   {
     name: 'update_link',
-    description: 'Update an existing link destination or title (counts against your daily workspace write limit).',
+    description: 'Update an existing link destination, title, or qr_style (counts against your daily workspace write limit).',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       required: ['id'],
-      properties: { id: { type: 'string' }, destination: { type: 'string' }, title: { type: 'string' } },
+      properties: {
+        id: { type: 'string' },
+        destination: { type: 'string' },
+        title: { type: 'string' },
+        qr_style: {
+          type: ['object', 'null'],
+          description: 'Optional QR style overrides (fg, bg, gradient, eye_frame_color, eye_ball_color, dot_shape, eye_frame, eye_ball, ecc, margin_modules, logo_size_pct, logo_url) or null to reset.',
+        },
+      },
     },
   },
   {
@@ -282,19 +305,24 @@ async function handleSingleMessage(
         where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
         orderBy: { createdAt: 'desc' },
         take: limit,
-        select: { id: true, label: true, shortCode: true, destinationUrl: true, scanCount: true },
+        select: { id: true, label: true, shortCode: true, destinationUrl: true, scanCount: true, version: true, qrStyle: true },
       });
       return {
         status: 200,
         payload: toolSuccess(
           id,
-          links.map((l) => ({
-            id: l.id,
-            title: l.label,
-            short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
-            destination: l.destinationUrl,
-            scans: l.scanCount,
-          }))
+          links.map((l) => {
+            const shortUrl = formatShortUrl({ code: l.shortCode }, { domain: APP_URL });
+            const qrUrls = buildQrImageUrls({ origin: APP_URL, linkId: l.id, shortCode: l.shortCode, version: l.version });
+            return {
+              id: l.id,
+              title: l.label,
+              short_url: shortUrl,
+              destination: l.destinationUrl,
+              qr: { payload: shortUrl, ...qrUrls, style: serializeQrStyle(l.qrStyle) },
+              scans: l.scanCount,
+            };
+          })
         ),
       };
     }
@@ -315,6 +343,7 @@ async function handleSingleMessage(
           scanCount: true,
           published: true,
           version: true,
+          qrStyle: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -322,14 +351,17 @@ async function handleSingleMessage(
       if (!link) {
         return { status: 200, payload: toolError(id, 'not_found', 'Link not found in this workspace environment.') };
       }
+      const shortUrl = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
+      const qrUrls = buildQrImageUrls({ origin: APP_URL, linkId: link.id, shortCode: link.shortCode, version: link.version });
       return {
         status: 200,
         payload: toolSuccess(id, {
           id: link.id,
           title: link.label,
           code: link.shortCode,
-          short_url: formatShortUrl({ code: link.shortCode }, { domain: APP_URL }),
+          short_url: shortUrl,
           destination: link.destinationUrl,
+          qr: { payload: shortUrl, ...qrUrls, style: serializeQrStyle(link.qrStyle) },
           scans: link.scanCount,
           status: link.published ? 'active' : 'paused',
           version: link.version,
@@ -391,6 +423,20 @@ async function handleSingleMessage(
       if (!check.ok) {
         return { status: 200, payload: toolError(id, 'invalid_request', check.message) };
       }
+      let validatedStyle = DEFAULT_STORED_QR_STYLE;
+      let scanCheck = evaluateStoredQrScannability(validatedStyle);
+      if (args.qr_style !== undefined && args.qr_style !== null) {
+        const parsedStyle = parseQrStyleInput(args.qr_style);
+        if (!parsedStyle.ok) {
+          return { status: 200, payload: toolError(id, parsedStyle.code, parsedStyle.detail) };
+        }
+        const checkedStyle = validateQrStyleForTier({ style: parsedStyle.style, tier: auth.actor.tier });
+        if (!checkedStyle.ok) {
+          return { status: 200, payload: toolError(id, checkedStyle.code, checkedStyle.detail) };
+        }
+        validatedStyle = checkedStyle.style;
+        scanCheck = checkedStyle.scanCheck;
+      }
       const maxLinks = ENTITLEMENTS[auth.actor.tier]?.links_total;
       if (maxLinks !== null && maxLinks !== undefined && auth.actor.environment === 'live') {
         const currentCount = await prisma.qrLink.count({
@@ -420,7 +466,7 @@ async function handleSingleMessage(
       }
 
       const cleanTitle = typeof args.title === 'string' && args.title.trim() ? args.title.trim().slice(0, 80) : null;
-      let created: { id: string; shortCode: string; destinationUrl: string; label: string | null } | null = null;
+      let created: { id: string; shortCode: string; destinationUrl: string; label: string | null; version: number } | null = null;
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const code = await allocateUniqueShortCode();
@@ -436,8 +482,9 @@ async function handleSingleMessage(
                 label: cleanTitle || code,
                 userId: auth.actor.workspaceOwnerId,
                 published: true,
+                ...(args.qr_style ? { qrStyle: validatedStyle as any } : {}),
               },
-              select: { id: true, shortCode: true, destinationUrl: true, label: true },
+              select: { id: true, shortCode: true, destinationUrl: true, label: true, version: true },
             });
             break;
           } catch (err: any) {
@@ -462,13 +509,27 @@ async function handleSingleMessage(
           payload: { id: created.id, short_code: created.shortCode, destination: created.destinationUrl, source: 'mcp' },
         });
       }
+      const shortUrl = formatShortUrl({ code: created.shortCode }, { domain: APP_URL });
+      const qrUrls = buildQrImageUrls({ origin: APP_URL, linkId: created.id, shortCode: created.shortCode, version: created.version });
       return {
         status: 200,
         payload: toolSuccess(id, {
           id: created.id,
           title: created.label,
-          short_url: formatShortUrl({ code: created.shortCode }, { domain: APP_URL }),
+          short_url: shortUrl,
           destination: created.destinationUrl,
+          qr: {
+            payload: shortUrl,
+            ...qrUrls,
+            style: serializeQrStyle(validatedStyle),
+            scan_check: {
+              decodes: scanCheck.grade !== 'risky',
+              score: scanCheck.score,
+              grade: scanCheck.grade,
+              contrast_ratio: scanCheck.contrastRatio,
+              issues: scanCheck.issues,
+            },
+          },
         }),
       };
     }
@@ -485,7 +546,7 @@ async function handleSingleMessage(
       if (!existing) {
         return { status: 200, payload: toolError(id, 'not_found', 'Link not found in this workspace environment.') };
       }
-      const data: { destinationUrl?: string; label?: string; version?: { increment: number } } = {};
+      const data: { destinationUrl?: string; label?: string; qrStyle?: any; version?: { increment: number } } = {};
       if (args.destination !== undefined) {
         const check = validateDestinationUrl(typeof args.destination === 'string' ? args.destination : '');
         if (!check.ok) {
@@ -499,8 +560,23 @@ async function handleSingleMessage(
         }
         data.label = args.title.trim().slice(0, 80);
       }
+      if ('qr_style' in args) {
+        if (args.qr_style === null) {
+          data.qrStyle = null;
+        } else if (args.qr_style !== undefined) {
+          const parsedStyle = parseQrStyleInput(args.qr_style, existing.qrStyle);
+          if (!parsedStyle.ok) {
+            return { status: 200, payload: toolError(id, parsedStyle.code, parsedStyle.detail) };
+          }
+          const checkedStyle = validateQrStyleForTier({ style: parsedStyle.style, tier: auth.actor.tier });
+          if (!checkedStyle.ok) {
+            return { status: 200, payload: toolError(id, checkedStyle.code, checkedStyle.detail) };
+          }
+          data.qrStyle = checkedStyle.style;
+        }
+      }
       if (Object.keys(data).length === 0) {
-        return { status: 200, payload: toolError(id, 'validation_error', 'Provide destination or title to update.') };
+        return { status: 200, payload: toolError(id, 'validation_error', 'Provide destination, title, or qr_style to update.') };
       }
       data.version = { increment: 1 };
       const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);

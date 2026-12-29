@@ -7,10 +7,26 @@ export interface DynamicQROptions {
   fetch?: typeof fetch;
 }
 
+export interface QrStyleInput {
+  fg?: string;
+  bg?: string;
+  eye_frame_color?: string | null;
+  eye_ball_color?: string | null;
+  gradient?: [string, string] | { from: string; to: string } | null;
+  dot_shape?: string;
+  eye_frame?: string;
+  eye_ball?: string;
+  ecc?: 'L' | 'M' | 'Q' | 'H';
+  margin_modules?: number;
+  logo_size_pct?: number;
+  logo_url?: string | null;
+}
+
 export interface CreateLinkInput {
   destination: string;
   title?: string;
   backHalf?: string;
+  qrStyle?: QrStyleInput;
   idempotencyKey?: string;
 }
 
@@ -20,6 +36,7 @@ export interface UpdateLinkInput {
   shortCode?: string;
   status?: 'active' | 'paused';
   tracking?: Record<string, unknown> | null;
+  qrStyle?: QrStyleInput | null;
   notes?: string | null;
   tags?: string[];
   ifMatch?: string;
@@ -233,16 +250,19 @@ export class DynamicQR {
     },
     get: (id: string) =>
       this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}`),
-    create: (input: CreateLinkInput) =>
-      this.request<Record<string, unknown>>('/api/v1/links', {
+    create: (input: CreateLinkInput) => {
+      const payload: Record<string, unknown> = {
+        destination: input.destination,
+        title: input.title,
+        back_half: input.backHalf,
+      };
+      if (input.qrStyle !== undefined) payload.qr_style = input.qrStyle;
+      return this.request<Record<string, unknown>>('/api/v1/links', {
         method: 'POST',
         headers: input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : undefined,
-        body: JSON.stringify({
-          destination: input.destination,
-          title: input.title,
-          back_half: input.backHalf,
-        }),
-      }),
+        body: JSON.stringify(payload),
+      });
+    },
     update: (id: string, input: UpdateLinkInput) => {
       const payload: Record<string, unknown> = {};
       if (input.destination !== undefined) payload.destination = input.destination;
@@ -250,6 +270,7 @@ export class DynamicQR {
       if (input.shortCode !== undefined) payload.short_code = input.shortCode;
       if (input.status !== undefined) payload.status = input.status;
       if (input.tracking !== undefined) payload.tracking = input.tracking;
+      if (input.qrStyle !== undefined) payload.qr_style = input.qrStyle;
       if (input.notes !== undefined) payload.notes = input.notes;
       if (input.tags !== undefined) payload.tags = input.tags;
       return this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}`, {
@@ -258,6 +279,11 @@ export class DynamicQR {
         body: JSON.stringify(payload),
       });
     },
+    updateQrStyle: (id: string, style: QrStyleInput) =>
+      this.request<{ data: Record<string, unknown> }>(
+        `/api/v1/links/${encodeURIComponent(id)}/qr-style`,
+        { method: 'PUT', body: JSON.stringify(style) }
+      ),
     archive: (id: string) =>
       this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}/archive`, {
         method: 'POST',

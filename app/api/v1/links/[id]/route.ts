@@ -14,6 +14,12 @@ import { formatShortUrl, validateCustomBackHalf } from '@/lib/short-url';
 import { APP_URL } from '@/lib/config';
 import { emitWebhookEventAsync } from '@/lib/webhooks/dispatch';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
+import {
+  buildQrImageUrls,
+  parseQrStyleInput,
+  serializeQrStyle,
+  validateQrStyleForTier,
+} from '@/lib/qr/apiStyle';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +86,7 @@ function serializeLink(l: {
   shortCode: string;
   destinationUrl: string;
   tracking?: unknown;
+  qrStyle?: unknown;
   notes?: string | null;
   tags?: string[] | null;
   scanCount: number;
@@ -87,14 +94,26 @@ function serializeLink(l: {
   createdAt: Date;
   updatedAt: Date;
 }) {
+  const shortUrl = formatShortUrl({ code: l.shortCode }, { domain: APP_URL });
+  const qrUrls = buildQrImageUrls({
+    origin: APP_URL,
+    linkId: l.id,
+    shortCode: l.shortCode,
+    version: l.version,
+  });
   return {
     id: l.id,
     title: l.label,
     kind: l.type === 'landing-page' ? 'page' : 'qr_code',
     status: l.published ? 'active' : 'paused',
     code: l.shortCode,
-    short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
+    short_url: shortUrl,
     destination: l.destinationUrl,
+    qr: {
+      payload: shortUrl,
+      ...qrUrls,
+      style: serializeQrStyle(l.qrStyle),
+    },
     tracking: normalizeTrackingInput(l.tracking),
     notes: l.notes ?? null,
     tags: Array.isArray(l.tags) ? l.tags : [],
@@ -195,6 +214,7 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     short_code?: string;
     status?: 'active' | 'paused';
     tracking?: LinkRecordTracking | null;
+    qr_style?: unknown;
     notes?: string | null;
     tags?: string[];
   } | null;
@@ -206,12 +226,43 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     slugFold?: string;
     published?: boolean;
     tracking?: any;
+    qrStyle?: any;
     notes?: string | null;
     tags?: string[];
     version: number;
   } = {
     version: existing.version + 1,
   };
+
+  if (body && 'qr_style' in body) {
+    if (body.qr_style === null) {
+      data.qrStyle = null;
+    } else if (body.qr_style !== undefined) {
+      const parsedStyle = parseQrStyleInput(body.qr_style, existing.qrStyle);
+      if (!parsedStyle.ok) {
+        return problemResponse({
+          code: parsedStyle.code,
+          title: parsedStyle.title,
+          status: 400,
+          detail: parsedStyle.detail,
+          errors: [{ field: parsedStyle.field, message: parsedStyle.detail }],
+        });
+      }
+      const checkedStyle = validateQrStyleForTier({
+        style: parsedStyle.style,
+        tier: auth.actor.tier,
+      });
+      if (!checkedStyle.ok) {
+        return problemResponse({
+          code: checkedStyle.code,
+          title: checkedStyle.title,
+          status: checkedStyle.status,
+          detail: checkedStyle.detail,
+        });
+      }
+      data.qrStyle = checkedStyle.style;
+    }
+  }
 
   let previousShortCodeToAlias: string | null = null;
   let reclaimOwnAliasId: string | null = null;

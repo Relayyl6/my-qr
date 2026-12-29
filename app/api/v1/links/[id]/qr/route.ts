@@ -1,120 +1,173 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import QRCode from 'qrcode';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { formatShortUrl } from '@/lib/short-url';
-import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { APP_URL } from '@/lib/config';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
+import {
+  buildQrImageUrls,
+  evaluateStoredQrScannability,
+  parseQrRenderSize,
+  parseQrStyleInput,
+  parseQrStyleQueryOverrides,
+  readStoredQrStyle,
+  serializeQrStyle,
+  toServerQrRenderOptions,
+  validateQrStyleForTier,
+} from '@/lib/qr/apiStyle';
+import {
+  renderServerQrPdfBuffer,
+  renderServerQrPngBuffer,
+  renderServerQrSvg,
+} from '@/lib/qr/serverRenderer';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/v1/links/[id]/qr (Appendix E2)
- * Renders live QR code as SVG (`format=svg`, default) or JSON metadata (`format=json`).
+ * GET /api/v1/links/[id]/qr
+ * Renders styled QR code as SVG (`format=svg`, default), PNG (`format=png`),
+ * PDF (`format=pdf`), or JSON metadata + signed embed URLs (`format=json`).
+ * Supports on-the-fly query overrides: fg, bg, eye_frame_color, eye_ball_color,
+ * gradient, dot_shape, eye_frame, eye_ball, ecc, margin, size.
  */
 export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
   'v1/links/[id]/qr GET',
   async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
-  const auth = await resolveV1Auth(req, 'links:read');
-  if (!auth.ok) {
-    return problemResponse({
-      code: auth.code,
-      title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
-      status: auth.status,
-      detail: auth.detail,
-    });
-  }
+    const auth = await resolveV1Auth(req, 'links:read');
+    if (!auth.ok) {
+      return problemResponse({
+        code: auth.code,
+        title: auth.status === 401 ? 'Authentication required' : 'Forbidden',
+        status: auth.status,
+        detail: auth.detail,
+      });
+    }
 
-  const { id } = await params;
-  const link = await prisma.qrLink.findFirst({
-    where: {
-      id,
-      userId: auth.actor.workspaceOwnerId,
-      environment: auth.actor.environment,
-      isArchived: false,
-    },
-  });
-  if (!link) {
-    return problemResponse({
-      code: 'not_found',
-      title: 'Link not found',
-      status: 404,
-      detail: `Link "${id}" not found in ${auth.actor.environment}.`,
-    });
-  }
-
-  const format = (req.nextUrl.searchParams.get('format') || 'svg').toLowerCase();
-  const payload = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
-  const style = (link.qrStyle as {
-    fgColor?: string;
-    bgColor?: string;
-    ecc?: 'L' | 'M' | 'Q' | 'H';
-    marginModules?: number;
-    logoSizePct?: number;
-  } | null) || {};
-  const fgHex = style.fgColor || '#11140F';
-  const bgHex = style.bgColor || '#FFFFFF';
-  const ecc: 'L' | 'M' | 'Q' | 'H' =
-    style.ecc === 'L' || style.ecc === 'M' || style.ecc === 'Q' || style.ecc === 'H'
-      ? style.ecc
-      : 'M';
-  const marginModules =
-    typeof style.marginModules === 'number' && Number.isFinite(style.marginModules)
-      ? Math.max(0, Math.min(12, Math.floor(style.marginModules)))
-      : 4;
-  const logoCoveragePct =
-    typeof style.logoSizePct === 'number' && Number.isFinite(style.logoSizePct)
-      ? Math.max(0, Math.min(40, Math.floor(style.logoSizePct)))
-      : 0;
-
-  const scanCheck = evaluateQrScannability({
-    fgHex,
-    bgHex,
-    quietZoneModules: marginModules,
-    logoCoveragePct,
-    errorCorrection: ecc,
-  });
-
-  if (format === 'json') {
-    return NextResponse.json({
-      data: {
-        link_id: link.id,
-        payload,
-        qr_style: {
-          fg: fgHex,
-          bg: bgHex,
-          ecc,
-          margin_modules: marginModules,
-          logo_size_pct: logoCoveragePct,
-        },
-        scan_check: {
-          decodes: scanCheck.grade !== 'risky',
-          score: scanCheck.score,
-          contrast_ratio: scanCheck.contrastRatio,
-        },
+    const { id } = await params;
+    const link = await prisma.qrLink.findFirst({
+      where: {
+        id,
+        userId: auth.actor.workspaceOwnerId,
+        environment: auth.actor.environment,
+        isArchived: false,
       },
-      request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
     });
-  }
+    if (!link) {
+      return problemResponse({
+        code: 'not_found',
+        title: 'Link not found',
+        status: 404,
+        detail: `Link "${id}" not found in ${auth.actor.environment}.`,
+      });
+    }
 
-  const svg = await QRCode.toString(payload, {
-    type: 'svg',
-    errorCorrectionLevel: ecc,
-    margin: marginModules,
-    color: { dark: fgHex, light: bgHex },
-  });
+    const sp = req.nextUrl.searchParams;
+    const format = (sp.get('format') || 'svg').toLowerCase();
+    const size = parseQrRenderSize(sp.get('size'), 1024);
+    const payload = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
 
-  return new NextResponse(svg, {
-    status: 200,
-    headers: {
-      'Content-Type': 'image/svg+xml; charset=utf-8',
+    let style = readStoredQrStyle(link.qrStyle);
+    let scanCheck = evaluateStoredQrScannability(style);
+
+    const overrides = parseQrStyleQueryOverrides(sp);
+    if (overrides) {
+      const parsed = parseQrStyleInput(overrides, link.qrStyle);
+      if (!parsed.ok) {
+        return problemResponse({
+          code: parsed.code,
+          title: parsed.title,
+          status: 400,
+          detail: parsed.detail,
+          errors: [{ field: parsed.field, message: parsed.detail }],
+        });
+      }
+      const checked = validateQrStyleForTier({
+        style: parsed.style,
+        tier: auth.actor.tier,
+      });
+      if (!checked.ok) {
+        return problemResponse({
+          code: checked.code,
+          title: checked.title,
+          status: checked.status,
+          detail: checked.detail,
+        });
+      }
+      style = checked.style;
+      scanCheck = checked.scanCheck;
+    }
+
+    if (format === 'json') {
+      const urls = buildQrImageUrls({
+        origin: APP_URL,
+        linkId: link.id,
+        shortCode: link.shortCode,
+        version: link.version,
+      });
+      return NextResponse.json({
+        data: {
+          link_id: link.id,
+          payload,
+          ...urls,
+          qr_style: serializeQrStyle(style),
+          scan_check: {
+            decodes: scanCheck.grade !== 'risky',
+            score: scanCheck.score,
+            grade: scanCheck.grade,
+            contrast_ratio: scanCheck.contrastRatio,
+            issues: scanCheck.issues,
+          },
+        },
+        request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+      });
+    }
+
+    const renderOpts = toServerQrRenderOptions({
+      value: payload,
+      style,
+      size,
+      title: link.label || link.shortCode,
+    });
+
+    const commonHeaders = {
       ETag: `"${link.version}"`,
       'X-DQR-Payload': payload,
       'X-DQR-Scan-Check': scanCheck.grade,
       'Cache-Control': 'private, max-age=60',
-    },
-  });
-});
+    };
+
+    if (format === 'png') {
+      const pngBuf = renderServerQrPngBuffer(renderOpts);
+      return new NextResponse(new Uint8Array(pngBuf), {
+        status: 200,
+        headers: {
+          ...commonHeaders,
+          'Content-Type': 'image/png',
+        },
+      });
+    }
+
+    if (format === 'pdf') {
+      const pdfBuf = renderServerQrPdfBuffer(renderOpts);
+      return new NextResponse(new Uint8Array(pdfBuf), {
+        status: 200,
+        headers: {
+          ...commonHeaders,
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `inline; filename="qr-${link.shortCode}.pdf"`,
+        },
+      });
+    }
+
+    const svg = renderServerQrSvg(renderOpts);
+    return new NextResponse(svg, {
+      status: 200,
+      headers: {
+        ...commonHeaders,
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+      },
+    });
+  }
+);

@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import QRCode from 'qrcode';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { generateBase62Code } from '@/lib/short-url';
-import { evaluateQrScannability } from '@/lib/qr/scannability';
 import { getPlanEntitlements } from '@/lib/plans';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
+import {
+  DEFAULT_STORED_QR_STYLE,
+  evaluateStoredQrScannability,
+  parseQrRenderSize,
+  parseQrStyleInput,
+  serializeQrStyle,
+  toServerQrRenderOptions,
+  validateQrStyleForTier,
+} from '@/lib/qr/apiStyle';
+import { renderServerQrPngBuffer, renderServerQrSvg } from '@/lib/qr/serverRenderer';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +41,9 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
     security?: 'WPA' | 'WEP' | 'nopass';
     hidden?: boolean;
     title?: string;
+    qr_style?: unknown;
+    include_png?: boolean;
+    size?: number;
   } | null;
 
   const ssid = body?.ssid?.trim() || '';
@@ -60,19 +71,45 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
   const esc = (s: string) => s.replace(/[\r\n\0]/g, '').replace(/([\\;,:"])/g, '\\$1');
   const wifiPayload = `WIFI:T:${security};S:${esc(ssid)};P:${security === 'nopass' ? '' : esc(rawPassword)};H:${hidden ? 'true' : 'false'};;`;
 
-  const svg = await QRCode.toString(wifiPayload, {
-    type: 'svg',
-    margin: 4,
-    errorCorrectionLevel: 'M',
-    color: { dark: '#11140F', light: '#FFFFFF' },
+  let style = DEFAULT_STORED_QR_STYLE;
+  let scannability = evaluateStoredQrScannability(style);
+  if (body?.qr_style !== undefined && body.qr_style !== null) {
+    const parsedStyle = parseQrStyleInput(body.qr_style);
+    if (!parsedStyle.ok) {
+      return problemResponse({
+        code: parsedStyle.code,
+        title: parsedStyle.title,
+        status: 400,
+        detail: parsedStyle.detail,
+        errors: [{ field: parsedStyle.field, message: parsedStyle.detail }],
+      });
+    }
+    const checkedStyle = validateQrStyleForTier({
+      style: parsedStyle.style,
+      tier: auth.actor.tier,
+    });
+    if (!checkedStyle.ok) {
+      return problemResponse({
+        code: checkedStyle.code,
+        title: checkedStyle.title,
+        status: checkedStyle.status,
+        detail: checkedStyle.detail,
+      });
+    }
+    style = checkedStyle.style;
+    scannability = checkedStyle.scanCheck;
+  }
+
+  const renderOpts = toServerQrRenderOptions({
+    value: wifiPayload,
+    style,
+    size: parseQrRenderSize(body?.size, 1024),
+    title: (body?.title || `${ssid} Guest Wi-Fi`).slice(0, 80),
   });
-  const scannability = evaluateQrScannability({
-    fgHex: '#11140F',
-    bgHex: '#FFFFFF',
-    quietZoneModules: 4,
-    logoCoveragePct: 0,
-    errorCorrection: 'M',
-  });
+  const svg = renderServerQrSvg(renderOpts);
+  const pngDataUrl = body?.include_png
+    ? `data:image/png;base64,${renderServerQrPngBuffer(renderOpts).toString('base64')}`
+    : undefined;
 
   if (auth.actor.environment === 'sandbox') {
     return problemResponse({
@@ -128,8 +165,10 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
         password: { set: Boolean(body?.password) },
         qr: {
           payload_kind: 'wifi_direct',
+          style: serializeQrStyle(style),
           scannability,
           svg,
+          ...(pngDataUrl ? { png_data_url: pngDataUrl } : {}),
         },
       },
       request_id: `req_${crypto.randomBytes(4).toString('hex')}`,

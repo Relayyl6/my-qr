@@ -27,11 +27,12 @@ ${base}
 ## REST API v1 Endpoints
 - \`GET ${base}/api/v1/openapi.json\` — OpenAPI 3.1.0 specification (public)
 - \`GET ${base}/api/v1/me\` — Authenticated workspace actor, role, environment, and scopes
-- \`GET / POST ${base}/api/v1/links\` — List (keyset \`limit\`/\`cursor\` pagination) or create dynamic links & QR codes
-- \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination without reprinting (\`If-Match\`), or archive
+- \`GET / POST ${base}/api/v1/links\` — List (keyset \`limit\`/\`cursor\` pagination) or create dynamic links & styled QR codes (returns signed embeddable \`qr.image_url\`, \`qr.svg_url\`, \`qr.png_url\`, \`qr.pdf_url\`)
+- \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination/metadata/\`qr_style\` without reprinting (\`If-Match\`), or archive
 - \`POST ${base}/api/v1/links/{id}/archive\` — Archive a link explicitly
-- \`GET ${base}/api/v1/links/{id}/qr?format=svg|json\` — Render SVG QR or JSON scan-check metadata
-- \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR style with scannability validation
+- \`GET ${base}/api/v1/qr/{code}.png|.svg|.pdf?sig=...\` — Directly embeddable signed QR image link (no auth header; supports \`?fg=&bg=&gradient=&dot_shape=&size=\` overrides)
+- \`GET ${base}/api/v1/links/{id}/qr?format=svg|png|pdf|json\` — Render styled QR bytes (with query overrides) or JSON metadata + signed embed URLs
+- \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR colors/gradients (Free+), shapes/logos (Pro+) with scannability validation
 - \`GET / POST ${base}/api/v1/links/{id}/aliases\` — Manage preserved back-half aliases
 - \`GET / PUT / POST ${base}/api/v1/links/{id}/rules\` — Manage conditional routing rules or simulate evaluation
 - \`GET ${base}/api/v1/links/{id}/metrics?days=30&limit=10\` — Link metrics overview (summary, daily series, countries, cities, devices)

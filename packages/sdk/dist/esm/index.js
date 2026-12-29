@@ -167,15 +167,20 @@ export class DynamicQR {
             return this.request(`/api/v1/links${suffix}`);
         },
         get: (id) => this.request(`/api/v1/links/${encodeURIComponent(id)}`),
-        create: (input) => this.request('/api/v1/links', {
-            method: 'POST',
-            headers: input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : undefined,
-            body: JSON.stringify({
+        create: (input) => {
+            const payload = {
                 destination: input.destination,
                 title: input.title,
                 back_half: input.backHalf,
-            }),
-        }),
+            };
+            if (input.qrStyle !== undefined)
+                payload.qr_style = input.qrStyle;
+            return this.request('/api/v1/links', {
+                method: 'POST',
+                headers: input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : undefined,
+                body: JSON.stringify(payload),
+            });
+        },
         update: (id, input) => {
             const payload = {};
             if (input.destination !== undefined)
@@ -188,6 +193,8 @@ export class DynamicQR {
                 payload.status = input.status;
             if (input.tracking !== undefined)
                 payload.tracking = input.tracking;
+            if (input.qrStyle !== undefined)
+                payload.qr_style = input.qrStyle;
             if (input.notes !== undefined)
                 payload.notes = input.notes;
             if (input.tags !== undefined)
@@ -198,6 +205,7 @@ export class DynamicQR {
                 body: JSON.stringify(payload),
             });
         },
+        updateQrStyle: (id, style) => this.request(`/api/v1/links/${encodeURIComponent(id)}/qr-style`, { method: 'PUT', body: JSON.stringify(style) }),
         archive: (id) => this.request(`/api/v1/links/${encodeURIComponent(id)}/archive`, {
             method: 'POST',
         }),
