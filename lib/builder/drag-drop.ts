@@ -107,48 +107,57 @@ export function calculateDropTarget({
   let insertIndex = children.length;
   const isRow = container.style.mobile?.direction === 'row';
 
-  // Detect side-by-side drop zones on the left/right 24% edge of any sibling inside a column stack/section
+  // Detect side-by-side drop zones beside ANY sibling inside a column stack/section.
+  // Crucially, extend the left/right hit zone all the way to the container edges so dragging
+  // into the empty space beside a narrowed element always triggers side-by-side placement.
   if (!isRow && ['section', 'stack'].includes(container.type)) {
     const px = relX * zoom;
     const py = relY * zoom;
+    const zoneLeft = containerRect ? containerRect.left : 0;
+    const zoneRight = containerRect ? containerRect.left + containerRect.width : Infinity;
     for (const childId of children) {
       if (childId === source.nodeId) continue;
       const cr = nodeRects[childId];
-      if (!cr || cr.width < 96) continue;
-      if (py >= cr.top && py <= cr.top + cr.height && px >= cr.left && px <= cr.left + cr.width) {
-        const edgeBand = Math.min(64, cr.width * 0.24);
-        if (px <= cr.left + edgeBand) {
-          return {
-            containerId: targetContainerId,
-            index: children.indexOf(childId),
-            isValid: true,
-            placement: 'beside-left',
-            targetSiblingId: childId,
-            highlightRect: cr,
-            lineRect: {
-              top: cr.top + 2,
-              left: cr.left - 2,
-              width: 4,
-              height: Math.max(16, cr.height - 4),
-            },
-          };
-        }
-        if (px >= cr.left + cr.width - edgeBand) {
-          return {
-            containerId: targetContainerId,
-            index: children.indexOf(childId) + 1,
-            isValid: true,
-            placement: 'beside-right',
-            targetSiblingId: childId,
-            highlightRect: cr,
-            lineRect: {
-              top: cr.top + 2,
-              left: cr.left + cr.width - 2,
-              width: 4,
-              height: Math.max(16, cr.height - 4),
-            },
-          };
-        }
+      if (!cr || cr.width < 40) continue;
+      const inVerticalBand = py >= cr.top - 6 && py <= cr.top + cr.height + 6;
+      if (!inVerticalBand) continue;
+      const edgeBand = Math.min(72, Math.max(28, cr.width * 0.28));
+      const siblingLeft = cr.left;
+      const siblingRight = cr.left + cr.width;
+      const leftZoneEnd = Math.min(siblingLeft + edgeBand, siblingLeft + cr.width * 0.38);
+      const rightZoneStart = Math.max(siblingRight - edgeBand, siblingRight - cr.width * 0.38);
+
+      if (px >= zoneLeft - 12 && px <= leftZoneEnd) {
+        return {
+          containerId: targetContainerId,
+          index: children.indexOf(childId),
+          isValid: true,
+          placement: 'beside-left',
+          targetSiblingId: childId,
+          highlightRect: cr,
+          lineRect: {
+            top: cr.top + 2,
+            left: Math.max(2, siblingLeft - 3),
+            width: 4,
+            height: Math.max(16, cr.height - 4),
+          },
+        };
+      }
+      if (px >= rightZoneStart && px <= zoneRight + 12) {
+        return {
+          containerId: targetContainerId,
+          index: children.indexOf(childId) + 1,
+          isValid: true,
+          placement: 'beside-right',
+          targetSiblingId: childId,
+          highlightRect: cr,
+          lineRect: {
+            top: cr.top + 2,
+            left: siblingRight + 1,
+            width: 4,
+            height: Math.max(16, cr.height - 4),
+          },
+        };
       }
     }
   }

@@ -495,10 +495,44 @@ export const createBuilderStore = (initialDoc: Doc) => {
           const newParent = draft.nodes[parentId];
           if (!node || !newParent) return;
 
+          const oldParentId = node.parent;
           // Remove from old parent
-          if (node.parent && draft.nodes[node.parent]) {
-            const oldParent = draft.nodes[node.parent];
+          if (oldParentId && draft.nodes[oldParentId]) {
+            const oldParent = draft.nodes[oldParentId];
             oldParent.children = oldParent.children.filter((cid) => cid !== id);
+
+            // Clean up single-child auto-generated row wrappers when an item is dragged back out
+            if (
+              oldParentId !== parentId &&
+              oldParentId.startsWith('row_') &&
+              oldParent.parent &&
+              draft.nodes[oldParent.parent]
+            ) {
+              const grandParent = draft.nodes[oldParent.parent];
+              const rowIdx = grandParent.children.indexOf(oldParentId);
+              if (oldParent.children.length === 1 && rowIdx !== -1) {
+                const survivorId = oldParent.children[0];
+                const survivor = draft.nodes[survivorId];
+                if (survivor) {
+                  survivor.parent = grandParent.id;
+                  if (survivor.style.mobile) {
+                    delete survivor.style.mobile.flexGrow;
+                  }
+                  grandParent.children.splice(rowIdx, 1, survivorId);
+                } else {
+                  grandParent.children.splice(rowIdx, 1);
+                }
+                delete draft.nodes[oldParentId];
+              } else if (oldParent.children.length === 0 && rowIdx !== -1) {
+                grandParent.children.splice(rowIdx, 1);
+                delete draft.nodes[oldParentId];
+              }
+            }
+          }
+
+          // Clear stale row flexGrow if moving back into a column container
+          if (newParent.style.mobile?.direction !== 'row' && node.style.mobile?.flexGrow !== undefined) {
+            delete node.style.mobile.flexGrow;
           }
 
           // Insert into new parent at index

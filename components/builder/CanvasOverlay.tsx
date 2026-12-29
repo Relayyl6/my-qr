@@ -937,33 +937,64 @@ export function CanvasOverlay({
         />
       )}
 
-      {/* 2. Drop Target Insertion Line / Side-by-Side Indicator */}
+      {/* 2. Drop Target Insertion Line / Side-by-Side Ghost Slot Indicator */}
       {dragMoveState?.hasMoved && dragMoveState.dropTarget?.lineRect && (() => {
-        const isBeside =
-          dragMoveState.dropTarget.placement === 'beside-left' ||
-          dragMoveState.dropTarget.placement === 'beside-right';
+        const dt = dragMoveState.dropTarget;
+        const isBeside = dt.placement === 'beside-left' || dt.placement === 'beside-right';
+        const cRect = rects[dt.containerId];
+        const sibRect = dt.targetSiblingId ? rects[dt.targetSiblingId] : undefined;
+        let ghostSlot: { top: number; left: number; width: number; height: number } | null = null;
+        if (isBeside && sibRect) {
+          const halfW = cRect ? Math.max(72, Math.round((cRect.width - 10) / 2)) : Math.max(72, Math.round(sibRect.width / 2));
+          if (dt.placement === 'beside-right') {
+            const avail = cRect ? cRect.left + cRect.width - (sibRect.left + sibRect.width + 8) : halfW;
+            const slotW = avail >= 56 ? avail : halfW;
+            const slotLeft = avail >= 56 ? sibRect.left + sibRect.width + 8 : sibRect.left + sibRect.width - halfW;
+            ghostSlot = { top: sibRect.top, left: slotLeft, width: slotW, height: sibRect.height };
+          } else {
+            const avail = cRect ? sibRect.left - 8 - cRect.left : halfW;
+            const slotW = avail >= 56 ? avail : halfW;
+            const slotLeft = avail >= 56 ? cRect!.left : sibRect.left;
+            ghostSlot = { top: sibRect.top, left: slotLeft, width: slotW, height: sibRect.height };
+          }
+        }
         return (
           <>
+            {ghostSlot && (
+              <div
+                className="absolute z-30 pointer-events-none rounded-lg border-2 border-dashed border-emerald-400 bg-emerald-500/18 flex items-center justify-center"
+                style={{
+                  top: `${ghostSlot.top}px`,
+                  left: `${ghostSlot.left}px`,
+                  width: `${ghostSlot.width}px`,
+                  height: `${ghostSlot.height}px`,
+                }}
+              >
+                <span className="px-2 py-0.5 rounded bg-emerald-600/95 text-white text-[9.5px] font-mono font-bold shadow whitespace-nowrap">
+                  Drop beside
+                </span>
+              </div>
+            )}
             <div
               className={`absolute rounded-full z-40 pointer-events-none shadow-md animate-pulse ${
                 isBeside ? 'bg-emerald-400' : 'bg-blue-500'
               }`}
               style={{
-                top: `${dragMoveState.dropTarget.lineRect.top}px`,
-                left: `${dragMoveState.dropTarget.lineRect.left}px`,
-                width: `${dragMoveState.dropTarget.lineRect.width}px`,
-                height: `${dragMoveState.dropTarget.lineRect.height}px`,
+                top: `${dt.lineRect!.top}px`,
+                left: `${dt.lineRect!.left}px`,
+                width: `${dt.lineRect!.width}px`,
+                height: `${dt.lineRect!.height}px`,
               }}
             />
             {isBeside && (
               <div
                 className="absolute z-50 pointer-events-none px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-mono font-bold shadow-lg whitespace-nowrap"
                 style={{
-                  top: `${Math.max(4, dragMoveState.dropTarget.lineRect.top - 22)}px`,
-                  left: `${Math.max(4, dragMoveState.dropTarget.lineRect.left - 34)}px`,
+                  top: `${Math.max(4, dt.lineRect!.top - 22)}px`,
+                  left: `${Math.max(4, Math.min(dt.lineRect!.left - 34, (cRect?.left ?? 0) + (cRect?.width ?? 360) - 108))}px`,
                 }}
               >
-                {dragMoveState.dropTarget.placement === 'beside-left' ? '← Place beside' : 'Place beside →'}
+                {dt.placement === 'beside-left' ? '← Place beside' : 'Place beside →'}
               </div>
             )}
           </>
@@ -1046,17 +1077,17 @@ export function CanvasOverlay({
               height: `${boxHeight}px`,
             }}
           >
-            {/* Selection Label Chip */}
+            {/* Selection Label Chip — compact single-line so it never obscures the drop zone */}
             <div
-              className="absolute px-2 py-0.5 rounded-t-md bg-emerald-600 text-white text-[10px] font-semibold font-mono leading-tight flex items-center gap-1.5 shadow-sm pointer-events-none"
+              className="absolute px-2 py-0.5 rounded-t-md bg-emerald-600 text-white text-[10px] font-semibold font-mono leading-tight flex items-center gap-1 shadow-sm pointer-events-none whitespace-nowrap max-w-[200px] overflow-hidden"
               style={{
-                top: r.top < 24 ? '0px' : '-24px',
+                top: r.top < 24 ? '0px' : '-21px',
                 left: '0px',
               }}
             >
-              <span className="capitalize">{r.type}</span>
-              {r.name && <span className="opacity-75 font-normal">({r.name})</span>}
-              {node.locked && <span className="text-[9px] opacity-90 font-bold">🔒</span>}
+              <span className="capitalize shrink-0">{r.type}</span>
+              {r.name && <span className="opacity-75 font-normal truncate">({r.name})</span>}
+              {node.locked && <span className="text-[9px] opacity-90 font-bold shrink-0">🔒</span>}
             </div>
 
             {/* Live Size Pill During Resize */}
