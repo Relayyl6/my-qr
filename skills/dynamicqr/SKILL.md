@@ -108,10 +108,10 @@ MCP daily write caps (`create_link` + `update_link`, resets 00:00 UTC): Free 20 
 | `list_links` | Bearer | `links:read` | no | List active links (`limit` 1–50, default 20) |
 | `get_link` | Bearer | `links:read` | no | Fetch one link by `id` |
 | `get_usage` | Bearer | `links:read` | no | Plan tier, link usage, MCP daily write cap |
-| `create_link` | Bearer | `links:write` | **yes** | Create a short link (`destination`, optional `title`, `qr_style`) and return signed `qr.image_url` / `svg_url` / `png_url` / `pdf_url` |
-| `update_link` | Bearer | `links:write` | **yes** | Change `destination`, `title`, and/or `qr_style` by `id` |
+| `create_link` | Bearer | `links:write` | **yes** | Create a short link (`destination`, optional `title`, `preset`, `auto_fix`, `qr_style`) and return signed `qr.image_url` / `svg_url` / `png_url` / `pdf_url` / `eps_url` |
+| `update_link` | Bearer | `links:write` | **yes** | Change `destination`, `title`, `preset`, `auto_fix`, and/or `qr_style` by `id` (returns updated `qr` URLs) |
 
-For anything the MCP tools don't cover (routing rules, aliases, pages, analytics, webhooks, imports), use the REST API v1 with the same Bearer token. Studio QR endpoints: `GET /api/v1/qr/presets` (10 presets, 22 dot shapes, 15 eye frames, 18 eye balls, 5 CTA frames), `POST /api/v1/qr/render` (zero-persistence SVG/PNG/PDF/data_url), `POST /api/v1/qr/batch` (up to 25 links), and embeddable `GET /api/v1/qr/{code}.png|.svg|.pdf|.json?sig=...` (no auth header; supports `?preset=&fg=&bg=&gradient=&gradient_type=&gradient_angle=&dot_shape=&frame=&frame_label=&download=1&auto_fix=1&size=`, colors/gradients/frames Free+, shapes/logos Pro+).
+For anything the MCP tools don't cover (routing rules, aliases, pages, analytics, webhooks, imports), use the REST API v1 with the same Bearer token. Studio QR endpoints: `GET /api/v1/qr/presets` (10 presets, 22 dot shapes, 15 eye frames, 18 eye balls, 5 CTA frames, 6 paper sizes, 6 print layouts), `POST /api/v1/qr/render` (zero-persistence SVG/PNG/PDF/EPS/data_url + `print_spec`; max 1000 UTF-8 bytes), `POST /api/v1/qr/batch` (up to 25 links), and embeddable `GET /api/v1/qr/{code}.png|.svg|.pdf|.eps|.json?sig=...` (no auth header; supports color/gradient/frame/shape/border/corner radius/print options + `?download=1&auto_fix=1`; text overrides `frame_label`/`title`/`caption` are ignored on public embeds to prevent spoofing; colors/frames/borders/DPI Free+, shapes/logos/print sheets Pro+).
 
 ### Setup (Antigravity & Other Agents)
 

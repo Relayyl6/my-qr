@@ -67,7 +67,7 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
       }),
       prisma.qrLink.update({
         where: { id: link.id },
-        data: { qrStyle: nextStyleSpec as any },
+        data: { qrStyle: nextStyleSpec as any, version: { increment: 1 } },
       }),
     ]);
 

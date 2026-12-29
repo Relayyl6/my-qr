@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   buildQrImageUrls,
   computeQrAutoFix,
+  computeQrPrintSpec,
   normalizeHexColor,
+  parsePrintOptions,
   parseQrRenderSize,
   parseQrStyleInput,
   parseQrStyleQueryOverrides,
@@ -11,11 +13,13 @@ import {
   serializeQrStyle,
   signQrImageToken,
   toServerQrRenderOptions,
+  validatePrintOptionsForTier,
   validateQrStyleForTier,
   verifyQrImageToken,
 } from '../lib/qr/apiStyle';
 import { PNG } from 'pngjs';
 import {
+  renderServerQrEpsBuffer,
   renderServerQrPdfBuffer,
   renderServerQrPngBuffer,
   renderServerQrSvg,
@@ -225,6 +229,202 @@ test('Branded frames, radial/angled gradients, custom PNG shapes, and poster PDF
   }
 });
 
+test('Physical print features: PNG pHYs DPI, EPS vector, print sheets, crop marks, logo plate, corner radius, print_spec', () => {
+  assert.equal(parsePrintOptions({ dpi: 50 }).ok, false);
+  assert.equal(parsePrintOptions({ print_width_mm: 2 }).ok, false);
+  assert.equal(parsePrintOptions({ paper_size: 'tabloid-bogus' }).ok, false);
+  assert.equal(parsePrintOptions({ print_layout: 'billboard' }).ok, false);
+  assert.equal(parsePrintOptions({ bleed_mm: 20 }).ok, false);
+
+  const printRes = parsePrintOptions({
+    dpi: 300,
+    print_width_mm: 80,
+    paper_size: 'a4',
+    print_layout: 'table-tent',
+    crop_marks: true,
+    cut_lines: true,
+    bleed_mm: 3,
+  });
+  assert.equal(printRes.ok, true);
+  if (!printRes.ok) return;
+  assert.equal(validatePrintOptionsForTier({ print: printRes.print, tier: 'free' }).ok, false);
+  assert.equal(validatePrintOptionsForTier({ print: printRes.print, tier: 'pro' }).ok, true);
+
+  const styleRes = parseQrStyleInput({
+    fg: '#006B47',
+    bg: '#FFFFFF',
+    corner_radius_pct: 10,
+    border_color: '#11140F',
+    border_width_pct: 2,
+    show_short_url: true,
+    logo_url: 'https://example.com/logo.png',
+    logo_crop: 'circle',
+    logo_padding_pct: 12,
+    logo_bg_color: '#FFFFFF',
+  });
+  assert.equal(styleRes.ok, true);
+  if (!styleRes.ok) return;
+
+  const readySpec = computeQrPrintSpec({
+    value: 'https://my-qr-sandy.vercel.app/menu',
+    style: styleRes.style,
+    sizePx: 1024,
+    print: printRes.print,
+  });
+  assert.equal(readySpec.is_print_ready, true);
+  assert.equal(readySpec.dpi, 300);
+  assert.equal(readySpec.warnings.length, 0);
+
+  const tinySpec = computeQrPrintSpec({
+    value: 'https://my-qr-sandy.vercel.app/menu',
+    style: styleRes.style,
+    sizePx: 256,
+    print: { ...printRes.print, dpi: 72, printWidthMm: 10 },
+  });
+  assert.equal(tinySpec.is_print_ready, false);
+  assert.ok(tinySpec.warnings.length >= 2);
+
+  const renderOpts = toServerQrRenderOptions({
+    value: 'https://my-qr-sandy.vercel.app/menu',
+    style: styleRes.style,
+    size: 320,
+    title: 'Cafe Menu',
+    caption: 'Order at your table',
+    shortUrlLabel: 'https://my-qr-sandy.vercel.app/menu',
+    print: printRes.print,
+  });
+  const pngBuf = renderServerQrPngBuffer(renderOpts);
+  const physIdx = pngBuf.indexOf(Buffer.from('pHYs', 'ascii'));
+  assert.ok(physIdx > 8, 'PNG must include pHYs DPI chunk');
+  const ppmX = pngBuf.readUInt32BE(physIdx + 4);
+  const unit = pngBuf.readUInt8(physIdx + 12);
+  assert.equal(unit, 1);
+  assert.ok(Math.abs(ppmX - 11811) <= 1, `Expected ~11811 px/m for 300 DPI, got ${ppmX}`);
+  assert.ok(PNG.sync.read(pngBuf).height > 320, 'Short URL footer should increase PNG height');
+
+  const svg = renderServerQrSvg(renderOpts);
+  assert.ok(svg.includes('width="80mm"'));
+  assert.ok(svg.includes('dqr-card-clip'));
+  assert.ok(svg.includes('<circle'));
+  assert.ok(svg.includes('my-qr-sandy.vercel.app/menu'));
+
+  const eps = renderServerQrEpsBuffer(renderOpts).toString('ascii');
+  assert.ok(eps.startsWith('%!PS-Adobe-3.0 EPSF-3.0'));
+  assert.ok(eps.includes('%%BoundingBox:'));
+  assert.ok(eps.includes('%%HiResBoundingBox:'));
+  assert.ok(eps.includes('setrgbcolor'));
+  assert.ok(eps.includes('%%EOF'));
+
+  for (const layout of ['single', 'grid-2x2', 'grid-3x3', 'table-tent', 'sticker-sheet', 'business-card'] as const) {
+    const pdf = renderServerQrPdfBuffer({ ...renderOpts, printLayout: layout }).toString('ascii');
+    assert.ok(pdf.startsWith('%PDF-1.4'), `PDF (${layout}) should start with %PDF-1.4`);
+    assert.ok(pdf.includes('/TrimBox'), `PDF (${layout}) should include TrimBox`);
+    assert.ok(pdf.includes('/BleedBox'), `PDF (${layout}) should include BleedBox`);
+    if (layout === 'table-tent') {
+      assert.ok(pdf.includes('FOLD HERE'), 'table-tent PDF should include fold line label');
+    }
+  }
+});
+
+test('Audit regressions: PDF/EPS crop marks inside bounds, escPdfText, eye colors, unique SVG IDs, query edge cases', () => {
+  // 1. escPdfText must never leave a dangling backslash when slicing titles with ')'
+  const evilTitle = 'A'.repeat(25) + ')';
+  const evilPdf = renderServerQrPdfBuffer({
+    value: 'https://my-qr-sandy.vercel.app/test',
+    printLayout: 'grid-2x2',
+    paperSize: 'a4',
+    title: evilTitle,
+    description: 'B'.repeat(33) + '(',
+    cropMarks: true,
+    bleedMm: 3,
+  }).toString('ascii');
+  assert.ok(evilPdf.includes('(AAAAAAAAAAAAAAAAAAAAAAAAA\\)) Tj'), 'Expected intact escaped ) in grid-2x2 PDF');
+
+  // 2. All PDF crop marks must lie strictly inside MediaBox (0..pageW, 0..pageH)
+  for (const bleedMm of [0, 3, 10]) {
+    const pdf = renderServerQrPdfBuffer({
+      value: 'https://my-qr-sandy.vercel.app/test',
+      printLayout: 'single',
+      paperSize: 'a4',
+      cropMarks: true,
+      bleedMm,
+    }).toString('ascii');
+    const mb = pdf.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+    assert.ok(mb, 'MediaBox must exist');
+    const pageW = Number(mb[1]);
+    const pageH = Number(mb[2]);
+    const lineCoords = Array.from(pdf.matchAll(/(-?[\d.]+) (-?[\d.]+) m (-?[\d.]+) (-?[\d.]+) l S/g));
+    assert.equal(lineCoords.length, 8, `Expected 8 PDF crop marks at bleed=${bleedMm}`);
+    for (const m of lineCoords) {
+      const [x1, y1, x2, y2] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+      assert.ok(x1 >= 0 && x1 <= pageW && x2 >= 0 && x2 <= pageW, `PDF mark X out of MediaBox: ${x1},${x2} vs ${pageW}`);
+      assert.ok(y1 >= 0 && y1 <= pageH && y2 >= 0 && y2 <= pageH, `PDF mark Y out of MediaBox: ${y1},${y2} vs ${pageH}`);
+    }
+  }
+
+  // 3. All EPS crop marks must lie strictly inside %%HiResBoundingBox at bleed 0, 3, 10mm
+  for (const bleedMm of [0, 3, 10]) {
+    const eps = renderServerQrEpsBuffer({
+      value: 'https://my-qr-sandy.vercel.app/test',
+      printWidthMm: 80,
+      cropMarks: true,
+      bleedMm,
+      title: 'Title (with) \\ chars',
+    }).toString('ascii');
+    const bb = eps.match(/%%HiResBoundingBox: 0 0 ([\d.]+) ([\d.]+)/);
+    assert.ok(bb, 'HiResBoundingBox must exist');
+    const maxW = Number(bb[1]);
+    const maxH = Number(bb[2]);
+    const segs = Array.from(eps.matchAll(/(-?[\d.]+) (-?[\d.]+) m (-?[\d.]+) (-?[\d.]+) l/g));
+    assert.equal(segs.length, 8);
+    for (const s of segs) {
+      const [x1, y1, x2, y2] = [Number(s[1]), Number(s[2]), Number(s[3]), Number(s[4])];
+      assert.ok(x1 >= 0 && x1 <= maxW && x2 >= 0 && x2 <= maxW, `EPS mark X clipped: ${x1},${x2} vs ${maxW}`);
+      assert.ok(y1 >= 0 && y1 <= maxH && y2 >= 0 && y2 <= maxH, `EPS mark Y clipped: ${y1},${y2} vs ${maxH}`);
+    }
+  }
+
+  // 4. Invisible eye_frame_color / eye_ball_color must fail scannability and auto-fix resets them
+  const badEyes = parseQrStyleInput({ fg: '#11140F', bg: '#FFFFFF', eye_frame_color: '#FFFFFF', eye_ball_color: '#FFFFFF' });
+  assert.equal(badEyes.ok, true);
+  if (!badEyes.ok) return;
+  const rejectedEyes = validateQrStyleForTier({ style: badEyes.style, tier: 'pro' });
+  assert.equal(rejectedEyes.ok, false);
+  const healedEyes = validateQrStyleForTier({ style: badEyes.style, tier: 'pro', autoFix: true });
+  assert.equal(healedEyes.ok, true);
+  if (healedEyes.ok) {
+    assert.equal(healedEyes.style.eyeFrameColor, null);
+    assert.equal(healedEyes.style.eyeBallColor, null);
+  }
+
+  // 5. business-card paper rejects grid/table-tent/sticker-sheet layouts
+  assert.equal(parsePrintOptions({ paper_size: 'business-card', print_layout: 'table-tent' }).ok, false);
+  assert.equal(parsePrintOptions({ paper_size: 'business-card', print_layout: 'grid-3x3' }).ok, false);
+  assert.equal(parsePrintOptions({ paper_size: 'business-card', print_layout: 'business-card' }).ok, true);
+
+  // 6. Empty query params must not coerce to 0; gradient=none clears gradient
+  const emptyParsed = parseQrStyleQueryOverrides(new URLSearchParams('margin=&corner_radius=&gradient=none'));
+  assert.equal(emptyParsed?.margin_modules, undefined);
+  assert.equal(emptyParsed?.corner_radius_pct, undefined);
+  assert.equal(emptyParsed?.gradient, null);
+
+  // 7. Plaintext http:// logo_url is rejected; null clears logoSizePct
+  assert.equal(parseQrStyleInput({ logo_url: 'http://insecure.example.com/logo.png' }).ok, false);
+  const clearedLogo = parseQrStyleInput({ logo_url: null }, { logoUrl: 'https://example.com/a.png', logoSizePct: 20 });
+  assert.equal(clearedLogo.ok, true);
+  if (clearedLogo.ok) {
+    assert.equal(clearedLogo.style.logoUrl, null);
+    assert.equal(clearedLogo.style.logoSizePct, 0);
+  }
+
+  // 8. Unique SVG gradient IDs prevent inline DOM collisions
+  const svgA = renderServerQrSvg({ value: 'https://example.com/a', gradientColors: ['#006B47', '#0E7490'] });
+  const svgB = renderServerQrSvg({ value: 'https://example.com/b', gradientColors: ['#006B47', '#0E7490'] });
+  const idA = svgA.match(/id="(dqr-grad-[^"]+)"/)?.[1];
+  const idB = svgB.match(/id="(dqr-grad-[^"]+)"/)?.[1];
+  assert.ok(idA && idB && idA !== idB, `Expected distinct SVG gradient IDs, got ${idA} vs ${idB}`);
+});
+
 test('OpenAPI documents signed public QR image URLs and full qr_style customization', () => {
   const spec = generateOpenApiSpec('https://my-qr-sandy.vercel.app');
   assert.ok(spec.paths['/qr/presets']);
@@ -233,7 +433,11 @@ test('OpenAPI documents signed public QR image URLs and full qr_style customizat
   assert.ok(spec.paths['/qr/{file}']);
   assert.deepEqual((spec.paths['/qr/{file}'].get as any).security, []);
   const qrFileParams = (spec.paths['/qr/{file}'].get as any).parameters.map((p: any) => p.name);
-  for (const expected of ['preset', 'frame', 'frame_label', 'gradient_type', 'gradient_angle', 'download', 'auto_fix']) {
+  for (const expected of [
+    'preset', 'frame', 'frame_label', 'gradient_type', 'gradient_angle',
+    'download', 'auto_fix', 'dpi', 'print_width_mm', 'paper_size', 'print_layout',
+    'crop_marks', 'cut_lines', 'bleed_mm', 'logo_crop', 'corner_radius_pct', 'border_color', 'show_short_url',
+  ]) {
     assert.ok(qrFileParams.includes(expected), `Missing /qr/{file} param ${expected}`);
   }
   const postLinkBody = (spec.paths['/links'].post as any).requestBody.content['application/json'].schema;
@@ -241,7 +445,7 @@ test('OpenAPI documents signed public QR image URLs and full qr_style customizat
   const qrFormatEnum = (spec.paths['/links/{id}/qr'].get as any).parameters.find(
     (p: any) => p.name === 'format'
   ).schema.enum;
-  assert.deepEqual(qrFormatEnum, ['svg', 'png', 'pdf', 'json']);
+  assert.deepEqual(qrFormatEnum, ['svg', 'png', 'pdf', 'eps', 'json']);
   const wifiProps = (spec.paths['/wifi'].post as any).requestBody.content['application/json'].schema.properties;
   assert.ok(wifiProps.qr_style);
   assert.ok(wifiProps.include_png);

@@ -1,10 +1,13 @@
-// lib/qr/apiStyle.ts — Unified QR style, presets, frames, gradients, auto-fix, HMAC URL signing & render mapping
+// lib/qr/apiStyle.ts — Unified QR style, presets, frames, gradients, physical print specs,
+// logo plates, auto-fix, HMAC URL signing & render mapping
 import crypto from 'node:crypto';
+import QRCode from 'qrcode';
 import {
   QR_BODY_SHAPES,
   QR_EYE_BALL_SHAPES,
   QR_EYE_FRAME_SHAPES,
   type QrBodyShape,
+  type QrCenterImageCrop,
   type QrEyeBallShape,
   type QrEyeFrameShape,
 } from '@/lib/qr/qrShapeEngine';
@@ -20,9 +23,38 @@ const BODY_SHAPE_SET = new Set<string>(QR_BODY_SHAPES.map((s) => s.id));
 const EYE_FRAME_SET = new Set<string>(QR_EYE_FRAME_SHAPES.map((s) => s.id));
 const EYE_BALL_SET = new Set<string>(QR_EYE_BALL_SHAPES.map((s) => s.id));
 const ECC_SET = new Set<'L' | 'M' | 'Q' | 'H'>(['L', 'M', 'Q', 'H']);
+export const QR_LOGO_CROPS = ['square', 'rounded', 'circle'] as const;
+const LOGO_CROP_SET = new Set<string>(QR_LOGO_CROPS);
 export const QR_FRAME_STYLES = ['none', 'bottom-label', 'top-label', 'card-badge', 'floating-pill'] as const;
 export type QrFrameStyleKind = (typeof QR_FRAME_STYLES)[number];
 const FRAME_STYLE_SET = new Set<string>(QR_FRAME_STYLES);
+
+export const QR_PAPER_SIZES = ['square', 'a4', 'letter', 'a5', 'a6', 'business-card'] as const;
+export type QrPaperSize = (typeof QR_PAPER_SIZES)[number];
+const PAPER_SIZE_SET = new Set<string>(QR_PAPER_SIZES);
+
+export const QR_PRINT_LAYOUTS = [
+  'single',
+  'grid-2x2',
+  'grid-3x3',
+  'table-tent',
+  'sticker-sheet',
+  'business-card',
+] as const;
+export type QrPrintLayout = (typeof QR_PRINT_LAYOUTS)[number];
+const PRINT_LAYOUT_SET = new Set<string>(QR_PRINT_LAYOUTS);
+
+export const QR_DPI_PRESETS = [72, 150, 300, 600] as const;
+export const QR_EXPORT_FORMATS = ['png', 'svg', 'pdf', 'eps', 'json'] as const;
+
+export const PAPER_DIMENSIONS_MM: Record<QrPaperSize, { width: number; height: number; label: string }> = {
+  square: { width: 215.9, height: 215.9, label: 'Square Print Sheet (8.5 × 8.5 in)' },
+  a4: { width: 210, height: 297, label: 'ISO A4 (210 × 297 mm)' },
+  letter: { width: 215.9, height: 279.4, label: 'US Letter (8.5 × 11 in)' },
+  a5: { width: 148, height: 210, label: 'ISO A5 (148 × 210 mm)' },
+  a6: { width: 105, height: 148, label: 'ISO A6 Postcard (105 × 148 mm)' },
+  'business-card': { width: 88.9, height: 50.8, label: 'US Business Card (3.5 × 2 in)' },
+};
 
 const DEFAULT_FG = '#11140F';
 const DEFAULT_BG = '#FFFFFF';
@@ -51,6 +83,13 @@ export interface StoredQrStyle {
   marginModules: number;
   logoSizePct: number;
   logoUrl: string | null;
+  logoCrop: QrCenterImageCrop;
+  logoPaddingPct: number;
+  logoBgColor: string;
+  cornerRadiusPct: number;
+  borderColor: string | null;
+  borderWidthPct: number;
+  showShortUrl: boolean;
   frame: QrFrameConfig | null;
 }
 
@@ -69,6 +108,13 @@ export interface PublicQrStyle {
   margin_modules: number;
   logo_size_pct: number;
   logo_url: string | null;
+  logo_crop: QrCenterImageCrop;
+  logo_padding_pct: number;
+  logo_bg_color: string;
+  corner_radius_pct: number;
+  border_color: string | null;
+  border_width_pct: number;
+  show_short_url: boolean;
   frame: {
     style: QrFrameStyleKind;
     label: string;
@@ -76,6 +122,39 @@ export interface PublicQrStyle {
     text_color: string;
     bg_color: string;
   } | null;
+}
+
+export interface QrPrintOptions {
+  dpi: number;
+  printWidthMm: number;
+  paperSize: QrPaperSize;
+  printLayout: QrPrintLayout;
+  cropMarks: boolean;
+  cutLines: boolean;
+  bleedMm: number;
+  showShortUrl?: boolean;
+}
+
+export interface QrPrintSpec {
+  dpi: number;
+  size_px: number;
+  physical_width_mm: number;
+  physical_height_mm: number;
+  physical_width_in: number;
+  module_count: number;
+  module_size_mm: number;
+  pixels_per_module: number;
+  min_recommended_width_mm: number;
+  recommended_scan_distance_cm: number;
+  max_scan_distance_m: number;
+  paper_size: QrPaperSize;
+  paper_dimensions_mm: { width: number; height: number };
+  print_layout: QrPrintLayout;
+  crop_marks: boolean;
+  cut_lines: boolean;
+  bleed_mm: number;
+  is_print_ready: boolean;
+  warnings: string[];
 }
 
 export interface QrAutoFixSuggestion {
@@ -93,6 +172,7 @@ export interface QrImageUrls {
   svg_url: string;
   png_url: string;
   pdf_url: string;
+  eps_url: string;
   api_url: string;
 }
 
@@ -103,6 +183,16 @@ export interface QrStudioPreset {
   requires_plan: 'free' | 'pro';
   style: Partial<PublicQrStyle>;
 }
+
+export const DEFAULT_PRINT_OPTIONS: QrPrintOptions = {
+  dpi: 300,
+  printWidthMm: 80,
+  paperSize: 'square',
+  printLayout: 'single',
+  cropMarks: false,
+  cutLines: false,
+  bleedMm: 0,
+};
 
 export const DEFAULT_STORED_QR_STYLE: StoredQrStyle = {
   fgColor: DEFAULT_FG,
@@ -119,6 +209,13 @@ export const DEFAULT_STORED_QR_STYLE: StoredQrStyle = {
   marginModules: 4,
   logoSizePct: 0,
   logoUrl: null,
+  logoCrop: 'square',
+  logoPaddingPct: 10,
+  logoBgColor: '#FFFFFF',
+  cornerRadiusPct: 0,
+  borderColor: null,
+  borderWidthPct: 0,
+  showShortUrl: false,
   frame: null,
 };
 
@@ -170,7 +267,7 @@ export const QR_STUDIO_PRESETS: QrStudioPreset[] = [
     name: 'Soft Rounded',
     description: 'Rounded body modules paired with smooth circular finder eyes.',
     requires_plan: 'pro',
-    style: { fg: '#11140F', bg: '#FFFFFF', dot_shape: 'rounded-square', eye_frame: 'rounded', eye_ball: 'circle', margin_modules: 4, frame: { style: 'floating-pill', label: 'SCAN ME', color: '#11140F', text_color: '#FFFFFF', bg_color: '#FFFFFF' } },
+    style: { fg: '#11140F', bg: '#FFFFFF', dot_shape: 'rounded-square', eye_frame: 'rounded', eye_ball: 'circle', margin_modules: 4, corner_radius_pct: 6, frame: { style: 'floating-pill', label: 'SCAN ME', color: '#11140F', text_color: '#FFFFFF', bg_color: '#FFFFFF' } },
   },
   {
     id: 'monochrome-dot',
@@ -250,7 +347,7 @@ export function sanitizeQrLogoUrl(raw: unknown): string | null | 'INVALID' {
   if (SAFE_DATA_IMAGE_RE.test(trimmed)) return trimmed;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    if (parsed.protocol === 'https:') {
       return parsed.toString();
     }
   } catch {}
@@ -361,7 +458,31 @@ export function readStoredQrStyle(raw: unknown): StoredQrStyle {
 
   const logoCheck = sanitizeQrLogoUrl(obj.logoUrl ?? obj.logo_url);
   const logoUrl = logoCheck && logoCheck !== 'INVALID' ? logoCheck : null;
+
+  const rawLogoCrop = String(obj.logoCrop ?? obj.logo_crop ?? 'square').trim().toLowerCase();
+  const logoCrop: QrCenterImageCrop = LOGO_CROP_SET.has(rawLogoCrop)
+    ? (rawLogoCrop as QrCenterImageCrop)
+    : 'square';
+
+  const rawLogoPad = Number(obj.logoPaddingPct ?? obj.logo_padding_pct);
+  const logoPaddingPct = Number.isFinite(rawLogoPad)
+    ? Math.max(0, Math.min(25, Math.floor(rawLogoPad)))
+    : 10;
+
+  const logoBgRes = normalizeHexColor(obj.logoBgColor ?? obj.logo_bg_color ?? '#FFFFFF', { allowTransparent: true });
+  const logoBgColor = logoBgRes.ok ? logoBgRes.value : '#FFFFFF';
+
+  const rawCorner = Number(obj.cornerRadiusPct ?? obj.corner_radius_pct ?? obj.corner_radius);
+  const cornerRadiusPct = Number.isFinite(rawCorner) ? Math.max(0, Math.min(25, Math.floor(rawCorner))) : 0;
+
+  const rawBorderColor = obj.borderColor ?? obj.border_color;
+  const borderColParsed =
+    typeof rawBorderColor === 'string' && rawBorderColor.trim() ? normalizeHexColor(rawBorderColor) : null;
+  const rawBorderW = Number(obj.borderWidthPct ?? obj.border_width_pct ?? obj.border_width);
+  const borderWidthPct = Number.isFinite(rawBorderW) ? Math.max(0, Math.min(6, Number(rawBorderW.toFixed(1)))) : 0;
+
   const fgColor = fgRes.ok ? fgRes.value : DEFAULT_FG;
+  const borderColor = borderColParsed && borderColParsed.ok ? borderColParsed.value : null;
 
   return {
     fgColor,
@@ -378,6 +499,13 @@ export function readStoredQrStyle(raw: unknown): StoredQrStyle {
     marginModules,
     logoSizePct,
     logoUrl,
+    logoCrop,
+    logoPaddingPct,
+    logoBgColor,
+    cornerRadiusPct,
+    borderColor,
+    borderWidthPct: borderColor && borderWidthPct === 0 ? 1.5 : borderWidthPct,
+    showShortUrl: Boolean(obj.showShortUrl ?? obj.show_short_url),
     frame: readFrameConfig(obj.frame, fgColor),
   };
 }
@@ -399,6 +527,13 @@ export function serializeQrStyle(raw: unknown): PublicQrStyle {
     margin_modules: s.marginModules,
     logo_size_pct: s.logoSizePct,
     logo_url: s.logoUrl,
+    logo_crop: s.logoCrop,
+    logo_padding_pct: s.logoPaddingPct,
+    logo_bg_color: s.logoBgColor,
+    corner_radius_pct: s.cornerRadiusPct,
+    border_color: s.borderColor,
+    border_width_pct: s.borderWidthPct,
+    show_short_url: s.showShortUrl,
     frame: s.frame
       ? {
           style: s.frame.style,
@@ -452,7 +587,6 @@ export function parseQrStyleInput(
   const obj = raw as Record<string, unknown>;
   const next: StoredQrStyle = { ...seed, frame: seed.frame ? { ...seed.frame } : null };
 
-  // Also allow inline `preset` inside qr_style
   if (typeof obj.preset === 'string' && obj.preset.trim() && !presetId) {
     const preset = getQrPreset(obj.preset);
     if (!preset) {
@@ -486,7 +620,7 @@ export function parseQrStyleInput(
   }
 
   if ('eye_frame_color' in obj || 'eyeFrameColor' in obj) {
-    const val = obj.eye_frame_color ?? obj.eyeFrameColor;
+    const val = 'eye_frame_color' in obj ? obj.eye_frame_color : obj.eyeFrameColor;
     if (val === null || val === '') {
       next.eyeFrameColor = null;
     } else if (val !== undefined) {
@@ -497,7 +631,7 @@ export function parseQrStyleInput(
   }
 
   if ('eye_ball_color' in obj || 'eyeBallColor' in obj) {
-    const val = obj.eye_ball_color ?? obj.eyeBallColor;
+    const val = 'eye_ball_color' in obj ? obj.eye_ball_color : obj.eyeBallColor;
     if (val === null || val === '') {
       next.eyeBallColor = null;
     } else if (val !== undefined) {
@@ -508,7 +642,7 @@ export function parseQrStyleInput(
   }
 
   if ('gradient' in obj || 'gradientColors' in obj) {
-    const val = obj.gradient ?? obj.gradientColors;
+    const val = 'gradient' in obj ? obj.gradient : obj.gradientColors;
     if (val === null) {
       next.gradientColors = null;
     } else if (val !== undefined) {
@@ -657,21 +791,118 @@ export function parseQrStyleInput(
   }
 
   if ('logo_url' in obj || 'logoUrl' in obj) {
-    const val = obj.logo_url ?? obj.logoUrl;
+    const val = 'logo_url' in obj ? obj.logo_url : obj.logoUrl;
     const sanitized = sanitizeQrLogoUrl(val);
     if (sanitized === 'INVALID') {
       return {
         ok: false,
         code: 'invalid_request',
         title: 'Invalid logo URL',
-        detail: 'logo_url must be an http(s) URL or PNG/JPEG/WebP/GIF data URI (max 250KB).',
+        detail: 'logo_url must be an https:// URL or PNG/JPEG/WebP/GIF data URI (max 250KB).',
         field: 'qr_style.logo_url',
       };
     }
     next.logoUrl = sanitized;
     if (sanitized && next.logoSizePct === 0) {
       next.logoSizePct = 18;
+    } else if (sanitized === null && !('logo_size_pct' in obj || 'logoSizePct' in obj)) {
+      next.logoSizePct = 0;
     }
+  }
+
+  if ('logo_crop' in obj || 'logoCrop' in obj) {
+    const val = String(obj.logo_crop ?? obj.logoCrop ?? '').trim().toLowerCase();
+    if (val && !LOGO_CROP_SET.has(val)) {
+      return {
+        ok: false,
+        code: 'invalid_request',
+        title: 'Invalid logo_crop',
+        detail: `logo_crop must be one of: ${QR_LOGO_CROPS.join(', ')}.`,
+        field: 'qr_style.logo_crop',
+      };
+    }
+    if (val) next.logoCrop = val as QrCenterImageCrop;
+  }
+
+  if ('logo_padding_pct' in obj || 'logoPaddingPct' in obj) {
+    const num = Number(obj.logo_padding_pct ?? obj.logoPaddingPct);
+    if (!Number.isFinite(num) || num < 0 || num > 25) {
+      return {
+        ok: false,
+        code: 'invalid_request',
+        title: 'Invalid logo_padding_pct',
+        detail: 'logo_padding_pct must be a number between 0 and 25.',
+        field: 'qr_style.logo_padding_pct',
+      };
+    }
+    next.logoPaddingPct = Math.floor(num);
+  }
+
+  if ('logo_bg_color' in obj || 'logoBgColor' in obj) {
+    const res = normalizeHexColor(obj.logo_bg_color ?? obj.logoBgColor, { allowTransparent: true });
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: 'invalid_request',
+        title: 'Invalid logo_bg_color',
+        detail: res.message,
+        field: 'qr_style.logo_bg_color',
+      };
+    }
+    next.logoBgColor = res.value;
+  }
+
+  if ('corner_radius_pct' in obj || 'cornerRadiusPct' in obj || 'corner_radius' in obj) {
+    const num = Number(obj.corner_radius_pct ?? obj.cornerRadiusPct ?? obj.corner_radius);
+    if (!Number.isFinite(num) || num < 0 || num > 25) {
+      return {
+        ok: false,
+        code: 'invalid_request',
+        title: 'Invalid corner_radius_pct',
+        detail: 'corner_radius_pct must be a number between 0 and 25.',
+        field: 'qr_style.corner_radius_pct',
+      };
+    }
+    next.cornerRadiusPct = Math.floor(num);
+  }
+
+  if ('border_color' in obj || 'borderColor' in obj) {
+    const val = 'border_color' in obj ? obj.border_color : obj.borderColor;
+    if (val === null || val === '') {
+      next.borderColor = null;
+      next.borderWidthPct = 0;
+    } else if (val !== undefined) {
+      const res = normalizeHexColor(val);
+      if (!res.ok) {
+        return {
+          ok: false,
+          code: 'invalid_request',
+          title: 'Invalid border_color',
+          detail: res.message,
+          field: 'qr_style.border_color',
+        };
+      }
+      next.borderColor = res.value;
+      if (next.borderWidthPct === 0) next.borderWidthPct = 1.5;
+    }
+  }
+
+  if ('border_width_pct' in obj || 'borderWidthPct' in obj || 'border_width' in obj) {
+    const num = Number(obj.border_width_pct ?? obj.borderWidthPct ?? obj.border_width);
+    if (!Number.isFinite(num) || num < 0 || num > 6) {
+      return {
+        ok: false,
+        code: 'invalid_request',
+        title: 'Invalid border_width_pct',
+        detail: 'border_width_pct must be a number between 0 and 6.',
+        field: 'qr_style.border_width_pct',
+      };
+    }
+    next.borderWidthPct = Number(num.toFixed(1));
+  }
+
+  if ('show_short_url' in obj || 'showShortUrl' in obj) {
+    next.showShortUrl = Boolean(obj.show_short_url ?? obj.showShortUrl);
   }
 
   if ('frame' in obj) {
@@ -775,34 +1006,257 @@ export function parseQrStyleInput(
   return { ok: true, style: next };
 }
 
+export function parsePrintOptions(
+  raw: {
+    dpi?: unknown;
+    print_width_mm?: unknown;
+    paper_size?: unknown;
+    print_layout?: unknown;
+    crop_marks?: unknown;
+    cut_lines?: unknown;
+    bleed_mm?: unknown;
+  } | null | undefined
+): { ok: true; print: QrPrintOptions } | { ok: false; detail: string; field: string } {
+  const out: QrPrintOptions = { ...DEFAULT_PRINT_OPTIONS };
+  if (!raw) return { ok: true, print: out };
+
+  if (raw.dpi !== undefined && raw.dpi !== null && raw.dpi !== '') {
+    const d = Number(raw.dpi);
+    if (!Number.isFinite(d) || d < 72 || d > 1200) {
+      return { ok: false, detail: 'dpi must be a number between 72 and 1200 (recommended: 300 or 600).', field: 'dpi' };
+    }
+    out.dpi = Math.round(d);
+  }
+
+  if (raw.print_width_mm !== undefined && raw.print_width_mm !== null && raw.print_width_mm !== '') {
+    const w = Number(raw.print_width_mm);
+    if (!Number.isFinite(w) || w < 10 || w > 1000) {
+      return { ok: false, detail: 'print_width_mm must be between 10 and 1000 mm.', field: 'print_width_mm' };
+    }
+    out.printWidthMm = Number(w.toFixed(1));
+  }
+
+  if (raw.paper_size !== undefined && raw.paper_size !== null && raw.paper_size !== '') {
+    const ps = String(raw.paper_size).trim().toLowerCase();
+    if (!PAPER_SIZE_SET.has(ps)) {
+      return { ok: false, detail: `paper_size must be one of: ${QR_PAPER_SIZES.join(', ')}.`, field: 'paper_size' };
+    }
+    out.paperSize = ps as QrPaperSize;
+  }
+
+  if (raw.print_layout !== undefined && raw.print_layout !== null && raw.print_layout !== '') {
+    const pl = String(raw.print_layout).trim().toLowerCase();
+    if (!PRINT_LAYOUT_SET.has(pl)) {
+      return { ok: false, detail: `print_layout must be one of: ${QR_PRINT_LAYOUTS.join(', ')}.`, field: 'print_layout' };
+    }
+    out.printLayout = pl as QrPrintLayout;
+  }
+
+  const parseBool = (val: unknown, field: string): { ok: true; value: boolean } | { ok: false; detail: string; field: string } => {
+    if (val === true || val === 1 || val === '1' || String(val).trim().toLowerCase() === 'true') {
+      return { ok: true, value: true };
+    }
+    if (val === false || val === 0 || val === '0' || String(val).trim().toLowerCase() === 'false') {
+      return { ok: true, value: false };
+    }
+    return { ok: false, detail: `${field} must be a boolean (true/false or 1/0).`, field };
+  };
+
+  if (raw.crop_marks !== undefined && raw.crop_marks !== null && raw.crop_marks !== '') {
+    const b = parseBool(raw.crop_marks, 'crop_marks');
+    if (!b.ok) return b;
+    out.cropMarks = b.value;
+  }
+
+  if (raw.cut_lines !== undefined && raw.cut_lines !== null && raw.cut_lines !== '') {
+    const b = parseBool(raw.cut_lines, 'cut_lines');
+    if (!b.ok) return b;
+    out.cutLines = b.value;
+  }
+
+  if (raw.bleed_mm !== undefined && raw.bleed_mm !== null && String(raw.bleed_mm).trim() !== '') {
+    const b = Number(raw.bleed_mm);
+    if (!Number.isFinite(b) || b < 0 || b > 10) {
+      return { ok: false, detail: 'bleed_mm must be between 0 and 10 mm.', field: 'bleed_mm' };
+    }
+    out.bleedMm = Number(b.toFixed(1));
+  }
+
+  if (
+    out.paperSize === 'business-card' &&
+    ['grid-2x2', 'grid-3x3', 'sticker-sheet', 'table-tent'].includes(out.printLayout)
+  ) {
+    return {
+      ok: false,
+      detail: `print_layout "${out.printLayout}" is not compatible with paper_size "business-card". Use "single" or "business-card" layout, or pick a larger paper size (a4, letter, a5).`,
+      field: 'print_layout',
+    };
+  }
+
+  return { ok: true, print: out };
+}
+
+export function parsePrintOptionsFromQuery(searchParams: URLSearchParams) {
+  const hasAny =
+    searchParams.has('dpi') ||
+    searchParams.has('print_width_mm') ||
+    searchParams.has('paper_size') ||
+    searchParams.has('print_layout') ||
+    searchParams.has('crop_marks') ||
+    searchParams.has('cut_lines') ||
+    searchParams.has('bleed_mm');
+  if (!hasAny) return { ok: true as const, print: { ...DEFAULT_PRINT_OPTIONS }, hasOverrides: false };
+  const parsed = parsePrintOptions({
+    dpi: searchParams.get('dpi'),
+    print_width_mm: searchParams.get('print_width_mm'),
+    paper_size: searchParams.get('paper_size'),
+    print_layout: searchParams.get('print_layout'),
+    crop_marks: searchParams.get('crop_marks'),
+    cut_lines: searchParams.get('cut_lines'),
+    bleed_mm: searchParams.get('bleed_mm'),
+  });
+  if (!parsed.ok) return parsed;
+  return { ...parsed, hasOverrides: true };
+}
+
+export function validatePrintOptionsForTier(input: {
+  print: QrPrintOptions;
+  tier: ActorTier;
+}): { ok: true } | { ok: false; status: 403; code: 'entitlement_required'; title: string; detail: string } {
+  const { print, tier } = input;
+  const usesPrintSheet =
+    print.printLayout !== 'single' ||
+    print.cropMarks ||
+    print.cutLines ||
+    print.bleedMm > 0;
+  if (usesPrintSheet && !checkEntitlement({ tier }, 'qr_export_print_sheets', 1).allowed) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'entitlement_required',
+      title: 'Print sheets and crop marks require Pro or higher',
+      detail: 'Upgrade to Pro, Plus, or Ultra to generate multi-up print sheets, table tents, sticker sheets, crop marks, or bleed margins.',
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Computes physical print readiness metrics (module size in mm, min print size, scan distance range, DPI density).
+ */
+export function computeQrPrintSpec(input: {
+  value: string;
+  style: StoredQrStyle;
+  sizePx: number;
+  print: QrPrintOptions;
+}): QrPrintSpec {
+  const qr = QRCode.create(input.value, { errorCorrectionLevel: input.style.ecc });
+  const moduleCount = qr.modules.size;
+  const totalModules = moduleCount + input.style.marginModules * 2;
+  const paper = PAPER_DIMENSIONS_MM[input.print.paperSize] || PAPER_DIMENSIONS_MM.square;
+  const physicalWidthMm = input.print.printWidthMm;
+  const physicalHeightMm = Number(
+    (physicalWidthMm * (input.style.frame || input.style.showShortUrl ? 1.24 : 1)).toFixed(1)
+  );
+  const physicalWidthIn = Number((physicalWidthMm / 25.4).toFixed(2));
+  const moduleSizeMm = Number((physicalWidthMm / totalModules).toFixed(2));
+  const pixelsPerModule = Number((input.sizePx / totalModules).toFixed(1));
+
+  // Industry rule of thumb: >= 0.45mm per module (safe minimum print width) & scan distance ~10x width
+  const minRecommendedWidthMm = Math.ceil(totalModules * 0.5);
+  const recommendedScanDistanceCm = Math.round(physicalWidthMm * 0.8);
+  const maxScanDistanceM = Number((physicalWidthMm / 100).toFixed(2));
+
+  const warnings: string[] = [];
+  if (physicalWidthMm < minRecommendedWidthMm) {
+    warnings.push(
+      `Physical width (${physicalWidthMm}mm) is below the recommended minimum (${minRecommendedWidthMm}mm) for reliable camera focus.`
+    );
+  }
+  if (moduleSizeMm < 0.4) {
+    warnings.push(`Module size (${moduleSizeMm}mm) may bleed on inkjet or uncoated paper.`);
+  }
+  if (input.print.dpi < 300) {
+    warnings.push(`DPI (${input.print.dpi}) is below 300 DPI print standard.`);
+  }
+  if (pixelsPerModule < 6) {
+    warnings.push(`Pixel density (${pixelsPerModule}px/module) is low; increase size parameter for crisp raster edges.`);
+  }
+
+  return {
+    dpi: input.print.dpi,
+    size_px: input.sizePx,
+    physical_width_mm: physicalWidthMm,
+    physical_height_mm: physicalHeightMm,
+    physical_width_in: physicalWidthIn,
+    module_count: moduleCount,
+    module_size_mm: moduleSizeMm,
+    pixels_per_module: pixelsPerModule,
+    min_recommended_width_mm: minRecommendedWidthMm,
+    recommended_scan_distance_cm: recommendedScanDistanceCm,
+    max_scan_distance_m: maxScanDistanceM,
+    paper_size: input.print.paperSize,
+    paper_dimensions_mm: { width: paper.width, height: paper.height },
+    print_layout: input.print.printLayout,
+    crop_marks: input.print.cropMarks,
+    cut_lines: input.print.cutLines,
+    bleed_mm: input.print.bleedMm,
+    is_print_ready: warnings.length === 0,
+    warnings,
+  };
+}
+
 export function evaluateStoredQrScannability(style: StoredQrStyle): QrScannabilityReport {
   const effectiveBg = style.bgColor === 'transparent' ? '#FFFFFF' : style.bgColor;
-  const baseReport = evaluateQrScannability({
-    fgHex: style.fgColor,
-    bgHex: effectiveBg,
-    quietZoneModules: style.marginModules,
-    logoCoveragePct: style.logoSizePct,
-    errorCorrection: style.ecc,
-  });
+  const candidates: QrScannabilityReport[] = [
+    evaluateQrScannability({
+      fgHex: style.fgColor,
+      bgHex: effectiveBg,
+      quietZoneModules: style.marginModules,
+      logoCoveragePct: style.logoSizePct,
+      errorCorrection: style.ecc,
+    }),
+  ];
 
-  if (!style.gradientColors) return baseReport;
+  if (style.gradientColors) {
+    for (const stop of style.gradientColors) {
+      candidates.push(
+        evaluateQrScannability({
+          fgHex: stop,
+          bgHex: effectiveBg,
+          quietZoneModules: style.marginModules,
+          logoCoveragePct: style.logoSizePct,
+          errorCorrection: style.ecc,
+        })
+      );
+    }
+  }
 
-  const r0 = evaluateQrScannability({
-    fgHex: style.gradientColors[0],
-    bgHex: effectiveBg,
-    quietZoneModules: style.marginModules,
-    logoCoveragePct: style.logoSizePct,
-    errorCorrection: style.ecc,
-  });
-  const r1 = evaluateQrScannability({
-    fgHex: style.gradientColors[1],
-    bgHex: effectiveBg,
-    quietZoneModules: style.marginModules,
-    logoCoveragePct: style.logoSizePct,
-    errorCorrection: style.ecc,
-  });
+  // Finder eyes MUST have strong contrast or cameras cannot detect QR orientation
+  if (style.eyeFrameColor) {
+    candidates.push(
+      evaluateQrScannability({
+        fgHex: style.eyeFrameColor,
+        bgHex: effectiveBg,
+        quietZoneModules: style.marginModules,
+        logoCoveragePct: style.logoSizePct,
+        errorCorrection: style.ecc,
+      })
+    );
+  }
+  if (style.eyeBallColor) {
+    candidates.push(
+      evaluateQrScannability({
+        fgHex: style.eyeBallColor,
+        bgHex: effectiveBg,
+        quietZoneModules: style.marginModules,
+        logoCoveragePct: style.logoSizePct,
+        errorCorrection: style.ecc,
+      })
+    );
+  }
 
-  return r0.score <= r1.score ? r0 : r1;
+  return candidates.reduce((worst, cur) => (cur.score < worst.score ? cur : worst), candidates[0]);
 }
 
 export function computeQrAutoFix(style: StoredQrStyle): QrAutoFixSuggestion | null {
@@ -848,6 +1302,8 @@ export function applyQrAutoFix(style: StoredQrStyle): { style: StoredQrStyle; ap
       ...style,
       fgColor: fix.fg,
       bgColor: style.bgColor === 'transparent' ? 'transparent' : fix.bg,
+      eyeFrameColor: null,
+      eyeBallColor: null,
       gradientColors: fix.gradient,
       ecc: fix.ecc,
       marginModules: fix.margin_modules,
@@ -879,7 +1335,8 @@ export function validateQrStyleForTier(input: {
     Boolean(style.eyeFrameColor) ||
     Boolean(style.eyeBallColor) ||
     Boolean(style.gradientColors) ||
-    Boolean(style.frame);
+    Boolean(style.frame) ||
+    Boolean(style.borderColor);
 
   if (hasCustomColor && !checkEntitlement({ tier }, 'qr_custom_color', 1).allowed) {
     return {
@@ -887,7 +1344,7 @@ export function validateQrStyleForTier(input: {
       status: 403,
       code: 'entitlement_required',
       title: 'Custom QR colors require an account',
-      detail: 'Sign in with a Free, Pro, Plus, or Ultra account to customize QR colors, gradients, and frames.',
+      detail: 'Sign in with a Free, Pro, Plus, or Ultra account to customize QR colors, gradients, borders, and frames.',
     };
   }
 
@@ -896,7 +1353,8 @@ export function validateQrStyleForTier(input: {
     style.eyeFrame !== 'square' ||
     style.eyeBall !== 'square' ||
     style.logoSizePct > 0 ||
-    Boolean(style.logoUrl);
+    Boolean(style.logoUrl) ||
+    style.logoCrop !== 'square';
 
   if (hasCustomShapeOrLogo && !checkEntitlement({ tier }, 'qr_logo_shapes_frames', 1).allowed) {
     return {
@@ -950,6 +1408,13 @@ export function parseQrStyleQueryOverrides(searchParams: URLSearchParams): Recor
   const eyeBall = searchParams.get('eye_ball');
   const ecc = searchParams.get('ecc');
   const margin = searchParams.get('margin');
+  const logoCrop = searchParams.get('logo_crop');
+  const logoPadding = searchParams.get('logo_padding_pct');
+  const logoBg = searchParams.get('logo_bg_color');
+  const cornerRadius = searchParams.get('corner_radius_pct') ?? searchParams.get('corner_radius');
+  const borderColor = searchParams.get('border_color');
+  const borderWidth = searchParams.get('border_width_pct') ?? searchParams.get('border_width');
+  const showShortUrl = searchParams.get('show_short_url');
   const frameStyle = searchParams.get('frame');
   const frameLabel = searchParams.get('frame_label');
   const frameColor = searchParams.get('frame_color');
@@ -961,16 +1426,30 @@ export function parseQrStyleQueryOverrides(searchParams: URLSearchParams): Recor
   if (ef !== null) out.eye_frame_color = ef;
   if (eb !== null) out.eye_ball_color = eb;
   if (grad !== null) {
-    const parts = grad.split(',').map((s) => s.trim()).filter(Boolean);
-    out.gradient = parts.length === 2 ? parts : grad;
+    const gt = grad.trim().toLowerCase();
+    if (gt === 'none' || gt === 'null') {
+      out.gradient = null;
+    } else {
+      const parts = grad.split(',').map((s) => s.trim()).filter(Boolean);
+      out.gradient = parts.length === 2 ? parts : grad;
+    }
   }
-  if (gradType !== null) out.gradient_type = gradType;
-  if (gradAngle !== null) out.gradient_angle = Number(gradAngle);
-  if (dotShape !== null) out.dot_shape = dotShape;
-  if (eyeFrame !== null) out.eye_frame = eyeFrame;
-  if (eyeBall !== null) out.eye_ball = eyeBall;
-  if (ecc !== null) out.ecc = ecc;
-  if (margin !== null) out.margin_modules = Number(margin);
+  if (gradType !== null && gradType.trim() !== '') out.gradient_type = gradType;
+  if (gradAngle !== null && gradAngle.trim() !== '') out.gradient_angle = Number(gradAngle);
+  if (dotShape !== null && dotShape.trim() !== '') out.dot_shape = dotShape;
+  if (eyeFrame !== null && eyeFrame.trim() !== '') out.eye_frame = eyeFrame;
+  if (eyeBall !== null && eyeBall.trim() !== '') out.eye_ball = eyeBall;
+  if (ecc !== null && ecc.trim() !== '') out.ecc = ecc;
+  if (margin !== null && margin.trim() !== '') out.margin_modules = Number(margin);
+  if (logoCrop !== null && logoCrop.trim() !== '') out.logo_crop = logoCrop;
+  if (logoPadding !== null && logoPadding.trim() !== '') out.logo_padding_pct = Number(logoPadding);
+  if (logoBg !== null && logoBg.trim() !== '') out.logo_bg_color = logoBg;
+  if (cornerRadius !== null && cornerRadius.trim() !== '') out.corner_radius_pct = Number(cornerRadius);
+  if (borderColor !== null && borderColor.trim() !== '') out.border_color = borderColor;
+  if (borderWidth !== null && borderWidth.trim() !== '') out.border_width_pct = Number(borderWidth);
+  if (showShortUrl !== null && showShortUrl.trim() !== '') {
+    out.show_short_url = showShortUrl === '1' || showShortUrl.toLowerCase() === 'true';
+  }
 
   if (frameStyle !== null || frameLabel !== null || frameColor !== null || frameTextColor !== null) {
     if (frameStyle === 'none') {
@@ -1000,8 +1479,16 @@ export function toServerQrRenderOptions(input: {
   size?: number;
   title?: string;
   caption?: string;
+  shortUrlLabel?: string;
+  print?: Partial<QrPrintOptions>;
 }): ServerQrRenderOptions {
-  const { value, style, size = 1024, title, caption } = input;
+  const { value, style, size = 1024, title, caption, shortUrlLabel, print } = input;
+  const displayCaption =
+    caption ||
+    (style.showShortUrl && shortUrlLabel
+      ? shortUrlLabel.replace(/^https?:\/\//i, '')
+      : undefined);
+
   return {
     value,
     size: parseQrRenderSize(size),
@@ -1014,6 +1501,16 @@ export function toServerQrRenderOptions(input: {
     gradientColors: style.gradientColors,
     gradientType: style.gradientType,
     gradientAngle: style.gradientAngle,
+    cornerRadiusPct: style.cornerRadiusPct,
+    borderColor: style.borderColor || undefined,
+    borderWidthPct: style.borderWidthPct,
+    dpi: print?.dpi ?? 300,
+    printWidthMm: print?.printWidthMm,
+    paperSize: print?.paperSize,
+    printLayout: print?.printLayout,
+    cropMarks: print?.cropMarks,
+    cutLines: print?.cutLines,
+    bleedMm: print?.bleedMm,
     shape: {
       bodyShape: style.dotShape,
       eyeFrameShape: style.eyeFrame,
@@ -1021,11 +1518,15 @@ export function toServerQrRenderOptions(input: {
     },
     frame: style.frame,
     title,
-    description: caption,
+    description: displayCaption,
+    shortUrlLabel: style.showShortUrl ? shortUrlLabel?.replace(/^https?:\/\//i, '') : undefined,
     centerImage: style.logoUrl
       ? {
           href: style.logoUrl,
           fraction: Math.max(0.12, Math.min(0.28, (style.logoSizePct || 18) / 100)),
+          crop: style.logoCrop,
+          paddingPct: style.logoPaddingPct,
+          bgColor: style.logoBgColor,
         }
       : null,
   };
@@ -1068,6 +1569,7 @@ export function buildQrImageUrls(input: {
     svg_url: `${base}/api/v1/qr/${codeEnc}.svg?${qs}`,
     png_url: pngUrl,
     pdf_url: `${base}/api/v1/qr/${codeEnc}.pdf?${qs}`,
+    eps_url: `${base}/api/v1/qr/${codeEnc}.eps?${qs}`,
     api_url: `${base}/api/v1/links/${encodeURIComponent(input.linkId)}/qr`,
   };
 }

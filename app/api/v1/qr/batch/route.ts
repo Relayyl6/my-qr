@@ -104,6 +104,8 @@ export const POST = withProblemHandler('v1/qr/batch POST', async (req: NextReque
   });
   const linkMap = new Map(links.map((l) => [l.id, l]));
   const size = parseQrRenderSize(body?.size, 1024);
+  const MAX_INLINE_SVG_TOTAL_BYTES = 3_200_000;
+  let inlineSvgBytes = 0;
 
   const items = rawIds.map((linkId) => {
     const link = linkMap.get(linkId);
@@ -119,16 +121,22 @@ export const POST = withProblemHandler('v1/qr/batch POST', async (req: NextReque
       shortCode: link.shortCode,
       version: link.version,
     });
-    const svg = body?.include_svg
-      ? renderServerQrSvg(
-          toServerQrRenderOptions({
-            value: payload,
-            style,
-            size,
-            title: link.label || link.shortCode,
-          })
-        )
-      : undefined;
+    let svg: string | undefined;
+    if (body?.include_svg) {
+      const rendered = renderServerQrSvg(
+        toServerQrRenderOptions({
+          value: payload,
+          style,
+          size,
+          title: link.label || link.shortCode,
+        })
+      );
+      const byteLen = Buffer.byteLength(rendered, 'utf8');
+      if (inlineSvgBytes + byteLen <= MAX_INLINE_SVG_TOTAL_BYTES) {
+        svg = rendered;
+        inlineSvgBytes += byteLen;
+      }
+    }
 
     return {
       link_id: link.id,

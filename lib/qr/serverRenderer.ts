@@ -16,6 +16,15 @@ export interface ServerQrFrameOptions {
   bgColor: string;
 }
 
+export type ServerQrPaperSize = 'square' | 'a4' | 'letter' | 'a5' | 'a6' | 'business-card';
+export type ServerQrPrintLayout =
+  | 'single'
+  | 'grid-2x2'
+  | 'grid-3x3'
+  | 'table-tent'
+  | 'sticker-sheet'
+  | 'business-card';
+
 export interface ServerQrRenderOptions {
   value: string;
   size?: number;
@@ -28,14 +37,27 @@ export interface ServerQrRenderOptions {
   gradientType?: 'linear' | 'radial';
   gradientAngle?: number;
   bgColor?: string;
+  cornerRadiusPct?: number;
+  borderColor?: string;
+  borderWidthPct?: number;
+  dpi?: number;
+  printWidthMm?: number;
+  paperSize?: ServerQrPaperSize;
+  printLayout?: ServerQrPrintLayout;
+  cropMarks?: boolean;
+  cutLines?: boolean;
+  bleedMm?: number;
   shape?: Partial<QrShapeConfig>;
   frame?: ServerQrFrameOptions | null;
   title?: string;
   description?: string;
+  shortUrlLabel?: string;
   centerImage?: {
     href: string;
     fraction?: number;
     crop?: QrCenterImageCrop;
+    paddingPct?: number;
+    bgColor?: string;
   } | null;
   isPreviewProtected?: boolean;
   includeWatermarkFooter?: boolean;
@@ -43,6 +65,67 @@ export interface ServerQrRenderOptions {
 
 type Rgba = [number, number, number, number];
 type PngImage = { width: number; height: number; data: Buffer };
+
+const MM_TO_PT = 72 / 25.4;
+const PAPER_PT: Record<ServerQrPaperSize, { w: number; h: number }> = {
+  square: { w: 612, h: 612 },
+  a4: { w: 595.28, h: 841.89 },
+  letter: { w: 612, h: 792 },
+  a5: { w: 419.53, h: 595.28 },
+  a6: { w: 297.64, h: 419.53 },
+  'business-card': { w: 252, h: 144 },
+};
+
+// Precomputed CRC-32 table (IEEE 802.3) for PNG pHYs chunk integrity
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * Injects a spec-compliant PNG `pHYs` chunk immediately after `IHDR` so print tools
+ * (Photoshop, Illustrator, InDesign, Preview, RIP drivers) read the exact DPI metadata.
+ */
+function injectPngPhysChunk(pngBuf: Buffer, dpi: number): Buffer {
+  if (!Number.isFinite(dpi) || dpi <= 0 || pngBuf.length < 33) return pngBuf;
+  // PNG signature (8) + IHDR chunk (4 len + 4 type + 13 data + 4 crc = 25) = 33 bytes
+  const ihdrEnd = 33;
+  const ppm = Math.max(1, Math.round(dpi / 0.0254));
+  const chunkType = Buffer.from('pHYs', 'ascii');
+  const chunkData = Buffer.alloc(9);
+  chunkData.writeUInt32BE(ppm, 0); // X pixels per unit
+  chunkData.writeUInt32BE(ppm, 4); // Y pixels per unit
+  chunkData.writeUInt8(1, 8); // unit = meter
+
+  const lenBuf = Buffer.alloc(4);
+  lenBuf.writeUInt32BE(9, 0);
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([chunkType, chunkData])), 0);
+
+  return Buffer.concat([
+    pngBuf.subarray(0, ihdrEnd),
+    lenBuf,
+    chunkType,
+    chunkData,
+    crcBuf,
+    pngBuf.subarray(ihdrEnd),
+  ]);
+}
 
 function parseHexRgba(hex: string, fallback: Rgba = [17, 20, 15, 255]): Rgba {
   const clean = (hex || '').trim().replace(/^#/, '');
@@ -74,6 +157,12 @@ function parseHexRgba(hex: string, fallback: Rgba = [17, 20, 15, 255]): Rgba {
   return fallback;
 }
 
+function hexToRgbFloat(hex: string): [number, number, number] {
+  const [r, g, b] = parseHexRgba(hex, [17, 20, 15, 255]);
+  const safe = (v: number) => (Number.isFinite(v) ? Number(Math.max(0, Math.min(1, v / 255)).toFixed(4)) : 0);
+  return [safe(r), safe(g), safe(b)];
+}
+
 function lerpColor(a: Rgba, b: Rgba, t: number): Rgba {
   const clamped = Math.max(0, Math.min(1, t));
   return [
@@ -85,21 +174,31 @@ function lerpColor(a: Rgba, b: Rgba, t: number): Rgba {
 }
 
 function escXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return s
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
-function escPdfText(s: string): string {
+function escPdfText(s: string, maxLen = 72): string {
+  // Slice BEFORE escaping so we never split a backslash escape sequence across the boundary
   return s
     .replace(/[^\x20-\x7E]/g, ' ')
+    .trim()
+    .slice(0, maxLen)
     .replace(/\\/g, '\\\\')
     .replace(/\(/g, '\\(')
-    .replace(/\)/g, '\\)')
-    .trim()
-    .slice(0, 72);
+    .replace(/\)/g, '\\)');
+}
+
+function escEpsComment(s: string, maxLen = 72): string {
+  return s.replace(/[^\x20-\x7E]/g, ' ').trim().slice(0, maxLen);
 }
 
 /**
- * Minimal zero-dependency 5x7 bitmap font for crisp CTA labels inside PNG frames.
+ * Minimal zero-dependency 5x7 bitmap font for crisp CTA labels & short URLs inside PNG renders.
  */
 const FONT_5X7: Record<string, string[]> = {
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
@@ -139,17 +238,28 @@ const FONT_5X7: Record<string, string[]> = {
   '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
   '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
+  '_': ['00000', '00000', '00000', '00000', '00000', '00000', '11111'],
   '!': ['00100', '00100', '00100', '00100', '00100', '00000', '00100'],
   '.': ['00000', '00000', '00000', '00000', '00000', '00000', '00100'],
   '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
   '&': ['01100', '10010', '10100', '01000', '10101', '10010', '01101'],
   ':': ['00000', '00100', '00100', '00000', '00100', '00100', '00000'],
   '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
+  '?': ['01110', '10001', '00010', '00100', '00100', '00000', '00100'],
+  '=': ['00000', '00000', '11111', '00000', '11111', '00000', '00000'],
+  ',': ['00000', '00000', '00000', '00000', '00100', '00100', '01000'],
+  '%': ['11001', '11010', '00100', '01000', '10011', '00011', '00000'],
+  '@': ['01110', '10001', '10111', '10101', '10110', '10000', '01110'],
+  '#': ['01010', '11111', '01010', '01010', '11111', '01010', '00000'],
+  '*': ['00000', '01010', '00100', '11111', '00100', '01010', '00000'],
+  '(': ['00010', '00100', '01000', '01000', '01000', '00100', '00010'],
+  ')': ['01000', '00100', '00010', '00010', '00010', '00100', '01000'],
+  "'": ['00100', '00100', '00000', '00000', '00000', '00000', '00000'],
+  '"': ['01010', '01010', '00000', '00000', '00000', '00000', '00000'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 };
 
-function wrapSvgWithFrame(innerSvg: string, innerSize: number, frame: ServerQrFrameOptions): string {
-  if (!frame || frame.style === 'none') return innerSvg;
+function wrapSvgWithFrame(innerSvg: string, innerSize: number, frame: ServerQrFrameOptions): { svg: string; w: number; h: number } {
   const label = escXml((frame.label || 'SCAN ME').toUpperCase());
   const color = escXml(frame.color || '#11140F');
   const textColor = escXml(frame.textColor || '#FFFFFF');
@@ -163,7 +273,6 @@ function wrapSvgWithFrame(innerSvg: string, innerSize: number, frame: ServerQrFr
   const rx = outW * 0.065;
   const fontSize = Math.max(innerSize * 0.072, Math.min(innerSize * 0.095, (innerSize * 0.9) / Math.max(6, frame.label.length * 0.68)));
 
-  // Strip outer <svg ...> and </svg> so we can embed cleanly as a nested <svg>
   const nestedSvg = innerSvg.replace(
     /^<svg[^>]*>/,
     `<svg x="${padX.toFixed(2)}" y="${(frame.style === 'top-label' ? padY + barH + padY * 0.25 : padY).toFixed(2)}" width="${innerSize}" height="${innerSize}" viewBox="0 0 ${innerSize} ${innerSize}">`
@@ -195,7 +304,6 @@ function wrapSvgWithFrame(innerSvg: string, innerSize: number, frame: ServerQrFr
       `<rect x="1.5" y="1.5" width="${(outW - 3).toFixed(2)}" height="${(outH - 3).toFixed(2)}" rx="${rx.toFixed(2)}" fill="none" stroke="${color}" stroke-width="${Math.max(1.5, innerSize * 0.02).toFixed(2)}"/>` +
       `<text x="${(outW / 2).toFixed(2)}" y="${(footY + footH * 0.64).toFixed(2)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize.toFixed(2)}" letter-spacing="${(fontSize * 0.15).toFixed(2)}" fill="${textColor}">${label}</text>`;
   } else {
-    // bottom-label
     const barY = padY + innerSize + padY * 0.2;
     const barW = outW - padX * 2;
     chrome =
@@ -204,7 +312,30 @@ function wrapSvgWithFrame(innerSvg: string, innerSize: number, frame: ServerQrFr
       `<text x="${(outW / 2).toFixed(2)}" y="${(barY + barH * 0.66).toFixed(2)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize.toFixed(2)}" letter-spacing="${(fontSize * 0.14).toFixed(2)}" fill="${textColor}">${label}</text>`;
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${outW.toFixed(2)} ${outH.toFixed(2)}" shape-rendering="geometricPrecision">${chrome}${nestedSvg}</svg>`;
+  return {
+    w: outW,
+    h: outH,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${outW.toFixed(2)} ${outH.toFixed(2)}" shape-rendering="geometricPrecision">${chrome}${nestedSvg}</svg>`,
+  };
+}
+
+function buildSvgCropMarks(x: number, y: number, w: number, h: number, len: number, strokeW: number): string {
+  const c = '#11140F';
+  const lines = [
+    // Top-left
+    `<line x1="${(x - len).toFixed(2)}" y1="${y.toFixed(2)}" x2="${(x - len * 0.25).toFixed(2)}" y2="${y.toFixed(2)}"/>`,
+    `<line x1="${x.toFixed(2)}" y1="${(y - len).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(y - len * 0.25).toFixed(2)}"/>`,
+    // Top-right
+    `<line x1="${(x + w + len * 0.25).toFixed(2)}" y1="${y.toFixed(2)}" x2="${(x + w + len).toFixed(2)}" y2="${y.toFixed(2)}"/>`,
+    `<line x1="${(x + w).toFixed(2)}" y1="${(y - len).toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${(y - len * 0.25).toFixed(2)}"/>`,
+    // Bottom-left
+    `<line x1="${(x - len).toFixed(2)}" y1="${(y + h).toFixed(2)}" x2="${(x - len * 0.25).toFixed(2)}" y2="${(y + h).toFixed(2)}"/>`,
+    `<line x1="${x.toFixed(2)}" y1="${(y + h + len * 0.25).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(y + h + len).toFixed(2)}"/>`,
+    // Bottom-right
+    `<line x1="${(x + w + len * 0.25).toFixed(2)}" y1="${(y + h).toFixed(2)}" x2="${(x + w + len).toFixed(2)}" y2="${(y + h).toFixed(2)}"/>`,
+    `<line x1="${(x + w).toFixed(2)}" y1="${(y + h + len * 0.25).toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${(y + h + len).toFixed(2)}"/>`,
+  ];
+  return `<g stroke="${c}" stroke-width="${strokeW.toFixed(2)}" stroke-linecap="square">${lines.join('')}</g>`;
 }
 
 export function renderServerQrSvg(options: ServerQrRenderOptions): string {
@@ -232,23 +363,193 @@ export function renderServerQrSvg(options: ServerQrRenderOptions): string {
     centerImage: options.centerImage || null,
   });
 
+  let w = paths.totalSize;
+  let h = paths.totalSize;
+
   if (options.isPreviewProtected) {
-    const total = paths.totalSize;
-    const cx = total / 2;
-    const cy = total / 2;
+    const cx = w / 2;
+    const cy = h / 2;
     const overlay =
       `<g transform="rotate(-24 ${cx} ${cy})" pointer-events="none">` +
-      `<rect x="${total * 0.14}" y="${cy - total * 0.1}" width="${total * 0.72}" height="${total * 0.2}" rx="${total * 0.04}" fill="rgba(17, 20, 15, 0.72)"/>` +
-      `<text x="${cx}" y="${cy + total * 0.032}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${total * 0.105}" letter-spacing="${total * 0.012}" fill="#FFFFFF">PREVIEW</text>` +
+      `<rect x="${w * 0.14}" y="${cy - w * 0.1}" width="${w * 0.72}" height="${w * 0.2}" rx="${w * 0.04}" fill="rgba(17, 20, 15, 0.72)"/>` +
+      `<text x="${cx}" y="${cy + w * 0.032}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${w * 0.105}" letter-spacing="${w * 0.012}" fill="#FFFFFF">PREVIEW</text>` +
       `</g>`;
     svg = svg.replace('</svg>', `${overlay}</svg>`);
   }
 
+  // Optional corner radius clip & outer decorative border on unframed core QR
+  const hasCornerRadius = Boolean(options.cornerRadiusPct && options.cornerRadiusPct > 0);
+  const hasBorder = Boolean(options.borderColor && options.borderWidthPct && options.borderWidthPct > 0);
+  if ((hasCornerRadius || hasBorder) && !(options.frame && options.frame.style !== 'none')) {
+    const rx = (w * Math.min(25, options.cornerRadiusPct || 0)) / 100;
+    const sw = (w * Math.min(6, options.borderWidthPct || 0)) / 100;
+    const inner = svg.replace(/^<svg[^>]*>/, `<svg x="0" y="0" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`);
+    const clipSeed = `${options.value}|${rx.toFixed(1)}|${options.borderColor || ''}`;
+    let clipHash = 5381;
+    for (let i = 0; i < clipSeed.length; i++) clipHash = ((clipHash << 5) + clipHash + clipSeed.charCodeAt(i)) >>> 0;
+    const clipId = `dqr-card-clip-${clipHash.toString(36).slice(0, 6)}`;
+    const clip = hasCornerRadius
+      ? `<defs><clipPath id="${clipId}"><rect x="0" y="0" width="${w}" height="${h}" rx="${rx.toFixed(2)}"/></clipPath></defs>`
+      : '';
+    const borderRect = hasBorder
+      ? `<rect x="${(sw / 2).toFixed(2)}" y="${(sw / 2).toFixed(2)}" width="${(w - sw).toFixed(2)}" height="${(h - sw).toFixed(2)}" rx="${rx.toFixed(2)}" fill="none" stroke="${escXml(options.borderColor!)}" stroke-width="${sw.toFixed(2)}"/>`
+      : '';
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${w} ${h}" shape-rendering="geometricPrecision">${clip}<g${hasCornerRadius ? ` clip-path="url(#${clipId})"` : ''}>${inner}</g>${borderRect}</svg>`;
+  }
+
   if (options.frame && options.frame.style !== 'none') {
-    svg = wrapSvgWithFrame(svg, paths.totalSize, options.frame);
+    const wrapped = wrapSvgWithFrame(svg, paths.totalSize, options.frame);
+    svg = wrapped.svg;
+    w = wrapped.w;
+    h = wrapped.h;
+  }
+
+  // Optional crisp short URL label beneath the card/QR
+  if (options.shortUrlLabel) {
+    const cleanUrl = escXml(options.shortUrlLabel.slice(0, 48));
+    const footH = w * 0.1;
+    const fontSize = Math.max(w * 0.042, Math.min(w * 0.056, (w * 0.85) / Math.max(8, options.shortUrlLabel.length * 0.6)));
+    const newH = h + footH;
+    const nested = svg.replace(/^<svg[^>]*>/, `<svg x="0" y="0" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="0 0 ${w.toFixed(2)} ${h.toFixed(2)}">`);
+    const bgFill = options.bgColor && options.bgColor !== 'transparent' ? escXml(options.bgColor) : '#FFFFFF';
+    svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${w.toFixed(2)} ${newH.toFixed(2)}" shape-rendering="geometricPrecision">` +
+      `<rect width="${w.toFixed(2)}" height="${newH.toFixed(2)}" fill="${bgFill}"/>` +
+      nested +
+      `<text x="${(w / 2).toFixed(2)}" y="${(h + footH * 0.62).toFixed(2)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="600" font-size="${fontSize.toFixed(2)}" fill="#374151">${cleanUrl}</text>` +
+      `</svg>`;
+    h = newH;
+  }
+
+  // Optional print crop marks & bleed box
+  if (options.cropMarks || (options.bleedMm && options.bleedMm > 0)) {
+    const bleedRatio = Math.min(0.2, ((options.bleedMm || 0) / Math.max(20, options.printWidthMm || 80)));
+    const pad = w * (options.cropMarks ? Math.max(0.12, bleedRatio + 0.08) : bleedRatio);
+    const outW = w + pad * 2;
+    const outH = h + pad * 2;
+    const nested = svg.replace(
+      /^<svg[^>]*>/,
+      `<svg x="${pad.toFixed(2)}" y="${pad.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="0 0 ${w.toFixed(2)} ${h.toFixed(2)}">`
+    );
+    const marks = options.cropMarks
+      ? buildSvgCropMarks(pad, pad, w, h, pad * 0.72, Math.max(0.25, w * 0.008))
+      : '';
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 ${outW.toFixed(2)} ${outH.toFixed(2)}" shape-rendering="geometricPrecision">${nested}${marks}</svg>`;
+    w = outW;
+    h = outH;
+  }
+
+  // Attach physical millimeter dimensions when printWidthMm is specified
+  if (options.printWidthMm && Number.isFinite(options.printWidthMm) && options.printWidthMm > 0) {
+    const wMm = Number(options.printWidthMm.toFixed(2));
+    const hMm = Number(((wMm * h) / w).toFixed(2));
+    svg = svg.replace(/^<svg /, `<svg width="${wMm}mm" height="${hMm}mm" `);
   }
 
   return svg;
+}
+
+/**
+ * Pure-vector PostScript Level 3 EPS export (`%!PS-Adobe-3.0 EPSF-3.0`) for commercial print shops,
+ * Adobe Illustrator, InDesign, and CorelDRAW. Uses exact physical millimeter-to-point BoundingBox.
+ */
+export function renderServerQrEpsBuffer(options: ServerQrRenderOptions): Buffer {
+  const qr = QRCode.create(options.value, {
+    errorCorrectionLevel: options.errorCorrectionLevel || 'H',
+  });
+  const modules = qr.modules;
+  const modCount = modules.size;
+  const margin = options.margin ?? 4;
+  const totalMods = modCount + margin * 2;
+
+  const widthMm = options.printWidthMm && options.printWidthMm > 0 ? options.printWidthMm : 80;
+  const trimW = widthMm * MM_TO_PT;
+  const trimH = trimW;
+  const bleedPt = Math.max(0, Math.min(10, options.bleedMm || 0)) * MM_TO_PT;
+  const cropLen = 14;
+  const cropGap = Math.max(3, bleedPt);
+  const markPad = options.cropMarks ? cropGap + cropLen + 4 : bleedPt;
+  const outW = trimW + markPad * 2;
+  const outH = trimH + markPad * 2;
+  const modPt = trimW / totalMods;
+
+  const [fgR, fgG, fgB] = hexToRgbFloat(options.fgColor || '#11140F');
+  const [efR, efG, efB] = hexToRgbFloat(options.eyeFrameColor || options.fgColor || '#11140F');
+  const [ebR, ebG, ebB] = hexToRgbFloat(options.eyeBallColor || options.fgColor || '#11140F');
+  const hasBg = Boolean(options.bgColor && options.bgColor !== 'transparent');
+  const [bgR, bgG, bgB] = hasBg ? hexToRgbFloat(options.bgColor!) : [1, 1, 1];
+
+  const lines: string[] = [
+    '%!PS-Adobe-3.0 EPSF-3.0',
+    `%%BoundingBox: 0 0 ${Math.ceil(outW)} ${Math.ceil(outH)}`,
+    `%%HiResBoundingBox: 0 0 ${outW.toFixed(3)} ${outH.toFixed(3)}`,
+    `%%Title: ${escEpsComment(options.title || 'DynamicQR Vector Code')}`,
+    '%%Creator: DynamicQR Print Engine',
+    '%%LanguageLevel: 3',
+    '%%EndComments',
+    'gsave',
+    '/m { moveto } bind def /l { lineto } bind def /r { rectfill } bind def',
+  ];
+
+  if (hasBg) {
+    lines.push(`${bgR} ${bgG} ${bgB} setrgbcolor`);
+    lines.push(`${(markPad - bleedPt).toFixed(3)} ${(markPad - bleedPt).toFixed(3)} ${(trimW + bleedPt * 2).toFixed(3)} ${(trimH + bleedPt * 2).toFixed(3)} r`);
+  }
+
+  const bodyCmds: string[] = [];
+  const frameCmds: string[] = [];
+  const ballCmds: string[] = [];
+
+  for (let row = 0; row < modCount; row++) {
+    for (let col = 0; col < modCount; col++) {
+      if (!modules.get(row, col)) continue;
+      const finder = isFinderModule(row, col, modCount);
+      const x = markPad + (col + margin) * modPt;
+      const y = markPad + trimH - (row + margin + 1) * modPt;
+      const cmd = `${x.toFixed(3)} ${y.toFixed(3)} ${modPt.toFixed(3)} ${modPt.toFixed(3)} r`;
+      if (finder?.kind === 'frame') frameCmds.push(cmd);
+      else if (finder?.kind === 'ball') ballCmds.push(cmd);
+      else bodyCmds.push(cmd);
+    }
+  }
+
+  if (bodyCmds.length) {
+    lines.push(`${fgR} ${fgG} ${fgB} setrgbcolor`);
+    lines.push(...bodyCmds);
+  }
+  if (frameCmds.length) {
+    lines.push(`${efR} ${efG} ${efB} setrgbcolor`);
+    lines.push(...frameCmds);
+  }
+  if (ballCmds.length) {
+    lines.push(`${ebR} ${ebG} ${ebB} setrgbcolor`);
+    lines.push(...ballCmds);
+  }
+
+  if (options.cropMarks) {
+    const l = cropLen;
+    const gap = cropGap;
+    const x0 = markPad;
+    const y0 = markPad;
+    const x1 = markPad + trimW;
+    const y1 = markPad + trimH;
+    lines.push('0 0 0 setrgbcolor 0.5 setlinewidth');
+    lines.push(
+      `newpath`,
+      `${(x0 - gap - l).toFixed(2)} ${y0.toFixed(2)} m ${(x0 - gap).toFixed(2)} ${y0.toFixed(2)} l`,
+      `${x0.toFixed(2)} ${(y0 - gap - l).toFixed(2)} m ${x0.toFixed(2)} ${(y0 - gap).toFixed(2)} l`,
+      `${(x1 + gap).toFixed(2)} ${y0.toFixed(2)} m ${(x1 + gap + l).toFixed(2)} ${y0.toFixed(2)} l`,
+      `${x1.toFixed(2)} ${(y0 - gap - l).toFixed(2)} m ${x1.toFixed(2)} ${(y0 - gap).toFixed(2)} l`,
+      `${(x0 - gap - l).toFixed(2)} ${y1.toFixed(2)} m ${(x0 - gap).toFixed(2)} ${y1.toFixed(2)} l`,
+      `${x0.toFixed(2)} ${(y1 + gap).toFixed(2)} m ${x0.toFixed(2)} ${(y1 + gap + l).toFixed(2)} l`,
+      `${(x1 + gap).toFixed(2)} ${y1.toFixed(2)} m ${(x1 + gap + l).toFixed(2)} ${y1.toFixed(2)} l`,
+      `${x1.toFixed(2)} ${(y1 + gap).toFixed(2)} m ${x1.toFixed(2)} ${(y1 + gap + l).toFixed(2)} l`,
+      'stroke'
+    );
+  }
+
+  lines.push('grestore', '%%EOF', '');
+  return Buffer.from(lines.join('\n'), 'ascii');
 }
 
 function isFinderModule(r: number, c: number, size: number): { kind: 'frame' | 'ball'; lr: number; lc: number } | null {
@@ -330,8 +631,25 @@ function strokeRoundedRect(
   }
 }
 
+function applyCornerRadiusMask(png: PngImage, radiusPx: number) {
+  if (radiusPx <= 0) return;
+  const w = png.width;
+  const h = png.height;
+  const rad = Math.min(radiusPx, w / 2, h / 2);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = Math.max(rad - (x + 0.5), 0, (x + 0.5) - (w - rad));
+      const dy = Math.max(rad - (y + 0.5), 0, (y + 0.5) - (h - rad));
+      if (dx * dx + dy * dy > rad * rad) {
+        const idx = (y * w + x) * 4;
+        png.data[idx + 3] = 0;
+      }
+    }
+  }
+}
+
 function drawBitmapText(png: PngImage, text: string, centerX: number, centerY: number, scale: number, color: Rgba) {
-  const clean = text.toUpperCase().slice(0, 24);
+  const clean = text.toUpperCase().slice(0, 32);
   if (!clean.length) return;
   const charW = 5 * scale;
   const gap = Math.max(1, scale);
@@ -424,13 +742,24 @@ function renderCoreQrPng(options: ServerQrRenderOptions, sizePx: number): PngIma
     }
   }
 
-  // Paint body modules (and square finder modules when finder shapes are square)
+  // Optional center excavation window for clean logo placement
+  const excavateFraction = options.centerImage?.href ? options.centerImage.fraction ?? 0.2 : 0;
+  const exHalf = (modCount * excavateFraction) / 2;
+  const modCenter = modCount / 2;
+
   const customFrameEyes = ['circle', 'rounded', 'single-rounded', 'leaf', 'three-rounded', 'bubble'].includes(eyeFrameShape);
   const customBallEyes = ['circle', 'rounded', 'single-rounded', 'leaf', 'three-rounded', 'bubble', 'octagon'].includes(eyeBallShape);
 
   for (let r = 0; r < modCount; r++) {
     for (let c = 0; c < modCount; c++) {
       if (!modules.get(r, c)) continue;
+      if (
+        exHalf > 0 &&
+        Math.abs(r + 0.5 - modCenter) < exHalf &&
+        Math.abs(c + 0.5 - modCenter) < exHalf
+      ) {
+        continue;
+      }
       const finder = isFinderModule(r, c, modCount);
       if (finder?.kind === 'frame' && customFrameEyes) continue;
       if (finder?.kind === 'ball' && customBallEyes) continue;
@@ -506,6 +835,32 @@ function renderCoreQrPng(options: ServerQrRenderOptions, sizePx: number): PngIma
     }
   }
 
+  // Paint clean backing plate for center logo when logo_bg_color is non-transparent
+  if (options.centerImage?.href && options.centerImage.bgColor !== 'transparent') {
+    const platePx = modCount * excavateFraction * modPx;
+    const plateX = (sizePx - platePx) / 2;
+    const plateY = (sizePx - platePx) / 2;
+    const plateRad =
+      options.centerImage.crop === 'circle'
+        ? platePx / 2
+        : options.centerImage.crop === 'rounded'
+        ? platePx * 0.16
+        : 0;
+    const plateCol = parseHexRgba(options.centerImage.bgColor || '#FFFFFF', [255, 255, 255, 255]);
+    fillRoundedRect(png, plateX, plateY, platePx, platePx, plateRad, plateCol);
+    strokeRoundedRect(png, plateX, plateY, platePx, platePx, plateRad, Math.max(1, modPx * 0.2), [17, 20, 15, 28]);
+  }
+
+  // Optional corner radius & outer decorative border on unframed core QR
+  if (!(options.frame && options.frame.style !== 'none')) {
+    const rx = (sizePx * Math.min(25, options.cornerRadiusPct || 0)) / 100;
+    if (rx > 0) applyCornerRadiusMask(png, rx);
+    if (options.borderColor && options.borderWidthPct && options.borderWidthPct > 0) {
+      const bw = Math.max(2, Math.round((sizePx * Math.min(6, options.borderWidthPct)) / 100));
+      strokeRoundedRect(png, 0, 0, sizePx, sizePx, rx, bw, parseHexRgba(options.borderColor));
+    }
+  }
+
   return png;
 }
 
@@ -526,13 +881,11 @@ function wrapPngWithFrame(core: PngImage, frame: ServerQrFrameOptions): PngImage
   const textCol = parseHexRgba(frame.textColor || '#FFFFFF', [255, 255, 255, 255]);
   const softBorder: Rgba = [17, 20, 15, 36];
 
-  // Outer card background
   fillRoundedRect(out, 0, 0, outW, outH, cardRx, bg);
 
   const qrX = padX;
   const qrY = frame.style === 'top-label' ? padY + barH + gap : padY;
 
-  // Blit core QR into outer canvas
   for (let y = 0; y < core.height; y++) {
     for (let x = 0; x < core.width; x++) {
       const si = (y * core.width + x) * 4;
@@ -565,12 +918,10 @@ function wrapPngWithFrame(core: PngImage, frame: ServerQrFrameOptions): PngImage
     const footY = padY + inner + Math.round(gap * 0.6);
     const footH = outH - footY;
     fillRoundedRect(out, 0, footY, outW, footH, cardRx, accent);
-    // Square off top corners of footer band
     fillRoundedRect(out, 0, footY, outW, Math.round(cardRx), 0, accent);
     drawBitmapText(out, label, outW / 2, footY + footH / 2, fontScale, textCol);
     strokeRoundedRect(out, 0, 0, outW, outH, cardRx, Math.max(3, borderW), accent);
   } else {
-    // bottom-label
     const barY = padY + inner + Math.round(gap * 0.6);
     fillRoundedRect(out, padX, barY, inner, barH, Math.round(barH * 0.32), accent);
     drawBitmapText(out, label, outW / 2, barY + barH / 2, fontScale, textCol);
@@ -580,22 +931,82 @@ function wrapPngWithFrame(core: PngImage, frame: ServerQrFrameOptions): PngImage
   return out;
 }
 
+function appendShortUrlFooterPng(core: PngImage, label: string, bgHex?: string): PngImage {
+  const clean = label.toUpperCase().slice(0, 32);
+  const footH = Math.max(36, Math.round(core.width * 0.1));
+  const out = new PNG({ width: core.width, height: core.height + footH });
+  const bg = parseHexRgba(bgHex && bgHex !== 'transparent' ? bgHex : '#FFFFFF', [255, 255, 255, 255]);
+  fillRoundedRect(out, 0, 0, out.width, out.height, 0, bg);
+  for (let y = 0; y < core.height; y++) {
+    for (let x = 0; x < core.width; x++) {
+      const si = (y * core.width + x) * 4;
+      const a = core.data[si + 3];
+      if (a === 0) continue;
+      setPx(out, x, y, [core.data[si], core.data[si + 1], core.data[si + 2], a]);
+    }
+  }
+  const scale = Math.max(1, Math.min(Math.floor((footH * 0.44) / 7), Math.floor((core.width * 0.88) / Math.max(1, clean.length * 6))));
+  drawBitmapText(out, clean, out.width / 2, core.height + footH / 2, scale, [55, 65, 81, 255]);
+  return out;
+}
+
 export function renderServerQrPngBuffer(options: ServerQrRenderOptions): Buffer {
   const sizePx = Math.max(256, Math.min(2048, options.size || 1024));
-  const core = renderCoreQrPng(options, sizePx);
-  const finalPng =
-    options.frame && options.frame.style !== 'none'
-      ? wrapPngWithFrame(core, options.frame)
-      : core;
-  return PNG.sync.write(finalPng);
+  let finalPng = renderCoreQrPng(options, sizePx);
+  if (options.frame && options.frame.style !== 'none') {
+    finalPng = wrapPngWithFrame(finalPng, options.frame);
+  }
+  if (options.shortUrlLabel) {
+    finalPng = appendShortUrlFooterPng(finalPng, options.shortUrlLabel, options.bgColor);
+  }
+  const rawBuf = PNG.sync.write(finalPng);
+  return injectPngPhysChunk(rawBuf, options.dpi ?? 300);
+}
+
+function pdfCropMarksCmds(x0: number, y0: number, w: number, h: number, bleedPt: number): string {
+  const len = 14;
+  const gap = Math.max(3, bleedPt);
+  const x1 = x0 + w;
+  const y1 = y0 + h;
+  return (
+    'q 0 0 0 RG 0.5 w\n' +
+    `${(x0 - gap - len).toFixed(2)} ${y0.toFixed(2)} m ${(x0 - gap).toFixed(2)} ${y0.toFixed(2)} l S\n` +
+    `${x0.toFixed(2)} ${(y0 - gap - len).toFixed(2)} m ${x0.toFixed(2)} ${(y0 - gap).toFixed(2)} l S\n` +
+    `${(x1 + gap).toFixed(2)} ${y0.toFixed(2)} m ${(x1 + gap + len).toFixed(2)} ${y0.toFixed(2)} l S\n` +
+    `${x1.toFixed(2)} ${(y0 - gap - len).toFixed(2)} m ${x1.toFixed(2)} ${(y0 - gap).toFixed(2)} l S\n` +
+    `${(x0 - gap - len).toFixed(2)} ${y1.toFixed(2)} m ${(x0 - gap).toFixed(2)} ${y1.toFixed(2)} l S\n` +
+    `${x0.toFixed(2)} ${(y1 + gap).toFixed(2)} m ${x0.toFixed(2)} ${(y1 + gap + len).toFixed(2)} l S\n` +
+    `${(x1 + gap).toFixed(2)} ${y1.toFixed(2)} m ${(x1 + gap + len).toFixed(2)} ${y1.toFixed(2)} l S\n` +
+    `${x1.toFixed(2)} ${(y1 + gap).toFixed(2)} m ${x1.toFixed(2)} ${(y1 + gap + len).toFixed(2)} l S\n` +
+    'Q\n'
+  );
 }
 
 /**
- * Generates a self-contained valid single-page PDF 1.4 embedding the lossless server-rendered QR bitmap,
- * plus crisp Helvetica vector poster header/caption text when supplied.
+ * Generates a self-contained valid single-page PDF 1.4 supporting real paper sizes
+ * (square, a4, letter, a5, a6, business-card), bleed/trim boxes, multi-up print sheets
+ * (single, grid-2x2, grid-3x3, sticker-sheet, table-tent, business-card), crop marks,
+ * cut lines, and crisp Helvetica headers/captions/short URLs.
  */
 export function renderServerQrPdfBuffer(options: ServerQrRenderOptions): Buffer {
-  const sizePx = Math.max(512, Math.min(1200, options.size || 900));
+  const layout: ServerQrPrintLayout = options.printLayout || 'single';
+  const defaultPaper: ServerQrPaperSize =
+    layout === 'business-card'
+      ? 'business-card'
+      : layout === 'single'
+      ? 'square'
+      : 'a4';
+  const paperKey: ServerQrPaperSize = options.paperSize && PAPER_PT[options.paperSize] ? options.paperSize : defaultPaper;
+  const paperBase = PAPER_PT[paperKey];
+  const bleedPt = Math.max(0, Math.min(10, options.bleedMm || 0)) * MM_TO_PT;
+  const slugPt = options.cropMarks ? 24 : 0;
+  const originPt = slugPt + bleedPt;
+  const trimW = paperBase.w;
+  const trimH = paperBase.h;
+  const pageW = trimW + originPt * 2;
+  const pageH = trimH + originPt * 2;
+
+  const sizePx = Math.max(480, Math.min(2048, options.size || (layout === 'single' ? 900 : 640)));
   const pngBuffer = renderServerQrPngBuffer({
     ...options,
     size: sizePx,
@@ -604,6 +1015,7 @@ export function renderServerQrPdfBuffer(options: ServerQrRenderOptions): Buffer 
   const decoded = PNG.sync.read(pngBuffer);
   const w = decoded.width;
   const h = decoded.height;
+  const aspect = h / w;
 
   const rgb = Buffer.alloc(w * h * 3);
   for (let i = 0, j = 0; i < decoded.data.length; i += 4, j += 3) {
@@ -612,44 +1024,123 @@ export function renderServerQrPdfBuffer(options: ServerQrRenderOptions): Buffer 
     rgb[j + 1] = Math.round(decoded.data[i + 1] * alpha + 255 * (1 - alpha));
     rgb[j + 2] = Math.round(decoded.data[i + 2] * alpha + 255 * (1 - alpha));
   }
-
   const compressedRgb = zlib.deflateSync(rgb);
 
-  // Page dimensions: 612 x 612 pt (or taller portrait poster when title/caption is provided)
-  const titleText = options.title ? escPdfText(options.title) : '';
-  const captionText = options.description ? escPdfText(options.description) : '';
-  const hasHeader = Boolean(titleText);
-  const hasFooter = Boolean(captionText);
+  const rawTitle = (options.title || '').trim();
+  const rawCaption = (options.description || '').trim();
+  const titleText = rawTitle ? escPdfText(rawTitle, 72) : '';
+  const captionText = rawCaption ? escPdfText(rawCaption, 72) : '';
+  let streamCmds = '';
 
-  const pageW = 612;
-  const pageH = hasHeader || hasFooter ? 720 : 612;
-  const aspect = h / w;
-  const maxDrawW = 460;
-  const maxDrawH = hasHeader || hasFooter ? 520 : 468;
-  let drawW = maxDrawW;
-  let drawH = drawW * aspect;
-  if (drawH > maxDrawH) {
-    drawH = maxDrawH;
-    drawW = drawH / aspect;
-  }
-  const offsetX = (pageW - drawW) / 2;
-  const offsetY = hasHeader || hasFooter
-    ? (pageH - drawH) / 2 - (hasHeader && !hasFooter ? 18 : 0) + (hasFooter && !hasHeader ? 18 : 0)
-    : (pageH - drawH) / 2;
+  const drawCenteredImage = (cx: number, cy: number, maxW: number, maxH: number) => {
+    let dw = maxW;
+    let dh = dw * aspect;
+    if (dh > maxH) {
+      dh = maxH;
+      dw = dh / aspect;
+    }
+    const ox = cx - dw / 2;
+    const oy = cy - dh / 2;
+    streamCmds += `q\n${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${ox.toFixed(2)} ${oy.toFixed(2)} cm\n/Im1 Do\nQ\n`;
+  };
 
-  let streamCmds = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${offsetX.toFixed(2)} ${offsetY.toFixed(2)} cm\n/Im1 Do\nQ\n`;
-  if (hasHeader) {
-    const estW = Math.min(pageW - 80, titleText.length * 10.5);
-    const tx = Math.max(40, (pageW - estW) / 2);
-    streamCmds += `BT\n/F1 20 Tf\n0.067 0.078 0.059 rg\n${tx.toFixed(2)} ${(pageH - 58).toFixed(2)} Td\n(${titleText}) Tj\nET\n`;
+  if (layout === 'grid-2x2' || layout === 'grid-3x3' || layout === 'sticker-sheet') {
+    const cols = layout === 'grid-3x3' ? 3 : 2;
+    const rows = layout === 'sticker-sheet' ? 4 : layout === 'grid-3x3' ? 3 : 2;
+    const cellW = trimW / cols;
+    const cellH = trimH / rows;
+    const pad = Math.min(cellW, cellH) * 0.14;
+
+    if (options.cutLines || layout === 'sticker-sheet') {
+      streamCmds += 'q 0.55 0.58 0.55 RG 0.5 w [4 4] 0 d\n';
+      for (let c = 1; c < cols; c++) {
+        const lx = originPt + c * cellW;
+        streamCmds += `${lx.toFixed(2)} ${originPt.toFixed(2)} m ${lx.toFixed(2)} ${(originPt + trimH).toFixed(2)} l S\n`;
+      }
+      for (let r = 1; r < rows; r++) {
+        const ly = originPt + r * cellH;
+        streamCmds += `${originPt.toFixed(2)} ${ly.toFixed(2)} m ${(originPt + trimW).toFixed(2)} ${ly.toFixed(2)} l S\n`;
+      }
+      streamCmds += 'Q\n';
+    }
+
+    const cellTitle = rawTitle ? escPdfText(rawTitle, 26) : '';
+    const cellTitleRawLen = rawTitle.slice(0, 26).length;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = originPt + (c + 0.5) * cellW;
+        const cy = originPt + (r + 0.5) * cellH + (cellTitle && layout !== 'sticker-sheet' ? -6 : 0);
+        drawCenteredImage(cx, cy, cellW - pad * 2, cellH - pad * 2 - (cellTitle && layout !== 'sticker-sheet' ? 16 : 0));
+        if (cellTitle && layout !== 'sticker-sheet') {
+          const tx = cx - Math.min(cellW * 0.42, cellTitleRawLen * 2.9);
+          streamCmds += `BT\n/F1 9 Tf\n0.067 0.078 0.059 rg\n${tx.toFixed(2)} ${(originPt + (r + 1) * cellH - 18).toFixed(2)} Td\n(${cellTitle}) Tj\nET\n`;
+        }
+      }
+    }
+  } else if (layout === 'table-tent') {
+    const midY = originPt + trimH / 2;
+    const halfH = trimH / 2;
+    streamCmds += 'q 0.4 0.42 0.4 RG 0.75 w [6 4] 0 d\n';
+    streamCmds += `${originPt.toFixed(2)} ${midY.toFixed(2)} m ${(originPt + trimW).toFixed(2)} ${midY.toFixed(2)} l S\nQ\n`;
+    streamCmds += `BT\n/F2 7 Tf\n0.45 0.47 0.45 rg\n${(originPt + 12).toFixed(2)} ${(midY + 4).toFixed(2)} Td\n(FOLD HERE) Tj\nET\n`;
+
+    const botMax = Math.min(trimW * 0.58, halfH * 0.58);
+    drawCenteredImage(originPt + trimW / 2, originPt + halfH * 0.45, botMax, botMax);
+    if (titleText) {
+      const tx = originPt + trimW / 2 - Math.min(trimW * 0.42, rawTitle.slice(0, 72).length * 5.2);
+      streamCmds += `BT\n/F1 18 Tf\n0.067 0.078 0.059 rg\n${tx.toFixed(2)} ${(midY - 40).toFixed(2)} Td\n(${titleText}) Tj\nET\n`;
+    }
+    if (captionText) {
+      const fx = originPt + trimW / 2 - Math.min(trimW * 0.42, rawCaption.slice(0, 72).length * 2.8);
+      streamCmds += `BT\n/F2 10 Tf\n0.35 0.38 0.34 rg\n${fx.toFixed(2)} ${(originPt + 26).toFixed(2)} Td\n(${captionText}) Tj\nET\n`;
+    }
+
+    streamCmds += `q\n-1 0 0 -1 ${(originPt * 2 + trimW).toFixed(2)} ${(originPt * 2 + trimH).toFixed(2)} cm\n`;
+    drawCenteredImage(originPt + trimW / 2, originPt + halfH * 0.45, botMax, botMax);
+    if (titleText) {
+      const tx = originPt + trimW / 2 - Math.min(trimW * 0.42, rawTitle.slice(0, 72).length * 5.2);
+      streamCmds += `BT\n/F1 18 Tf\n0.067 0.078 0.059 rg\n${tx.toFixed(2)} ${(midY - 40).toFixed(2)} Td\n(${titleText}) Tj\nET\n`;
+    }
+    if (captionText) {
+      const fx = originPt + trimW / 2 - Math.min(trimW * 0.42, rawCaption.slice(0, 72).length * 2.8);
+      streamCmds += `BT\n/F2 10 Tf\n0.35 0.38 0.34 rg\n${fx.toFixed(2)} ${(originPt + 26).toFixed(2)} Td\n(${captionText}) Tj\nET\n`;
+    }
+    streamCmds += 'Q\n';
+  } else if (layout === 'business-card') {
+    const qrMax = Math.min(trimH * 0.78, trimW * 0.42);
+    drawCenteredImage(originPt + trimW * 0.74, originPt + trimH / 2, qrMax, qrMax);
+    const leftX = originPt + 18;
+    const cardTitle = escPdfText(rawTitle || 'DynamicQR', 24);
+    streamCmds += `BT\n/F1 12 Tf\n0.067 0.078 0.059 rg\n${leftX.toFixed(2)} ${(originPt + trimH * 0.62).toFixed(2)} Td\n(${cardTitle}) Tj\nET\n`;
+    if (rawCaption) {
+      const cardCaption = escPdfText(rawCaption, 34);
+      streamCmds += `BT\n/F2 8 Tf\n0.35 0.38 0.34 rg\n${leftX.toFixed(2)} ${(originPt + trimH * 0.44).toFixed(2)} Td\n(${cardCaption}) Tj\nET\n`;
+    }
+  } else {
+    const hasHeader = Boolean(titleText);
+    const hasFooter = Boolean(captionText);
+    const maxDrawW = trimW * 0.75;
+    const maxDrawH = trimH * (hasHeader || hasFooter ? 0.68 : 0.76);
+    const cy = originPt + trimH / 2 + (hasHeader && !hasFooter ? -16 : hasFooter && !hasHeader ? 16 : 0);
+    drawCenteredImage(originPt + trimW / 2, cy, maxDrawW, maxDrawH);
+
+    if (hasHeader) {
+      const estW = Math.min(trimW - 60, rawTitle.slice(0, 72).length * 10.5);
+      const tx = originPt + Math.max(30, (trimW - estW) / 2);
+      streamCmds += `BT\n/F1 20 Tf\n0.067 0.078 0.059 rg\n${tx.toFixed(2)} ${(originPt + trimH - 52).toFixed(2)} Td\n(${titleText}) Tj\nET\n`;
+    }
+    if (hasFooter) {
+      const estW = Math.min(trimW - 60, rawCaption.slice(0, 72).length * 5.8);
+      const fx = originPt + Math.max(30, (trimW - estW) / 2);
+      streamCmds += `BT\n/F2 11 Tf\n0.35 0.38 0.34 rg\n${fx.toFixed(2)} ${(originPt + 34).toFixed(2)} Td\n(${captionText}) Tj\nET\n`;
+    }
   }
-  if (hasFooter) {
-    const estW = Math.min(pageW - 80, captionText.length * 5.8);
-    const fx = Math.max(40, (pageW - estW) / 2);
-    streamCmds += `BT\n/F2 11 Tf\n0.35 0.38 0.34 rg\n${fx.toFixed(2)} 42 Td\n(${captionText}) Tj\nET\n`;
+
+  if (options.cropMarks) {
+    streamCmds += pdfCropMarksCmds(originPt, originPt, trimW, trimH, bleedPt);
   }
+
   const contentStream = Buffer.from(streamCmds, 'ascii');
-
   const chunks: Buffer[] = [];
   const offsets: number[] = [0];
   let bytePos = 0;
@@ -678,8 +1169,11 @@ export function renderServerQrPdfBuffer(options: ServerQrRenderOptions): Buffer 
   pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
 
   offsets.push(bytePos);
+  const mediaBox = `[0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}]`;
+  const bleedBox = `[${slugPt.toFixed(2)} ${slugPt.toFixed(2)} ${(slugPt + trimW + bleedPt * 2).toFixed(2)} ${(slugPt + trimH + bleedPt * 2).toFixed(2)}]`;
+  const trimBox = `[${originPt.toFixed(2)} ${originPt.toFixed(2)} ${(originPt + trimW).toFixed(2)} ${(originPt + trimH).toFixed(2)}]`;
   pushStr(
-    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im1 4 0 R >> /Font << /F1 6 0 R /F2 7 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox ${mediaBox} /BleedBox ${bleedBox} /TrimBox ${trimBox} /Resources << /XObject << /Im1 4 0 R >> /Font << /F1 6 0 R /F2 7 0 R >> >> /Contents 5 0 R >>\nendobj\n`
   );
 
   offsets.push(bytePos);

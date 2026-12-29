@@ -15,6 +15,7 @@ import {
   DEFAULT_STORED_QR_STYLE,
   evaluateStoredQrScannability,
   parseQrStyleInput,
+  readStoredQrStyle,
   serializeQrStyle,
   validateQrStyleForTier,
 } from '@/lib/qr/apiStyle';
@@ -92,7 +93,7 @@ const MCP_TOOLS = [
         auto_fix: { type: 'boolean', description: 'Automatically repair low contrast, quiet zone, or excessive logo coverage so the QR always scans reliably.' },
         qr_style: {
           type: 'object',
-          description: 'Optional QR customization: fg, bg, eye_frame_color, eye_ball_color, gradient ([hex1, hex2]), gradient_type (linear|radial), gradient_angle (0-360), dot_shape, eye_frame, eye_ball, frame ({ style, label, color, text_color, bg_color }), ecc (L|M|Q|H), margin_modules (0-12), logo_size_pct (0-40), logo_url.',
+          description: 'Optional QR customization: fg, bg, eye_frame_color, eye_ball_color, gradient ([hex1, hex2]), gradient_type (linear|radial), gradient_angle (0-360), dot_shape, eye_frame, eye_ball, frame ({ style, label, color, text_color, bg_color }), ecc (L|M|Q|H), margin_modules (0-12), logo_size_pct (0-40), logo_url, logo_crop (square|rounded|circle), logo_padding_pct (0-25), logo_bg_color, corner_radius_pct (0-25), border_color, border_width_pct (0-6), show_short_url.',
         },
       },
     },
@@ -112,7 +113,7 @@ const MCP_TOOLS = [
         auto_fix: { type: 'boolean' },
         qr_style: {
           type: ['object', 'null'],
-          description: 'Optional QR style overrides (fg, bg, gradient, gradient_type, gradient_angle, eye_frame_color, eye_ball_color, dot_shape, eye_frame, eye_ball, frame, ecc, margin_modules, logo_size_pct, logo_url) or null to reset.',
+          description: 'Optional QR style overrides (fg, bg, gradient, gradient_type, gradient_angle, eye_frame_color, eye_ball_color, dot_shape, eye_frame, eye_ball, frame, ecc, margin_modules, logo_size_pct, logo_url, logo_crop, logo_padding_pct, logo_bg_color, corner_radius_pct, border_color, border_width_pct, show_short_url) or null to reset.',
         },
       },
     },
@@ -237,7 +238,7 @@ async function handleSingleMessage(
         id,
         result: {
           protocolVersion,
-          serverInfo: { name: 'dynamicqr-mcp', version: '1.2.1' },
+          serverInfo: { name: 'dynamicqr-mcp', version: '1.3.0' },
           capabilities: { tools: {} },
         },
       },
@@ -642,13 +643,35 @@ async function handleSingleMessage(
           payload: { id: updated.id, short_code: updated.shortCode, destination: updated.destinationUrl, source: 'mcp' },
         });
       }
+      const shortUrl = formatShortUrl({ code: updated.shortCode }, { domain: APP_URL });
+      const qrUrls = buildQrImageUrls({
+        origin: APP_URL,
+        linkId: updated.id,
+        shortCode: updated.shortCode,
+        version: updated.version,
+      });
+      const updatedStyle = readStoredQrStyle(updated.qrStyle);
+      const updatedScan = evaluateStoredQrScannability(updatedStyle);
       return {
         status: 200,
         payload: toolSuccess(id, {
           id: updated.id,
           title: updated.label,
+          short_url: shortUrl,
           destination: updated.destinationUrl,
           version: updated.version,
+          qr: {
+            payload: shortUrl,
+            ...qrUrls,
+            style: serializeQrStyle(updatedStyle),
+            scan_check: {
+              decodes: updatedScan.grade !== 'risky',
+              score: updatedScan.score,
+              grade: updatedScan.grade,
+              contrast_ratio: updatedScan.contrastRatio,
+              issues: updatedScan.issues,
+            },
+          },
         }),
       };
     }

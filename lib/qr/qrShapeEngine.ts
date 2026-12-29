@@ -1038,6 +1038,8 @@ export function generateStyledVectorSvg(
       href: string;
       fraction?: number;
       crop?: QrCenterImageCrop;
+      paddingPct?: number;
+      bgColor?: string;
     } | null;
   } = {}
 ): string {
@@ -1052,19 +1054,39 @@ export function generateStyledVectorSvg(
   const fgColor = options.fgColor || '#11140F';
   const bgColor = options.bgColor;
   const hasGradient = Boolean(options.gradientColors && options.gradientColors.length >= 2);
-  const gradId = 'dqr-grad';
-  const clipId = 'dqr-img-clip';
+  // Deterministic short ID suffix prevents <defs> ID collisions when multiple inline SVGs share a DOM
+  const idSeed = `${value}|${fgColor}|${options.gradientColors?.[0] || ''}|${options.gradientColors?.[1] || ''}|${options.centerImage?.crop || ''}`;
+  let idHash = 5381;
+  for (let i = 0; i < idSeed.length; i++) {
+    idHash = ((idHash << 5) + idHash + idSeed.charCodeAt(i)) >>> 0;
+  }
+  const idSuffix = idHash.toString(36).slice(0, 6);
+  const gradId = `dqr-grad-${idSuffix}`;
+  const clipId = `dqr-img-clip-${idSuffix}`;
   const bodyFill = hasGradient ? `url(#${gradId})` : fgColor;
   const frameFill = options.eyeFrameColor || bodyFill;
   const ballFill = options.eyeBallColor || bodyFill;
 
   const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    s
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
 
   const centerImg = options.centerImage;
   const imgFraction = centerImg?.fraction ?? 0.24;
   const imgCrop = centerImg?.crop ?? 'square';
-  const imgBox = paths.numModules * imgFraction;
+  const imgPadPct =
+    typeof centerImg?.paddingPct === 'number' && Number.isFinite(centerImg.paddingPct)
+      ? Math.max(0, Math.min(25, centerImg.paddingPct)) / 100
+      : 0;
+  const imgBgColor = centerImg?.bgColor || '#FFFFFF';
+  const plateBox = paths.numModules * imgFraction;
+  const imgBox = plateBox * (1 - imgPadPct * 2);
+  const plateX = (paths.totalSize - plateBox) / 2;
+  const plateY = (paths.totalSize - plateBox) / 2;
   const imgX = (paths.totalSize - imgBox) / 2;
   const imgY = (paths.totalSize - imgBox) / 2;
 
@@ -1111,8 +1133,28 @@ export function generateStyledVectorSvg(
   const titleEl = options.title ? `<title>${esc(options.title)}</title>` : '';
   const descEl = options.description ? `<desc>${esc(options.description)}</desc>` : '';
 
-  const imageEl = centerImg?.href
-    ? `<image href="${esc(centerImg.href)}" x="${fmt(imgX)}" y="${fmt(imgY)}" width="${fmt(
+  const safeHref = (() => {
+    const href = centerImg?.href?.trim();
+    if (!href) return null;
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(href)) return href;
+    try {
+      const parsed = new URL(href);
+      if (parsed.protocol === 'https:') return parsed.toString();
+    } catch {}
+    return null;
+  })();
+
+  const plateEl =
+    safeHref && imgBgColor !== 'transparent'
+      ? imgCrop === 'circle'
+        ? `<circle cx="${fmt(plateX + plateBox / 2)}" cy="${fmt(plateY + plateBox / 2)}" r="${fmt(plateBox / 2)}" fill="${esc(imgBgColor)}"/>`
+        : `<rect x="${fmt(plateX)}" y="${fmt(plateY)}" width="${fmt(plateBox)}" height="${fmt(plateBox)}"${
+            imgCrop === 'rounded' ? ` rx="${fmt(plateBox * 0.16)}"` : ''
+          } fill="${esc(imgBgColor)}"/>`
+      : '';
+
+  const imageEl = safeHref
+    ? `${plateEl}<image href="${esc(safeHref)}" x="${fmt(imgX)}" y="${fmt(imgY)}" width="${fmt(
         imgBox
       )}" height="${fmt(imgBox)}" preserveAspectRatio="xMidYMid slice"${
         imgCrop !== 'square' ? ` clip-path="url(#${clipId})"` : ''

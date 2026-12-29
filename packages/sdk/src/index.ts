@@ -32,6 +32,23 @@ export interface QrStyleInput {
   margin_modules?: number;
   logo_size_pct?: number;
   logo_url?: string | null;
+  logo_crop?: 'square' | 'rounded' | 'circle';
+  logo_padding_pct?: number;
+  logo_bg_color?: string;
+  corner_radius_pct?: number;
+  border_color?: string | null;
+  border_width_pct?: number;
+  show_short_url?: boolean;
+}
+
+export interface QrPrintInput {
+  dpi?: number;
+  printWidthMm?: number;
+  paperSize?: 'square' | 'a4' | 'letter' | 'a5' | 'a6' | 'business-card';
+  printLayout?: 'single' | 'grid-2x2' | 'grid-3x3' | 'table-tent' | 'sticker-sheet' | 'business-card';
+  cropMarks?: boolean;
+  cutLines?: boolean;
+  bleedMm?: number;
 }
 
 export interface CreateLinkInput {
@@ -252,6 +269,73 @@ export class DynamicQR {
     return (data ?? (text as unknown)) as T;
   }
 
+  private async requestRaw(path: string, init: RequestInit = {}): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+
+    const onAbort = () => controller.abort();
+    if (init.signal) {
+      if (init.signal.aborted) controller.abort();
+      else init.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${this.apiKey}`);
+    if (init.body !== undefined && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        ...init,
+        headers,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'AbortError') {
+        throw new DynamicQRError({
+          message: `Request to ${path} timed out after ${this.timeoutMs}ms.`,
+          status: 408,
+          code: 'timeout',
+        });
+      }
+      throw new DynamicQRError({
+        message: err instanceof Error ? err.message : `Network error calling ${path}.`,
+        status: 0,
+        code: 'network_error',
+      });
+    } finally {
+      clearTimeout(timer);
+      init.signal?.removeEventListener('abort', onAbort);
+    }
+
+    if (!res.ok) {
+      const text = await res.text();
+      let data: Record<string, unknown> | null = null;
+      try {
+        data = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        data = null;
+      }
+      throw new DynamicQRError({
+        message:
+          (typeof data?.detail === 'string' && data.detail) ||
+          (typeof data?.title === 'string' && data.title) ||
+          `HTTP ${res.status}`,
+        status: res.status,
+        code: typeof data?.code === 'string' ? data.code : 'api_error',
+        requestId: typeof data?.request_id === 'string' ? data.request_id : res.headers.get('x-request-id') || undefined,
+        type: typeof data?.type === 'string' ? data.type : undefined,
+        detail: typeof data?.detail === 'string' ? data.detail : undefined,
+        errors: Array.isArray(data?.errors) ? (data.errors as Array<{ field: string; message: string }>) : undefined,
+      });
+    }
+
+    return res;
+  }
+
   readonly me = {
     get: () => this.request<{ data: Record<string, unknown>; request_id?: string }>('/api/v1/me'),
   };
@@ -299,10 +383,16 @@ export class DynamicQR {
         body: JSON.stringify(payload),
       });
     },
-    updateQrStyle: (id: string, style: QrStyleInput) =>
+    updateQrStyle: (id: string, style: QrStyleInput, options?: { autoFix?: boolean }) =>
       this.request<{ data: Record<string, unknown> }>(
         `/api/v1/links/${encodeURIComponent(id)}/qr-style`,
-        { method: 'PUT', body: JSON.stringify(style) }
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            ...style,
+            ...(options?.autoFix !== undefined ? { auto_fix: options.autoFix } : {}),
+          }),
+        }
       ),
     archive: (id: string) =>
       this.request<{ data: unknown }>(`/api/v1/links/${encodeURIComponent(id)}/archive`, {
@@ -324,29 +414,64 @@ export class DynamicQR {
 
   readonly qr = {
     presets: () => this.request<{ data: Record<string, unknown> }>('/api/v1/qr/presets'),
-    render: (input: {
-      value: string;
-      format?: 'json' | 'data_url' | 'svg' | 'png' | 'pdf';
-      size?: number;
-      preset?: string;
-      autoFix?: boolean;
-      title?: string;
-      caption?: string;
-      qrStyle?: QrStyleInput;
-    }) =>
-      this.request<Record<string, unknown>>('/api/v1/qr/render', {
+    render: async (
+      input: {
+        value: string;
+        format?: 'json' | 'data_url' | 'svg' | 'png' | 'pdf' | 'eps';
+        size?: number;
+        preset?: string;
+        autoFix?: boolean;
+        title?: string;
+        caption?: string;
+        shortUrlLabel?: string;
+        qrStyle?: QrStyleInput;
+      } & QrPrintInput
+    ): Promise<Record<string, unknown> | string | ArrayBuffer> => {
+      const format = input.format ?? 'json';
+      const body = JSON.stringify({
+        value: input.value,
+        format,
+        size: input.size,
+        preset: input.preset,
+        auto_fix: input.autoFix,
+        title: input.title,
+        caption: input.caption,
+        short_url_label: input.shortUrlLabel,
+        dpi: input.dpi,
+        print_width_mm: input.printWidthMm,
+        paper_size: input.paperSize,
+        print_layout: input.printLayout,
+        crop_marks: input.cropMarks,
+        cut_lines: input.cutLines,
+        bleed_mm: input.bleedMm,
+        qr_style: input.qrStyle,
+      });
+
+      if (format === 'png' || format === 'pdf' || format === 'eps') {
+        const accept =
+          format === 'png' ? 'image/png' : format === 'pdf' ? 'application/pdf' : 'application/postscript';
+        const res = await this.requestRaw('/api/v1/qr/render', {
+          method: 'POST',
+          headers: { Accept: accept },
+          body,
+        });
+        return res.arrayBuffer();
+      }
+
+      if (format === 'svg') {
+        const res = await this.requestRaw('/api/v1/qr/render', {
+          method: 'POST',
+          headers: { Accept: 'image/svg+xml' },
+          body,
+        });
+        return res.text();
+      }
+
+      return this.request<Record<string, unknown>>('/api/v1/qr/render', {
         method: 'POST',
-        body: JSON.stringify({
-          value: input.value,
-          format: input.format ?? 'json',
-          size: input.size,
-          preset: input.preset,
-          auto_fix: input.autoFix,
-          title: input.title,
-          caption: input.caption,
-          qr_style: input.qrStyle,
-        }),
-      }),
+        body,
+      });
+    },
     batch: (input: {
       linkIds: string[];
       preset?: string;

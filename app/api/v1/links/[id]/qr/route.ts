@@ -8,16 +8,20 @@ import { APP_URL } from '@/lib/config';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 import {
   buildQrImageUrls,
+  computeQrPrintSpec,
   evaluateStoredQrScannability,
+  parsePrintOptionsFromQuery,
   parseQrRenderSize,
   parseQrStyleInput,
   parseQrStyleQueryOverrides,
   readStoredQrStyle,
   serializeQrStyle,
   toServerQrRenderOptions,
+  validatePrintOptionsForTier,
   validateQrStyleForTier,
 } from '@/lib/qr/apiStyle';
 import {
+  renderServerQrEpsBuffer,
   renderServerQrPdfBuffer,
   renderServerQrPngBuffer,
   renderServerQrSvg,
@@ -28,9 +32,7 @@ export const dynamic = 'force-dynamic';
 /**
  * GET /api/v1/links/[id]/qr
  * Renders styled QR code as SVG (`format=svg`, default), PNG (`format=png`),
- * PDF (`format=pdf`), or JSON metadata + signed embed URLs (`format=json`).
- * Supports on-the-fly query overrides: fg, bg, eye_frame_color, eye_ball_color,
- * gradient, dot_shape, eye_frame, eye_ball, ecc, margin, size.
+ * PDF print sheet (`format=pdf`), EPS vector (`format=eps`), or JSON metadata + print_spec.
  */
 export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
   'v1/links/[id]/qr GET',
@@ -65,8 +67,41 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
 
     const sp = req.nextUrl.searchParams;
     const format = (sp.get('format') || 'svg').toLowerCase();
+    if (!['svg', 'png', 'pdf', 'eps', 'json'].includes(format)) {
+      return problemResponse({
+        code: 'invalid_request',
+        title: 'Invalid QR output format',
+        status: 400,
+        detail: `Unsupported format "${format.slice(0, 24)}". Use svg, png, pdf, eps, or json.`,
+      });
+    }
     const size = parseQrRenderSize(sp.get('size'), 1024);
     const payload = formatShortUrl({ code: link.shortCode }, { domain: APP_URL });
+
+    const parsedPrint = parsePrintOptionsFromQuery(sp);
+    if (!parsedPrint.ok) {
+      return problemResponse({
+        code: 'invalid_request',
+        title: 'Invalid print parameter',
+        status: 400,
+        detail: parsedPrint.detail,
+        errors: [{ field: parsedPrint.field, message: parsedPrint.detail }],
+      });
+    }
+    if (parsedPrint.hasOverrides) {
+      const checkedPrint = validatePrintOptionsForTier({
+        print: parsedPrint.print,
+        tier: auth.actor.tier,
+      });
+      if (!checkedPrint.ok) {
+        return problemResponse({
+          code: checkedPrint.code,
+          title: checkedPrint.title,
+          status: checkedPrint.status,
+          detail: checkedPrint.detail,
+        });
+      }
+    }
 
     let style = readStoredQrStyle(link.qrStyle);
     let scanCheck = evaluateStoredQrScannability(style);
@@ -108,6 +143,13 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       scanCheck = checked.scanCheck;
     }
 
+    const printSpec = computeQrPrintSpec({
+      value: payload,
+      style,
+      sizePx: size,
+      print: parsedPrint.print,
+    });
+
     if (format === 'json') {
       const urls = buildQrImageUrls({
         origin: APP_URL,
@@ -128,6 +170,7 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
             contrast_ratio: scanCheck.contrastRatio,
             issues: scanCheck.issues,
           },
+          print_spec: printSpec,
         },
         request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
       });
@@ -139,14 +182,29 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       size,
       title: sp.get('title')?.trim().slice(0, 80) || link.label || link.shortCode,
       caption: sp.get('caption')?.trim().slice(0, 120) || undefined,
+      shortUrlLabel: payload,
+      print: parsedPrint.print,
     });
 
+    const canonicalQs = Array.from(sp.entries())
+      .sort(([a, av], [b, bv]) => a.localeCompare(b) || av.localeCompare(bv))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('&');
+    const etagHash = crypto
+      .createHash('sha1')
+      .update(`${link.version}:${format}:${canonicalQs}`)
+      .digest('hex')
+      .slice(0, 12);
     const commonHeaders = {
-      ETag: `"${link.version}"`,
+      ETag: `"qr-${etagHash}"`,
       'X-DQR-Payload': payload,
       'X-DQR-Scan-Check': scanCheck.grade,
+      'X-DQR-Scan-Grade': scanCheck.grade,
       'X-DQR-Scan-Score': String(scanCheck.score),
       'X-DQR-Contrast-Ratio': String(scanCheck.contrastRatio),
+      'X-DQR-DPI': String(printSpec.dpi),
+      'X-DQR-Print-Width-MM': String(printSpec.physical_width_mm),
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=60',
     };
 
@@ -158,6 +216,18 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
           ...commonHeaders,
           'Content-Type': 'image/png',
           ...(isDownload ? { 'Content-Disposition': `attachment; filename="qr-${link.shortCode}.png"` } : {}),
+        },
+      });
+    }
+
+    if (format === 'eps') {
+      const epsBuf = renderServerQrEpsBuffer(renderOpts);
+      return new NextResponse(new Uint8Array(epsBuf), {
+        status: 200,
+        headers: {
+          ...commonHeaders,
+          'Content-Type': 'application/postscript',
+          'Content-Disposition': `${isDownload ? 'attachment' : 'inline'}; filename="qr-${link.shortCode}.eps"`,
         },
       });
     }
@@ -180,6 +250,7 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       headers: {
         ...commonHeaders,
         'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Referrer-Policy': 'no-referrer',
         ...(isDownload ? { 'Content-Disposition': `attachment; filename="qr-${link.shortCode}.svg"` } : {}),
       },
     });

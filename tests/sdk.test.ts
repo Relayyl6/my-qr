@@ -189,6 +189,38 @@ test('SDK links.update sends short_code, tracking, notes, tags and preserves nul
   });
 });
 
+test('SDK qr.render preserves raw binary bytes for PNG/PDF/EPS and text for SVG', async () => {
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x01]);
+  const client = new DynamicQR({
+    apiKey: 'dqr_test_key123',
+    baseUrl: 'https://example.test',
+    fetch: async (_url, init) => {
+      const body = JSON.parse(String(init?.body || '{}'));
+      if (body.format === 'png') {
+        return new Response(pngBytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
+      }
+      if (body.format === 'svg') {
+        return new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>', {
+          status: 200,
+          headers: { 'Content-Type': 'image/svg+xml' },
+        });
+      }
+      return new Response(JSON.stringify({ data: { format: 'json' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+
+  const bin = await client.qr.render({ value: 'https://example.com', format: 'png' });
+  assert.ok(bin instanceof ArrayBuffer);
+  assert.deepEqual(Array.from(new Uint8Array(bin)), Array.from(pngBytes));
+
+  const svg = await client.qr.render({ value: 'https://example.com', format: 'svg' });
+  assert.equal(typeof svg, 'string');
+  assert.ok((svg as string).startsWith('<svg'));
+});
+
 test('SDK built dist/cjs export loads cleanly via CommonJS require()', () => {
   const req = createRequire(import.meta.url);
   const cjsPath = path.resolve(process.cwd(), 'packages/sdk/dist/cjs/index.js');

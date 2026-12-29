@@ -111,6 +111,7 @@ export async function saveQrArtworkAction(
       where: { id: linkId },
       data: {
         qrStyle: styleSpec as any,
+        version: { increment: 1 },
       },
     }),
   ]);

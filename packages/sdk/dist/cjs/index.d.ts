@@ -31,6 +31,22 @@ export interface QrStyleInput {
     margin_modules?: number;
     logo_size_pct?: number;
     logo_url?: string | null;
+    logo_crop?: 'square' | 'rounded' | 'circle';
+    logo_padding_pct?: number;
+    logo_bg_color?: string;
+    corner_radius_pct?: number;
+    border_color?: string | null;
+    border_width_pct?: number;
+    show_short_url?: boolean;
+}
+export interface QrPrintInput {
+    dpi?: number;
+    printWidthMm?: number;
+    paperSize?: 'square' | 'a4' | 'letter' | 'a5' | 'a6' | 'business-card';
+    printLayout?: 'single' | 'grid-2x2' | 'grid-3x3' | 'table-tent' | 'sticker-sheet' | 'business-card';
+    cropMarks?: boolean;
+    cutLines?: boolean;
+    bleedMm?: number;
 }
 export interface CreateLinkInput {
     destination: string;
@@ -108,6 +124,7 @@ export declare class DynamicQR {
     private readonly fetchImpl;
     constructor(options: DynamicQROptions);
     private request;
+    private requestRaw;
     readonly me: {
         get: () => Promise<{
             data: Record<string, unknown>;
@@ -129,7 +146,9 @@ export declare class DynamicQR {
         update: (id: string, input: UpdateLinkInput) => Promise<{
             data: unknown;
         }>;
-        updateQrStyle: (id: string, style: QrStyleInput) => Promise<{
+        updateQrStyle: (id: string, style: QrStyleInput, options?: {
+            autoFix?: boolean;
+        }) => Promise<{
             data: Record<string, unknown>;
         }>;
         archive: (id: string) => Promise<{
@@ -155,14 +174,15 @@ export declare class DynamicQR {
         }>;
         render: (input: {
             value: string;
-            format?: "json" | "data_url" | "svg" | "png" | "pdf";
+            format?: "json" | "data_url" | "svg" | "png" | "pdf" | "eps";
             size?: number;
             preset?: string;
             autoFix?: boolean;
             title?: string;
             caption?: string;
+            shortUrlLabel?: string;
             qrStyle?: QrStyleInput;
-        }) => Promise<Record<string, unknown>>;
+        } & QrPrintInput) => Promise<Record<string, unknown> | string | ArrayBuffer>;
         batch: (input: {
             linkIds: string[];
             preset?: string;
