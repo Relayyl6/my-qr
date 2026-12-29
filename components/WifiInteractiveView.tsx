@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Wifi,
   Copy,
@@ -36,6 +36,16 @@ export interface WifiProps {
   requiresAccessCode?: boolean;
   sovereignBlocked?: { code: string; message: string } | null;
   expiresAt?: string | null;
+}
+
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+function formatRemainingCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins > 0) return `${mins}m ${secs.toString().padStart(2, '0')}s`;
+  return `${secs}s`;
 }
 
 function formatExpiry(iso: string): string {
@@ -85,12 +95,143 @@ export default function WifiInteractiveView({
   const [blockedState, setBlockedState] = useState<{ code: string; message: string } | null>(
     sovereignBlocked
   );
+  const [liveExpiresAt, setLiveExpiresAt] = useState<string | null>(expiresAt);
+  const [liveRequiresCode, setLiveRequiresCode] = useState<boolean>(requiresAccessCode);
+  const [nowMs, setNowMs] = useState<number>(0);
   const [unlockedData, setUnlockedData] = useState<{
     password: string;
     wifiQrString: string;
     profileUrl: string;
     authType: string;
   } | null>(null);
+
+  useEffect(() => {
+    setLiveExpiresAt(expiresAt);
+  }, [expiresAt]);
+
+  useEffect(() => {
+    setLiveRequiresCode(requiresAccessCode);
+  }, [requiresAccessCode]);
+
+  const lockOut = useCallback((code: string, message: string) => {
+    setBlockedState({ code, message });
+    setUnlockedData(null);
+    setShowPassword(false);
+    setUnlockError(null);
+  }, []);
+
+  const checkLiveStatus = useCallback(async () => {
+    if (!slug) return;
+    try {
+      const res = await fetch(`/api/wifi/${encodeURIComponent(slug)}/status`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => null);
+      if (!data) return;
+
+      if (typeof data.expiresAt === 'string' || data.expiresAt === null) {
+        setLiveExpiresAt(data.expiresAt ?? null);
+      }
+      if (typeof data.requiresAccessCode === 'boolean') {
+        setLiveRequiresCode(data.requiresAccessCode);
+      }
+
+      if (!res.ok || data.allowed === false) {
+        lockOut(
+          String(data.code || 'wifi_revoked'),
+          String(data.message || data.error || 'Access to this Wi-Fi network has been revoked.')
+        );
+        return;
+      }
+
+      // If owner restored access or extended expiry while the tab was blocked, recover cleanly
+      setBlockedState((prev) => (prev ? null : prev));
+    } catch {
+      // Transient offline hiccup: local expiry timer still enforces time limits immediately
+    }
+  }, [slug, lockOut]);
+
+  // Exact-millisecond client-side expiry enforcement (no refresh required)
+  useEffect(() => {
+    if (!liveExpiresAt) return;
+    const expMs = Date.parse(liveExpiresAt);
+    if (!Number.isFinite(expMs)) return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const enforceOrSchedule = () => {
+      const remaining = expMs - Date.now();
+      if (remaining <= 0) {
+        lockOut('wifi_expired', 'This Wi-Fi access card has expired.');
+        void checkLiveStatus();
+        return;
+      }
+      timer = setTimeout(enforceOrSchedule, Math.min(remaining, MAX_TIMEOUT_MS));
+    };
+
+    enforceOrSchedule();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [liveExpiresAt, lockOut, checkLiveStatus]);
+
+  // Live countdown tick only during the final 5 minutes before expiry
+  useEffect(() => {
+    if (!liveExpiresAt || blockedState) return;
+    const expMs = Date.parse(liveExpiresAt);
+    if (!Number.isFinite(expMs)) return;
+
+    const remaining = expMs - Date.now();
+    if (remaining <= 0) return;
+
+    const FIVE_MIN_MS = 5 * 60 * 1000;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let armTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const startTick = () => {
+      setNowMs(Date.now());
+      interval = setInterval(() => {
+        const now = Date.now();
+        setNowMs(now);
+        if (now >= expMs && interval) {
+          clearInterval(interval);
+          interval = null;
+        }
+      }, 1000);
+    };
+
+    if (remaining <= FIVE_MIN_MS) {
+      startTick();
+    } else {
+      armTimeout = setTimeout(startTick, Math.min(remaining - FIVE_MIN_MS, MAX_TIMEOUT_MS));
+    }
+
+    return () => {
+      if (armTimeout) clearTimeout(armTimeout);
+      if (interval) clearInterval(interval);
+    };
+  }, [liveExpiresAt, blockedState]);
+
+  // Live server rule check every 15s (visible tabs only) + on tab focus/foreground
+  useEffect(() => {
+    if (!slug) return;
+    const runIfVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void checkLiveStatus();
+      }
+    };
+
+    const poll = setInterval(runIfVisible, 15_000);
+    window.addEventListener('focus', runIfVisible);
+    document.addEventListener('visibilitychange', runIfVisible);
+
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener('focus', runIfVisible);
+      document.removeEventListener('visibilitychange', runIfVisible);
+    };
+  }, [slug, checkLiveStatus]);
 
   const activePassword = sovereignMode ? unlockedData?.password || '' : password;
   const activeQr = sovereignMode ? unlockedData?.wifiQrString || '' : wifiQrString;
@@ -137,13 +278,15 @@ export default function WifiInteractiveView({
         if (data.code === 'invalid_access_code') {
           setUnlockError(data.error || 'Incorrect access code.');
         } else {
-          setBlockedState({
-            code: data.code || 'wifi_revoked',
-            message: data.error || 'Access to this Wi-Fi network has been revoked.',
-          });
-          setUnlockedData(null);
+          lockOut(
+            data.code || 'wifi_revoked',
+            data.error || 'Access to this Wi-Fi network has been revoked.'
+          );
         }
         return;
+      }
+      if (typeof data.expiresAt === 'string' || data.expiresAt === null) {
+        setLiveExpiresAt(data.expiresAt ?? null);
       }
       setBlockedState(null);
       setUnlockedData({
@@ -273,7 +416,7 @@ export default function WifiInteractiveView({
                   {ssid}
                 </h1>
 
-                {(location || (expiresAt && !blockedState) || activeAuth) && (
+                {(location || (liveExpiresAt && !blockedState) || activeAuth) && (
                   <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1 text-[12px] text-[#11140F]/55">
                     {location && (
                       <span className="inline-flex items-center gap-1 font-medium text-[#11140F]/65">
@@ -287,12 +430,24 @@ export default function WifiInteractiveView({
                         <span>{formatAuthLabel(activeAuth)}</span>
                       </span>
                     )}
-                    {expiresAt && !blockedState && (
-                      <span className="inline-flex items-center gap-1 text-[11.5px] text-[#11140F]/55">
-                        <Clock className="w-3.5 h-3.5 shrink-0 text-[#11140F]/40" />
-                        <span>Until {formatExpiry(expiresAt)}</span>
-                      </span>
-                    )}
+                    {liveExpiresAt && !blockedState && (() => {
+                      const remainingMs = nowMs > 0 ? Date.parse(liveExpiresAt) - nowMs : Infinity;
+                      const showCountdown = nowMs > 0 && Number.isFinite(remainingMs) && remainingMs > 0 && remainingMs <= 5 * 60 * 1000;
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11.5px] ${
+                            showCountdown ? 'font-mono font-semibold text-amber-700' : 'text-[#11140F]/55'
+                          }`}
+                        >
+                          <Clock className={`w-3.5 h-3.5 shrink-0 ${showCountdown ? 'text-amber-600' : 'text-[#11140F]/40'}`} />
+                          <span>
+                            {showCountdown
+                              ? `Expires in ${formatRemainingCountdown(remainingMs)}`
+                              : `Until ${formatExpiry(liveExpiresAt)}`}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -331,12 +486,12 @@ export default function WifiInteractiveView({
             {isLockedGate && (
               <form onSubmit={handleUnlock} className="space-y-3.5">
                 <p className="text-[12.5px] text-[#11140F]/60 text-center leading-relaxed">
-                  {requiresAccessCode
+                  {liveRequiresCode
                     ? 'Enter the guest access code to unlock this network.'
                     : 'Verify live access with the host to reveal Wi-Fi credentials.'}
                 </p>
 
-                {requiresAccessCode && (
+                {liveRequiresCode && (
                   <div className="relative">
                     <Lock className="w-4 h-4 text-[#11140F]/35 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input

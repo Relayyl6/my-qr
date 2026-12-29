@@ -186,4 +186,20 @@ test('Sovereign Wi-Fi routes never leak credentials in SSR and enforce no-store 
   assert.match(profileSrc, /application\/x-apple-aspen-config/);
   assert.match(profileSrc, /nosniff/);
   assert.match(profileSrc, /no-store/);
+
+  const statusSrc = fs.readFileSync('app/api/wifi/[slug]/status/route.ts', 'utf8');
+  assert.match(statusSrc, /evaluateWifiSovereignAccess/);
+  assert.match(statusSrc, /no-store/);
+  assert.doesNotMatch(statusSrc, /password\s*:/);
+  assert.doesNotMatch(statusSrc, /wifiQrString\s*:/);
+
+  const viewSrc = fs.readFileSync('components/WifiInteractiveView.tsx', 'utf8');
+  assert.match(viewSrc, /lockOut\('wifi_expired'/);
+  assert.match(viewSrc, /\/api\/wifi\/\$\{encodeURIComponent\(slug\)\}\/status/);
+  assert.match(viewSrc, /setTimeout\(enforceOrSchedule/);
+  assert.match(viewSrc, /MAX_TIMEOUT_MS/);
+
+  const hubSrc = fs.readFileSync('components/MicroSaasHub.tsx', 'utf8');
+  assert.match(hubSrc, /const expiresAtIso =\s*\n?\s*rawExp && Number\.isFinite\(Date\.parse\(rawExp\)\) \? new Date\(rawExp\)\.toISOString\(\) : null/);
+  assert.match(hubSrc, /\$\{d\.getFullYear\(\)\}-\$\{pad\(d\.getMonth\(\) \+ 1\)\}/);
 });

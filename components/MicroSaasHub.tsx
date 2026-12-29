@@ -826,11 +826,15 @@ export default function MicroSaasHub({
     setActionLoading(true);
     setErrorMsg(null);
     try {
+      const rawExp = wifiForm.expiresAt.trim();
+      const expiresAtIso =
+        rawExp && Number.isFinite(Date.parse(rawExp)) ? new Date(rawExp).toISOString() : null;
       const res = await fetch('/api/wifi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...wifiForm,
+          expiresAt: expiresAtIso,
           maxConnections: wifiForm.maxConnections ? Number(wifiForm.maxConnections) : null,
           saveMode,
         }),
@@ -1071,7 +1075,13 @@ export default function MicroSaasHub({
       sovereignMode: Boolean(spec.sovereignMode),
       revoked: Boolean(spec.revoked),
       accessCode: spec.accessCode || '',
-      expiresAt: spec.expiresAt ? String(spec.expiresAt).slice(0, 16) : '',
+      expiresAt: (() => {
+        if (!spec.expiresAt) return '';
+        const d = new Date(spec.expiresAt);
+        if (Number.isNaN(d.getTime())) return '';
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      })(),
       maxConnections: spec.maxConnections ? String(spec.maxConnections) : '',
     });
     setShowEditModal('wifi');
