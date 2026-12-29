@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Wifi,
-  Copy,
-  Check,
   Smartphone,
   Eye,
   EyeOff,
@@ -71,7 +69,6 @@ function formatAuthLabel(authType: string): string {
 export default function WifiInteractiveView({
   slug,
   ssid,
-  password = '',
   authType = 'WPA',
   welcomeMessage,
   location,
@@ -84,8 +81,6 @@ export default function WifiInteractiveView({
   sovereignBlocked = null,
   expiresAt = null,
 }: WifiProps) {
-  const [copied, setCopied] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [showAccessCode, setShowAccessCode] = useState(false);
 
   // Sovereign / revocable live unlock state (credentials never embedded in SSR HTML)
@@ -99,7 +94,6 @@ export default function WifiInteractiveView({
   const [liveRequiresCode, setLiveRequiresCode] = useState<boolean>(requiresAccessCode);
   const [nowMs, setNowMs] = useState<number>(0);
   const [unlockedData, setUnlockedData] = useState<{
-    password: string;
     wifiQrString: string;
     profileUrl: string;
     authType: string;
@@ -116,7 +110,6 @@ export default function WifiInteractiveView({
   const lockOut = useCallback((code: string, message: string) => {
     setBlockedState({ code, message });
     setUnlockedData(null);
-    setShowPassword(false);
     setUnlockError(null);
   }, []);
 
@@ -233,7 +226,6 @@ export default function WifiInteractiveView({
     };
   }, [slug, checkLiveStatus]);
 
-  const activePassword = sovereignMode ? unlockedData?.password || '' : password;
   const activeQr = sovereignMode ? unlockedData?.wifiQrString || '' : wifiQrString;
   const activeAuth = sovereignMode ? unlockedData?.authType || authType : authType;
   const activeProfileUrl = sovereignMode
@@ -253,13 +245,6 @@ export default function WifiInteractiveView({
     welcomeMessage && !blockedState && !(isLockedGate && isDefaultScanCopy)
       ? welcomeMessage
       : null;
-
-  const handleCopyPassword = () => {
-    if (!activePassword) return;
-    navigator.clipboard.writeText(activePassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleUnlock = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -290,7 +275,6 @@ export default function WifiInteractiveView({
       }
       setBlockedState(null);
       setUnlockedData({
-        password: String(data.password || ''),
         wifiQrString: String(data.wifiQrString || ''),
         profileUrl: String(data.profileUrl || ''),
         authType: String(data.authType || authType),
@@ -558,37 +542,6 @@ export default function WifiInteractiveView({
                     <Download className="w-4 h-4" />
                     <span>Install Wi-Fi Profile (iOS / macOS)</span>
                   </a>
-                )}
-
-                {activePassword && (
-                  <div className="p-3.5 rounded-xl bg-[#F8F9F6] border border-[#11140F]/[0.07] space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-medium text-[#11140F]/50">
-                      <span>Password</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="text-[#1F5E43] hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        {showPassword ? 'Hide' : 'Reveal'}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-sm font-semibold text-[#11140F] tracking-wider select-all truncate">
-                        {showPassword ? activePassword : '••••••••••••'}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={handleCopyPassword}
-                        className="px-3 py-1.5 rounded-lg bg-[#11140F] text-white text-xs font-semibold hover:bg-[#232820] transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        {copied ? <Check className="w-3.5 h-3.5 text-[#34D399]" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copied ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
-                  </div>
                 )}
 
                 {sovereignMode && (
