@@ -36,7 +36,7 @@ import {
 import { APP_URL } from '@/lib/config';
 
 type LangTab = 'curl' | 'typescript' | 'python' | 'go' | 'java';
-type McpClientTab = 'claude' | 'chatgpt' | 'cursor';
+type McpClientTab = 'antigravity' | 'claude' | 'chatgpt' | 'cursor';
 type DocSection =
   | 'introduction'
   | 'authentication'
@@ -460,7 +460,7 @@ interface OpenApiPathItem {
 export default function DeveloperDocsPage() {
   const [section, setSection] = useState<DocSection>('introduction');
   const [lang, setLang] = useState<LangTab>('curl');
-  const [mcpClient, setMcpClient] = useState<McpClientTab>('claude');
+  const [mcpClient, setMcpClient] = useState<McpClientTab>('antigravity');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1498,7 +1498,7 @@ export default function DeveloperDocsPage() {
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                 <h2 className="text-base font-bold">Remote MCP Quickstart (POST /api/mcp)</h2>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Connect <strong>ChatGPT</strong>, <strong>Claude</strong>, or <strong>Cursor</strong> directly to DynamicQR over HTTP JSON-RPC 2.0 (<code className="font-mono">initialize</code>, <code className="font-mono">tools/list</code>, <code className="font-mono">tools/call</code>). Endpoint URL: <code className="font-mono text-foreground">{BASE_ORIGIN}/api/mcp</code>. Authenticate with a Bearer API key (<code className="font-mono">dqr_live_</code> / <code className="font-mono">dqr_test_</code>) or OAuth 2.0 token (<code className="font-mono">dqr_oat_</code>).
+                  Connect <strong>Antigravity</strong>, <strong>ChatGPT</strong>, <strong>Claude</strong>, or <strong>Cursor</strong> directly to DynamicQR over Streamable HTTP JSON-RPC 2.0 (<code className="font-mono">initialize</code>, <code className="font-mono">notifications/initialized</code>, <code className="font-mono">tools/list</code>, <code className="font-mono">tools/call</code>). Endpoint URL: <code className="font-mono text-foreground">{BASE_ORIGIN}/api/mcp</code>. Authenticate with a Bearer API key (<code className="font-mono">dqr_live_</code> / <code className="font-mono">dqr_test_</code>) or OAuth 2.0 token (<code className="font-mono">dqr_oat_</code>).
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[
@@ -1521,6 +1521,13 @@ export default function DeveloperDocsPage() {
                     <span>Open Guided MCP Connect Sheet</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>
+                  <a
+                    href="/docs/skill.md?download=1"
+                    className="h-8 px-3 rounded-lg bg-surface-2 border border-border text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <span>Download SKILL.md</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                   <button
                     type="button"
                     onClick={() => handleCopy('mcp-url', `${BASE_ORIGIN}/api/mcp`)}
@@ -1535,8 +1542,8 @@ export default function DeveloperDocsPage() {
               <div className="rounded-xl bg-surface-1 border border-border p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold">Client Setup Guides</h3>
-                  <div className="flex items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
-                    {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['cursor', 'Cursor']] as const).map(([id, label]) => (
+                  <div className="flex flex-wrap items-center gap-0.5 bg-surface-2 p-0.5 rounded-lg border border-border">
+                    {([['antigravity', 'Antigravity'], ['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['cursor', 'Cursor']] as const).map(([id, label]) => (
                       <button
                         key={id}
                         type="button"
@@ -1550,6 +1557,14 @@ export default function DeveloperDocsPage() {
                     ))}
                   </div>
                 </div>
+                {mcpClient === 'antigravity' && (
+                  <ol className="list-decimal pl-5 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                    <li>Open <code className="font-mono text-foreground">~/.gemini/config/mcp_config.json</code> and add <code className="font-mono text-foreground">&quot;dynamicqr&quot;: &#123; &quot;url&quot;: &quot;{BASE_ORIGIN}/api/mcp&quot;, &quot;headers&quot;: &#123; &quot;Authorization&quot;: &quot;Bearer $&#123;DYNAMICQR_API_KEY&#125;&quot; &#125; &#125;</code>.</li>
+                    <li>Save <a href="/docs/skill.md?download=1" className="underline text-foreground font-mono">SKILL.md</a> into <code className="font-mono text-foreground">.agents/skills/dynamicqr/SKILL.md</code> (workspace) or <code className="font-mono text-foreground">~/.gemini/config/skills/dynamicqr/SKILL.md</code> (global).</li>
+                    <li>Reload the session and verify all 8 tools under <strong>Additional Options (...) → MCP Servers</strong>.</li>
+                    <li>Start with a <code className="font-mono">dqr_test_</code> sandbox key and call <code className="font-mono">get_usage</code> or <code className="font-mono">validate_url</code>.</li>
+                  </ol>
+                )}
                 {mcpClient === 'claude' && (
                   <ol className="list-decimal pl-5 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
                     <li>Open <strong>Claude Desktop → Settings → Connectors</strong> (or edit <code className="font-mono text-foreground">claude_desktop_config.json</code>).</li>

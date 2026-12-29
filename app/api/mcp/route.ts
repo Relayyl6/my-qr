@@ -118,6 +118,19 @@ async function consumeMcpWriteQuota(workspaceId: string, tier: keyof typeof ENTI
   return { allowed: true, limit, used };
 }
 
+const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
+
+export async function GET() {
+  return new NextResponse(null, {
+    status: 405,
+    headers: { Allow: 'POST, DELETE' },
+  });
+}
+
+export async function DELETE() {
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(req: NextRequest) {
   let body: JsonRpcRequest | null = null;
   try {
@@ -137,15 +150,30 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  // Streamable HTTP MCP notifications (no id, e.g. notifications/initialized) must return 202 Accepted
+  if (body.method.startsWith('notifications/')) {
+    return new NextResponse(null, { status: 202 });
+  }
+
+  if (body.method === 'ping') {
+    return NextResponse.json({ jsonrpc: '2.0', id, result: {} });
+  }
+
   try {
 
   if (body.method === 'initialize') {
+    const requestedVersion =
+      typeof body.params?.protocolVersion === 'string' ? body.params.protocolVersion : '2025-03-26';
+    const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requestedVersion)
+      ? requestedVersion
+      : '2025-03-26';
     return NextResponse.json({
       jsonrpc: '2.0',
       id,
       result: {
-        protocolVersion: '2024-11-05',
-        serverInfo: { name: 'dynamicqr-mcp', version: '1.1.0' },
+        protocolVersion,
+        serverInfo: { name: 'dynamicqr-mcp', version: '1.2.0' },
         capabilities: { tools: {} },
       },
     });
@@ -155,7 +183,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       jsonrpc: '2.0',
       id,
-      result: { tools: MCP_TOOLS },
+      result: {
+        tools: MCP_TOOLS.map((t) => ({
+          ...t,
+          annotations: {
+            readOnlyHint: t.readOnly,
+            destructiveHint: false,
+            idempotentHint: t.readOnly,
+          },
+        })),
+      },
     });
   }
 

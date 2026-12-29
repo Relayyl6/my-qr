@@ -72,8 +72,9 @@ ${base}
 - \`POST ${base}/api/agents/proposals/{id}\` — Apply, reject, or undo a proposal (\`decision: apply|reject|undo\`)
 
 ## Remote MCP Server
-- Endpoint: \`POST ${base}/api/mcp\` (JSON-RPC 2.0: \`initialize\`, \`tools/list\`, \`tools/call\`)
+- Endpoint: \`POST ${base}/api/mcp\` (Streamable HTTP JSON-RPC 2.0 \`2025-03-26\` / \`2024-11-05\`: \`initialize\`, \`notifications/initialized\`, \`ping\`, \`tools/list\`, \`tools/call\`)
 - Tools: \`validate_url\`, \`evaluate_qr_scannability\`, \`list_looks\`, \`list_links\`, \`get_link\`, \`create_link\`, \`update_link\`, \`get_usage\`
+- Agent Skill (\`SKILL.md\`): \`GET ${base}/docs/skill.md\` (Antigravity, Claude Code, Cursor)
 
 ## SDKs & OpenAPI Codegen
 - TypeScript SDK (live on npm): \`npm install @dynamicqr/sdk\`
