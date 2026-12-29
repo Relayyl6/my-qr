@@ -111,7 +111,7 @@ MCP daily write caps (`create_link` + `update_link`, resets 00:00 UTC): Free 20 
 | `create_link` | Bearer | `links:write` | **yes** | Create a short link (`destination`, optional `title`, `qr_style`) and return signed `qr.image_url` / `svg_url` / `png_url` / `pdf_url` |
 | `update_link` | Bearer | `links:write` | **yes** | Change `destination`, `title`, and/or `qr_style` by `id` |
 
-For anything the MCP tools don't cover (routing rules, aliases, pages, analytics, webhooks, imports), use the REST API v1 with the same Bearer token. Embeddable QR image links (`GET /api/v1/qr/{code}.png|.svg|.pdf?sig=...`) work directly in browsers/chat without an `Authorization` header and support `?fg=&bg=&gradient=&dot_shape=&size=` overrides (colors Free+, shapes/logos Pro+).
+For anything the MCP tools don't cover (routing rules, aliases, pages, analytics, webhooks, imports), use the REST API v1 with the same Bearer token. Studio QR endpoints: `GET /api/v1/qr/presets` (10 presets, 22 dot shapes, 15 eye frames, 18 eye balls, 5 CTA frames), `POST /api/v1/qr/render` (zero-persistence SVG/PNG/PDF/data_url), `POST /api/v1/qr/batch` (up to 25 links), and embeddable `GET /api/v1/qr/{code}.png|.svg|.pdf|.json?sig=...` (no auth header; supports `?preset=&fg=&bg=&gradient=&gradient_type=&gradient_angle=&dot_shape=&frame=&frame_label=&download=1&auto_fix=1&size=`, colors/gradients/frames Free+, shapes/logos Pro+).
 
 ### Setup (Antigravity & Other Agents)
 

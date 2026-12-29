@@ -88,16 +88,18 @@ const MCP_TOOLS = [
       properties: {
         destination: { type: 'string' },
         title: { type: 'string' },
+        preset: { type: 'string', description: 'Optional studio preset ID (e.g. emerald-editorial, ocean-gradient, midnight-gold, sunset-pop, minimal-pill, cafeteria-menu, print-badge).' },
+        auto_fix: { type: 'boolean', description: 'Automatically repair low contrast, quiet zone, or excessive logo coverage so the QR always scans reliably.' },
         qr_style: {
           type: 'object',
-          description: 'Optional QR customization: fg, bg, eye_frame_color, eye_ball_color, gradient ([hex1, hex2]), dot_shape, eye_frame, eye_ball, ecc (L|M|Q|H), margin_modules (0-12), logo_size_pct (0-40), logo_url.',
+          description: 'Optional QR customization: fg, bg, eye_frame_color, eye_ball_color, gradient ([hex1, hex2]), gradient_type (linear|radial), gradient_angle (0-360), dot_shape, eye_frame, eye_ball, frame ({ style, label, color, text_color, bg_color }), ecc (L|M|Q|H), margin_modules (0-12), logo_size_pct (0-40), logo_url.',
         },
       },
     },
   },
   {
     name: 'update_link',
-    description: 'Update an existing link destination, title, or qr_style (counts against your daily workspace write limit).',
+    description: 'Update an existing link destination, title, preset, or qr_style (counts against your daily workspace write limit).',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
@@ -106,9 +108,11 @@ const MCP_TOOLS = [
         id: { type: 'string' },
         destination: { type: 'string' },
         title: { type: 'string' },
+        preset: { type: 'string' },
+        auto_fix: { type: 'boolean' },
         qr_style: {
           type: ['object', 'null'],
-          description: 'Optional QR style overrides (fg, bg, gradient, eye_frame_color, eye_ball_color, dot_shape, eye_frame, eye_ball, ecc, margin_modules, logo_size_pct, logo_url) or null to reset.',
+          description: 'Optional QR style overrides (fg, bg, gradient, gradient_type, gradient_angle, eye_frame_color, eye_ball_color, dot_shape, eye_frame, eye_ball, frame, ecc, margin_modules, logo_size_pct, logo_url) or null to reset.',
         },
       },
     },
@@ -423,14 +427,19 @@ async function handleSingleMessage(
       if (!check.ok) {
         return { status: 200, payload: toolError(id, 'invalid_request', check.message) };
       }
+      const hasStyleArg = Boolean(args.preset || (args.qr_style !== undefined && args.qr_style !== null));
       let validatedStyle = DEFAULT_STORED_QR_STYLE;
       let scanCheck = evaluateStoredQrScannability(validatedStyle);
-      if (args.qr_style !== undefined && args.qr_style !== null) {
-        const parsedStyle = parseQrStyleInput(args.qr_style);
+      if (hasStyleArg) {
+        const parsedStyle = parseQrStyleInput(args.qr_style, undefined, typeof args.preset === 'string' ? args.preset : undefined);
         if (!parsedStyle.ok) {
           return { status: 200, payload: toolError(id, parsedStyle.code, parsedStyle.detail) };
         }
-        const checkedStyle = validateQrStyleForTier({ style: parsedStyle.style, tier: auth.actor.tier });
+        const checkedStyle = validateQrStyleForTier({
+          style: parsedStyle.style,
+          tier: auth.actor.tier,
+          autoFix: Boolean(args.auto_fix),
+        });
         if (!checkedStyle.ok) {
           return { status: 200, payload: toolError(id, checkedStyle.code, checkedStyle.detail) };
         }
@@ -482,7 +491,7 @@ async function handleSingleMessage(
                 label: cleanTitle || code,
                 userId: auth.actor.workspaceOwnerId,
                 published: true,
-                ...(args.qr_style ? { qrStyle: validatedStyle as any } : {}),
+                ...(hasStyleArg ? { qrStyle: validatedStyle as any } : {}),
               },
               select: { id: true, shortCode: true, destinationUrl: true, label: true, version: true },
             });
@@ -560,15 +569,23 @@ async function handleSingleMessage(
         }
         data.label = args.title.trim().slice(0, 80);
       }
-      if ('qr_style' in args) {
-        if (args.qr_style === null) {
+      if ('qr_style' in args || typeof args.preset === 'string') {
+        if (args.qr_style === null && !args.preset) {
           data.qrStyle = null;
-        } else if (args.qr_style !== undefined) {
-          const parsedStyle = parseQrStyleInput(args.qr_style, existing.qrStyle);
+        } else {
+          const parsedStyle = parseQrStyleInput(
+            args.qr_style,
+            existing.qrStyle,
+            typeof args.preset === 'string' ? args.preset : undefined
+          );
           if (!parsedStyle.ok) {
             return { status: 200, payload: toolError(id, parsedStyle.code, parsedStyle.detail) };
           }
-          const checkedStyle = validateQrStyleForTier({ style: parsedStyle.style, tier: auth.actor.tier });
+          const checkedStyle = validateQrStyleForTier({
+            style: parsedStyle.style,
+            tier: auth.actor.tier,
+            autoFix: Boolean(args.auto_fix),
+          });
           if (!checkedStyle.ok) {
             return { status: 200, payload: toolError(id, checkedStyle.code, checkedStyle.detail) };
           }

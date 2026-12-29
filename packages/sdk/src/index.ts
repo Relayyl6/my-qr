@@ -7,15 +7,27 @@ export interface DynamicQROptions {
   fetch?: typeof fetch;
 }
 
+export interface QrFrameInput {
+  style: 'none' | 'bottom-label' | 'top-label' | 'card-badge' | 'floating-pill';
+  label?: string;
+  color?: string;
+  text_color?: string;
+  bg_color?: string;
+}
+
 export interface QrStyleInput {
+  preset?: string;
   fg?: string;
   bg?: string;
   eye_frame_color?: string | null;
   eye_ball_color?: string | null;
   gradient?: [string, string] | { from: string; to: string } | null;
+  gradient_type?: 'linear' | 'radial';
+  gradient_angle?: number;
   dot_shape?: string;
   eye_frame?: string;
   eye_ball?: string;
+  frame?: QrFrameInput | 'none' | 'bottom-label' | 'top-label' | 'card-badge' | 'floating-pill' | null;
   ecc?: 'L' | 'M' | 'Q' | 'H';
   margin_modules?: number;
   logo_size_pct?: number;
@@ -26,6 +38,8 @@ export interface CreateLinkInput {
   destination: string;
   title?: string;
   backHalf?: string;
+  preset?: string;
+  autoFix?: boolean;
   qrStyle?: QrStyleInput;
   idempotencyKey?: string;
 }
@@ -36,6 +50,8 @@ export interface UpdateLinkInput {
   shortCode?: string;
   status?: 'active' | 'paused';
   tracking?: Record<string, unknown> | null;
+  preset?: string;
+  autoFix?: boolean;
   qrStyle?: QrStyleInput | null;
   notes?: string | null;
   tags?: string[];
@@ -256,6 +272,8 @@ export class DynamicQR {
         title: input.title,
         back_half: input.backHalf,
       };
+      if (input.preset !== undefined) payload.preset = input.preset;
+      if (input.autoFix !== undefined) payload.auto_fix = input.autoFix;
       if (input.qrStyle !== undefined) payload.qr_style = input.qrStyle;
       return this.request<Record<string, unknown>>('/api/v1/links', {
         method: 'POST',
@@ -270,6 +288,8 @@ export class DynamicQR {
       if (input.shortCode !== undefined) payload.short_code = input.shortCode;
       if (input.status !== undefined) payload.status = input.status;
       if (input.tracking !== undefined) payload.tracking = input.tracking;
+      if (input.preset !== undefined) payload.preset = input.preset;
+      if (input.autoFix !== undefined) payload.auto_fix = input.autoFix;
       if (input.qrStyle !== undefined) payload.qr_style = input.qrStyle;
       if (input.notes !== undefined) payload.notes = input.notes;
       if (input.tags !== undefined) payload.tags = input.tags;
@@ -300,6 +320,55 @@ export class DynamicQR {
       this.request<{ data: unknown[] }>(`/api/v1/links/${encodeURIComponent(id)}/aliases`),
     rules: (id: string) =>
       this.request<{ data: unknown[] }>(`/api/v1/links/${encodeURIComponent(id)}/rules`),
+  };
+
+  readonly qr = {
+    presets: () => this.request<{ data: Record<string, unknown> }>('/api/v1/qr/presets'),
+    render: (input: {
+      value: string;
+      format?: 'json' | 'data_url' | 'svg' | 'png' | 'pdf';
+      size?: number;
+      preset?: string;
+      autoFix?: boolean;
+      title?: string;
+      caption?: string;
+      qrStyle?: QrStyleInput;
+    }) =>
+      this.request<Record<string, unknown>>('/api/v1/qr/render', {
+        method: 'POST',
+        body: JSON.stringify({
+          value: input.value,
+          format: input.format ?? 'json',
+          size: input.size,
+          preset: input.preset,
+          auto_fix: input.autoFix,
+          title: input.title,
+          caption: input.caption,
+          qr_style: input.qrStyle,
+        }),
+      }),
+    batch: (input: {
+      linkIds: string[];
+      preset?: string;
+      autoFix?: boolean;
+      includeSvg?: boolean;
+      size?: number;
+      qrStyle?: QrStyleInput;
+    }) =>
+      this.request<{ data: { total_requested: number; total_found: number; items: unknown[] } }>(
+        '/api/v1/qr/batch',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            link_ids: input.linkIds,
+            preset: input.preset,
+            auto_fix: input.autoFix,
+            include_svg: input.includeSvg,
+            size: input.size,
+            qr_style: input.qrStyle,
+          }),
+        }
+      ),
   };
 
   readonly analytics = {

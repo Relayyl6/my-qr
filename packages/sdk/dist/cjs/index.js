@@ -180,6 +180,10 @@ class DynamicQR {
                 title: input.title,
                 back_half: input.backHalf,
             };
+            if (input.preset !== undefined)
+                payload.preset = input.preset;
+            if (input.autoFix !== undefined)
+                payload.auto_fix = input.autoFix;
             if (input.qrStyle !== undefined)
                 payload.qr_style = input.qrStyle;
             return this.request('/api/v1/links', {
@@ -200,6 +204,10 @@ class DynamicQR {
                 payload.status = input.status;
             if (input.tracking !== undefined)
                 payload.tracking = input.tracking;
+            if (input.preset !== undefined)
+                payload.preset = input.preset;
+            if (input.autoFix !== undefined)
+                payload.auto_fix = input.autoFix;
             if (input.qrStyle !== undefined)
                 payload.qr_style = input.qrStyle;
             if (input.notes !== undefined)
@@ -222,6 +230,33 @@ class DynamicQR {
         qrMetadata: (id) => this.request(`/api/v1/links/${encodeURIComponent(id)}/qr?format=json`),
         aliases: (id) => this.request(`/api/v1/links/${encodeURIComponent(id)}/aliases`),
         rules: (id) => this.request(`/api/v1/links/${encodeURIComponent(id)}/rules`),
+    };
+    qr = {
+        presets: () => this.request('/api/v1/qr/presets'),
+        render: (input) => this.request('/api/v1/qr/render', {
+            method: 'POST',
+            body: JSON.stringify({
+                value: input.value,
+                format: input.format ?? 'json',
+                size: input.size,
+                preset: input.preset,
+                auto_fix: input.autoFix,
+                title: input.title,
+                caption: input.caption,
+                qr_style: input.qrStyle,
+            }),
+        }),
+        batch: (input) => this.request('/api/v1/qr/batch', {
+            method: 'POST',
+            body: JSON.stringify({
+                link_ids: input.linkIds,
+                preset: input.preset,
+                auto_fix: input.autoFix,
+                include_svg: input.includeSvg,
+                size: input.size,
+                qr_style: input.qrStyle,
+            }),
+        }),
     };
     analytics = {
         summary: (days = 30) => this.request(`/api/v1/analytics/summary?days=${encodeURIComponent(String(days))}`),

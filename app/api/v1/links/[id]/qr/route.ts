@@ -72,6 +72,8 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
     let scanCheck = evaluateStoredQrScannability(style);
 
     const overrides = parseQrStyleQueryOverrides(sp);
+    const autoFix = sp.get('auto_fix') === '1' || sp.get('auto_fix') === 'true';
+    const isDownload = sp.get('download') === '1' || sp.get('download') === 'true';
     if (overrides) {
       const parsed = parseQrStyleInput(overrides, link.qrStyle);
       if (!parsed.ok) {
@@ -86,14 +88,21 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       const checked = validateQrStyleForTier({
         style: parsed.style,
         tier: auth.actor.tier,
+        autoFix,
       });
       if (!checked.ok) {
-        return problemResponse({
-          code: checked.code,
-          title: checked.title,
-          status: checked.status,
-          detail: checked.detail,
-        });
+        return NextResponse.json(
+          {
+            type: 'https://my-qr-sandy.vercel.app/docs#errors',
+            code: checked.code,
+            title: checked.title,
+            status: checked.status,
+            detail: checked.detail,
+            ...(checked.autoFix ? { auto_fix: checked.autoFix } : {}),
+            request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+          },
+          { status: checked.status, headers: { 'Content-Type': 'application/problem+json' } }
+        );
       }
       style = checked.style;
       scanCheck = checked.scanCheck;
@@ -128,13 +137,16 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       value: payload,
       style,
       size,
-      title: link.label || link.shortCode,
+      title: sp.get('title')?.trim().slice(0, 80) || link.label || link.shortCode,
+      caption: sp.get('caption')?.trim().slice(0, 120) || undefined,
     });
 
     const commonHeaders = {
       ETag: `"${link.version}"`,
       'X-DQR-Payload': payload,
       'X-DQR-Scan-Check': scanCheck.grade,
+      'X-DQR-Scan-Score': String(scanCheck.score),
+      'X-DQR-Contrast-Ratio': String(scanCheck.contrastRatio),
       'Cache-Control': 'private, max-age=60',
     };
 
@@ -145,6 +157,7 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
         headers: {
           ...commonHeaders,
           'Content-Type': 'image/png',
+          ...(isDownload ? { 'Content-Disposition': `attachment; filename="qr-${link.shortCode}.png"` } : {}),
         },
       });
     }
@@ -156,7 +169,7 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
         headers: {
           ...commonHeaders,
           'Content-Type': 'application/pdf',
-          'Content-Disposition': `inline; filename="qr-${link.shortCode}.pdf"`,
+          'Content-Disposition': `${isDownload ? 'attachment' : 'inline'}; filename="qr-${link.shortCode}.pdf"`,
         },
       });
     }
@@ -167,6 +180,7 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       headers: {
         ...commonHeaders,
         'Content-Type': 'image/svg+xml; charset=utf-8',
+        ...(isDownload ? { 'Content-Disposition': `attachment; filename="qr-${link.shortCode}.svg"` } : {}),
       },
     });
   }

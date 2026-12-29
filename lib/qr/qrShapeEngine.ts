@@ -1027,6 +1027,8 @@ export function generateStyledVectorSvg(
     eyeFrameColor?: string;
     eyeBallColor?: string;
     gradientColors?: [string, string] | null;
+    gradientType?: 'linear' | 'radial';
+    gradientAngle?: number;
     bgColor?: string;
     margin?: number;
     title?: string;
@@ -1066,11 +1068,25 @@ export function generateStyledVectorSvg(
   const imgX = (paths.totalSize - imgBox) / 2;
   const imgY = (paths.totalSize - imgBox) / 2;
 
-  const gradDef = hasGradient
-    ? `<linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${esc(
-        options.gradientColors![0]
-      )}"/><stop offset="100%" stop-color="${esc(options.gradientColors![1])}"/></linearGradient>`
-    : '';
+  const buildGradientDef = () => {
+    if (!hasGradient) return '';
+    const c0 = esc(options.gradientColors![0]);
+    const c1 = esc(options.gradientColors![1]);
+    if (options.gradientType === 'radial') {
+      return `<radialGradient id="${gradId}" cx="50%" cy="50%" r="65%"><stop offset="0%" stop-color="${c0}"/><stop offset="100%" stop-color="${c1}"/></radialGradient>`;
+    }
+    const rawAngle =
+      typeof options.gradientAngle === 'number' && Number.isFinite(options.gradientAngle)
+        ? ((options.gradientAngle % 360) + 360) % 360
+        : 135;
+    const rad = ((rawAngle - 90) * Math.PI) / 180;
+    const x1 = Number((50 - Math.cos(rad) * 50).toFixed(1));
+    const y1 = Number((50 - Math.sin(rad) * 50).toFixed(1));
+    const x2 = Number((50 + Math.cos(rad) * 50).toFixed(1));
+    const y2 = Number((50 + Math.sin(rad) * 50).toFixed(1));
+    return `<linearGradient id="${gradId}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%"><stop offset="0%" stop-color="${c0}"/><stop offset="100%" stop-color="${c1}"/></linearGradient>`;
+  };
+  const gradDef = buildGradientDef();
 
   let clipDef = '';
   if (centerImg?.href && imgCrop !== 'square') {

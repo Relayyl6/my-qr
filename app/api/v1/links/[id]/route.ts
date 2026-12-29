@@ -214,6 +214,8 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     short_code?: string;
     status?: 'active' | 'paused';
     tracking?: LinkRecordTracking | null;
+    preset?: string;
+    auto_fix?: boolean;
     qr_style?: unknown;
     notes?: string | null;
     tags?: string[];
@@ -234,11 +236,11 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     version: existing.version + 1,
   };
 
-  if (body && 'qr_style' in body) {
-    if (body.qr_style === null) {
+  if (body && ('qr_style' in body || body.preset)) {
+    if (body.qr_style === null && !body.preset) {
       data.qrStyle = null;
-    } else if (body.qr_style !== undefined) {
-      const parsedStyle = parseQrStyleInput(body.qr_style, existing.qrStyle);
+    } else {
+      const parsedStyle = parseQrStyleInput(body.qr_style, existing.qrStyle, body.preset);
       if (!parsedStyle.ok) {
         return problemResponse({
           code: parsedStyle.code,
@@ -251,14 +253,21 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
       const checkedStyle = validateQrStyleForTier({
         style: parsedStyle.style,
         tier: auth.actor.tier,
+        autoFix: Boolean(body.auto_fix),
       });
       if (!checkedStyle.ok) {
-        return problemResponse({
-          code: checkedStyle.code,
-          title: checkedStyle.title,
-          status: checkedStyle.status,
-          detail: checkedStyle.detail,
-        });
+        return NextResponse.json(
+          {
+            type: 'https://my-qr-sandy.vercel.app/docs#errors',
+            code: checkedStyle.code,
+            title: checkedStyle.title,
+            status: checkedStyle.status,
+            detail: checkedStyle.detail,
+            ...(checkedStyle.autoFix ? { auto_fix: checkedStyle.autoFix } : {}),
+            request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+          },
+          { status: checkedStyle.status, headers: { 'Content-Type': 'application/problem+json' } }
+        );
       }
       data.qrStyle = checkedStyle.style;
     }

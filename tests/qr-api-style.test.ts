@@ -2,16 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildQrImageUrls,
+  computeQrAutoFix,
   normalizeHexColor,
   parseQrRenderSize,
   parseQrStyleInput,
   parseQrStyleQueryOverrides,
+  QR_STUDIO_PRESETS,
   serializeQrStyle,
   signQrImageToken,
   toServerQrRenderOptions,
   validateQrStyleForTier,
   verifyQrImageToken,
 } from '../lib/qr/apiStyle';
+import { PNG } from 'pngjs';
 import {
   renderServerQrPdfBuffer,
   renderServerQrPngBuffer,
@@ -134,10 +137,105 @@ test('QR signed image URLs verify HMAC tokens and render SVG, PNG, and PDF bytes
   assert.equal(pdf.subarray(0, 8).toString('ascii'), '%PDF-1.4');
 });
 
+test('All 10 QR studio presets validate cleanly and respect Free vs Pro tiers', () => {
+  assert.equal(QR_STUDIO_PRESETS.length, 10);
+  for (const preset of QR_STUDIO_PRESETS) {
+    const parsed = parseQrStyleInput(undefined, undefined, preset.id);
+    assert.equal(parsed.ok, true, `Preset ${preset.id} should parse`);
+    if (!parsed.ok) continue;
+    const checked = validateQrStyleForTier({
+      style: parsed.style,
+      tier: preset.requires_plan,
+    });
+    assert.equal(checked.ok, true, `Preset ${preset.id} should validate on ${preset.requires_plan}`);
+  }
+});
+
+test('Auto-fix suggests and repairs unreadable QR styles', () => {
+  const broken = parseQrStyleInput({ fg: '#EEEEEE', bg: '#FFFFFF', margin_modules: 1, logo_size_pct: 32 });
+  assert.equal(broken.ok, true);
+  if (!broken.ok) return;
+
+  const suggestion = computeQrAutoFix(broken.style);
+  assert.ok(suggestion);
+  assert.equal(suggestion.fg, '#11140F');
+  assert.equal(suggestion.margin_modules, 4);
+  assert.equal(suggestion.ecc, 'H');
+
+  const rejected = validateQrStyleForTier({ style: broken.style, tier: 'pro' });
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) {
+    assert.equal(rejected.status, 422);
+    assert.ok(rejected.autoFix);
+  }
+
+  const healed = validateQrStyleForTier({ style: broken.style, tier: 'pro', autoFix: true });
+  assert.equal(healed.ok, true);
+  if (healed.ok) {
+    assert.equal(healed.autoFixApplied, true);
+    assert.ok(healed.scanCheck.score >= 85);
+  }
+});
+
+test('Branded frames, radial/angled gradients, custom PNG shapes, and poster PDF render cleanly', () => {
+  for (const frameStyle of ['bottom-label', 'top-label', 'card-badge', 'floating-pill'] as const) {
+    const parsed = parseQrStyleInput({
+      gradient: ['#0F766E', '#1D4ED8'],
+      gradient_type: 'radial',
+      gradient_angle: 45,
+      dot_shape: 'diamond',
+      eye_frame: 'circle',
+      eye_ball: 'circle',
+      frame: { style: frameStyle, label: 'VIEW MENU', color: '#0F766E' },
+    });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) continue;
+
+    const opts = toServerQrRenderOptions({
+      value: 'https://my-qr-sandy.vercel.app/menu',
+      style: parsed.style,
+      size: 320,
+      title: 'Velvet Menu',
+      caption: 'Scan to browse today',
+    });
+
+    const svg = renderServerQrSvg(opts);
+    assert.ok(svg.includes('radialGradient'));
+    assert.ok(svg.includes('VIEW MENU'));
+
+    const pngBuf = renderServerQrPngBuffer(opts);
+    const png = PNG.sync.read(pngBuf);
+    assert.ok(png.height > png.width, `Framed PNG (${frameStyle}) should be taller than wide`);
+
+    const pdfBuf = renderServerQrPdfBuffer(opts);
+    const pdfAscii = pdfBuf.subarray(0, pdfBuf.length).toString('ascii');
+    assert.ok(pdfAscii.startsWith('%PDF-1.4'));
+    assert.ok(pdfAscii.includes('/Helvetica-Bold'));
+    assert.ok(pdfAscii.includes('Velvet Menu'));
+  }
+
+  for (const shape of ['hex', 'cross', 'horizontal-bars', 'vertical-bars', 'dots']) {
+    const parsed = parseQrStyleInput({ dot_shape: shape, eye_frame: 'rounded', eye_ball: 'rounded' });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) continue;
+    const pngBuf = renderServerQrPngBuffer(
+      toServerQrRenderOptions({ value: 'https://example.com', style: parsed.style, size: 256 })
+    );
+    assert.deepEqual(Array.from(pngBuf.subarray(0, 4)), [0x89, 0x50, 0x4e, 0x47]);
+  }
+});
+
 test('OpenAPI documents signed public QR image URLs and full qr_style customization', () => {
   const spec = generateOpenApiSpec('https://my-qr-sandy.vercel.app');
+  assert.ok(spec.paths['/qr/presets']);
+  assert.ok(spec.paths['/qr/render']);
+  assert.ok(spec.paths['/qr/batch']);
   assert.ok(spec.paths['/qr/{file}']);
   assert.deepEqual((spec.paths['/qr/{file}'].get as any).security, []);
+  const qrFileParams = (spec.paths['/qr/{file}'].get as any).parameters.map((p: any) => p.name);
+  for (const expected of ['preset', 'frame', 'frame_label', 'gradient_type', 'gradient_angle', 'download', 'auto_fix']) {
+    assert.ok(qrFileParams.includes(expected), `Missing /qr/{file} param ${expected}`);
+  }
   const postLinkBody = (spec.paths['/links'].post as any).requestBody.content['application/json'].schema;
   assert.ok(postLinkBody.properties.qr_style);
   const qrFormatEnum = (spec.paths['/links/{id}/qr'].get as any).parameters.find(

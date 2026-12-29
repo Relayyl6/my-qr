@@ -4,7 +4,15 @@ export interface DynamicQROptions {
     timeoutMs?: number;
     fetch?: typeof fetch;
 }
+export interface QrFrameInput {
+    style: 'none' | 'bottom-label' | 'top-label' | 'card-badge' | 'floating-pill';
+    label?: string;
+    color?: string;
+    text_color?: string;
+    bg_color?: string;
+}
 export interface QrStyleInput {
+    preset?: string;
     fg?: string;
     bg?: string;
     eye_frame_color?: string | null;
@@ -13,9 +21,12 @@ export interface QrStyleInput {
         from: string;
         to: string;
     } | null;
+    gradient_type?: 'linear' | 'radial';
+    gradient_angle?: number;
     dot_shape?: string;
     eye_frame?: string;
     eye_ball?: string;
+    frame?: QrFrameInput | 'none' | 'bottom-label' | 'top-label' | 'card-badge' | 'floating-pill' | null;
     ecc?: 'L' | 'M' | 'Q' | 'H';
     margin_modules?: number;
     logo_size_pct?: number;
@@ -25,6 +36,8 @@ export interface CreateLinkInput {
     destination: string;
     title?: string;
     backHalf?: string;
+    preset?: string;
+    autoFix?: boolean;
     qrStyle?: QrStyleInput;
     idempotencyKey?: string;
 }
@@ -34,6 +47,8 @@ export interface UpdateLinkInput {
     shortCode?: string;
     status?: 'active' | 'paused';
     tracking?: Record<string, unknown> | null;
+    preset?: string;
+    autoFix?: boolean;
     qrStyle?: QrStyleInput | null;
     notes?: string | null;
     tags?: string[];
@@ -132,6 +147,35 @@ export declare class DynamicQR {
         }>;
         rules: (id: string) => Promise<{
             data: unknown[];
+        }>;
+    };
+    readonly qr: {
+        presets: () => Promise<{
+            data: Record<string, unknown>;
+        }>;
+        render: (input: {
+            value: string;
+            format?: "json" | "data_url" | "svg" | "png" | "pdf";
+            size?: number;
+            preset?: string;
+            autoFix?: boolean;
+            title?: string;
+            caption?: string;
+            qrStyle?: QrStyleInput;
+        }) => Promise<Record<string, unknown>>;
+        batch: (input: {
+            linkIds: string[];
+            preset?: string;
+            autoFix?: boolean;
+            includeSvg?: boolean;
+            size?: number;
+            qrStyle?: QrStyleInput;
+        }) => Promise<{
+            data: {
+                total_requested: number;
+                total_found: number;
+                items: unknown[];
+            };
         }>;
     };
     readonly analytics: {

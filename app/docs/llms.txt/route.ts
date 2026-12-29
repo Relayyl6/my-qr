@@ -30,7 +30,10 @@ ${base}
 - \`GET / POST ${base}/api/v1/links\` — List (keyset \`limit\`/\`cursor\` pagination) or create dynamic links & styled QR codes (returns signed embeddable \`qr.image_url\`, \`qr.svg_url\`, \`qr.png_url\`, \`qr.pdf_url\`)
 - \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination/metadata/\`qr_style\` without reprinting (\`If-Match\`), or archive
 - \`POST ${base}/api/v1/links/{id}/archive\` — Archive a link explicitly
-- \`GET ${base}/api/v1/qr/{code}.png|.svg|.pdf?sig=...\` — Directly embeddable signed QR image link (no auth header; supports \`?fg=&bg=&gradient=&dot_shape=&size=\` overrides)
+- \`GET ${base}/api/v1/qr/presets\` — Public catalog of 10 studio presets, 22 body shapes, 15 eye frames, 18 eye balls, and 5 CTA frame styles
+- \`POST ${base}/api/v1/qr/render\` — Zero-persistence QR render studio (SVG, PNG, poster PDF, data_url, JSON) with \`preset\` & \`auto_fix\`
+- \`POST ${base}/api/v1/qr/batch\` — Batch generate signed QR URLs (and optional inline SVGs) for up to 25 links
+- \`GET ${base}/api/v1/qr/{code}.png|.svg|.pdf|.json?sig=...\` — Directly embeddable signed QR image link (no auth header; supports \`?preset=&fg=&bg=&gradient=&gradient_type=&gradient_angle=&dot_shape=&frame=&frame_label=&download=1&auto_fix=1&size=\` and \`If-None-Match\` 304)
 - \`GET ${base}/api/v1/links/{id}/qr?format=svg|png|pdf|json\` — Render styled QR bytes (with query overrides) or JSON metadata + signed embed URLs
 - \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR colors/gradients (Free+), shapes/logos (Pro+) with scannability validation
 - \`GET / POST ${base}/api/v1/links/{id}/aliases\` — Manage preserved back-half aliases

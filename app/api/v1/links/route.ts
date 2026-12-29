@@ -144,6 +144,8 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     destination?: string;
     title?: string;
     back_half?: string;
+    preset?: string;
+    auto_fix?: boolean;
     qr_style?: unknown;
   } | null;
 
@@ -152,6 +154,8 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
         destination: typeof body?.destination === 'string' ? body.destination.trim() : body?.destination ?? null,
         title: typeof body?.title === 'string' ? body.title.trim() : null,
         back_half: typeof body?.back_half === 'string' ? body.back_half.trim() : null,
+        preset: typeof body?.preset === 'string' ? body.preset.trim() : null,
+        auto_fix: Boolean(body?.auto_fix),
         qr_style: body?.qr_style ?? null,
         environment: auth.actor.environment,
       })
@@ -194,11 +198,13 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
 
   const tier = auth.actor.tier;
 
-  // Validate optional qr_style BEFORE allocating short code or inserting link
+  // Validate optional preset / qr_style BEFORE allocating short code or inserting link
+  const hasStyleInput = Boolean(body?.preset || (body?.qr_style !== undefined && body.qr_style !== null));
   let validatedStyle = DEFAULT_STORED_QR_STYLE;
   let scanCheck = evaluateStoredQrScannability(validatedStyle);
-  if (body?.qr_style !== undefined && body.qr_style !== null) {
-    const parsedStyle = parseQrStyleInput(body.qr_style);
+  let autoFixApplied = false;
+  if (hasStyleInput) {
+    const parsedStyle = parseQrStyleInput(body?.qr_style, undefined, body?.preset);
     if (!parsedStyle.ok) {
       return problemResponse({
         code: parsedStyle.code,
@@ -211,17 +217,25 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
     const checkedStyle = validateQrStyleForTier({
       style: parsedStyle.style,
       tier,
+      autoFix: Boolean(body?.auto_fix),
     });
     if (!checkedStyle.ok) {
-      return problemResponse({
-        code: checkedStyle.code,
-        title: checkedStyle.title,
-        status: checkedStyle.status,
-        detail: checkedStyle.detail,
-      });
+      return NextResponse.json(
+        {
+          type: 'https://my-qr-sandy.vercel.app/docs#errors',
+          code: checkedStyle.code,
+          title: checkedStyle.title,
+          status: checkedStyle.status,
+          detail: checkedStyle.detail,
+          ...(checkedStyle.autoFix ? { auto_fix: checkedStyle.autoFix } : {}),
+          request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+        },
+        { status: checkedStyle.status, headers: { 'Content-Type': 'application/problem+json' } }
+      );
     }
     validatedStyle = checkedStyle.style;
     scanCheck = checkedStyle.scanCheck;
+    autoFixApplied = checkedStyle.autoFixApplied;
   }
 
   // Preserve `null` (unlimited) — never use `?? 5` because `null ?? 5 === 5`.
@@ -309,7 +323,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
         label: body?.title?.trim().slice(0, 80) || code,
         userId: auth.actor.workspaceOwnerId,
         published: true,
-        ...(body?.qr_style ? { qrStyle: validatedStyle as any } : {}),
+        ...(hasStyleInput ? { qrStyle: validatedStyle as any } : {}),
       },
     });
   } catch (err: any) {
@@ -357,6 +371,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
       payload: shortUrl,
       ...qrUrls,
       style: serializeQrStyle(validatedStyle),
+      ...(autoFixApplied ? { auto_fix_applied: true } : {}),
       scan_check: {
         decodes: scanCheck.grade !== 'risky',
         score: scanCheck.score,

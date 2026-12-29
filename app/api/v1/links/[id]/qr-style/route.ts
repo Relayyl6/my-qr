@@ -41,12 +41,12 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
       return problemResponse({ code: 'not_found', title: 'Link not found', status: 404, detail: `Link "${id}" not found.` });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) {
       return problemResponse({ code: 'invalid_request', title: 'Invalid request body', status: 400, detail: 'Expected JSON body.' });
     }
 
-    const parsed = parseQrStyleInput(body, link.qrStyle);
+    const parsed = parseQrStyleInput(body, link.qrStyle, typeof body.preset === 'string' ? body.preset : undefined);
     if (!parsed.ok) {
       return problemResponse({
         code: parsed.code,
@@ -60,14 +60,21 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
     const checked = validateQrStyleForTier({
       style: parsed.style,
       tier: auth.actor.tier,
+      autoFix: Boolean(body.auto_fix),
     });
     if (!checked.ok) {
-      return problemResponse({
-        code: checked.code,
-        title: checked.title,
-        status: checked.status,
-        detail: checked.detail,
-      });
+      return NextResponse.json(
+        {
+          type: 'https://my-qr-sandy.vercel.app/docs#errors',
+          code: checked.code,
+          title: checked.title,
+          status: checked.status,
+          detail: checked.detail,
+          ...(checked.autoFix ? { auto_fix: checked.autoFix } : {}),
+          request_id: `req_${crypto.randomBytes(4).toString('hex')}`,
+        },
+        { status: checked.status, headers: { 'Content-Type': 'application/problem+json' } }
+      );
     }
 
     const updated = await prisma.qrLink.update({
@@ -86,6 +93,8 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
     return NextResponse.json({
       data: {
         id: updated.id,
+        auto_fix_applied: checked.autoFixApplied,
+        ...(checked.autoFix ? { auto_fix: checked.autoFix } : {}),
         qr: {
           payload,
           ...urls,
