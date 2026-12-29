@@ -287,12 +287,12 @@ function ResponseRow({
                   <div key={hName} className="px-3 py-1.5 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
                     <code className="font-mono font-semibold text-foreground sm:w-44 shrink-0">{hName}</code>
                     <span className="font-mono text-[10.5px] text-[#007A52] dark:text-[#00E9A3] shrink-0">
-                      {hSpec?.schema?.type || 'string'}
+                      {formatSchemaType(hSpec?.schema)}
                     </span>
                     <span className="text-muted-foreground flex-1">{hSpec?.description}</span>
-                    {hSpec?.schema?.example && (
+                    {hSpec?.schema?.example !== undefined && (
                       <code className="font-mono text-[10.5px] text-muted-foreground shrink-0">
-                        e.g. {hSpec.schema.example}
+                        e.g. {String(hSpec.schema.example)}
                       </code>
                     )}
                   </div>
@@ -347,7 +347,7 @@ function SchemaCard({
               {name}
             </code>
             <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-white dark:bg-[#080B09] border border-border text-muted-foreground">
-              {schema?.type || 'object'}
+              {formatSchemaType(schema)}
             </span>
           </div>
           {schema?.description && (
@@ -760,7 +760,7 @@ export default function OpenApiSpecExplorerPage() {
             {/* Tabs + Search + Controls */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center p-1 rounded-xl bg-surface-2 border border-border w-fit">
+                <div role="tablist" aria-label="API Explorer views" className="inline-flex items-center p-1 rounded-xl bg-surface-2 border border-border w-fit">
                   {[
                     { id: 'endpoints', label: `Endpoints (${allOperations.length})` },
                     { id: 'schemas', label: `Schemas (${Object.keys(spec.components?.schemas || {}).length})` },
@@ -768,6 +768,8 @@ export default function OpenApiSpecExplorerPage() {
                   ].map((item) => (
                     <button
                       key={item.id}
+                      role="tab"
+                      aria-selected={tab === item.id}
                       type="button"
                       onClick={() => setTab(item.id as 'endpoints' | 'schemas' | 'json')}
                       className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
@@ -823,6 +825,7 @@ export default function OpenApiSpecExplorerPage() {
                         <button
                           key={m}
                           type="button"
+                          aria-pressed={methodFilter === m}
                           onClick={() => setMethodFilter(m)}
                           className={`h-8 px-2 rounded-lg text-[10.5px] font-mono font-bold border cursor-pointer shrink-0 ${
                             methodFilter === m
@@ -848,6 +851,7 @@ export default function OpenApiSpecExplorerPage() {
                     <section key={group.name} className="space-y-2.5">
                       <button
                         type="button"
+                        aria-expanded={!tagCollapsed}
                         onClick={() =>
                           setCollapsedTags((prev) => ({ ...prev, [group.name]: !prev[group.name] }))
                         }
@@ -878,14 +882,16 @@ export default function OpenApiSpecExplorerPage() {
                           {group.operations.map((op) => {
                             const isOpen = Boolean(expandedOps[op.key]);
                             const isTryOpen = Boolean(tryOpenOps[op.key]);
-                            const curlCmd = buildCurlCommand({
-                              spec,
-                              baseUrl: spec.servers?.[0]?.url || 'https://dynamicqr.co/api/v1',
-                              path: op.path,
-                              method: op.method,
-                              op: op.raw,
-                              bearerToken,
-                            });
+                            const curlCmd = isOpen
+                              ? buildCurlCommand({
+                                  spec,
+                                  baseUrl: spec.servers?.[0]?.url || 'https://my-qr-sandy.vercel.app/api/v1',
+                                  path: op.path,
+                                  method: op.method,
+                                  op: op.raw,
+                                  bearerToken,
+                                })
+                              : '';
                             const responseEntries = Object.entries<any>(op.responses).sort(
                               (a, b) => Number(a[0]) - Number(b[0])
                             );
@@ -1010,7 +1016,7 @@ export default function OpenApiSpecExplorerPage() {
 
                                     {/* cURL Snippet */}
                                     <div className="rounded-xl bg-[#11140F] text-[#EEF0EA] p-3.5 flex items-start justify-between gap-3">
-                                      <pre className="font-mono text-[11.5px] leading-5 overflow-x-auto whitespace-pre">
+                                      <pre className="min-w-0 flex-1 font-mono text-[11.5px] leading-5 overflow-x-auto whitespace-pre">
                                         {curlCmd}
                                       </pre>
                                       <button
@@ -1220,8 +1226,15 @@ export default function OpenApiSpecExplorerPage() {
           aria-modal="true"
           aria-labelledby="auth-modal-title"
           onClick={() => setAuthModalOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setAuthModalOpen(false);
+          }}
         >
-          <div
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveToken();
+            }}
             className="w-full max-w-md rounded-2xl border border-border bg-white dark:bg-[#0D110E] shadow-2xl p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1247,16 +1260,18 @@ export default function OpenApiSpecExplorerPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-mono uppercase text-muted-foreground font-semibold">
+              <label htmlFor="dqr-spec-bearer-input" className="text-[11px] font-mono uppercase text-muted-foreground font-semibold">
                 Bearer Token
               </label>
               <div className="relative">
                 <input
+                  id="dqr-spec-bearer-input"
                   type={showToken ? 'text' : 'password'}
                   value={authDraft}
                   onChange={(e) => setAuthDraft(e.target.value)}
                   placeholder="dqr_test_..."
                   autoComplete="off"
+                  autoFocus
                   className="w-full h-10 rounded-xl border border-border bg-[#F7F8F5] dark:bg-[#080B09] pl-3 pr-10 text-xs font-mono"
                 />
                 <button
@@ -1287,15 +1302,14 @@ export default function OpenApiSpecExplorerPage() {
                   Cancel
                 </button>
                 <button
-                  type="button"
-                  onClick={saveToken}
+                  type="submit"
                   className="h-9 px-4 rounded-lg bg-[#007A52] dark:bg-[#00E9A3] text-white dark:text-[#05120C] text-xs font-semibold cursor-pointer hover:opacity-90"
                 >
                   Save Token
                 </button>
               </div>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

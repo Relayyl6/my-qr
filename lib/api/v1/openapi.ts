@@ -555,10 +555,12 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
         RoutingSimulationResult: {
           type: 'object',
           description: 'Result of dry-running conditional routing rules for a hypothetical visitor context.',
+          required: ['destination', 'matchedRuleId', 'matchedLabel', 'usedFallback'],
           properties: {
             destination: { type: 'string', format: 'uri' },
-            matchedRule: { type: ['object', 'null'] },
-            fallbackUsed: { type: 'boolean' },
+            matchedRuleId: { type: ['string', 'null'], description: 'ID of the matched routing rule, or `null` when fallback URL was used.' },
+            matchedLabel: { type: 'string', description: 'Human-readable label of the matched rule (or `"Default destination"`).' },
+            usedFallback: { type: 'boolean', description: 'True when no rule matched and the default destination was returned.' },
           },
         },
         MetricBucket: {
@@ -951,16 +953,17 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
           required: ['data', 'request_id'],
           properties: {
             data: {
-              allOf: [
-                { $ref: '#/components/schemas/WebhookEndpoint' },
-                {
-                  type: 'object',
-                  required: ['signing_secret'],
-                  properties: {
-                    signing_secret: { type: 'string', description: 'Store securely — shown only once on creation or rotation.', example: 'whsec_9a8b7c6d5e4f3g2h1i0j' },
-                  },
-                },
-              ],
+              type: 'object',
+              required: ['id', 'url', 'events', 'enabled', 'signing_secret', 'signature_header'],
+              properties: {
+                id: { type: 'string' },
+                url: { type: 'string', format: 'uri' },
+                description: { type: ['string', 'null'], maxLength: 140 },
+                events: { type: 'array', items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS, '*'] } },
+                enabled: { type: 'boolean' },
+                signing_secret: { type: 'string', description: 'Store securely — shown only once on creation or rotation.', example: 'whsec_9a8b7c6d5e4f3g2h1i0j' },
+                signature_header: { type: 'string', example: 'DQR-Signature' },
+              },
             },
             request_id: { type: 'string' },
           },
@@ -1164,7 +1167,6 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
           description: 'Creates a live or sandbox short link, assigns a short code (or validates your custom `back_half` on Pro+), evaluates default QR scannability, and emits `link.created` webhooks in live mode. Note: `POST /links` returns the created link object at the top level rather than inside a `data` envelope.',
           operationId: 'createLink',
           'x-required-scopes': ['links:write'],
-          parameters: [IDEMPOTENCY_HEADER],
           requestBody: jsonBody(
             'Destination URL and optional metadata for the new short link.',
             {
@@ -1611,7 +1613,7 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
             {
               type: 'object',
               properties: {
-                device: { type: 'string', enum: ['ios', 'android', 'desktop', 'tablet'], default: 'ios' },
+                device: { type: 'string', enum: ['ios', 'android', 'desktop'], default: 'ios' },
                 hour: { type: 'integer', minimum: 0, maximum: 23, description: 'Hour of day (0..23).' },
                 country: { type: 'string', example: 'NG', description: 'Two-letter ISO country code.' },
               },
@@ -1633,8 +1635,9 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
               {
                 data: {
                   destination: 'https://apps.apple.com/app/example',
-                  matchedRule: { id: 'rr_01', label: 'iOS App Store' },
-                  fallbackUsed: false,
+                  matchedRuleId: 'rr_01',
+                  matchedLabel: 'iOS App Store',
+                  usedFallback: false,
                 },
                 request_id: 'req_a1b2c3d4',
               }
@@ -2294,7 +2297,6 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
           description: 'Validates rows in dry-run mode by default (`commit: false`), optionally saves a reviewable draft (`save_draft: true` -> 201), or immediately creates links (`commit: true` -> 201) with 24h revert support. Requires Pro+.',
           operationId: 'createImport',
           'x-required-scopes': ['links:write'],
-          parameters: [IDEMPOTENCY_HEADER],
           requestBody: jsonBody(
             'Bulk link rows and execution flags.',
             {
@@ -2302,7 +2304,7 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
               required: ['rows'],
               properties: {
                 kind: { type: 'string', default: 'dynamic_link' },
-                mode: { type: 'string', enum: ['create', 'update', 'upsert'], default: 'create' },
+                mode: { type: 'string', enum: ['create'], default: 'create', description: 'Currently executes link creation rows.' },
                 commit: { type: 'boolean', default: false, description: 'When `false`, runs validation only (dry-run).' },
                 save_draft: { type: 'boolean', default: false, description: 'When `true` and `commit: false`, persists a draft import job you can later apply via `/imports/{id}/apply`.' },
                 rows: {
@@ -2541,11 +2543,11 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
             'HTTPS webhook endpoint configuration.',
             {
               type: 'object',
-              required: ['url', 'events'],
+              required: ['url'],
               properties: {
                 url: { type: 'string', format: 'uri', description: 'Must be a public HTTPS URL.' },
-                description: { type: 'string', maxLength: 240 },
-                events: { type: 'array', minItems: 1, items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS] } },
+                description: { type: 'string', maxLength: 140 },
+                events: { type: 'array', description: 'Defaults to `link.created`, `link.updated`, `link.deleted`, `link.scan_batch` when omitted. Supports `"*"` wildcard.', items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS, '*'] } },
               },
             },
             {
@@ -2559,10 +2561,19 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
               'Created endpoint with one-time signing_secret',
               { $ref: '#/components/schemas/WebhookCreatedResponse' },
               {
-                data: { ...WEBHOOK_EXAMPLE, signing_secret: 'whsec_9a8b7c6d5e4f3g2h1i0j' },
+                data: {
+                  id: WEBHOOK_EXAMPLE.id,
+                  url: WEBHOOK_EXAMPLE.url,
+                  description: WEBHOOK_EXAMPLE.description,
+                  events: WEBHOOK_EXAMPLE.events,
+                  enabled: true,
+                  signing_secret: 'whsec_9a8b7c6d5e4f3g2h1i0j',
+                  signature_header: 'DQR-Signature',
+                },
                 request_id: 'req_a1b2c3d4',
               }
             ),
+            '402': problemResponseSpec('Maximum of 20 webhook endpoints per workspace reached', 'limit_reached', 'Webhook endpoint limit reached', 402, 'Maximum of 20 webhook endpoints per workspace.', origin),
             ...ERROR_RESPONSES,
           },
         },
@@ -2596,9 +2607,9 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
             {
               type: 'object',
               properties: {
-                events: { type: 'array', items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS] } },
+                events: { type: 'array', items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS, '*'] } },
                 enabled: { type: 'boolean' },
-                description: { type: 'string', maxLength: 240 },
+                description: { type: 'string', maxLength: 140 },
                 rotate_secret: { type: 'boolean', description: 'Rotate signing secret with 24h dual-signature overlap (also accepts `rotateSecret`).' },
               },
             },
@@ -2607,16 +2618,30 @@ export function generateOpenApiSpec(baseUrl = 'https://dynamicqr.co') {
           ),
           responses: {
             '200': jsonResponse(
-              'Updated webhook endpoint',
+              'Updated webhook endpoint (includes one-time `signing_secret` when `rotate_secret: true`)',
               {
                 type: 'object',
                 required: ['data', 'request_id'],
                 properties: {
-                  data: { $ref: '#/components/schemas/WebhookEndpoint' },
+                  data: {
+                    type: 'object',
+                    required: ['id', 'url', 'events', 'enabled'],
+                    properties: {
+                      id: { type: 'string' },
+                      url: { type: 'string', format: 'uri' },
+                      description: { type: ['string', 'null'] },
+                      events: { type: 'array', items: { type: 'string', enum: [...SUPPORTED_WEBHOOK_EVENTS, '*'] } },
+                      enabled: { type: 'boolean' },
+                      consecutive_failures: { type: 'integer' },
+                      disabled_reason: { type: ['string', 'null'] },
+                      secret_overlap_ends_at: { type: ['string', 'null'], format: 'date-time' },
+                      signing_secret: { type: 'string', description: 'Returned once only when `rotate_secret: true`.' },
+                    },
+                  },
                   request_id: { type: 'string' },
                 },
               },
-              { data: WEBHOOK_EXAMPLE, request_id: 'req_a1b2c3d4' }
+              { data: { ...WEBHOOK_EXAMPLE, signing_secret: 'whsec_rotated_once_only' }, request_id: 'req_a1b2c3d4' }
             ),
             ...ERROR_RESPONSES,
           },

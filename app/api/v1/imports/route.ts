@@ -76,9 +76,9 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
   if (maxRows <= 0) {
     return problemResponse({
       code: 'entitlement_required',
-      title: 'Bulk import requires a paid plan',
+      title: 'Bulk import requires an account',
       status: 403,
-      detail: 'Upgrade to Pro, Plus, or Ultra to run bulk imports.',
+      detail: 'Sign in to run bulk imports (Free includes up to 25 rows per job; higher tiers support larger batches).',
     });
   }
 

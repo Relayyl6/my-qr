@@ -77,7 +77,6 @@ const LANG_LABELS: Record<LangTab, string> = {
 const SNIPPETS: Record<LangTab, string> = {
   curl: `curl -X POST ${BASE_ORIGIN}/api/v1/links \\
   -H "Authorization: Bearer $DQR_API_KEY" \\
-  -H "Idempotency-Key: 6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10" \\
   -H "Content-Type: application/json" \\
   -d '{
     "destination": "https://example.com/menu",
@@ -88,14 +87,14 @@ const SNIPPETS: Record<LangTab, string> = {
 
 const dqr = new DynamicQR({ apiKey: process.env.DQR_API_KEY! });
 
-const { data: link } = await dqr.links.create({
+const link = await dqr.links.create({
   destination: 'https://example.com/menu',
   title: 'Table tent menu',
   backHalf: 'menu-ikoyi',
 });
 
 // Update destination later with optimistic concurrency
-await dqr.links.update(link.id, {
+await dqr.links.update(String(link.id), {
   destination: 'https://example.com/evening-menu',
   ifMatch: String(link.version),
 });`,
@@ -105,7 +104,6 @@ res = requests.post(
     "${BASE_ORIGIN}/api/v1/links",
     headers={
         "Authorization": f"Bearer {os.environ['DQR_API_KEY']}",
-        "Idempotency-Key": "6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10",
     },
     json={
         "destination": "https://example.com/menu",
@@ -129,7 +127,6 @@ func main() {
 	req, _ := http.NewRequest("POST", "${BASE_ORIGIN}/api/v1/links", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+os.Getenv("DQR_API_KEY"))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Idempotency-Key", "6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil { panic(err) }
@@ -150,7 +147,6 @@ var req = HttpRequest.newBuilder()
     .uri(URI.create("${BASE_ORIGIN}/api/v1/links"))
     .header("Authorization", "Bearer " + System.getenv("DQR_API_KEY"))
     .header("Content-Type", "application/json")
-    .header("Idempotency-Key", "6f1c2b7e-0a54-4d57-9c1e-2f3a8b1d9a10")
     .POST(HttpRequest.BodyPublishers.ofString(payload))
     .build();
 

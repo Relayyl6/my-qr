@@ -2,10 +2,15 @@
 
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { formatSchemaType, getRefName, resolveSchemaRef } from './openapiUtils';
+import { formatSchemaType, getRefName, resolveSchemaRef, schemaIsType } from './openapiUtils';
 
 export function renderJsonHighlighted(jsonText: string) {
-  return jsonText.split('\n').map((line, idx) => {
+  const lines = jsonText.split('\n');
+  // Avoid massive DOM trees when displaying huge documents (e.g. full OpenAPI JSON response)
+  if (lines.length > 600) {
+    return jsonText;
+  }
+  return lines.map((line, idx) => {
     const keyMatch = line.match(/^(\s*)"([^"]+)":\s*(.*)$/);
     if (keyMatch) {
       const [, indent, key, rest] = keyMatch;
@@ -69,9 +74,9 @@ function EnumPills({ values }: { values?: unknown[] }) {
   return (
     <div className="flex flex-wrap items-center gap-1 mt-1">
       <span className="text-[10px] font-mono text-muted-foreground uppercase">enum:</span>
-      {values.map((v) => (
+      {values.map((v, idx) => (
         <code
-          key={String(v)}
+          key={`${idx}:${JSON.stringify(v)}`}
           className="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 font-mono text-[10px]"
         >
           {JSON.stringify(v)}
@@ -96,14 +101,15 @@ function PropertyRow({
 }) {
   const refName = getRefName(schema);
   const resolved = resolveSchemaRef(spec, schema);
-  const arrayItemRef = schema?.type === 'array' ? getRefName(schema.items) : null;
-  const resolvedItem = schema?.type === 'array' ? resolveSchemaRef(spec, schema.items) : null;
+  const isArraySchema = schemaIsType(resolved, 'array');
+  const arrayItemRef = isArraySchema ? getRefName(resolved.items) : null;
+  const resolvedItem = isArraySchema ? resolveSchemaRef(spec, resolved.items) : null;
   const isObjectWithProps = Boolean(resolved?.properties && Object.keys(resolved.properties).length > 0);
   const isArrayOfObjects = Boolean(
-    schema?.type === 'array' && resolvedItem?.properties && Object.keys(resolvedItem.properties).length > 0
+    isArraySchema && resolvedItem?.properties && Object.keys(resolvedItem.properties).length > 0
   );
-  const isOneOf = Array.isArray(schema?.oneOf);
-  const isAllOf = Array.isArray(schema?.allOf);
+  const isOneOf = Array.isArray(resolved?.oneOf);
+  const isAllOf = Array.isArray(resolved?.allOf);
   const expandable = depth < 4 && (isObjectWithProps || isArrayOfObjects || isOneOf || isAllOf);
 
   const [open, setOpen] = useState(depth === 0 && Boolean(refName) === false && !isArrayOfObjects);
@@ -172,7 +178,7 @@ function PropertyRow({
           )}
           {isOneOf && (
             <div className="divide-y divide-border/70">
-              {schema.oneOf.map((branch: any, idx: number) => (
+              {resolved.oneOf.map((branch: any, idx: number) => (
                 <div key={idx} className="p-2">
                   <span className="font-mono text-[10px] uppercase text-muted-foreground px-1">
                     Option {idx + 1}: {formatSchemaType(branch)}
@@ -184,7 +190,7 @@ function PropertyRow({
           )}
           {isAllOf && (
             <div className="divide-y divide-border/70">
-              {schema.allOf.map((branch: any, idx: number) => (
+              {resolved.allOf.map((branch: any, idx: number) => (
                 <div key={idx}>
                   <SchemaViewer spec={spec} schema={branch} depth={depth + 1} />
                 </div>
@@ -240,7 +246,22 @@ export function SchemaViewer({
     );
   }
 
-  if (resolved?.type === 'array' && resolved.items) {
+  if (Array.isArray(resolved?.oneOf) && depth < 4) {
+    return (
+      <div className="divide-y divide-border/70">
+        {resolved.oneOf.map((part: any, i: number) => (
+          <div key={i} className="p-2">
+            <span className="font-mono text-[10px] uppercase text-muted-foreground px-1">
+              Option {i + 1}: {formatSchemaType(part)}
+            </span>
+            <SchemaViewer spec={spec} schema={part} depth={depth + 1} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (schemaIsType(resolved, 'array') && resolved.items && depth < 4) {
     const itemRef = getRefName(resolved.items);
     const resolvedItem = resolveSchemaRef(spec, resolved.items);
     return (

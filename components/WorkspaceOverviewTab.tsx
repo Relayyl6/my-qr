@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
 import {
   Sparkles,
   Search,
@@ -615,7 +616,8 @@ export default function WorkspaceOverviewTab({
       const dev = (scan.device || 'ios').toLowerCase();
       const devBadge = dev.includes('android') ? 'Android' : dev.includes('desk') ? 'Desktop' : 'iOS';
       const devColor = devBadge === 'Android' ? '#2EC4B6' : devBadge === 'Desktop' ? '#F5B938' : '#4E82EE';
-      const loc = scan.city && scan.country ? `${scan.city.replace(/%20/g, ' ')}, ${scan.country}` : scan.country || scan.city || 'Edge Route';
+      const sanitized = sanitizeDisplayLocation(scan.city, scan.region, scan.country);
+      const loc = sanitized.city && sanitized.country ? `${sanitized.city}, ${sanitized.country}` : sanitized.country || sanitized.city || 'Edge Route';
       const linkTitle = scan.qrLink?.label || scan.qrLink?.shortCode || (scan.targetUrl ? 'Direct Redirect' : 'Dynamic Route');
 
       events.push({
@@ -635,7 +637,8 @@ export default function WorkspaceOverviewTab({
       const devBadge = dev.includes('android') ? 'Android' : dev.includes('ios') ? 'iOS' : dev.includes('mobile') ? 'Mobile' : 'Desktop';
       const devColor = ev.subType === 'vcard' ? '#2EC4B6' : ev.subType === 'menu' ? '#A259FF' : ev.subType === 'shortener' ? '#F5B938' : '#FF7849';
       const typeLabel = ev.subType === 'vcard' ? 'vCard Visit' : ev.subType === 'menu' ? 'Profile Scan' : ev.subType === 'shortener' ? 'Link Click' : 'Wi-Fi Scan';
-      const loc = ev.city && ev.country ? `${ev.city}, ${ev.country}` : ev.country || ev.city || 'Direct Visit';
+      const sanitized = sanitizeDisplayLocation(ev.city, null, ev.country);
+      const loc = sanitized.city && sanitized.country ? `${sanitized.city}, ${sanitized.country}` : sanitized.country || sanitized.city || 'Direct Visit';
 
       events.push({
         id: ev.id,

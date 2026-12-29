@@ -1,11 +1,21 @@
 // components/docs/openapiUtils.ts — Helpers for $ref resolution, example generation, cURL & Postman v2.1 export
 
-export function resolveSchemaRef(spec: any, schema: any, depth = 0): any {
-  if (!schema || depth > 8) return schema;
+export function resolveSchemaRef(spec: any, schema: any, seen = new Set<string>(), depth = 0): any {
+  if (!schema || depth > 10) return schema;
   if (schema.$ref && typeof schema.$ref === 'string') {
     const refName = schema.$ref.replace(/^#\/components\/schemas\//, '');
+    if (seen.has(refName)) return schema;
     const resolved = spec?.components?.schemas?.[refName];
-    if (resolved) return resolveSchemaRef(spec, resolved, depth + 1);
+    if (resolved) {
+      const nextSeen = new Set(seen);
+      nextSeen.add(refName);
+      const { $ref: _ignored, ...siblings } = schema;
+      const merged =
+        Object.keys(siblings).length > 0 && typeof resolved === 'object'
+          ? { ...resolved, ...siblings }
+          : resolved;
+      return resolveSchemaRef(spec, merged, nextSeen, depth + 1);
+    }
   }
   return schema;
 }
@@ -17,6 +27,13 @@ export function getRefName(schema: any): string | null {
   return null;
 }
 
+export function schemaIsType(schema: any, targetType: string): boolean {
+  if (!schema) return false;
+  if (schema.type === targetType) return true;
+  if (Array.isArray(schema.type)) return schema.type.includes(targetType);
+  return false;
+}
+
 export function formatSchemaType(schema: any): string {
   if (!schema) return 'any';
   const refName = getRefName(schema);
@@ -24,12 +41,16 @@ export function formatSchemaType(schema: any): string {
   if (Array.isArray(schema.oneOf)) {
     return schema.oneOf.map((s: any) => formatSchemaType(s)).join(' | ');
   }
+  if (Array.isArray(schema.anyOf)) {
+    return schema.anyOf.map((s: any) => formatSchemaType(s)).join(' | ');
+  }
   if (Array.isArray(schema.allOf)) {
     return schema.allOf.map((s: any) => formatSchemaType(s)).join(' & ');
   }
   const typeVal = Array.isArray(schema.type) ? schema.type.join(' | ') : schema.type;
-  if (typeVal === 'array') {
-    return `array<${formatSchemaType(schema.items)}>`;
+  if (schemaIsType(schema, 'array') && schema.items) {
+    const base = `array<${formatSchemaType(schema.items)}>`;
+    return Array.isArray(schema.type) && schema.type.includes('null') ? `${base} | null` : base;
   }
   if (typeVal) {
     return schema.format ? `${typeVal} (${schema.format})` : typeVal;
@@ -61,11 +82,18 @@ export function buildExampleFromSchema(spec: any, schema: any, seen = new Set<st
     }, {});
   }
 
-  if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0) {
-    return buildExampleFromSchema(spec, schema.oneOf[0], seen);
+  if (schema.default !== undefined) return schema.default;
+
+  const variants = Array.isArray(schema.oneOf)
+    ? schema.oneOf
+    : Array.isArray(schema.anyOf)
+    ? schema.anyOf
+    : null;
+  if (variants && variants.length > 0) {
+    const nonNull = variants.find((v: any) => v?.type !== 'null') || variants[0];
+    return buildExampleFromSchema(spec, nonNull, seen);
   }
 
-  if (schema.default !== undefined) return schema.default;
   if (Array.isArray(schema.enum) && schema.enum.length > 0) return schema.enum[0];
 
   const primaryType = Array.isArray(schema.type)
@@ -76,6 +104,9 @@ export function buildExampleFromSchema(spec: any, schema: any, seen = new Set<st
     const out: Record<string, any> = {};
     for (const [k, prop] of Object.entries(schema.properties || {})) {
       out[k] = buildExampleFromSchema(spec, prop, seen);
+    }
+    if (Object.keys(out).length === 0 && schema.additionalProperties && typeof schema.additionalProperties === 'object') {
+      out.example_key = buildExampleFromSchema(spec, schema.additionalProperties, seen);
     }
     return out;
   }
@@ -112,6 +143,10 @@ export function isOperationPublic(spec: any, op: any): boolean {
   return Array.isArray(sec) && sec.length === 0;
 }
 
+function escapeDoubleQuotedShell(val: string): string {
+  return val.replace(/(["\\$`])/g, '\\$1');
+}
+
 export function buildCurlCommand(params: {
   spec: any;
   baseUrl: string;
@@ -123,7 +158,8 @@ export function buildCurlCommand(params: {
   const { spec, baseUrl, path, method, op, bearerToken } = params;
   const resolvedPath = path.replace(/\{([^}]+)\}/g, (_, name) => {
     const p = (op?.parameters || []).find((x: any) => x.in === 'path' && x.name === name);
-    return String(p?.schema?.example ?? `:${name}`);
+    const val = p?.schema?.example !== undefined ? String(p.schema.example) : `:${name}`;
+    return val.startsWith(':') ? val : encodeURIComponent(val);
   });
   const queryParams = (op?.parameters || []).filter(
     (p: any) => p.in === 'query' && p.required
@@ -134,10 +170,11 @@ export function buildCurlCommand(params: {
         .join('&')}`
     : '';
 
-  const parts = [`curl -X ${method.toUpperCase()} "${baseUrl}${resolvedPath}${qs}"`];
+  const safeUrl = escapeDoubleQuotedShell(`${baseUrl}${resolvedPath}${qs}`);
+  const parts = [`curl -X ${method.toUpperCase()} "${safeUrl}"`];
   if (!isOperationPublic(spec, op)) {
     const token = bearerToken?.trim() || 'dqr_test_YOUR_API_KEY';
-    parts.push(`  -H "Authorization: Bearer ${token}"`);
+    parts.push(`  -H "Authorization: Bearer ${escapeDoubleQuotedShell(token)}"`);
   }
 
   const jsonBody = op?.requestBody?.content?.['application/json'];
@@ -154,7 +191,16 @@ export function buildCurlCommand(params: {
 }
 
 export function buildPostmanCollection(spec: any) {
-  const baseUrl = String(spec?.servers?.[0]?.url || 'https://dynamicqr.co/api/v1').replace(/\/+$/, '');
+  const rawBaseUrl = String(spec?.servers?.[0]?.url || 'https://my-qr-sandy.vercel.app/api/v1').replace(/\/+$/, '');
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL(rawBaseUrl);
+  } catch {
+    parsedBase = new URL('https://my-qr-sandy.vercel.app/api/v1');
+  }
+  const protocol = parsedBase.protocol.replace(/:$/, '');
+  const basePathSegments = parsedBase.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  const hostValue = parsedBase.host;
   const tagMap = new Map<string, any[]>();
 
   for (const [rawPath, methodsObj] of Object.entries<any>(spec?.paths || {})) {
@@ -165,7 +211,7 @@ export function buildPostmanCollection(spec: any) {
       if (!tagMap.has(tag)) tagMap.set(tag, []);
 
       const pmPath = rawPath.replace(/\{([^}]+)\}/g, ':$1');
-      const pathSegments = pmPath.replace(/^\/+/, '').split('/').filter(Boolean);
+      const pathSegments = [...basePathSegments, ...pmPath.replace(/^\/+/, '').split('/').filter(Boolean)];
       const pathVars = (op?.parameters || [])
         .filter((p: any) => p.in === 'path')
         .map((p: any) => ({
@@ -181,6 +227,10 @@ export function buildPostmanCollection(spec: any) {
           description: p.description || '',
           disabled: !p.required,
         }));
+      const activeQueryStr = queryVars
+        .filter((q: any) => !q.disabled)
+        .map((q: any) => `${encodeURIComponent(q.key)}=${encodeURIComponent(q.value)}`)
+        .join('&');
       const headers: Array<{ key: string; value: string; description?: string; disabled?: boolean }> = [];
       for (const p of (op?.parameters || []).filter((x: any) => x.in === 'header')) {
         headers.push({
@@ -203,6 +253,7 @@ export function buildPostmanCollection(spec: any) {
         };
       }
 
+      const fullRawPath = pathSegments.join('/');
       const item: any = {
         name: op?.summary || `${method} ${rawPath}`,
         request: {
@@ -210,8 +261,9 @@ export function buildPostmanCollection(spec: any) {
           header: headers,
           ...(body ? { body } : {}),
           url: {
-            raw: `{{baseUrl}}${pmPath}`,
-            host: ['{{baseUrl}}'],
+            raw: `${protocol}://{{apiHost}}/${fullRawPath}${activeQueryStr ? `?${activeQueryStr}` : ''}`,
+            protocol,
+            host: ['{{apiHost}}'],
             path: pathSegments,
             ...(queryVars.length ? { query: queryVars } : {}),
             ...(pathVars.length ? { variable: pathVars } : {}),
@@ -238,7 +290,7 @@ export function buildPostmanCollection(spec: any) {
       bearer: [{ key: 'token', value: '{{apiKey}}', type: 'string' }],
     },
     variable: [
-      { key: 'baseUrl', value: baseUrl, type: 'string' },
+      { key: 'apiHost', value: hostValue, type: 'string' },
       { key: 'apiKey', value: 'dqr_test_YOUR_API_KEY', type: 'string' },
     ],
     item: Array.from(tagMap.entries()).map(([name, items]) => ({

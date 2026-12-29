@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, Copy, Loader2, Play, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Download, Loader2, Play, RotateCcw } from 'lucide-react';
 import { getMediaExample, isOperationPublic } from './openapiUtils';
 import { renderJsonHighlighted } from './SchemaViewer';
 
@@ -12,6 +12,26 @@ interface TryItOutProps {
   op: any;
   bearerToken: string;
 }
+
+const HTTP_STATUS_TEXT: Record<number, string> = {
+  200: 'OK',
+  201: 'Created',
+  202: 'Accepted',
+  204: 'No Content',
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  402: 'Payment Required',
+  403: 'Forbidden',
+  404: 'Not Found',
+  409: 'Conflict',
+  410: 'Gone',
+  412: 'Precondition Failed',
+  415: 'Unsupported Media Type',
+  422: 'Unprocessable Entity',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+  503: 'Service Unavailable',
+};
 
 export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryItOutProps) {
   const parameters: any[] = Array.isArray(op?.parameters) ? op.parameters : [];
@@ -26,7 +46,7 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     const initial: Record<string, string> = {};
     for (const p of parameters) {
       const key = `${p.in}:${p.name}`;
-      if (p?.schema?.example !== undefined) {
+      if ((p.required || p.in === 'path') && p?.schema?.example !== undefined) {
         initial[key] = String(p.schema.example);
       } else if (p?.schema?.default !== undefined) {
         initial[key] = String(p.schema.default);
@@ -39,7 +59,10 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
 
   const [bodyText, setBodyText] = useState(defaultBodyText);
   const [sending, setSending] = useState(false);
-  const [copiedRes, setCopiedRes] = useState(false);
+  const [copiedRes, setCopiedRes] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [svgPreviewUrl, setSvgPreviewUrl] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
   const [result, setResult] = useState<{
     status: number;
     statusText: string;
@@ -52,10 +75,28 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     requestUrl: string;
   } | null>(null);
 
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!result?.contentType?.includes('svg') || !result.body.trim().startsWith('<svg')) {
+      setSvgPreviewUrl(null);
+      return;
+    }
+    const blob = new Blob([result.body], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    setSvgPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [result]);
+
   const isPublic = isOperationPublic(spec, op);
+  const bodyInputId = `try-body-${method}-${path.replace(/[^a-z0-9]/gi, '_')}`;
 
   const runRequest = async () => {
-    setSending(true);
+    abortRef.current?.abort();
     setResult(null);
 
     let resolvedPath = path;
@@ -65,10 +106,38 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     for (const p of parameters) {
       const val = (paramValues[`${p.in}:${p.name}`] || '').trim();
       if (p.in === 'path') {
-        resolvedPath = resolvedPath.replace(`{${p.name}}`, encodeURIComponent(val || p.name));
+        if (!val || val === '.' || val === '..') {
+          setResult({
+            status: 0,
+            statusText: 'Missing Parameter',
+            durationMs: 0,
+            contentType: 'text/plain',
+            headers: [],
+            body: `Required path parameter "${p.name}" is empty or invalid.`,
+            isJson: false,
+            error: `Enter a valid value for path parameter "${p.name}" before sending.`,
+            requestUrl: '',
+          });
+          return;
+        }
+        resolvedPath = resolvedPath.replace(`{${p.name}}`, encodeURIComponent(val));
       } else if (p.in === 'query' && val) {
         query.set(p.name, val);
       } else if (p.in === 'header' && val) {
+        if (/[\r\n]/.test(val)) {
+          setResult({
+            status: 0,
+            statusText: 'Invalid Header',
+            durationMs: 0,
+            contentType: 'text/plain',
+            headers: [],
+            body: `Header "${p.name}" cannot contain newline characters.`,
+            isJson: false,
+            error: `Remove line breaks from header "${p.name}".`,
+            requestUrl: '',
+          });
+          return;
+        }
         headers[p.name] = val;
       }
     }
@@ -82,7 +151,6 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
       try {
         JSON.parse(bodyText);
       } catch (err) {
-        setSending(false);
         setResult({
           status: 0,
           statusText: 'Client JSON Error',
@@ -102,6 +170,9 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
 
     const qs = query.toString();
     const url = `/api/v1${resolvedPath}${qs ? `?${qs}` : ''}`;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setSending(true);
     const started = performance.now();
 
     try {
@@ -110,6 +181,7 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
         headers,
         body: requestBody,
         cache: 'no-store',
+        signal: controller.signal,
       });
       const durationMs = Math.round(performance.now() - started);
       const contentType = res.headers.get('content-type') || 'text/plain';
@@ -125,14 +197,23 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
         }
       }
       const interestingHeaders: Array<[string, string]> = [];
-      for (const h of ['content-type', 'etag', 'x-request-id', 'x-dqr-payload', 'x-dqr-scan-check', 'retry-after']) {
+      for (const h of [
+        'content-type',
+        'content-disposition',
+        'cache-control',
+        'etag',
+        'x-request-id',
+        'x-dqr-payload',
+        'x-dqr-scan-check',
+        'retry-after',
+      ]) {
         const val = res.headers.get(h);
         if (val) interestingHeaders.push([h, val]);
       }
 
       setResult({
         status: res.status,
-        statusText: res.statusText || (res.ok ? 'OK' : 'Error'),
+        statusText: res.statusText || HTTP_STATUS_TEXT[res.status] || (res.ok ? 'OK' : 'Error'),
         durationMs,
         contentType,
         headers: interestingHeaders,
@@ -140,7 +221,8 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
         isJson,
         requestUrl: url,
       });
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setResult({
         status: 0,
         statusText: 'Network Error',
@@ -153,7 +235,10 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
         requestUrl: url,
       });
     } finally {
-      setSending(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setSending(false);
+      }
     }
   };
 
@@ -162,7 +247,7 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     for (const p of parameters) {
       const key = `${p.in}:${p.name}`;
       reset[key] =
-        p?.schema?.example !== undefined
+        (p.required || p.in === 'path') && p?.schema?.example !== undefined
           ? String(p.schema.example)
           : p?.schema?.default !== undefined
           ? String(p.schema.default)
@@ -171,6 +256,26 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
     setParamValues(reset);
     setBodyText(defaultBodyText);
     setResult(null);
+  };
+
+  const downloadResponse = () => {
+    if (!result) return;
+    const ext = result.contentType.includes('svg')
+      ? 'svg'
+      : result.contentType.includes('vcard')
+      ? 'vcf'
+      : result.isJson
+      ? 'json'
+      : 'txt';
+    const blob = new Blob([result.body], { type: result.contentType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dynamicqr-response.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -189,8 +294,9 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            disabled={sending}
             onClick={resetInputs}
-            className="h-7 px-2.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-1 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            className="h-7 px-2.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-1 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
@@ -227,7 +333,9 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
                     onChange={(e) => setParamValues((prev) => ({ ...prev, [key]: e.target.value }))}
                     className="w-full h-8 rounded-lg border border-border bg-[#F7F8F5] dark:bg-[#080B09] px-2.5 text-xs font-mono"
                   >
-                    {!p.required && <option value="">(omit)</option>}
+                    {(!p.required || !enums.includes(paramValues[key] ?? '')) && (
+                      <option value="">{p.required ? 'Select…' : '(omit)'}</option>
+                    )}
                     {enums.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
@@ -252,7 +360,9 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
       {jsonMedia && ['POST', 'PUT', 'PATCH'].includes(method) && (
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-muted-foreground">Request JSON Body</span>
+            <label htmlFor={bodyInputId} className="text-[11px] font-mono text-muted-foreground">
+              Request JSON Body
+            </label>
             <button
               type="button"
               onClick={() => {
@@ -268,6 +378,7 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
             </button>
           </div>
           <textarea
+            id={bodyInputId}
             value={bodyText}
             onChange={(e) => setBodyText(e.target.value)}
             rows={Math.min(12, Math.max(5, bodyText.split('\n').length + 1))}
@@ -297,21 +408,41 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
                 </code>
               )}
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(result.body);
-                  setCopiedRes(true);
-                  window.setTimeout(() => setCopiedRes(false), 1600);
-                } catch {}
-              }}
-              className="h-6 px-2 rounded border border-border bg-white dark:bg-[#0D110E] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
-            >
-              {copiedRes ? <Check className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3]" /> : <Copy className="w-3 h-3" />}
-              <span>{copiedRes ? 'Copied' : 'Copy'}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              {(result.contentType.includes('svg') || result.contentType.includes('vcard')) && (
+                <button
+                  type="button"
+                  onClick={downloadResponse}
+                  className="h-6 px-2 rounded border border-border bg-white dark:bg-[#0D110E] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Download</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(result.body);
+                    setCopiedRes('ok');
+                  } catch {
+                    setCopiedRes('fail');
+                  }
+                  window.setTimeout(() => setCopiedRes('idle'), 1600);
+                }}
+                className="h-6 px-2 rounded border border-border bg-white dark:bg-[#0D110E] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedRes === 'ok' ? <Check className="w-3 h-3 text-[#007A52] dark:text-[#00E9A3]" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedRes === 'ok' ? 'Copied' : copiedRes === 'fail' ? 'Failed' : 'Copy'}</span>
+              </button>
+            </div>
           </div>
+
+          {result.error && (
+            <div className="px-3 py-2 border-b border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11.5px] font-medium">
+              {result.error}
+            </div>
+          )}
 
           {result.headers.length > 0 && (
             <div className="px-3 py-1.5 border-b border-border/60 bg-white/60 dark:bg-[#0D110E]/60 flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] font-mono">
@@ -320,6 +451,13 @@ export function OperationTryItOut({ spec, path, method, op, bearerToken }: TryIt
                   <strong className="text-foreground">{k}:</strong> {v}
                 </span>
               ))}
+            </div>
+          )}
+
+          {svgPreviewUrl && (
+            <div className="p-4 border-b border-border/60 bg-white flex items-center justify-center">
+              {/* Rendered via Blob URL inside <img> so arbitrary SVG script tags can never execute */}
+              <img src={svgPreviewUrl} alt="Rendered QR code preview" className="w-40 h-40 object-contain" />
             </div>
           )}
 

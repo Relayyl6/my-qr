@@ -1,4 +1,4 @@
-// app/api/mcp/route.ts — Authenticated Remote HTTP JSON-RPC 2.0 MCP Server (Workstream W)
+// app/api/mcp/route.ts — Authenticated Remote Streamable HTTP JSON-RPC 2.0 MCP Server
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
@@ -20,17 +20,26 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
+const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, MCP-Protocol-Version, Mcp-Session-Id',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id, MCP-Protocol-Version',
+};
+
 const MCP_TOOLS = [
   {
     name: 'validate_url',
     description: 'Validate and normalize a destination URL for DynamicQR links.',
-    readOnly: true,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: { type: 'object', required: ['url'], properties: { url: { type: 'string' } } },
   },
   {
     name: 'evaluate_qr_scannability',
     description: 'Compute contrast ratio and scannability score for a QR style.',
-    readOnly: true,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       required: ['fgHex', 'bgHex', 'quietZoneModules', 'logoCoveragePct', 'errorCorrection'],
@@ -46,25 +55,25 @@ const MCP_TOOLS = [
   {
     name: 'list_looks',
     description: 'List all 18 publish-time Looks available for storefronts and vCards.',
-    readOnly: true,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: { type: 'object', properties: { target: { type: 'string', enum: ['storefront', 'vcard'] } } },
   },
   {
     name: 'list_links',
     description: 'List active QR links in the authenticated workspace.',
-    readOnly: true,
-    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 50 } } },
   },
   {
     name: 'get_link',
     description: 'Fetch a single QR link by ID in the authenticated workspace.',
-    readOnly: true,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
   },
   {
     name: 'create_link',
     description: 'Create a new dynamic short link (counts against your daily workspace write limit).',
-    readOnly: false,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     inputSchema: {
       type: 'object',
       required: ['destination'],
@@ -74,7 +83,7 @@ const MCP_TOOLS = [
   {
     name: 'update_link',
     description: 'Update an existing link destination or title (counts against your daily workspace write limit).',
-    readOnly: false,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -83,13 +92,37 @@ const MCP_TOOLS = [
   },
   {
     name: 'get_usage',
-    description: 'Check current workspace plan limits and active usage counts.',
-    readOnly: true,
+    description: 'Check current workspace plan limits, link usage, and today’s MCP write quota.',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: { type: 'object', properties: {} },
   },
 ];
 
-async function consumeMcpWriteQuota(workspaceId: string, tier: keyof typeof ENTITLEMENTS): Promise<{ allowed: boolean; limit: number; used: number }> {
+function toolSuccess(id: string | number | null, payload: unknown) {
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: {
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
+    },
+  };
+}
+
+function toolError(id: string | number | null, code: string, message: string) {
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: {
+      isError: true,
+      content: [{ type: 'text', text: JSON.stringify({ code, message }) }],
+    },
+  };
+}
+
+async function consumeMcpWriteQuota(
+  workspaceId: string,
+  tier: keyof typeof ENTITLEMENTS
+): Promise<{ allowed: boolean; limit: number; used: number; dayKey: string }> {
   const limit = ENTITLEMENTS[tier]?.mcp_writes_per_day ?? 5;
   const dayKey = new Date().toISOString().slice(0, 10);
 
@@ -111,56 +144,58 @@ async function consumeMcpWriteQuota(workspaceId: string, tier: keyof typeof ENTI
   });
   const used = current?.writeCount ?? limit;
 
-  if (inc.count === 0) {
-    return { allowed: false, limit, used };
-  }
-
-  return { allowed: true, limit, used };
+  return { allowed: inc.count > 0, limit, used, dayKey };
 }
 
-const SUPPORTED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
-
-export async function GET() {
-  return new NextResponse(null, {
-    status: 405,
-    headers: { Allow: 'POST, DELETE' },
-  });
+async function refundMcpWriteQuota(workspaceId: string, dayKey: string): Promise<void> {
+  await prisma.mcpDailyWriteCounter
+    .updateMany({
+      where: { workspaceId, dayKey, writeCount: { gt: 0 } },
+      data: { writeCount: { decrement: 1 } },
+    })
+    .catch(() => {});
 }
 
-export async function DELETE() {
-  return new NextResponse(null, { status: 204 });
+async function allocateUniqueShortCode(): Promise<string> {
+  for (let i = 0; i < 10; i += 1) {
+    const len = i < 7 ? 5 : 7;
+    const candidate = generateBase62Code(len);
+    if (isReservedRootSlug(candidate)) continue;
+    const [clash, aliasClash] = await Promise.all([
+      prisma.qrLink.findFirst({ where: { slugFold: candidate.toLowerCase() }, select: { id: true } }),
+      prisma.linkAlias.findUnique({ where: { slugFold: candidate.toLowerCase() }, select: { id: true } }),
+    ]);
+    if (!clash && !aliasClash) return candidate;
+  }
+  return generateBase62Code(8);
 }
 
-export async function POST(req: NextRequest) {
-  let body: JsonRpcRequest | null = null;
-  try {
-    const rawText = await req.text();
-    body = JSON.parse(rawText) as JsonRpcRequest;
-  } catch {
-    return NextResponse.json(
-      { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } },
-      { status: 400 }
-    );
-  }
-  const id = body?.id ?? null;
-
-  if (!body || body.jsonrpc !== '2.0' || !body.method) {
-    return NextResponse.json(
-      { jsonrpc: '2.0', id, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' } },
-      { status: 400 }
-    );
+async function handleSingleMessage(
+  req: NextRequest,
+  body: JsonRpcRequest
+): Promise<{ status: number; payload: unknown | null }> {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || body.jsonrpc !== '2.0' || typeof body.method !== 'string' || !body.method) {
+    return {
+      status: 400,
+      payload: {
+        jsonrpc: '2.0',
+        id: (body as JsonRpcRequest)?.id ?? null,
+        error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' },
+      },
+    };
   }
 
-  // Streamable HTTP MCP notifications (no id, e.g. notifications/initialized) must return 202 Accepted
-  if (body.method.startsWith('notifications/')) {
-    return new NextResponse(null, { status: 202 });
+  const hasId = Object.prototype.hasOwnProperty.call(body, 'id') && body.id !== undefined;
+  const id = body.id ?? null;
+
+  // JSON-RPC notifications (no `id`) must return 202 Accepted with no body
+  if (!hasId) {
+    return { status: 202, payload: null };
   }
 
   if (body.method === 'ping') {
-    return NextResponse.json({ jsonrpc: '2.0', id, result: {} });
+    return { status: 200, payload: { jsonrpc: '2.0', id, result: {} } };
   }
-
-  try {
 
   if (body.method === 'initialize') {
     const requestedVersion =
@@ -168,42 +203,41 @@ export async function POST(req: NextRequest) {
     const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requestedVersion)
       ? requestedVersion
       : '2025-03-26';
-    return NextResponse.json({
-      jsonrpc: '2.0',
-      id,
-      result: {
-        protocolVersion,
-        serverInfo: { name: 'dynamicqr-mcp', version: '1.2.0' },
-        capabilities: { tools: {} },
+    return {
+      status: 200,
+      payload: {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion,
+          serverInfo: { name: 'dynamicqr-mcp', version: '1.2.1' },
+          capabilities: { tools: {} },
+        },
       },
-    });
+    };
   }
 
   if (body.method === 'tools/list') {
-    return NextResponse.json({
-      jsonrpc: '2.0',
-      id,
-      result: {
-        tools: MCP_TOOLS.map((t) => ({
-          ...t,
-          annotations: {
-            readOnlyHint: t.readOnly,
-            destructiveHint: false,
-            idempotentHint: t.readOnly,
-          },
-        })),
+    return {
+      status: 200,
+      payload: {
+        jsonrpc: '2.0',
+        id,
+        result: { tools: MCP_TOOLS },
       },
-    });
+    };
   }
 
   if (body.method === 'tools/call') {
     const name = String(body.params?.name || '');
-    const args = (body.params?.arguments as Record<string, unknown>) || {};
+    const args = (body.params?.arguments && typeof body.params.arguments === 'object'
+      ? body.params.arguments
+      : {}) as Record<string, unknown>;
 
     // Public utility tools (read-only, zero tenant data)
     if (name === 'validate_url') {
       const result = validateDestinationUrl(String(args.url || ''));
-      return NextResponse.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(result) }] } });
+      return { status: 200, payload: toolSuccess(id, result) };
     }
     if (name === 'evaluate_qr_scannability') {
       const result = evaluateQrScannability({
@@ -215,22 +249,30 @@ export async function POST(req: NextRequest) {
           ? String(args.errorCorrection)
           : 'M') as 'L' | 'M' | 'Q' | 'H',
       });
-      return NextResponse.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(result) }] } });
+      return { status: 200, payload: toolSuccess(id, result) };
     }
     if (name === 'list_looks') {
       const target = args.target === 'storefront' || args.target === 'vcard' ? args.target : null;
       const items = target ? LOOKS_CATALOG.filter((l) => l.target === target) : LOOKS_CATALOG;
-      return NextResponse.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(items) }] } });
+      return { status: 200, payload: toolSuccess(id, items) };
     }
 
     // Authenticated workspace tools
     const isWrite = name === 'create_link' || name === 'update_link';
-    const auth = await resolveV1Auth(req, isWrite ? 'links:write' : 'links:read');
+    let auth = await resolveV1Auth(req, isWrite ? 'links:write' : 'links:read');
+    if (!auth.ok && name === 'get_usage' && auth.status === 403) {
+      // Allow analytics:read-only keys to call get_usage just like REST GET /api/v1/usage
+      auth = await resolveV1Auth(req, 'analytics:read');
+    }
     if (!auth.ok) {
-      return NextResponse.json(
-        { jsonrpc: '2.0', id, error: { code: -32001, message: auth.detail } },
-        { status: auth.status }
-      );
+      return {
+        status: auth.status,
+        payload: {
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32001, message: auth.detail },
+        },
+      };
     }
 
     if (name === 'list_links') {
@@ -242,31 +284,29 @@ export async function POST(req: NextRequest) {
         take: limit,
         select: { id: true, label: true, shortCode: true, destinationUrl: true, scanCount: true },
       });
-      return NextResponse.json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                links.map((l) => ({
-                  id: l.id,
-                  title: l.label,
-                  short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
-                  destination: l.destinationUrl,
-                  scans: l.scanCount,
-                }))
-              ),
-            },
-          ],
-        },
-      });
+      return {
+        status: 200,
+        payload: toolSuccess(
+          id,
+          links.map((l) => ({
+            id: l.id,
+            title: l.label,
+            short_url: formatShortUrl({ code: l.shortCode }, { domain: APP_URL }),
+            destination: l.destinationUrl,
+            scans: l.scanCount,
+          }))
+        ),
+      };
     }
 
     if (name === 'get_link') {
       const link = await prisma.qrLink.findFirst({
-        where: { id: typeof args.id === 'string' ? args.id : '', userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
+        where: {
+          id: typeof args.id === 'string' ? args.id : '',
+          userId: auth.actor.workspaceOwnerId,
+          environment: auth.actor.environment,
+          isArchived: false,
+        },
         select: {
           id: true,
           label: true,
@@ -280,61 +320,76 @@ export async function POST(req: NextRequest) {
         },
       });
       if (!link) {
-        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32004, message: 'Link not found' } }, { status: 404 });
+        return { status: 200, payload: toolError(id, 'not_found', 'Link not found in this workspace environment.') };
       }
-      return NextResponse.json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                id: link.id,
-                title: link.label,
-                code: link.shortCode,
-                short_url: formatShortUrl({ code: link.shortCode }, { domain: APP_URL }),
-                destination: link.destinationUrl,
-                scans: link.scanCount,
-                status: link.published ? 'active' : 'paused',
-                version: link.version,
-                created_at: link.createdAt.toISOString(),
-                updated_at: link.updatedAt.toISOString(),
-              }),
-            },
-          ],
-        },
-      });
+      return {
+        status: 200,
+        payload: toolSuccess(id, {
+          id: link.id,
+          title: link.label,
+          code: link.shortCode,
+          short_url: formatShortUrl({ code: link.shortCode }, { domain: APP_URL }),
+          destination: link.destinationUrl,
+          scans: link.scanCount,
+          status: link.published ? 'active' : 'paused',
+          version: link.version,
+          created_at: link.createdAt.toISOString(),
+          updated_at: link.updatedAt.toISOString(),
+        }),
+      };
     }
 
     if (name === 'get_usage') {
-      const linksCount = await prisma.qrLink.count({
-        where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
-      });
-      return NextResponse.json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                tier: auth.actor.tier,
-                environment: auth.actor.environment,
-                links_used: linksCount,
-                links_limit: ENTITLEMENTS[auth.actor.tier]?.links_total === undefined ? 5 : ENTITLEMENTS[auth.actor.tier].links_total,
-                mcp_writes_per_day: ENTITLEMENTS[auth.actor.tier]?.mcp_writes_per_day ?? 5,
-              }),
-            },
-          ],
-        },
-      });
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const ent = ENTITLEMENTS[auth.actor.tier];
+      const [linksCount, counter, wsBudget] = await Promise.all([
+        prisma.qrLink.count({
+          where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
+        }),
+        prisma.mcpDailyWriteCounter
+          .findUnique({
+            where: { workspaceId_dayKey: { workspaceId: auth.actor.workspaceId, dayKey } },
+            select: { writeCount: true },
+          })
+          .catch(() => null),
+        prisma.workspaceAiBudget
+          .findUnique({
+            where: { workspaceId: auth.actor.workspaceId },
+            select: { monthlyLimitCents: true, usedCents: true },
+          })
+          .catch(() => null),
+      ]);
+      const writeLimit = ent?.mcp_writes_per_day ?? 5;
+      const writesUsed = counter?.writeCount ?? 0;
+      const entBudgetUsd = Number(((ent?.ai_credits_monthly_cents ?? 0) / 100).toFixed(2));
+      const aiLimitUsd = wsBudget
+        ? Number(Math.max(wsBudget.monthlyLimitCents / 100, entBudgetUsd).toFixed(2))
+        : entBudgetUsd;
+      const aiUsedUsd = wsBudget ? Number((Number(wsBudget.usedCents) / 100).toFixed(4)) : 0;
+
+      return {
+        status: 200,
+        payload: toolSuccess(id, {
+          tier: auth.actor.tier,
+          environment: auth.actor.environment,
+          links_used: linksCount,
+          links_limit: ent?.links_total === undefined ? 5 : ent.links_total,
+          mcp_writes_per_day: writeLimit,
+          mcp_writes_used_today: writesUsed,
+          mcp_writes_remaining: Math.max(0, writeLimit - writesUsed),
+          ai_budget_monthly: {
+            used_usd: aiUsedUsd,
+            limit_usd: aiLimitUsd,
+            remaining_usd: Number(Math.max(0, aiLimitUsd - aiUsedUsd).toFixed(4)),
+          },
+        }),
+      };
     }
 
     if (name === 'create_link') {
       const check = validateDestinationUrl(typeof args.destination === 'string' ? args.destination : '');
       if (!check.ok) {
-        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: check.message } }, { status: 400 });
+        return { status: 200, payload: toolError(id, 'invalid_request', check.message) };
       }
       const maxLinks = ENTITLEMENTS[auth.actor.tier]?.links_total;
       if (maxLinks !== null && maxLinks !== undefined && auth.actor.environment === 'live') {
@@ -342,47 +397,64 @@ export async function POST(req: NextRequest) {
           where: { userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
         });
         if (currentCount >= maxLinks) {
-          return NextResponse.json(
-            { jsonrpc: '2.0', id, error: { code: -32003, message: `Plan link limit reached (${currentCount}/${maxLinks}). Upgrade to create more links.` } },
-            { status: 403 }
-          );
+          return {
+            status: 200,
+            payload: toolError(
+              id,
+              'limit_reached',
+              `Plan link limit reached (${currentCount}/${maxLinks}). Upgrade to create more links.`
+            ),
+          };
         }
       }
-      let code = '';
-      for (let i = 0; i < 8; i++) {
-        const candidate = generateBase62Code(5);
-        if (isReservedRootSlug(candidate)) continue;
-        const [clash, aliasClash] = await Promise.all([
-          prisma.qrLink.findFirst({ where: { slugFold: candidate.toLowerCase() }, select: { id: true } }),
-          prisma.linkAlias.findUnique({ where: { slugFold: candidate.toLowerCase() }, select: { id: true } }),
-        ]);
-        if (!clash && !aliasClash) {
-          code = candidate;
-          break;
-        }
-      }
-      if (!code) code = generateBase62Code(7);
       const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
       if (!quota.allowed) {
-        return NextResponse.json(
-          { jsonrpc: '2.0', id, error: { code: -32029, message: `Daily MCP write cap reached (${quota.used}/${quota.limit}).` } },
-          { status: 429 }
-        );
+        return {
+          status: 200,
+          payload: toolError(
+            id,
+            'rate_limited',
+            `Daily MCP write cap reached (${quota.used}/${quota.limit}). Resets at 00:00 UTC.`
+          ),
+        };
       }
-      const cleanTitle = typeof args.title === 'string' && args.title.trim() ? args.title.trim().slice(0, 80) : code;
-      const created = await prisma.qrLink.create({
-        data: {
-          shortCode: code,
-          slugFold: code.toLowerCase(),
-          environment: auth.actor.environment,
-          rootAllowed: true,
-          qrPayloadKind: 'root',
-          destinationUrl: check.url,
-          label: cleanTitle,
-          userId: auth.actor.workspaceOwnerId,
-          published: true,
-        },
-      });
+
+      const cleanTitle = typeof args.title === 'string' && args.title.trim() ? args.title.trim().slice(0, 80) : null;
+      let created: { id: string; shortCode: string; destinationUrl: string; label: string | null } | null = null;
+      try {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const code = await allocateUniqueShortCode();
+          try {
+            created = await prisma.qrLink.create({
+              data: {
+                shortCode: code,
+                slugFold: code.toLowerCase(),
+                environment: auth.actor.environment,
+                rootAllowed: true,
+                qrPayloadKind: 'root',
+                destinationUrl: check.url,
+                label: cleanTitle || code,
+                userId: auth.actor.workspaceOwnerId,
+                published: true,
+              },
+              select: { id: true, shortCode: true, destinationUrl: true, label: true },
+            });
+            break;
+          } catch (err: any) {
+            if (err?.code === 'P2002' && attempt < 2) continue;
+            throw err;
+          }
+        }
+      } catch (err) {
+        await refundMcpWriteQuota(auth.actor.workspaceId, quota.dayKey);
+        throw err;
+      }
+
+      if (!created) {
+        await refundMcpWriteQuota(auth.actor.workspaceId, quota.dayKey);
+        return { status: 200, payload: toolError(id, 'conflict', 'Could not allocate a unique short code. Retry.') };
+      }
+
       if (auth.actor.environment === 'live') {
         emitWebhookEventAsync({
           workspaceId: auth.actor.workspaceId,
@@ -390,54 +462,86 @@ export async function POST(req: NextRequest) {
           payload: { id: created.id, short_code: created.shortCode, destination: created.destinationUrl, source: 'mcp' },
         });
       }
-      return NextResponse.json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({
-                id: created.id,
-                short_url: formatShortUrl({ code: created.shortCode }, { domain: APP_URL }),
-                destination: created.destinationUrl,
-              }),
-            },
-          ],
-        },
-      });
+      return {
+        status: 200,
+        payload: toolSuccess(id, {
+          id: created.id,
+          title: created.label,
+          short_url: formatShortUrl({ code: created.shortCode }, { domain: APP_URL }),
+          destination: created.destinationUrl,
+        }),
+      };
     }
 
     if (name === 'update_link') {
       const existing = await prisma.qrLink.findFirst({
-        where: { id: typeof args.id === 'string' ? args.id : '', userId: auth.actor.workspaceOwnerId, environment: auth.actor.environment, isArchived: false },
+        where: {
+          id: typeof args.id === 'string' ? args.id : '',
+          userId: auth.actor.workspaceOwnerId,
+          environment: auth.actor.environment,
+          isArchived: false,
+        },
       });
       if (!existing) {
-        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32004, message: 'Link not found' } }, { status: 404 });
+        return { status: 200, payload: toolError(id, 'not_found', 'Link not found in this workspace environment.') };
       }
       const data: { destinationUrl?: string; label?: string; version?: { increment: number } } = {};
-      if (typeof args.destination === 'string') {
-        const check = validateDestinationUrl(args.destination);
+      if (args.destination !== undefined) {
+        const check = validateDestinationUrl(typeof args.destination === 'string' ? args.destination : '');
         if (!check.ok) {
-          return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: check.message } }, { status: 400 });
+          return { status: 200, payload: toolError(id, 'invalid_request', check.message) };
         }
         data.destinationUrl = check.url;
       }
-      if (typeof args.title === 'string' && args.title.trim()) {
+      if (args.title !== undefined) {
+        if (typeof args.title !== 'string' || !args.title.trim()) {
+          return { status: 200, payload: toolError(id, 'validation_error', 'title must be a non-empty string.') };
+        }
         data.label = args.title.trim().slice(0, 80);
       }
       if (Object.keys(data).length === 0) {
-        return NextResponse.json({ jsonrpc: '2.0', id, error: { code: -32602, message: 'Provide destination or title to update.' } }, { status: 400 });
+        return { status: 200, payload: toolError(id, 'validation_error', 'Provide destination or title to update.') };
       }
       data.version = { increment: 1 };
       const quota = await consumeMcpWriteQuota(auth.actor.workspaceId, auth.actor.tier);
       if (!quota.allowed) {
-        return NextResponse.json(
-          { jsonrpc: '2.0', id, error: { code: -32029, message: `Daily MCP write cap reached (${quota.used}/${quota.limit}).` } },
-          { status: 429 }
-        );
+        return {
+          status: 200,
+          payload: toolError(
+            id,
+            'rate_limited',
+            `Daily MCP write cap reached (${quota.used}/${quota.limit}). Resets at 00:00 UTC.`
+          ),
+        };
       }
-      const updated = await prisma.qrLink.update({ where: { id: existing.id }, data });
+      let updatedCount = 0;
+      try {
+        const res = await prisma.qrLink.updateMany({
+          where: {
+            id: existing.id,
+            userId: auth.actor.workspaceOwnerId,
+            environment: auth.actor.environment,
+            isArchived: false,
+            version: existing.version,
+          },
+          data,
+        });
+        updatedCount = res.count;
+      } catch (err) {
+        await refundMcpWriteQuota(auth.actor.workspaceId, quota.dayKey);
+        throw err;
+      }
+      if (updatedCount === 0) {
+        await refundMcpWriteQuota(auth.actor.workspaceId, quota.dayKey);
+        return {
+          status: 200,
+          payload: toolError(id, 'stale_version', 'Link was modified or archived concurrently. Re-read with get_link and retry.'),
+        };
+      }
+      const updated = await prisma.qrLink.findUnique({ where: { id: existing.id } });
+      if (!updated) {
+        return { status: 200, payload: toolError(id, 'not_found', 'Link not found after update.') };
+      }
       if (auth.actor.environment === 'live') {
         emitWebhookEventAsync({
           workspaceId: auth.actor.workspaceId,
@@ -445,28 +549,108 @@ export async function POST(req: NextRequest) {
           payload: { id: updated.id, short_code: updated.shortCode, destination: updated.destinationUrl, source: 'mcp' },
         });
       }
-      return NextResponse.json({
-        jsonrpc: '2.0',
-        id,
-        result: { content: [{ type: 'text', text: JSON.stringify({ id: updated.id, destination: updated.destinationUrl, version: updated.version }) }] },
-      });
+      return {
+        status: 200,
+        payload: toolSuccess(id, {
+          id: updated.id,
+          title: updated.label,
+          destination: updated.destinationUrl,
+          version: updated.version,
+        }),
+      };
     }
 
+    return { status: 200, payload: toolError(id, 'unknown_tool', `Unknown tool: ${name}`) };
+  }
+
+  // Per MCP Streamable HTTP 2025-03-26, HTTP 404 means invalid session — unknown JSON-RPC method returns HTTP 200 + -32601
+  return {
+    status: 200,
+    payload: { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${body.method}` } },
+  };
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET() {
+  return new NextResponse(null, {
+    status: 405,
+    headers: { ...CORS_HEADERS, Allow: 'POST, DELETE, OPTIONS' },
+  });
+}
+
+export async function DELETE() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function POST(req: NextRequest) {
+  const contentType = req.headers.get('content-type') || '';
+  if (contentType && !contentType.toLowerCase().includes('application/json')) {
     return NextResponse.json(
-      { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${name}` } },
-      { status: 400 }
+      { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Unsupported Content-Type; expected application/json.' } },
+      { status: 415, headers: CORS_HEADERS }
     );
   }
 
-  return NextResponse.json(
-    { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${body.method}` } },
-    { status: 404 }
-  );
+  const protocolHeader = req.headers.get('mcp-protocol-version');
+  if (protocolHeader && !SUPPORTED_PROTOCOL_VERSIONS.has(protocolHeader.trim())) {
+    return NextResponse.json(
+      {
+        jsonrpc: '2.0',
+        id: null,
+        error: {
+          code: -32600,
+          message: `Unsupported MCP-Protocol-Version "${protocolHeader}". Supported: 2025-03-26, 2024-11-05.`,
+        },
+      },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    const rawText = await req.text();
+    parsed = JSON.parse(rawText);
+  } catch {
+    return NextResponse.json(
+      { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  try {
+    // Support JSON-RPC 2.0 batch requests per MCP Streamable HTTP 2025-03-26
+    if (Array.isArray(parsed)) {
+      if (parsed.length === 0) {
+        return NextResponse.json(
+          { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Empty JSON-RPC batch.' } },
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const results = await Promise.all(parsed.map((item) => handleSingleMessage(req, item as JsonRpcRequest)));
+      const responseItems = results.filter((r) => r.payload !== null).map((r) => r.payload);
+      if (responseItems.length === 0) {
+        return new NextResponse(null, { status: 202, headers: CORS_HEADERS });
+      }
+      return NextResponse.json(responseItems, { status: 200, headers: CORS_HEADERS });
+    }
+
+    const res = await handleSingleMessage(req, parsed as JsonRpcRequest);
+    if (res.payload === null) {
+      return new NextResponse(null, { status: res.status, headers: CORS_HEADERS });
+    }
+    return NextResponse.json(res.payload, { status: res.status, headers: CORS_HEADERS });
   } catch (err) {
     console.error('[MCP POST]', err);
     return NextResponse.json(
-      { jsonrpc: '2.0', id, error: { code: -32603, message: 'Internal server error' } },
-      { status: 500 }
+      {
+        jsonrpc: '2.0',
+        id: (parsed as JsonRpcRequest)?.id ?? null,
+        error: { code: -32603, message: 'Internal server error' },
+      },
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 }

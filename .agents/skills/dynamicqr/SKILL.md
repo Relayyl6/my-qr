@@ -41,8 +41,8 @@ If a call fails 2–3 times, stop. Read the `code` and `detail` in the error bod
 **5. Read before you write, and respect concurrency.**
 `GET /links/{id}` returns `ETag: "<version>"`. Send it back as `If-Match: "<version>"` on `PATCH`. A `412 stale_version` means someone else changed it — re-read, re-apply, retry once.
 
-**6. Make writes safely retryable.**
-Send `Idempotency-Key: <uuid>` on `POST /links` and `POST /imports`. A retried request with the same key replays the original result instead of creating duplicates.
+**6. Make bulk imports safely retryable.**
+Send `Idempotency-Key: <uuid>` on committed `POST /imports` (`commit: true`). A retried request with the same key replays the original job instead of duplicating links. (For `POST /links`, check before retrying — `Idempotency-Key` is not persisted there.)
 
 **7. Security checklist.** Run through this whenever a task touches keys, webhooks, routing, or user data:
 
@@ -159,7 +159,7 @@ Discover via the spec: `GET /api/v1/openapi.json` (or browse `/docs/spec`, which
 - `GET /links/{id}/qr` returns SVG by default; add `?format=json` for style + `scan_check`.
 - `PATCH /links/{id}` accepts `destination`, `title`, `short_code`, `status`, `tracking` (UTM `params`, `conflictPolicy`, OpenGraph `og`), `notes`, `tags`.
 - Pages: `POST /pages` creates a **draft**; nothing is public until `POST /pages/{id}/publish`. `is_edited: true` means the draft differs from what's live.
-- Imports: `POST /imports` with `commit: false` is a dry run. `save_draft: true` persists a reviewable job → `POST /imports/{id}/apply`. Committed jobs can be undone within 24h via `/undo`.
+- Imports: `POST /imports` with `commit: false` is a dry run. `save_draft: true` persists a reviewable job → `POST /imports/{id}/apply`. Committed jobs can be undone within 24h via `/undo` (requires `links:delete` scope).
 
 SDK equivalent:
 
@@ -177,7 +177,7 @@ Always read `code` + `detail` first and quote `request_id` when reporting issues
 | Signal | Meaning | Fix |
 | --- | --- | --- |
 | `401 unauthenticated` / MCP `-32001` | Missing, malformed, revoked, or expired token | Check header & prefix; create a new key |
-| `403 entitlement_required` | Feature not in plan (e.g. live keys need Ultra, device/geo routing needs Plus) | Tell the user; don't retry |
+| `403 entitlement_required` | Feature not in plan (e.g. live keys need Ultra, device/OS routing needs Pro+, geo/country routing & webhooks need Plus+) | Tell the user; don't retry |
 | `403 forbidden` | Missing scope or role too low | Recreate key with scope / have an owner create it |
 | `403 sandbox_restricted` | Sandbox key used for a live-only action | Use a `dqr_live_` key |
 | `403 ip_not_allowed` | Caller IP not in key allowlist | Update allowlist or call from an allowed host |

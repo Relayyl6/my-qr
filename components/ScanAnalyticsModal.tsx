@@ -282,7 +282,26 @@ export default function ScanAnalyticsModal({
 
   const handleExportCsv = () => {
     if (!data) return;
-    const headers = ['Scanned At', 'Device', 'OS', 'Browser', 'Country', 'City', 'Accuracy', 'ISP', 'Timezone', 'Referrer', 'Routing Rule'];
+    const headers = [
+      'Scanned At',
+      'Device',
+      'OS',
+      'Browser',
+      'Country',
+      'City',
+      'Accuracy',
+      'Confidence',
+      'Verified Votes',
+      'Total Sources',
+      'Spread (km)',
+      'Carrier CGNAT',
+      'State Auto-Corrected',
+      'Alternative Locations',
+      'ISP',
+      'Timezone',
+      'Referrer',
+      'Routing Rule',
+    ];
     const rows = data.recentEvents.map((ev) => [
       `"${ev.scannedAt}"`,
       `"${ev.device || ''}"`,
@@ -291,18 +310,28 @@ export default function ScanAnalyticsModal({
       `"${ev.country || ''}"`,
       `"${(ev.city || '').replace(/"/g, '""')}"`,
       `"${ev.locationSource || ''}"`,
+      `"${ev.geoConfidence || ''}"`,
+      `"${ev.geoVerifiedVotes ?? ''}"`,
+      `"${ev.geoTotalSources ?? ''}"`,
+      `"${ev.geoSpreadKm ?? ''}"`,
+      `"${ev.geoCarrierCgnat ? 'true' : 'false'}"`,
+      `"${ev.geoRegionCorrected ? 'true' : 'false'}"`,
+      `"${(ev.geoAlternatives?.join(' | ') || '').replace(/"/g, '""')}"`,
       `"${(ev.isp || '').replace(/"/g, '""')}"`,
       `"${(ev.timezone || '').replace(/"/g, '""')}"`,
       `"${(ev.referrer || 'Direct').replace(/"/g, '""')}"`,
       `"${(ev.ruleLabel || 'Default Target').replace(/"/g, '""')}"`,
     ]);
-    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = encodeURI(csv);
+    a.href = url;
     a.download = `analytics-${data.item.code.replace(/[^a-z0-9]/gi, '-')}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   if (!mounted || !isOpen) return null;

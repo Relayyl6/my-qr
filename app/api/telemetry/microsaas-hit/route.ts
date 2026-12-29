@@ -140,6 +140,14 @@ export async function POST(req: NextRequest) {
         lat,
         lng,
         locationSource,
+        geoConfidence: ctx.geoConfidence ?? null,
+        geoVerifiedVotes: ctx.geoVerifiedVotes ?? null,
+        geoTotalSources: ctx.geoTotalSources ?? null,
+        geoSpreadKm: ctx.geoSpreadKm ?? null,
+        geoCarrierCgnat: ctx.geoCarrierCgnat ?? null,
+        geoRegionCorrected: ctx.geoRegionCorrected ?? null,
+        geoAlternatives: ctx.geoAlternatives ?? null,
+        geoConsensusNote: ctx.geoConsensusNote ?? null,
         ipHash: ctx.ipHash,
         referrer: ctx.referrer?.slice(0, 300) || null,
       };
@@ -173,7 +181,12 @@ export async function POST(req: NextRequest) {
           sameSite: 'lax',
           path: '/',
           maxAge: 60 * 60 * 24,
-          secure: process.env.NODE_ENV === 'production',
+          secure:
+            process.env.VERCEL === '1' ||
+            (process.env.NODE_ENV === 'production' &&
+              !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(
+                process.env.NEXT_PUBLIC_APP_URL?.replace(/^https?:\/\//i, '') || ''
+              )),
         }
       );
     }

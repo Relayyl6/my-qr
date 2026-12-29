@@ -1,12 +1,15 @@
 import { prisma } from '@/lib/prisma';
 import { purgeOldVisitorSessions } from '@/lib/telemetry/sessionRetention';
 import {
-  getCachedVerifiedGeo,
-  setCachedVerifiedGeo,
+  getCachedIpCandidates,
+  isValidGeoCoord,
+  normalizeRegionLabel,
+  setCachedIpCandidates,
   verifyGeoConsensus,
   type GeoCandidate,
   type GeoConfidence,
 } from '@/lib/geo/verifyGeo';
+import { isBlockedIpAddress } from '@/lib/webhooks/security';
 import crypto from 'crypto';
 
 export interface VisitPayload {
@@ -137,7 +140,7 @@ export async function reverseGeocodeCoords(
 
     const locality = rawLocality && rawLocality.toLowerCase() !== rawCity.toLowerCase() ? rawLocality : null;
     const city = rawCity || rawLocality || null;
-    return { locality, city, region, country };
+    return { locality, city, region: normalizeRegionLabel(region, country), country };
   } catch {
     return { locality: null, city: null, region: null, country: null };
   }
@@ -159,12 +162,9 @@ export function formatPrecisionCity(city?: string | null, locality?: string | nu
 }
 
 /**
- * Multi-layer precision IP geolocation.
- * 1. Queries ipwho.is (detailed city/region/ISP)
- * 2. Fallbacks to ipinfo.io
- * 3. Fallbacks to freeipapi.com
- * 4. Fallbacks to ipapi.co
- * 5. Fallbacks to Vercel/Cloudflare edge network headers
+ * Multi-layer precision IP geolocation using concurrent 6-source consensus:
+ * ipinfo.io, edge headers, ipwho.is, ipapi.co, freeipapi.com, and ip-api.com
+ * with Haversine clustering, CGNAT carrier detection, and NG town->state validation.
  */
 export async function resolveGeo(
   ip: string | null,
@@ -191,38 +191,14 @@ export async function resolveGeo(
     source: 'edge_header',
   };
 
-  if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.')) {
+  const cleanIp = (ip || '').trim();
+  if (!cleanIp || isBlockedIpAddress(cleanIp)) {
     return fallback;
   }
 
-  // Return cached verified consensus for this IP (15-min TTL) so rapid scans never
-  // rate-limit free providers or flip-flop between conflicting carrier hubs.
-  const cached = getCachedVerifiedGeo(ip);
-  if (cached) {
-    return {
-      country: cached.country || edge.country || null,
-      region: cached.region || edge.region || null,
-      city: cached.city || edge.city || null,
-      locality: cached.locality,
-      lat: cached.lat ?? edge.lat ?? null,
-      lng: cached.lng ?? edge.lng ?? null,
-      timezone: cached.timezone || edge.timezone || null,
-      isp: cached.isp,
-      source: cached.totalSources > 1 ? 'ip_triangulated' : 'edge_header',
-      confidence: cached.confidence,
-      verifiedVotes: cached.verifiedVotes,
-      totalSources: cached.totalSources,
-      spreadKm: cached.spreadKm,
-      carrierCgnat: cached.carrierCgnat,
-      regionCorrected: cached.regionCorrected,
-      alternatives: cached.alternatives,
-      consensusNote: cached.consensusNote,
-    };
-  }
-
-  // Concurrent 6-source verification (5 IP providers + edge headers as an explicit voter).
-  // Uses weighted consensus, Haversine spatial clustering (60 km), CGNAT detection, and
-  // Nigerian town->state validation so a single stale outlier can never beat consensus.
+  // Concurrent 6-source verification (5 IP providers + per-request edge headers as an explicit voter).
+  // Pure IP-provider candidates are cached separately so caller edge headers never bleed across requests.
+  const hasIpInfoToken = Boolean(process.env.IPINFO_TOKEN);
   const edgeCandidate: GeoCandidate | null =
     edge.country || edge.region || edge.city
       ? {
@@ -231,169 +207,174 @@ export async function resolveGeo(
           region: edge.region || null,
           city: edge.city || null,
           locality: null,
-          lat: edge.lat ?? null,
-          lng: edge.lng ?? null,
+          lat: isValidGeoCoord(edge.lat, edge.lng) ? edge.lat : null,
+          lng: isValidGeoCoord(edge.lat, edge.lng) ? (edge.lng as number) : null,
           timezone: edge.timezone || null,
           isp: null,
         }
       : null;
 
-  const fetchIpApi = async (): Promise<GeoCandidate | null> => {
-    try {
-      const res = await fetch(
-        `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode,regionName,city,district,lat,lon,timezone,isp,org`,
-        { signal: AbortSignal.timeout(2000), headers: { Accept: 'application/json' } }
-      );
-      if (!res.ok) return null;
-      const d = await res.json();
-      if (d?.status !== 'success' || (!d.city && !d.countryCode)) return null;
-      return {
-        provider: 'ip_api',
-        country: d.countryCode || null,
-        region: d.regionName || null,
-        city: d.city || null,
-        locality: d.district?.trim() || null,
-        lat: typeof d.lat === 'number' ? d.lat : null,
-        lng: typeof d.lon === 'number' ? d.lon : null,
-        timezone: d.timezone || null,
-        isp: d.isp || d.org || null,
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  const fetchIpWho = async (): Promise<GeoCandidate | null> => {
-    try {
-      const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
-        signal: AbortSignal.timeout(2000),
-        headers: { Accept: 'application/json' },
-      });
-      if (!res.ok) return null;
-      const d = await res.json();
-      if (!d || d.success === false || (!d.city && !d.country_code)) return null;
-      return {
-        provider: 'ipwho',
-        country: d.country_code || null,
-        region: d.region || null,
-        city: d.city || null,
-        locality: null,
-        lat: typeof d.latitude === 'number' ? d.latitude : null,
-        lng: typeof d.longitude === 'number' ? d.longitude : null,
-        timezone: d.timezone?.id || null,
-        isp: d.connection?.isp || d.connection?.org || null,
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  const hasIpInfoToken = Boolean(process.env.IPINFO_TOKEN);
-  const fetchIpInfo = async (): Promise<GeoCandidate | null> => {
-    try {
-      const token = process.env.IPINFO_TOKEN;
-      const url = token
-        ? `https://ipinfo.io/${encodeURIComponent(ip)}?token=${token}`
-        : `https://ipinfo.io/${encodeURIComponent(ip)}/json`;
-      const res = await fetch(url, {
-        signal: AbortSignal.timeout(2000),
-        headers: { Accept: 'application/json' },
-        next: { revalidate: 3600 },
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!data.country && !data.city) return null;
-      let lat: number | null = null;
-      let lng: number | null = null;
-      if (data.loc && typeof data.loc === 'string') {
-        const parts = data.loc.split(',');
-        lat = parseFloat(parts[0]) || null;
-        lng = parseFloat(parts[1]) || null;
+  let providerResults = getCachedIpCandidates(cleanIp);
+  if (!providerResults) {
+    const fetchIpApi = async (): Promise<GeoCandidate | null> => {
+      try {
+        const res = await fetch(
+          `http://ip-api.com/json/${encodeURIComponent(cleanIp)}?fields=status,countryCode,regionName,city,district,lat,lon,timezone,isp,org,as`,
+          { signal: AbortSignal.timeout(2000), headers: { Accept: 'application/json' } }
+        );
+        if (!res.ok) return null;
+        const d = await res.json();
+        if (d?.status !== 'success' || (!d.city && !d.countryCode)) return null;
+        return {
+          provider: 'ip_api',
+          country: d.countryCode || null,
+          region: d.regionName || null,
+          city: d.city || null,
+          locality: d.district?.trim() || null,
+          lat: typeof d.lat === 'number' ? d.lat : null,
+          lng: typeof d.lon === 'number' ? d.lon : null,
+          timezone: d.timezone || null,
+          isp: d.as || d.isp || d.org || null,
+        };
+      } catch {
+        return null;
       }
-      return {
-        provider: 'ipinfo',
-        country: data.country || null,
-        region: data.region || null,
-        city: data.city || null,
-        locality: null,
-        lat,
-        lng,
-        timezone: data.timezone || null,
-        isp: data.org || null,
-      };
-    } catch {
-      return null;
-    }
-  };
+    };
 
-  const fetchFreeIpApi = async (): Promise<GeoCandidate | null> => {
-    try {
-      const res = await fetch(`https://freeipapi.com/api/json/${encodeURIComponent(ip)}`, {
-        signal: AbortSignal.timeout(2000),
-        headers: { Accept: 'application/json' },
-      });
-      if (!res.ok) return null;
-      const d = await res.json();
-      if (!d || (!d.cityName && !d.countryCode)) return null;
-      return {
-        provider: 'freeipapi',
-        country: d.countryCode || null,
-        region: d.regionName || null,
-        city: d.cityName || null,
-        locality: null,
-        lat: typeof d.latitude === 'number' ? d.latitude : null,
-        lng: typeof d.longitude === 'number' ? d.longitude : null,
-        timezone: d.timeZone || null,
-        isp: null,
-      };
-    } catch {
-      return null;
-    }
-  };
+    const fetchIpWho = async (): Promise<GeoCandidate | null> => {
+      try {
+        const res = await fetch(`https://ipwho.is/${encodeURIComponent(cleanIp)}`, {
+          signal: AbortSignal.timeout(2000),
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return null;
+        const d = await res.json();
+        if (!d || d.success === false || (!d.city && !d.country_code)) return null;
+        return {
+          provider: 'ipwho',
+          country: d.country_code || null,
+          region: d.region || null,
+          city: d.city || null,
+          locality: null,
+          lat: typeof d.latitude === 'number' ? d.latitude : null,
+          lng: typeof d.longitude === 'number' ? d.longitude : null,
+          timezone: d.timezone?.id || null,
+          isp: d.connection?.asn ? `AS${d.connection.asn} ${d.connection.isp || d.connection.org || ''}`.trim() : d.connection?.isp || d.connection?.org || null,
+        };
+      } catch {
+        return null;
+      }
+    };
 
-  const fetchIpApiCo = async (): Promise<GeoCandidate | null> => {
-    try {
-      const res = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
-        signal: AbortSignal.timeout(2000),
-        headers: { 'User-Agent': 'DynamicQR-Telemetry/1.0', Accept: 'application/json' },
-      });
-      if (!res.ok) return null;
-      const d = await res.json();
-      if (d?.error || (!d?.city && !d?.country_code)) return null;
-      return {
-        provider: 'ipapi_co',
-        country: d.country_code || null,
-        region: d.region || null,
-        city: d.city || null,
-        locality: null,
-        lat: typeof d.latitude === 'number' ? d.latitude : null,
-        lng: typeof d.longitude === 'number' ? d.longitude : null,
-        timezone: d.timezone || null,
-        isp: d.org || null,
-      };
-    } catch {
-      return null;
-    }
-  };
+    const fetchIpInfo = async (): Promise<GeoCandidate | null> => {
+      try {
+        const token = process.env.IPINFO_TOKEN;
+        const url = token
+          ? `https://ipinfo.io/${encodeURIComponent(cleanIp)}?token=${token}`
+          : `https://ipinfo.io/${encodeURIComponent(cleanIp)}/json`;
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(2000),
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data.country && !data.city) return null;
+        let lat: number | null = null;
+        let lng: number | null = null;
+        if (data.loc && typeof data.loc === 'string') {
+          const parts = data.loc.split(',');
+          const pLat = parseFloat(parts[0]);
+          const pLng = parseFloat(parts[1]);
+          lat = Number.isFinite(pLat) ? pLat : null;
+          lng = Number.isFinite(pLng) ? pLng : null;
+        }
+        return {
+          provider: 'ipinfo',
+          country: data.country || null,
+          region: data.region || null,
+          city: data.city || null,
+          locality: null,
+          lat,
+          lng,
+          timezone: data.timezone || null,
+          isp: data.org || null,
+        };
+      } catch {
+        return null;
+      }
+    };
 
-  const providerResults = await Promise.all([
-    fetchIpApi(),
-    fetchIpWho(),
-    fetchIpInfo(),
-    fetchFreeIpApi(),
-    fetchIpApiCo(),
-  ]);
+    const fetchFreeIpApi = async (): Promise<GeoCandidate | null> => {
+      try {
+        const res = await fetch(`https://freeipapi.com/api/json/${encodeURIComponent(cleanIp)}`, {
+          signal: AbortSignal.timeout(2000),
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return null;
+        const d = await res.json();
+        if (!d || (!d.cityName && !d.countryCode)) return null;
+        return {
+          provider: 'freeipapi',
+          country: d.countryCode || null,
+          region: d.regionName || null,
+          city: d.cityName || null,
+          locality: null,
+          lat: typeof d.latitude === 'number' ? d.latitude : null,
+          lng: typeof d.longitude === 'number' ? d.longitude : null,
+          timezone: d.timeZone || null,
+          isp: null,
+        };
+      } catch {
+        return null;
+      }
+    };
+
+    const fetchIpApiCo = async (): Promise<GeoCandidate | null> => {
+      try {
+        const res = await fetch(`https://ipapi.co/${encodeURIComponent(cleanIp)}/json/`, {
+          signal: AbortSignal.timeout(2000),
+          headers: { 'User-Agent': 'DynamicQR-Telemetry/1.0', Accept: 'application/json' },
+        });
+        if (!res.ok) return null;
+        const d = await res.json();
+        if (d?.error || (!d?.city && !d?.country_code)) return null;
+        return {
+          provider: 'ipapi_co',
+          country: d.country_code || null,
+          region: d.region || null,
+          city: d.city || null,
+          locality: null,
+          lat: typeof d.latitude === 'number' ? d.latitude : null,
+          lng: typeof d.longitude === 'number' ? d.longitude : null,
+          timezone: d.timezone || null,
+          isp: d.org || null,
+        };
+      } catch {
+        return null;
+      }
+    };
+
+    const settled = await Promise.all([
+      fetchIpApi(),
+      fetchIpWho(),
+      fetchIpInfo(),
+      fetchFreeIpApi(),
+      fetchIpApiCo(),
+    ]);
+    providerResults = settled.filter((c): c is GeoCandidate => Boolean(c));
+    if (providerResults.length > 0) {
+      setCachedIpCandidates(cleanIp, providerResults);
+    }
+  }
 
   const candidates: GeoCandidate[] = [
     ...(edgeCandidate ? [edgeCandidate] : []),
-    ...providerResults.filter((c): c is GeoCandidate => Boolean(c)),
+    ...providerResults,
   ];
 
   if (candidates.length > 0) {
     const verified = verifyGeoConsensus(candidates, { hasIpInfoToken });
-    if (providerResults.some(Boolean)) {
-      setCachedVerifiedGeo(ip, verified);
-    }
 
     return {
       country: verified.country || edge.country || null,
@@ -404,7 +385,7 @@ export async function resolveGeo(
       lng: verified.lng ?? edge.lng ?? null,
       timezone: verified.timezone || edge.timezone || null,
       isp: verified.isp,
-      source: providerResults.some(Boolean) ? 'ip_triangulated' : 'edge_header',
+      source: providerResults.length > 0 ? 'ip_triangulated' : 'edge_header',
       confidence: verified.confidence,
       verifiedVotes: verified.verifiedVotes,
       totalSources: verified.totalSources,

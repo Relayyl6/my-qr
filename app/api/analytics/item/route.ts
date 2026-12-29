@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { APP_URL } from '@/lib/config';
 import { parseUserAgent } from '@/lib/telemetry/trackVisit';
-import { isCarrierCgnatIsp, validateNigerianCityState } from '@/lib/geo/verifyGeo';
+import { isCarrierCgnatIsp, sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
 
 export const dynamic = 'force-dynamic';
 
@@ -160,23 +160,13 @@ export async function GET(req: NextRequest) {
           return !Number.isNaN(dt.getTime());
         })
         .map((e) => {
-          const rawCityStr: string | null = e.city || null;
-          const rawCountryStr: string | null = e.country || null;
-          const rawRegionStr: string | null = e.region || null;
-          let normalizedCity = rawCityStr;
-          let normalizedRegion = rawRegionStr;
-          let regionCorrected = typeof e.geoRegionCorrected === 'boolean' ? e.geoRegionCorrected : null;
-          if ((rawCountryStr || '').toUpperCase() === 'NG' && rawCityStr) {
-            const parts = rawCityStr.split(',').map((p) => p.trim()).filter(Boolean);
-            const firstPart = parts[0] || '';
-            const stateHint = parts[1] || rawRegionStr;
-            const check = validateNigerianCityState(firstPart, stateHint, rawCountryStr);
-            if (check.corrected && check.region) {
-              normalizedRegion = check.region;
-              normalizedCity = parts.length >= 2 ? [firstPart, check.region, ...parts.slice(2)].join(', ') : firstPart;
-              regionCorrected = true;
-            }
-          }
+          const sanitized = sanitizeDisplayLocation(e.city, e.region, e.country);
+          const regionCorrected =
+            typeof e.geoRegionCorrected === 'boolean'
+              ? e.geoRegionCorrected
+              : sanitized.corrected
+              ? true
+              : null;
           const carrierFlag =
             typeof e.geoCarrierCgnat === 'boolean' ? e.geoCarrierCgnat : isCarrierCgnatIsp(e.isp);
           return {
@@ -184,9 +174,9 @@ export async function GET(req: NextRequest) {
             device: e.device || 'unknown',
             os: e.os || null,
             browser: e.browser || null,
-            country: rawCountryStr,
-            region: normalizedRegion,
-            city: normalizedCity,
+            country: sanitized.country,
+            region: sanitized.region,
+            city: sanitized.city,
             isp: e.isp || null,
             timezone: e.timezone || null,
             locationSource: e.locationSource || null,
@@ -248,17 +238,19 @@ export async function GET(req: NextRequest) {
 
       events = scanRows.map((s) => {
         const parsed = parseUserAgent(s.userAgent || '');
+        const sanitized = sanitizeDisplayLocation(s.city, null, s.country);
         return {
           scannedAt: s.scannedAt.toISOString(),
           device: s.device || parsed.device || 'unknown',
           os: s.userAgent ? parsed.os : null,
           browser: s.userAgent ? parsed.browser : null,
-          country: s.country || null,
-          region: null,
-          city: s.city || null,
+          country: sanitized.country,
+          region: sanitized.region,
+          city: sanitized.city,
           isp: null,
           timezone: null,
           locationSource: null,
+          geoRegionCorrected: sanitized.corrected ? true : null,
           ipHash: null,
           referrer: s.referrer || null,
           ruleLabel: s.ruleFiredId ? ruleMap.get(s.ruleFiredId) || 'Smart Rule' : null,
@@ -353,15 +345,20 @@ export async function GET(req: NextRequest) {
         ? Math.max(0, Math.round(((rangeEvents.length - uniqueVisitors) / rangeEvents.length) * 100))
         : 0;
     const peakHour = computePeakHourLabel(rangeEvents);
+    const topCountryLabel = countryBreakdown[0]?.label || 'No data yet';
+    const topLocationEvents = rangeEvents.filter(
+      (e) => formatLocationLabel(e.city, e.country) === topCountryLabel
+    );
     const topLocationSource =
-      rangeEvents.find((e) => e.locationSource === 'gps_wifi')?.locationSource ||
-      rangeEvents.find((e) => e.locationSource === 'manual_pin')?.locationSource ||
-      rangeEvents.find((e) => e.locationSource)?.locationSource ||
+      topLocationEvents.find((e) => e.locationSource === 'gps_wifi')?.locationSource ||
+      topLocationEvents.find((e) => e.locationSource === 'manual_pin')?.locationSource ||
+      topLocationEvents.find((e) => e.locationSource)?.locationSource ||
       null;
-    const topEventWithMeta = rangeEvents.find((e) => e.geoConfidence || e.geoCarrierCgnat) || null;
+    const topEventWithMeta =
+      topLocationEvents.find((e) => e.geoConfidence || e.geoCarrierCgnat) || null;
     const topGeoConfidence = topEventWithMeta?.geoConfidence || null;
     const topGeoConsensusNote = topEventWithMeta?.geoConsensusNote || null;
-    const topCarrierCgnat = rangeEvents.some((e) => Boolean(e.geoCarrierCgnat));
+    const topCarrierCgnat = topLocationEvents.some((e) => Boolean(e.geoCarrierCgnat));
 
     return NextResponse.json({
       item: itemMeta,
@@ -374,7 +371,7 @@ export async function GET(req: NextRequest) {
         peakHour,
         topDevice: deviceBreakdown[0]?.label || 'No data yet',
         topOsBrowser: osBreakdown[0]?.label || 'No data yet',
-        topCountry: countryBreakdown[0]?.label || 'No data yet',
+        topCountry: topCountryLabel,
         topLocationSource,
         topGeoConfidence,
         topGeoConsensusNote,

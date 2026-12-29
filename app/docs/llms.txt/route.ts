@@ -20,8 +20,8 @@ ${base}
 ## Authentication & Isolation
 - REST API v1: \`Authorization: Bearer dqr_live_<token>\` (or \`dqr_test_<token>\` for isolated sandbox) or OAuth 2.0 bearer (\`dqr_oat_<token>\`)
 - Sandbox (\`dqr_test_\`): isolated from live data; blocks live page creation/publish, live Wi-Fi creation, and live webhook mutations (\`403 sandbox_restricted\`)
-- Idempotency: \`Idempotency-Key: <uuid>\` on \`POST /api/v1/imports\`
-- Optimistic Concurrency: bare integer \`ETag: "1"\` and \`If-Match: "1"\` on PATCH writes
+- Idempotency: \`Idempotency-Key: <uuid>\` on committed \`POST /api/v1/imports\`
+- Optimistic Concurrency: bare integer \`ETag: "1"\` and \`If-Match: "1"\` on \`GET/PATCH /api/v1/links/{id}\`
 - Errors: RFC 9457 \`application/problem+json\` with stable \`code\` and \`request_id\` fields
 
 ## REST API v1 Endpoints

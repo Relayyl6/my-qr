@@ -8,7 +8,13 @@ import {
   type EdgeGeoHeaders,
 } from '@/lib/telemetry/trackVisit';
 import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
-import type { GeoConfidence } from '@/lib/geo/verifyGeo';
+import {
+  isValidGeoCoord,
+  normalizeCityLabel,
+  normalizeRegionLabel,
+  sanitizeDisplayLocation,
+  type GeoConfidence,
+} from '@/lib/geo/verifyGeo';
 
 export type LocationSource = 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin';
 
@@ -66,11 +72,30 @@ function parsePrecisionGeoCookie(cookieHeader: string | null): PrecisionGeoCooki
   try {
     const parsed = JSON.parse(decodeURIComponent(match[1])) as PrecisionGeoCookie;
     if (!parsed || typeof parsed !== 'object') return null;
-    if (typeof parsed.ts === 'number' && Date.now() - parsed.ts > 24 * 60 * 60 * 1000) {
-      return null;
+    if (typeof parsed.ts === 'number') {
+      const now = Date.now();
+      if (parsed.ts > now + 60_000 || now - parsed.ts > 24 * 60 * 60 * 1000) {
+        return null;
+      }
     }
-    if (!parsed.city && !parsed.locality && !parsed.region) return null;
-    return parsed;
+    const cleanStr = (v: unknown, max = 80) =>
+      typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+    const country = cleanStr(parsed.country, 4)?.toUpperCase() || null;
+    const locality = normalizeCityLabel(cleanStr(parsed.locality));
+    const city = normalizeCityLabel(cleanStr(parsed.city));
+    const region = normalizeRegionLabel(cleanStr(parsed.region), country);
+    if (!city && !locality && !region) return null;
+    const hasCoords = isValidGeoCoord(parsed.lat, parsed.lng);
+    return {
+      locality,
+      city,
+      region,
+      country,
+      lat: hasCoords ? parsed.lat : null,
+      lng: hasCoords ? parsed.lng : null,
+      source: parsed.source === 'manual_pin' ? 'manual_pin' : 'gps_wifi',
+      ts: parsed.ts,
+    };
   } catch {
     return null;
   }
@@ -139,36 +164,11 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
   const parsedUa = parseUserAgent(userAgent);
   const device = parsedUa.device.toUpperCase(); // 'MOBILE' | 'TABLET' | 'DESKTOP'
 
-  // Layer 1: Direct browser GPS/Wi-Fi calibrated cookie
+  // Layer 1: Direct browser calibrated cookie (manual pin)
   const cookieGeo = parsePrecisionGeoCookie(headerList.get('cookie'));
 
-  // Layer 2 & 3: Recent GPS-calibrated session for this IP hash + multi-source IP lookup
-  const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
-
-  const [sessionMatch, ipGeo] = await Promise.all([
-    !cookieGeo && ipHash
-      ? prisma.visitorSession
-          .findFirst({
-            where: {
-              ipHash,
-              lat: { not: null },
-              updatedAt: { gte: sixHoursAgo },
-            },
-            orderBy: { updatedAt: 'desc' },
-            select: {
-              city: true,
-              region: true,
-              country: true,
-              lat: true,
-              lng: true,
-              timezone: true,
-              isp: true,
-            },
-          })
-          .catch(() => null)
-      : Promise.resolve(null),
-    resolveGeo(ip, edge),
-  ]);
+  // Layer 2: Multi-source IP consensus (never overwrite fresh IP data with stale shared-CGNAT VisitorSession rows)
+  const ipGeo = await resolveGeo(ip, edge);
 
   let country: string | null = ipGeo.country ?? edge.country ?? null;
   let region: string | null = ipGeo.region ?? edge.region ?? null;
@@ -180,21 +180,13 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
   const isp: string | null = ipGeo.isp ?? null;
   let locationSource: LocationSource = ipGeo.source ?? 'edge_header';
   let geoConfidence: GeoConfidence | undefined = ipGeo.confidence;
-  const geoVerifiedVotes = ipGeo.verifiedVotes;
-  const geoTotalSources = ipGeo.totalSources;
-  const geoSpreadKm = ipGeo.spreadKm ?? null;
-  const geoCarrierCgnat = ipGeo.carrierCgnat;
-  const geoRegionCorrected = ipGeo.regionCorrected;
-  const geoAlternatives = ipGeo.alternatives;
-  let geoConsensusNote = ipGeo.consensusNote;
-
-  const isSessionGpsCalibrated = Boolean(
-    sessionMatch &&
-      (sessionMatch.city?.includes(',') ||
-        (typeof sessionMatch.lat === 'number' &&
-          typeof ipGeo.lat === 'number' &&
-          Math.abs(sessionMatch.lat - ipGeo.lat) > 0.05))
-  );
+  let geoVerifiedVotes: number | undefined = ipGeo.verifiedVotes;
+  let geoTotalSources: number | undefined = ipGeo.totalSources;
+  let geoSpreadKm: number | null = ipGeo.spreadKm ?? null;
+  let geoCarrierCgnat: boolean | undefined = ipGeo.carrierCgnat;
+  let geoRegionCorrected: boolean | undefined = ipGeo.regionCorrected;
+  let geoAlternatives: string[] | undefined = ipGeo.alternatives;
+  let geoConsensusNote: string | undefined = ipGeo.consensusNote;
 
   if (cookieGeo) {
     locality = cookieGeo.locality ?? null;
@@ -205,22 +197,26 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
     lng = typeof cookieGeo.lng === 'number' ? cookieGeo.lng : lng;
     locationSource = cookieGeo.source === 'manual_pin' ? 'manual_pin' : 'gps_wifi';
     geoConfidence = 'high';
+    geoVerifiedVotes = undefined;
+    geoTotalSources = undefined;
+    geoSpreadKm = null;
+    geoCarrierCgnat = false;
+    geoRegionCorrected = false;
+    geoAlternatives = undefined;
     geoConsensusNote =
       locationSource === 'manual_pin'
         ? 'Verified by explicit browser area pin.'
         : 'Verified by calibrated session area.';
-  } else if (sessionMatch && isSessionGpsCalibrated && (sessionMatch.city || sessionMatch.region)) {
-    rawCity = sessionMatch.city ?? rawCity;
-    region = sessionMatch.region ?? region;
-    country = sessionMatch.country ?? country;
-    lat = sessionMatch.lat ?? lat;
-    lng = sessionMatch.lng ?? lng;
-    locationSource = 'gps_wifi';
-    geoConfidence = 'high';
-    geoConsensusNote = 'Verified by calibrated session area.';
   }
 
-  const city = formatPrecisionCity(rawCity, locality, region);
+  const sanitized = sanitizeDisplayLocation(
+    formatPrecisionCity(rawCity, locality, region),
+    region,
+    country
+  );
+  const city = sanitized.city;
+  region = sanitized.region;
+  country = sanitized.country;
 
   return {
     userAgent,

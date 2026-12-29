@@ -5,9 +5,8 @@ All examples: `BASE=https://my-qr-sandy.vercel.app/api/v1`, `AUTH="Authorization
 ## 1. Create, style, and verify a QR code
 
 ```bash
-# Create (idempotent)
+# Create a short link
 curl -s -X POST $BASE/links -H "$AUTH" -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
   -d '{"destination":"https://example.com/launch","title":"Spring Launch"}'
 # -> { id, code, short_url, qr: { scan_check }, version: 1, ... }
 
@@ -44,7 +43,7 @@ curl -s -X PUT $BASE/links/$ID/rules -H "$AUTH" -H "Content-Type: application/js
 curl -s -X POST $BASE/links/$ID/rules -H "$AUTH" -H "Content-Type: application/json" -d '{"device":"android","country":"NG"}'
 ```
 
-Device/OS and country routing need Plus+; day schedules need Pro+; time-slot counts are plan-capped.
+Device/OS routing and day schedules need Pro+; country/geo routing and custom timezones need Plus+; time-slot counts are plan-capped.
 
 ## 4. Create and publish a page (live key only)
 
@@ -79,9 +78,14 @@ Without the SDK: split the header on `,`, take `t` and every `v1`, compute `HMAC
 ## 6. Bulk import with review
 
 ```bash
-curl -s -X POST $BASE/imports -H "$AUTH" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" \
+curl -s -X POST $BASE/imports -H "$AUTH" -H "Content-Type: application/json" \
   -d '{"save_draft":true,"rows":[{"destinationUrl":"https://example.com/a","label":"A"}]}'
 curl -s $BASE/imports/$JOB_ID -H "$AUTH"         # review rows
 curl -s -X POST $BASE/imports/$JOB_ID/apply -H "$AUTH"
-curl -s -X POST $BASE/imports/$JOB_ID/undo -H "$AUTH"  # within 24h only
+curl -s -X POST $BASE/imports/$JOB_ID/undo -H "$AUTH"  # within 24h only; requires links:delete scope
+
+# Or commit directly with idempotency protection
+curl -s -X POST $BASE/imports -H "$AUTH" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"commit":true,"rows":[{"destinationUrl":"https://example.com/b","label":"B"}]}'
 ```

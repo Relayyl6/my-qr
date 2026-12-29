@@ -13,7 +13,10 @@ export const GET = withProblemHandler('v1/openapi.json GET', async (req: NextReq
   // Route interactive browser navigations to the visual OpenAPI Explorer while
   // keeping fetch/curl/SDK/Swagger/Postman callers and ?raw=1 on pure JSON.
   if (!wantsRaw && accept.includes('text/html') && !accept.includes('application/json')) {
-    return NextResponse.redirect(new URL('/docs/spec', req.url), 307);
+    return NextResponse.redirect(new URL('/docs/spec', req.url), {
+      status: 307,
+      headers: { Vary: 'Accept' },
+    });
   }
 
   const spec = generateOpenApiSpec(APP_URL);
@@ -24,6 +27,7 @@ export const GET = withProblemHandler('v1/openapi.json GET', async (req: NextReq
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'Vary': 'Accept',
       'Access-Control-Allow-Origin': '*',
       ...(params.get('download') === '1'
         ? { 'Content-Disposition': 'attachment; filename="dynamicqr-openapi.json"' }

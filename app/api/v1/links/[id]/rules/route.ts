@@ -77,13 +77,38 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
   };
 
   const simRules: SimRule[] = link.routingRules.map((r) => {
-    const c = (r.conditions as Record<string, unknown>) || {};
+    const c = (r.conditions && typeof r.conditions === 'object' ? r.conditions : {}) as Record<string, unknown>;
+    const deviceRaw = typeof c.device === 'string' ? c.device.toLowerCase() : undefined;
+    const device: DevicePlatform | 'any' | undefined =
+      deviceRaw === 'ios' || deviceRaw === 'android' || deviceRaw === 'desktop' || deviceRaw === 'any'
+        ? deviceRaw
+        : undefined;
+    const hours: [number, number] | undefined =
+      typeof c.startHour === 'number' && typeof c.endHour === 'number'
+        ? [c.startHour, c.endHour]
+        : Array.isArray(c.hours) && c.hours.length === 2 && typeof c.hours[0] === 'number' && typeof c.hours[1] === 'number'
+        ? [c.hours[0], c.hours[1]]
+        : undefined;
+    const countries: string[] | undefined =
+      Array.isArray(c.countries)
+        ? c.countries.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        : typeof c.country === 'string' && c.country.trim().length > 0
+        ? [c.country.trim().toUpperCase()]
+        : undefined;
+
     return {
       id: r.id,
       label: r.label || 'Rule',
       destination: r.destination,
-      device: c.device as DevicePlatform | undefined,
-      country: typeof c.country === 'string' ? c.country : undefined,
+      ...(device || hours || countries
+        ? {
+            match: {
+              ...(device ? { device } : {}),
+              ...(hours ? { hours } : {}),
+              ...(countries ? { countries } : {}),
+            },
+          }
+        : {}),
     };
   });
 
@@ -156,9 +181,9 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
   if (usesDevice && !ent.routing_device_os) {
     return problemResponse({
       code: 'entitlement_required',
-      title: 'Device / OS routing requires Plus or Ultra',
+      title: 'Device / OS routing requires Pro or higher',
       status: 403,
-      detail: 'Upgrade to Plus or Ultra to route scans by device or operating system.',
+      detail: 'Upgrade to Pro, Plus, or Ultra to route scans by device or operating system.',
     });
   }
 

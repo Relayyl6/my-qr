@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  experimental: {
+    outputFileTracingIncludes: {
+      '/docs/skill.md': ['./skills/dynamicqr/**/*'],
+    },
+  },
   async headers() {
     return [
       {

@@ -36,6 +36,7 @@ export interface VerifiedGeoResult {
   verifiedVotes: number;
   totalSources: number;
   spreadKm: number | null;
+  clusterSpreadKm: number | null;
   carrierCgnat: boolean;
   regionCorrected: boolean;
   providers: GeoProviderId[];
@@ -53,12 +54,56 @@ const PROVIDER_WEIGHTS: Record<GeoProviderId, number> = {
 };
 
 /**
- * Known Nigerian city / town / LGA → canonical state map.
+ * ISO 3166-2:NG subdivision codes returned by edge headers (x-vercel-ip-country-region / cf-region-code).
+ * Expanding these before consensus voting prevents "LA" vs "Lagos" or "FC" vs "FCT" from splitting votes.
+ */
+const NG_ISO_REGION_TO_STATE: Record<string, string> = {
+  AB: 'Abia',
+  AD: 'Adamawa',
+  AK: 'Akwa Ibom',
+  AN: 'Anambra',
+  BA: 'Bauchi',
+  BE: 'Benue',
+  BO: 'Borno',
+  BY: 'Bayelsa',
+  CR: 'Cross River',
+  DE: 'Delta',
+  EB: 'Ebonyi',
+  ED: 'Edo',
+  EK: 'Ekiti',
+  EN: 'Enugu',
+  FC: 'FCT',
+  GO: 'Gombe',
+  IM: 'Imo',
+  JI: 'Jigawa',
+  KD: 'Kaduna',
+  KE: 'Kebbi',
+  KN: 'Kano',
+  KO: 'Kogi',
+  KT: 'Katsina',
+  KW: 'Kwara',
+  LA: 'Lagos',
+  NA: 'Nasarawa',
+  NI: 'Niger',
+  OG: 'Ogun',
+  ON: 'Ondo',
+  OS: 'Osun',
+  OY: 'Oyo',
+  PL: 'Plateau',
+  RI: 'Rivers',
+  SO: 'Sokoto',
+  TA: 'Taraba',
+  YO: 'Yobe',
+  ZA: 'Zamfara',
+};
+
+/**
+ * Known Nigerian city / town / LGA -> canonical state map.
  * Catches stale or cross-border GeoIP errors such as "Oke Mesi, Osun State"
  * (Oke-Mesi is in Ekiti State) or metropolitan LGAs reported without their parent state.
  */
 const NG_CITY_TO_STATE: Record<string, string> = {
-  // Ekiti State (Oke-Mesi frequently misattributed to Osun State by stale GeoIP tables)
+  // Ekiti State
   'oke mesi': 'Ekiti',
   'oke-mesi': 'Ekiti',
   'okemesi': 'Ekiti',
@@ -69,6 +114,7 @@ const NG_CITY_TO_STATE: Record<string, string> = {
   'ijero': 'Ekiti',
   'aramoko': 'Ekiti',
   'efon alaaye': 'Ekiti',
+  'efon-alaaye': 'Ekiti',
   // Edo State
   'benin city': 'Edo',
   'benin': 'Edo',
@@ -107,6 +153,13 @@ const NG_CITY_TO_STATE: Record<string, string> = {
   'maitama': 'FCT',
   'gwarinpa': 'FCT',
   'kubwa': 'FCT',
+  'nyanya': 'FCT',
+  'gwagwalada': 'FCT',
+  'bwari': 'FCT',
+  'lugbe': 'FCT',
+  // Border towns
+  'mararaba': 'Nasarawa',
+  'suleja': 'Niger',
   // Enugu State
   'enugu': 'Enugu',
   'nsukka': 'Enugu',
@@ -128,6 +181,7 @@ const NG_CITY_TO_STATE: Record<string, string> = {
   'abeokuta': 'Ogun',
   'ota': 'Ogun',
   'ijebu ode': 'Ogun',
+  'ijebu-ode': 'Ogun',
   'sagamu': 'Ogun',
   // Ondo State
   'akure': 'Ondo',
@@ -136,6 +190,7 @@ const NG_CITY_TO_STATE: Record<string, string> = {
   // Rivers State
   'port harcourt': 'Rivers',
   'obio-akpor': 'Rivers',
+  'obio akpor': 'Rivers',
   // Anambra / Imo / Abia / Akwa Ibom / Cross River / Ebonyi / Bayelsa
   'onitsha': 'Anambra',
   'awka': 'Anambra',
@@ -168,22 +223,36 @@ const NG_CITY_TO_STATE: Record<string, string> = {
   'sokoto': 'Sokoto',
   'gusau': 'Zamfara',
   'birnin kebbi': 'Kebbi',
+  'birnin-kebbi': 'Kebbi',
 };
 
+// Verified mobile/CGNAT ASNs (AS37076 is 9mobile/EMTS NG; AS36873 Airtel NG; AS29465 MTN NG; AS37148 Globacom NG)
 const CARRIER_CGNAT_PATTERN =
-  /AS36873|AS29465|AS37148|AS37044|AS37282|AS36924|airtel networks|mtn nigeria|globacom|9mobile|emts|etisalat|starlink|t-mobile|vodafone|orange mobile|safaricom/i;
+  /\b(AS36873|AS29465|AS37148|AS37076)\b|airtel networks|mtn nigeria|globacom|9mobile|emts limited|etisalat|starlink|t-mobile|vodafone|orange mobile|safaricom/i;
 
 export function isCarrierCgnatIsp(isp?: string | null): boolean {
   if (!isp) return false;
   return CARRIER_CGNAT_PATTERN.test(isp);
 }
 
+export function isValidGeoCoord(lat: unknown, lng: unknown): lat is number {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return false;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
+  // Reject Null Island (0, 0)
+  if (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) return false;
+  return true;
+}
+
 export function normalizeRegionLabel(region?: string | null, country?: string | null): string | null {
   const clean = safeDecodeGeoLabel(region);
   if (!clean) return null;
   if ((country || '').toUpperCase() === 'NG') {
-    if (/^federal capital territory$/i.test(clean) || /^fct$/i.test(clean)) return 'FCT';
-    return clean.replace(/\s+State$/i, '').trim() || clean;
+    const upper = clean.toUpperCase();
+    if (NG_ISO_REGION_TO_STATE[upper]) return NG_ISO_REGION_TO_STATE[upper];
+    if (/^(abuja\s+)?federal capital territory$/i.test(clean) || /^fct$/i.test(clean)) return 'FCT';
+    const stripped = clean.replace(/\s+State$/i, '').trim();
+    return stripped || clean;
   }
   return clean;
 }
@@ -217,14 +286,90 @@ export function validateNigerianCityState(
   return { region: expectedState, corrected: false };
 }
 
+/**
+ * Safely normalizes stored or raw location strings for display across all dashboards & modals.
+ * - Decodes percent-encoding / `+`
+ * - Handles 1-, 2-, and 3-part labels ("Egor, Benin City, Edo") without overwriting the city segment
+ * - Corrects Nigerian town->state mismatches (e.g. "Oke Mesi, Osun State" -> "Oke Mesi, Ekiti")
+ * - Collapses redundant "State" suffixes & duplicate segments ("Enugu, Enugu State" -> "Enugu")
+ */
+export function sanitizeDisplayLocation(
+  rawCity?: string | null,
+  rawRegion?: string | null,
+  rawCountry?: string | null
+): { city: string | null; region: string | null; country: string | null; corrected: boolean } {
+  const country = rawCountry ? safeDecodeGeoLabel(rawCountry).toUpperCase() || null : null;
+  const decodedCity = safeDecodeGeoLabel(rawCity);
+  const regionHint = normalizeRegionLabel(rawRegion, country);
+
+  if (!decodedCity) {
+    return { city: null, region: regionHint, country, corrected: false };
+  }
+
+  const rawParts = decodedCity
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (rawParts.length === 0) {
+    return { city: null, region: regionHint, country, corrected: false };
+  }
+
+  const isNg = country === 'NG';
+  let locality: string | null = null;
+  let cityPart: string | null = null;
+  let statePart: string | null = regionHint;
+  let corrected = false;
+
+  if (rawParts.length >= 3) {
+    locality = normalizeCityLabel(rawParts[0]);
+    cityPart = normalizeCityLabel(rawParts[1]);
+    statePart = normalizeRegionLabel(rawParts[rawParts.length - 1], country);
+  } else if (rawParts.length === 2) {
+    cityPart = normalizeCityLabel(rawParts[0]);
+    statePart = normalizeRegionLabel(rawParts[1], country);
+  } else {
+    cityPart = normalizeCityLabel(rawParts[0]);
+  }
+
+  if (isNg) {
+    const checkCity = cityPart || locality;
+    if (checkCity) {
+      const checked = validateNigerianCityState(checkCity, statePart, country);
+      if (checked.corrected) corrected = true;
+      statePart = checked.region;
+    }
+  }
+
+  const deduped: string[] = [];
+  const pushUnique = (val?: string | null) => {
+    const clean = val?.trim();
+    if (!clean) return;
+    if (!deduped.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+      deduped.push(clean);
+    }
+  };
+  pushUnique(locality);
+  pushUnique(cityPart);
+  pushUnique(statePart);
+
+  return {
+    city: deduped.length > 0 ? deduped.join(', ') : null,
+    region: statePart,
+    country,
+    corrected,
+  };
+}
+
 export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLng = toRad(lng2 - lng1);
-  const a =
+  const rawA =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const a = Math.min(1, Math.max(0, rawA));
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
@@ -265,9 +410,6 @@ function pickWeightedWinner(
  * Combines up to 6 independent IP geolocation signals (ipinfo, edge headers, ipwho,
  * ipapi.co, freeipapi, ip-api) using weighted consensus voting, Haversine spatial
  * clustering (60 km), CGNAT carrier detection, and Nigerian town->state sanity checks.
- *
- * Unlike legacy non-hub scoring, a single stale outlier (e.g. ip-api returning
- * "Oke Mesi, Osun State" for an Airtel pool IP) can NEVER beat multi-provider agreement.
  */
 export function verifyGeoConsensus(
   rawCandidates: GeoCandidate[],
@@ -277,7 +419,6 @@ export function verifyGeoConsensus(
   const clusterRadiusKm = options.clusterRadiusKm ?? 60;
 
   // Step 1: Normalize and run town->state sanity correction on every candidate
-  let anyRegionCorrected = false;
   const candidates = rawCandidates
     .filter((c) => Boolean(c.country || c.region || c.city))
     .map((c) => {
@@ -285,13 +426,16 @@ export function verifyGeoConsensus(
       const city = normalizeCityLabel(c.city);
       const locality = normalizeCityLabel(c.locality);
       const checked = validateNigerianCityState(city, c.region, country);
-      if (checked.corrected) anyRegionCorrected = true;
+      const hasValidCoords = isValidGeoCoord(c.lat, c.lng);
       return {
         ...c,
         country,
         city,
         locality,
         region: checked.region,
+        lat: hasValidCoords ? c.lat : null,
+        lng: hasValidCoords ? c.lng : null,
+        regionWasCorrected: checked.corrected,
         weight: getWeight(c.provider, hasIpInfoToken),
       };
     });
@@ -310,6 +454,7 @@ export function verifyGeoConsensus(
       verifiedVotes: 0,
       totalSources: 0,
       spreadKm: null,
+      clusterSpreadKm: null,
       carrierCgnat: false,
       regionCorrected: false,
       providers: [],
@@ -327,12 +472,17 @@ export function verifyGeoConsensus(
     ? candidates.filter((c) => !c.country || c.country === winningCountry)
     : candidates;
 
-  // Step 3: Haversine spatial clustering among candidates with coordinates
-  const geoPoints = inCountry.filter(
-    (c) => typeof c.lat === 'number' && Number.isFinite(c.lat) && typeof c.lng === 'number' && Number.isFinite(c.lng)
+  // Prefer sources that returned a city or region for granular agreement ratios
+  const granularSources = inCountry.filter((c) => Boolean(c.city || c.region));
+  const votePool = granularSources.length > 0 ? granularSources : inCountry;
+
+  // Step 3: Haversine spatial clustering among candidates with valid coordinates
+  const geoPoints = votePool.filter(
+    (c) => typeof c.lat === 'number' && typeof c.lng === 'number'
   );
   let spreadKm: number | null = null;
-  let bestCluster = inCountry;
+  let clusterSpreadKm: number | null = null;
+  let bestCluster = votePool;
 
   if (geoPoints.length >= 2) {
     let maxDist = 0;
@@ -358,49 +508,63 @@ export function verifyGeoConsensus(
     }
     if (chosenMembers.length > 0) {
       bestCluster = chosenMembers;
+      let innerMax = 0;
+      for (let i = 0; i < chosenMembers.length; i += 1) {
+        for (let j = i + 1; j < chosenMembers.length; j += 1) {
+          const d = haversineKm(chosenMembers[i].lat!, chosenMembers[i].lng!, chosenMembers[j].lat!, chosenMembers[j].lng!);
+          if (d > innerMax) innerMax = d;
+        }
+      }
+      clusterSpreadKm = Math.round(innerMax);
     }
   }
 
-  // Step 4: Region & city consensus (cluster-weighted first, falling back to full in-country pool)
-  const regionPool = bestCluster.some((c) => c.region) ? bestCluster : inCountry;
+  // Step 4: Region & city consensus (cluster-weighted first, falling back to full votePool)
+  const regionPool = bestCluster.some((c) => c.region) ? bestCluster : votePool;
   const regionVote = pickWeightedWinner(
     regionPool.filter((c) => c.region).map((c) => ({ value: c.region!, weight: c.weight }))
   );
   const winningRegion = regionVote.winner;
 
-  const cityPool = bestCluster.some((c) => c.city) ? bestCluster : inCountry;
+  const cityPool = bestCluster.some((c) => c.city) ? bestCluster : votePool;
   const cityVote = pickWeightedWinner(
     cityPool.filter((c) => c.city).map((c) => ({ value: c.city!, weight: c.weight }))
   );
   const winningCity = cityVote.winner;
 
-  // Validate winning city↔state one final time
+  // Validate winning city<->state one final time
   const finalCheck = validateNigerianCityState(winningCity, winningRegion, winningCountry);
   const finalRegion = finalCheck.region;
-  const regionCorrected = anyRegionCorrected || finalCheck.corrected;
 
-  // Compute true agreement count (how many independent sources agree with winner's city/region or cluster)
-  const agreeingSources = inCountry.filter((c) => {
+  // Compute true agreement count among granular sources
+  const agreeingSources = votePool.filter((c) => {
     const cityMatch = winningCity && c.city && c.city.toLowerCase() === winningCity.toLowerCase();
     const regionMatch = finalRegion && c.region && c.region.toLowerCase() === finalRegion.toLowerCase();
     const inSpatialCluster = geoPoints.length >= 2 && bestCluster.includes(c);
     return Boolean(cityMatch || inSpatialCluster || (regionMatch && !winningCity));
   });
   const verifiedVotes = Math.max(1, agreeingSources.length);
-  const totalSources = candidates.length;
+  const totalSources = votePool.length;
+
+  // Report regionCorrected ONLY when the winning result or an agreeing source was corrected
+  const regionCorrected =
+    finalCheck.corrected || agreeingSources.some((c) => c.regionWasCorrected);
 
   // Collect ISP (prefer ASN-tagged ISP string like "AS36873 Airtel Networks Limited")
   const isps = candidates.map((c) => c.isp).filter((v): v is string => Boolean(v));
   const bestIsp = isps.find((i) => /^AS\d+/i.test(i)) || isps[0] || null;
   const carrierCgnat = isps.some((i) => isCarrierCgnatIsp(i));
 
-  // Build alternative location labels when sources disagreed
+  // Build deduplicated alternative location labels when sources disagreed
   const winnerKey = `${(winningCity || '').toLowerCase()}|${(finalRegion || '').toLowerCase()}`;
   const altSet = new Set<string>();
-  for (const c of inCountry) {
+  for (const c of votePool) {
     const key = `${(c.city || '').toLowerCase()}|${(c.region || '').toLowerCase()}`;
     if (key === winnerKey) continue;
-    const label = [c.city, c.region].filter(Boolean).join(', ');
+    const parts: string[] = [];
+    if (c.city) parts.push(c.city);
+    if (c.region && (!c.city || c.region.toLowerCase() !== c.city.toLowerCase())) parts.push(c.region);
+    const label = parts.join(', ');
     if (label) altSet.add(label);
   }
   const alternatives = Array.from(altSet).slice(0, 3);
@@ -426,20 +590,19 @@ export function verifyGeoConsensus(
         )
       : null;
 
-  const locality =
-    agreeingSources.find((c) => c.locality)?.locality || null;
+  const locality = agreeingSources.find((c) => c.locality)?.locality || null;
   const timezone =
     agreeingSources.find((c) => c.timezone)?.timezone ||
     candidates.find((c) => c.timezone)?.timezone ||
     null;
 
-  // Step 5: Honest confidence grading
-  const agreementRatio = verifiedVotes / totalSources;
+  // Step 5: Honest confidence grading using inner cluster spread (so 1 stale outlier won't nuke 5/6 fiber agreement)
+  const agreementRatio = totalSources > 0 ? verifiedVotes / totalSources : 0;
   let confidence: GeoConfidence = 'low';
-  if (verifiedVotes >= 3 && agreementRatio >= 0.6 && (spreadKm === null || spreadKm <= 120)) {
+  if (verifiedVotes >= 3 && agreementRatio >= 0.6 && (clusterSpreadKm === null || clusterSpreadKm <= 60)) {
     confidence = 'high';
-  } else if (verifiedVotes >= 2 && (spreadKm === null || spreadKm <= 160)) {
-    confidence = carrierCgnat && spreadKm !== null && spreadKm > 90 ? 'low' : 'moderate';
+  } else if (verifiedVotes >= 2 && agreementRatio >= 0.5 && (clusterSpreadKm === null || clusterSpreadKm <= 100)) {
+    confidence = 'moderate';
   } else {
     confidence = 'low';
   }
@@ -453,7 +616,7 @@ export function verifyGeoConsensus(
     carrierCgnat && spreadKm !== null && spreadKm > 120
       ? `Mobile carrier CGNAT IP — ${totalSources} sources disagree across ${spreadKm} km.`
       : confidence === 'high'
-      ? `${verifiedVotes}/${totalSources} sources verified within ${clusterRadiusKm} km.`
+      ? `${verifiedVotes}/${totalSources} sources verified within ${clusterSpreadKm ?? clusterRadiusKm} km.`
       : confidence === 'moderate'
       ? `${verifiedVotes}/${totalSources} sources agree on this area.`
       : alternatives.length > 0
@@ -473,6 +636,7 @@ export function verifyGeoConsensus(
     verifiedVotes,
     totalSources,
     spreadKm,
+    clusterSpreadKm,
     carrierCgnat,
     regionCorrected,
     providers: Array.from(new Set(candidates.map((c) => c.provider))),
@@ -481,26 +645,28 @@ export function verifyGeoConsensus(
   };
 }
 
-// Bounded in-memory TTL cache (15 minutes per IP) so rapid scans never thrash free GeoIP limits
-// or flip-flop between providers on the same session.
+// Bounded in-memory TTL cache for pure IP-provider candidates (never mixes caller edge headers!)
 const GEO_CACHE_TTL_MS = 15 * 60 * 1000;
+const GEO_CACHE_SINGLE_TTL_MS = 2 * 60 * 1000;
 const GEO_CACHE_MAX = 1000;
-const geoCache = new Map<string, { ts: number; result: VerifiedGeoResult }>();
+const geoCache = new Map<string, { ts: number; ttlMs: number; candidates: GeoCandidate[] }>();
 
-export function getCachedVerifiedGeo(ip: string): VerifiedGeoResult | null {
+export function getCachedIpCandidates(ip: string): GeoCandidate[] | null {
   const entry = geoCache.get(ip);
   if (!entry) return null;
-  if (Date.now() - entry.ts > GEO_CACHE_TTL_MS) {
+  if (Date.now() - entry.ts > entry.ttlMs) {
     geoCache.delete(ip);
     return null;
   }
-  return entry.result;
+  return entry.candidates;
 }
 
-export function setCachedVerifiedGeo(ip: string, result: VerifiedGeoResult): void {
+export function setCachedIpCandidates(ip: string, candidates: GeoCandidate[]): void {
+  if (candidates.length === 0) return;
   if (geoCache.size >= GEO_CACHE_MAX) {
     const oldestKey = geoCache.keys().next().value;
     if (oldestKey) geoCache.delete(oldestKey);
   }
-  geoCache.set(ip, { ts: Date.now(), result });
+  const ttlMs = candidates.length >= 2 ? GEO_CACHE_TTL_MS : GEO_CACHE_SINGLE_TTL_MS;
+  geoCache.set(ip, { ts: Date.now(), ttlMs, candidates });
 }
