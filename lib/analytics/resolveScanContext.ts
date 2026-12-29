@@ -196,17 +196,15 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
     lat = typeof cookieGeo.lat === 'number' ? cookieGeo.lat : lat;
     lng = typeof cookieGeo.lng === 'number' ? cookieGeo.lng : lng;
     locationSource = cookieGeo.source === 'manual_pin' ? 'manual_pin' : 'gps_wifi';
-    geoConfidence = 'high';
+    // Never elevate an unsigned client cookie to authoritative high confidence
+    geoConfidence = 'low';
     geoVerifiedVotes = undefined;
     geoTotalSources = undefined;
     geoSpreadKm = null;
     geoCarrierCgnat = false;
     geoRegionCorrected = false;
     geoAlternatives = undefined;
-    geoConsensusNote =
-      locationSource === 'manual_pin'
-        ? 'Verified by explicit browser area pin.'
-        : 'Verified by calibrated session area.';
+    geoConsensusNote = 'Client-supplied area hint (unverified).';
   }
 
   const sanitized = sanitizeDisplayLocation(

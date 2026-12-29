@@ -161,10 +161,55 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
   const ent = ENTITLEMENTS[auth.actor.tier];
   const rulesInput = body.rules.slice(0, 25);
 
-  const timeSlotRules = rulesInput.filter((r) => {
-    const c = (r?.conditions || {}) as Record<string, unknown>;
-    return c.startHour !== undefined || c.endHour !== undefined || c.timeRange !== undefined || c.timeSlot !== undefined;
-  });
+  const inspectRuleFlags = (conds: unknown) => {
+    const items = Array.isArray(conds) ? conds : conds && typeof conds === 'object' ? [conds] : [];
+    let usesTime = false;
+    let usesDevice = false;
+    let usesGeo = false;
+    let usesDays = false;
+    let usesTimezone = false;
+    for (const raw of items) {
+      if (!raw || typeof raw !== 'object') continue;
+      const c = raw as Record<string, unknown>;
+      const t = typeof c.type === 'string' ? c.type.toLowerCase() : '';
+      if (
+        t === 'timerange' ||
+        t === 'timeslot' ||
+        t === 'time' ||
+        c.startHour !== undefined ||
+        c.endHour !== undefined ||
+        c.hours !== undefined ||
+        c.timeRange !== undefined ||
+        c.timeSlot !== undefined
+      ) {
+        usesTime = true;
+      }
+      if (t === 'device' || t === 'os' || c.device !== undefined || c.os !== undefined) {
+        usesDevice = true;
+      }
+      if (
+        t === 'country' ||
+        t === 'geo' ||
+        t === 'region' ||
+        c.country !== undefined ||
+        c.countries !== undefined ||
+        c.geo !== undefined ||
+        c.region !== undefined
+      ) {
+        usesGeo = true;
+      }
+      if (t === 'schedule' || t === 'days' || c.days !== undefined || c.dayOfWeek !== undefined || c.schedule !== undefined) {
+        usesDays = true;
+      }
+      if (c.timezone !== undefined || c.tz !== undefined) {
+        usesTimezone = true;
+      }
+    }
+    return { usesTime, usesDevice, usesGeo, usesDays, usesTimezone };
+  };
+
+  const inspected = rulesInput.map((r) => inspectRuleFlags(r?.conditions));
+  const timeSlotRules = inspected.filter((f) => f.usesTime);
   if (ent.routing_time_slots !== null && timeSlotRules.length > ent.routing_time_slots) {
     return problemResponse({
       code: ent.routing_time_slots === 0 ? 'entitlement_required' : 'limit_reached',
@@ -174,10 +219,7 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const usesDevice = rulesInput.some((r) => {
-    const c = (r?.conditions || {}) as Record<string, unknown>;
-    return c.device !== undefined || c.os !== undefined;
-  });
+  const usesDevice = inspected.some((f) => f.usesDevice);
   if (usesDevice && !ent.routing_device_os) {
     return problemResponse({
       code: 'entitlement_required',
@@ -187,10 +229,7 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const usesGeo = rulesInput.some((r) => {
-    const c = (r?.conditions || {}) as Record<string, unknown>;
-    return c.country !== undefined || c.geo !== undefined || c.region !== undefined;
-  });
+  const usesGeo = inspected.some((f) => f.usesGeo);
   if (usesGeo && !ent.routing_geo_country) {
     return problemResponse({
       code: 'entitlement_required',
@@ -200,10 +239,7 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const usesDays = rulesInput.some((r) => {
-    const c = (r?.conditions || {}) as Record<string, unknown>;
-    return c.days !== undefined || c.dayOfWeek !== undefined || c.schedule !== undefined;
-  });
+  const usesDays = inspected.some((f) => f.usesDays);
   if (usesDays && ent.routing_day_schedule === 'none') {
     return problemResponse({
       code: 'entitlement_required',
@@ -213,10 +249,7 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const usesTimezone = rulesInput.some((r) => {
-    const c = (r?.conditions || {}) as Record<string, unknown>;
-    return c.timezone !== undefined || c.tz !== undefined;
-  });
+  const usesTimezone = inspected.some((f) => f.usesTimezone);
   if (usesTimezone && ent.routing_timezones === 'none') {
     return problemResponse({
       code: 'entitlement_required',
@@ -228,7 +261,7 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
   const validatedRules: Array<{
     priority: number;
     label: string;
-    conditions: Record<string, unknown>;
+    conditions: Record<string, unknown> | Array<Record<string, unknown>>;
     destination: string;
   }> = [];
 
@@ -243,10 +276,11 @@ export const PUT = withProblemHandler<{ params: Promise<{ id: string }> }>(
         detail: check.message,
       });
     }
+    const safeLabel = typeof r?.label === 'string' && r.label.trim() ? r.label.trim().slice(0, 80) : `Rule ${i + 1}`;
     validatedRules.push({
       priority: typeof r.priority === 'number' && Number.isFinite(r.priority) ? Math.floor(r.priority) : i + 1,
-      label: (r.label || `Rule ${i + 1}`).slice(0, 80),
-      conditions: (r.conditions || {}) as Record<string, unknown>,
+      label: safeLabel,
+      conditions: (r.conditions || {}) as Record<string, unknown> | Array<Record<string, unknown>>,
       destination: check.url,
     });
   }

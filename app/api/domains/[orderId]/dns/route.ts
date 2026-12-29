@@ -8,6 +8,7 @@ import {
   ALLOWED_DNS_TYPES,
   RecordType,
 } from '@/lib/domains/dnsManager';
+import { canPerformDomainAction, mapLegacyOrderStatus } from '@/lib/domains/stateMachine';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,9 @@ export async function POST(
     if (!order) {
       return NextResponse.json({ error: 'Domain order not found or unauthorized' }, { status: 404 });
     }
+    if (!canPerformDomainAction({ status: mapLegacyOrderStatus(order.status) }, 'manage_dns').allowed) {
+      return NextResponse.json({ error: 'DNS records can only be edited for active domains.' }, { status: 409 });
+    }
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -119,9 +123,12 @@ export async function DELETE(
     if (!order) {
       return NextResponse.json({ error: 'Domain order not found or unauthorized' }, { status: 404 });
     }
+    if (!canPerformDomainAction({ status: mapLegacyOrderStatus(order.status) }, 'manage_dns').allowed) {
+      return NextResponse.json({ error: 'DNS records can only be edited for active domains.' }, { status: 409 });
+    }
 
     const { searchParams } = new URL(req.url);
-    const recordId = searchParams.get('recordId');
+    const recordId = searchParams.get('recordId')?.trim();
     if (!recordId) {
       return NextResponse.json({ error: 'recordId is required' }, { status: 400 });
     }

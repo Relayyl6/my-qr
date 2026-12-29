@@ -121,8 +121,9 @@ export function validateDestinationUrl(
     };
   }
 
-  const host = parsed.hostname.toLowerCase();
-  if (!host || !host.includes('.') || PRIVATE_HOST_PATTERNS.some((re) => re.test(host))) {
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+  const isIpv4CompatIpv6 = /^\[::(?:ffff:)?[0-9a-f:.]+\]$/i.test(host);
+  if (!host || !host.includes('.') || isIpv4CompatIpv6 || PRIVATE_HOST_PATTERNS.some((re) => re.test(host))) {
     return {
       ok: false,
       code: 'private_host',
@@ -135,7 +136,7 @@ export function validateDestinationUrl(
   }
 
   const ownHosts = (options?.ownHosts || ['my-qr-sandy.vercel.app', 'dynamicqr.co']).map((h) =>
-    h.toLowerCase()
+    h.toLowerCase().replace(/\.+$/, '')
   );
   if (ownHosts.includes(host)) {
     return {

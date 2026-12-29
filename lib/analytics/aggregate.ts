@@ -158,9 +158,18 @@ export async function aggregateUserScans(
       if (scanMs >= sevenDaysAgoMs) last7dScans++;
       else if (scanMs >= fourteenDaysAgoMs) previous7dScans++;
 
-      const dev = scan.device?.toLowerCase() || "desktop";
+      const rawDev = scan.device?.toLowerCase() || "desktop";
+      const osLower = (scan as { os?: string | null }).os?.toLowerCase() || "";
+      const dev =
+        rawDev === "mobile" || rawDev === "tablet"
+          ? osLower.includes("ios") || osLower.includes("iphone") || osLower.includes("ipad")
+            ? "ios"
+            : osLower.includes("android")
+            ? "android"
+            : "ios"
+          : rawDev;
       linkDevices[dev] = (linkDevices[dev] || 0) + 1;
-      if (dev in deviceCounts) {
+      if (Object.hasOwn(deviceCounts, dev)) {
         deviceCounts[dev]++;
       } else {
         deviceCounts.desktop++;
@@ -171,7 +180,7 @@ export async function aggregateUserScans(
         if (c) countryMap[c] = (countryMap[c] || 0) + 1;
       }
 
-      const hour = new Date(scan.scannedAt).getHours();
+      const hour = new Date(scan.scannedAt.getTime() + 3_600_000).getUTCHours();
       if (hour >= 6 && hour < 12) timeCounts.morning++;
       else if (hour >= 12 && hour < 18) timeCounts.afternoon++;
       else if (hour >= 18 && hour < 24) timeCounts.evening++;

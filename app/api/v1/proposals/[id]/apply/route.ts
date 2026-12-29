@@ -77,15 +77,25 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { selected_action_ids?: string[] };
+  const rawBody = await req.json().catch(() => null);
+  const body = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as {
+    selected_action_ids?: string[];
+  };
   const allActions = Array.isArray(proposal.actionsJson)
     ? (proposal.actionsJson as Array<{ actionId?: string; id?: string }>)
     : [];
   const validIds = new Set(allActions.map((a) => a.actionId || a.id).filter(Boolean) as string[]);
-  const selectedIds =
-    Array.isArray(body.selected_action_ids) && body.selected_action_ids.length > 0
-      ? body.selected_action_ids.filter((aid) => validIds.has(aid))
-      : Array.from(validIds);
+  if (Array.isArray(body.selected_action_ids) && body.selected_action_ids.length === 0) {
+    return problemResponse({
+      code: 'validation_error',
+      title: 'No actions selected',
+      status: 422,
+      detail: 'selected_action_ids cannot be empty. Omit the field to apply all actions.',
+    });
+  }
+  const selectedIds = Array.isArray(body.selected_action_ids)
+    ? body.selected_action_ids.filter((aid) => validIds.has(aid))
+    : Array.from(validIds);
 
   if (allActions.length > 0 && selectedIds.length === 0) {
     return problemResponse({
@@ -116,15 +126,26 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const execRes = await executeProposalActions({
-    workspaceId: auth.actor.workspaceId,
-    workspaceOwnerId: auth.actor.workspaceOwnerId,
-    actorRole: auth.actor.role,
-    ownerTier: auth.actor.tier,
-    actorScopes: auth.actor.scopes,
-    actions: allActions as ProposalActionRecord[],
-    selectedIds: new Set(selectedIds),
-  });
+  let execRes;
+  try {
+    execRes = await executeProposalActions({
+      workspaceId: auth.actor.workspaceId,
+      workspaceOwnerId: auth.actor.workspaceOwnerId,
+      actorRole: auth.actor.role,
+      ownerTier: auth.actor.tier,
+      actorScopes: auth.actor.scopes,
+      actions: allActions as ProposalActionRecord[],
+      selectedIds: new Set(selectedIds),
+    });
+  } catch (err) {
+    await prisma.proposal
+      .update({
+        where: { id: proposal.id },
+        data: { status: 'pending', appliedAt: null, appliedByUserId: null },
+      })
+      .catch(() => {});
+    throw err;
+  }
   await prisma.proposal.update({
     where: { id: proposal.id },
     data: { actionsJson: execRes.updatedActions as any },

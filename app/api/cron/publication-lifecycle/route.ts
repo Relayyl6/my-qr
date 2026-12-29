@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isPlatformAdminEmail } from '@/lib/auth';
@@ -77,8 +78,15 @@ async function sendNoticeOnce(params: {
  */
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
-  const auth = req.headers.get('authorization');
-  if (!cronSecret || auth !== `Bearer ${cronSecret}`) {
+  if (!cronSecret) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const auth = req.headers.get('authorization') || '';
+  const expected = `Bearer ${cronSecret}`;
+  const ok =
+    auth.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(auth), Buffer.from(expected));
+  if (!ok) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -96,7 +104,7 @@ export async function GET(req: NextRequest) {
         { extensionUsed: true, extensionEndsAt: { lte: now } },
       ],
     },
-    orderBy: { freeEndsAt: 'desc' },
+    orderBy: { freeEndsAt: 'asc' },
     include: { user: { select: { id: true, email: true, tier: true, isDeactivated: true } } },
     take: 500,
   });
@@ -136,7 +144,37 @@ export async function GET(req: NextRequest) {
         where: { id: itemId },
         select: { id: true, title: true, active: true, spec: true },
       });
-      if (!m) continue;
+      if (!m) {
+        // Free-trial kind:'menu' Pages live in prisma.page instead of microSaasItem
+        const p = await prisma.page.findUnique({
+          where: { id: itemId },
+          select: { id: true, title: true, slug: true, publicationState: true, pausedAt: true },
+        });
+        if (!p || p.publicationState === 'archived' || p.publicationState === 'live_paid') continue;
+        const pPausedMs = p.pausedAt ? p.pausedAt.getTime() : null;
+        if (!ledger.extensionUsed && nowMs < effectiveEndMs) {
+          const daysLeft = Math.max(0, Math.ceil((effectiveEndMs - nowMs) / DAY_MS));
+          const noticeKey: LifecycleNoticeKey | null =
+            daysLeft <= 2 ? 'reminder_day_28' : daysLeft <= 5 ? 'reminder_day_25' : daysLeft <= 10 ? 'reminder_day_20' : null;
+          if (noticeKey) {
+            const sent = await sendNoticeOnce({ userId: ledger.userId, toEmail: ledger.user.email, itemId, itemTitle: p.title, itemKindLabel, noticeKey, daysLeft, manageUrl });
+            if (sent) remindersSent++;
+          }
+          continue;
+        }
+        if (nowMs >= effectiveEndMs && !pPausedMs) {
+          await prisma.page.update({ where: { id: p.id }, data: { publicationState: 'paused_paywall', pausedAt: now } });
+          pausedCount++;
+          await sendNoticeOnce({ userId: ledger.userId, toEmail: ledger.user.email, itemId, itemTitle: p.title, itemKindLabel, noticeKey: 'trial_paused_paywall', manageUrl });
+          continue;
+        }
+        if (pPausedMs && nowMs - pPausedMs >= PAUSE_RETENTION_DAYS * DAY_MS) {
+          await prisma.page.update({ where: { id: p.id }, data: { publicationState: 'archived' } });
+          archivedCount++;
+          await sendNoticeOnce({ userId: ledger.userId, toEmail: ledger.user.email, itemId, itemTitle: p.title, itemKindLabel, noticeKey: 'trial_takedown_90d', manageUrl });
+        }
+        continue;
+      }
       itemTitle = m.title || itemKindLabel;
       const spec = (m.spec as Record<string, any>) || {};
       const lc = (spec.lifecycle as Partial<MicroSaasLifecycle>) || {};

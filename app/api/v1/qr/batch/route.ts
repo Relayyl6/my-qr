@@ -61,7 +61,10 @@ export const POST = withProblemHandler('v1/qr/batch POST', async (req: NextReque
     });
   }
 
-  const hasSharedOverride = Boolean(body?.preset || body?.qr_style !== undefined);
+  const hasSharedOverride = Boolean(
+    (typeof body?.preset === 'string' && body.preset.trim()) ||
+      (body?.qr_style !== undefined && body?.qr_style !== null)
+  );
   if (hasSharedOverride && !checkEntitlement({ tier: auth.actor.tier }, 'qr_export_bulk_styled', 1).allowed) {
     return problemResponse({
       code: 'entitlement_required',

@@ -53,7 +53,7 @@ async function findOwnedPage(pageId: string, userId: string) {
   const page = await prisma.page.findFirst({
     where: {
       id: pageId,
-      OR: [{ createdById: userId }, { workspaceId: ws.workspaceId }],
+      workspaceId: ws.workspaceId,
     },
   });
   return { page, ws };
@@ -157,7 +157,7 @@ export async function PATCH(
       ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
       ...(parsed.data.lookId !== undefined ? { lookId: parsed.data.lookId } : {}),
       doc: nextDoc,
-      ...(page.publicationState !== 'draft' ? { publishedDoc: nextDoc } : {}),
+      ...(['live_free', 'live_extension', 'live_paid'].includes(page.publicationState) ? { publishedDoc: nextDoc } : {}),
       docVersion: { increment: 1 },
     },
   });

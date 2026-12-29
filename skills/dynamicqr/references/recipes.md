@@ -13,7 +13,7 @@ curl -s -X POST $BASE/links -H "$AUTH" -H "Content-Type: application/json" \
 # Check a style BEFORE saving it (MCP, no auth)
 #   evaluate_qr_scannability { fgHex:"#007A52", bgHex:"#FFFFFF", quietZoneModules:4, logoCoveragePct:0, errorCorrection:"M" }
 
-# Save style (custom colors need Pro+, shapes/logos need upgraded plan)
+# Save style (entitlements checked per request)
 curl -s -X PUT $BASE/links/$ID/qr-style -H "$AUTH" -H "Content-Type: application/json" \
   -d '{"fg":"#007A52","bg":"#FFFFFF","dot_shape":"rounded","margin_modules":4}'
 
@@ -36,14 +36,14 @@ curl -s -X PATCH $BASE/links/$ID -H "$AUTH" -H "Content-Type: application/json" 
 ```bash
 curl -s -X PUT $BASE/links/$ID/rules -H "$AUTH" -H "Content-Type: application/json" -d '{
   "rules":[
-    {"priority":1,"label":"iOS","conditions":{"device":"ios"},"destination":"https://apps.apple.com/app/x"},
-    {"priority":2,"label":"Android","conditions":{"device":"android"},"destination":"https://play.google.com/store/apps/details?id=x"}
+    {"priority":1,"label":"iOS","conditions":[{"type":"device","value":"ios"}],"destination":"https://apps.apple.com/app/x"},
+    {"priority":2,"label":"Android","conditions":[{"type":"device","value":"android"}],"destination":"https://play.google.com/store/apps/details?id=x"}
   ]}'
 # Dry-run without recording a scan
 curl -s -X POST $BASE/links/$ID/rules -H "$AUTH" -H "Content-Type: application/json" -d '{"device":"android","country":"NG"}'
 ```
 
-Device/OS routing and day schedules need Pro+; country/geo routing and custom timezones need Plus+; time-slot counts are plan-capped.
+Plan entitlements and rule-count quotas are evaluated on request (`403 entitlement_required` / `402 limit_reached`).
 
 ## 4. Create and publish a page (live key only)
 

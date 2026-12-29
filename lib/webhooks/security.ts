@@ -87,22 +87,23 @@ export function verifyWebhookSignature(
   toleranceSec = 300
 ): boolean {
   if (!secret || !header) return false;
-  let timestampStr = '';
+  const tValues: string[] = [];
   const v1Sigs: string[] = [];
   for (const part of header.split(',')) {
     const eqIdx = part.indexOf('=');
     if (eqIdx <= 0) continue;
     const k = part.slice(0, eqIdx).trim();
     const v = part.slice(eqIdx + 1).trim();
-    if (k === 't') timestampStr = v;
+    if (k === 't' && v) tValues.push(v);
     else if (k === 'v1' && v) v1Sigs.push(v);
   }
-  const t = Number(timestampStr);
-  if (!Number.isFinite(t) || v1Sigs.length === 0) return false;
+  if (tValues.length !== 1 || !/^\d+$/.test(tValues[0]) || v1Sigs.length === 0) return false;
+  const t = Number(tValues[0]);
+  if (!Number.isSafeInteger(t)) return false;
   if (Math.abs(Math.floor(Date.now() / 1000) - t) > toleranceSec) return false;
   const expected = crypto
     .createHmac('sha256', secret)
-    .update(`${t}.${payloadJson}`)
+    .update(`${tValues[0]}.${payloadJson}`)
     .digest('hex');
   const b = Buffer.from(expected);
   return v1Sigs.some((sig) => {

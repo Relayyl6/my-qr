@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { APP_URL } from "@/lib/config";
@@ -81,10 +82,14 @@ export async function GET(
       }
     }
 
-    // 3. Password / PIN Protection Check
+    // 3. Password / PIN Protection Check (constant-time compare)
     if (spec.password && String(spec.password).trim()) {
-      const providedPass = req.nextUrl.searchParams.get("pin") || req.nextUrl.searchParams.get("password");
-      if (providedPass !== String(spec.password).trim()) {
+      const providedPass = req.nextUrl.searchParams.get("pin") || req.nextUrl.searchParams.get("password") || "";
+      const expectedPass = String(spec.password).trim();
+      const a = Buffer.from(providedPass);
+      const b = Buffer.from(expectedPass);
+      const passMatch = a.length === b.length && crypto.timingSafeEqual(a, b);
+      if (!passMatch) {
         return new NextResponse(
           `<!DOCTYPE html>
           <html lang="en">
@@ -120,19 +125,34 @@ export async function GET(
     }
 
     // Guard against self-redirect loops (both /s/:slug and root /:slug)
-    try {
-      const targetUrl = new URL(target);
-      const reqUrl = new URL(req.url);
-      if (
-        (targetUrl.hostname === reqUrl.hostname || targetUrl.hostname.includes('vercel.app')) &&
-        (targetUrl.pathname === `/s/${slug}` ||
-          targetUrl.pathname === `/s/${slug}/` ||
-          targetUrl.pathname === `/${slug}` ||
-          targetUrl.pathname === `/${slug}/`)
-      ) {
-        return NextResponse.redirect(new URL("/?error=self_redirect_prevented", req.url));
+    const appHost = (() => {
+      try {
+        return new URL(APP_URL).hostname.toLowerCase();
+      } catch {
+        return '';
       }
-    } catch (e) {}
+    })();
+    const isSelfRedirectUrl = (candidate: string): boolean => {
+      try {
+        const targetUrl = new URL(candidate);
+        const reqUrl = new URL(req.url);
+        const targetHost = targetUrl.hostname.toLowerCase().replace(/\.+$/, '');
+        const isOurHost =
+          targetHost === reqUrl.hostname.toLowerCase() || (Boolean(appHost) && targetHost === appHost);
+        return (
+          isOurHost &&
+          (targetUrl.pathname === `/s/${slug}` ||
+            targetUrl.pathname === `/s/${slug}/` ||
+            targetUrl.pathname === `/${slug}` ||
+            targetUrl.pathname === `/${slug}/`)
+        );
+      } catch {
+        return false;
+      }
+    };
+    if (isSelfRedirectUrl(target)) {
+      return NextResponse.redirect(new URL("/?error=self_redirect_prevented", req.url));
+    }
 
     // Ignore HEAD requests for accounting
     if (req.method === 'HEAD') {
@@ -157,12 +177,12 @@ export async function GET(
     if (isIos && spec.iosUrl) {
       try {
         const u = new URL(String(spec.iosUrl));
-        if (u.protocol === "http:" || u.protocol === "https:") target = u.toString();
+        if ((u.protocol === "http:" || u.protocol === "https:") && !isSelfRedirectUrl(u.toString())) target = u.toString();
       } catch {}
     } else if (isAndroid && spec.androidUrl) {
       try {
         const u = new URL(String(spec.androidUrl));
-        if (u.protocol === "http:" || u.protocol === "https:") target = u.toString();
+        if ((u.protocol === "http:" || u.protocol === "https:") && !isSelfRedirectUrl(u.toString())) target = u.toString();
       } catch {}
     }
 

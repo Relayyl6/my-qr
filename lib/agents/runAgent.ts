@@ -474,7 +474,7 @@ export async function runInAppAgent(params: {
     if (mapped.length === 0) {
       const linkIds = (
         await prisma.qrLink.findMany({
-          where: { userId: workspaceOwnerId },
+          where: { userId: workspaceOwnerId, environment: 'live' },
           select: { id: true },
         })
       ).map((l) => l.id);
@@ -549,7 +549,7 @@ export async function runInAppAgent(params: {
         take: 50,
       }),
       prisma.scan.findMany({
-        where: { qrLink: { userId: workspaceOwnerId }, scannedAt: { gte: thirtyDaysAgo } },
+        where: { qrLink: { userId: workspaceOwnerId, environment: 'live' }, scannedAt: { gte: thirtyDaysAgo } },
         select: { country: true, city: true, device: true, scannedAt: true, ruleFiredId: true },
         take: 3000,
       }),

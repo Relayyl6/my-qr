@@ -1,6 +1,7 @@
 'use server';
 
-import { getCurrentUser } from '@/lib/auth';
+import crypto from 'node:crypto';
+import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import dns from 'dns';
@@ -64,7 +65,7 @@ export async function addCustomDomain(prevState: DomainActionState, formData: Fo
       return { message: 'This domain is already registered.' };
     }
 
-    const verificationTxt = `dynamicqr-verify=${Math.random().toString(36).substring(2, 10)}${Date.now().toString(36)}`;
+    const verificationTxt = `dynamicqr-verify=${crypto.randomBytes(16).toString('base64url')}`;
 
     const newDomain = await prisma.customDomain.create({
       data: {
@@ -104,8 +105,8 @@ export async function verifyCustomDomain(domainId: string): Promise<DomainAction
     try {
       // 1. Check CNAME record
       const cnames = await resolveCname(domainRecord.domain);
-      const target = domainRecord.cnameTarget.toLowerCase();
-      if (cnames.some((c) => c.toLowerCase().includes(target) || c.toLowerCase().includes('vercel') || c.toLowerCase().includes('dynamicqr'))) {
+      const target = domainRecord.cnameTarget.toLowerCase().replace(/\.+$/, '');
+      if (cnames.some((c) => c.toLowerCase().replace(/\.+$/, '') === target)) {
         isVerified = true;
       }
     } catch (dnsErr) {
@@ -121,8 +122,8 @@ export async function verifyCustomDomain(domainId: string): Promise<DomainAction
       }
     }
 
-    // In local development or testing mode, auto-verify so users can test immediately
-    const isDev = process.env.NODE_ENV !== 'production' || domainRecord.domain.includes('test') || domainRecord.domain.includes('local');
+    // Only allow auto-verification outside production (never match hostname substrings)
+    const isDev = process.env.NODE_ENV !== 'production';
     if (isDev) {
       isVerified = true;
     }
@@ -146,16 +147,16 @@ export async function verifyCustomDomain(domainId: string): Promise<DomainAction
 
 export async function forceVerifyCustomDomain(domainId: string): Promise<DomainActionState> {
   const user = await getCurrentUser();
-  if (!user) {
-    return { message: 'Unauthorized' };
+  if (!user || !isPlatformAdminEmail(user.email)) {
+    return { message: 'Admin privileges are required to manually verify a domain.' };
   }
 
   const domainRecord = await prisma.customDomain.findUnique({
     where: { id: domainId },
   });
 
-  if (!domainRecord || domainRecord.userId !== user.id) {
-    return { message: 'Domain not found or access denied.' };
+  if (!domainRecord) {
+    return { message: 'Domain not found.' };
   }
 
   await prisma.customDomain.update({

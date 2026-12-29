@@ -1163,7 +1163,7 @@ export function WrappedStudioClient() {
 
                 <div className="space-y-2.5 pt-3 border-t border-border">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground font-mono">
-                    Instant Exports (Spotify Share Cards &amp; Bitly Reports)
+                    Instant Exports (Share Cards &amp; Campaign Reports)
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button

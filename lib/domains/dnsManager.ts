@@ -21,6 +21,16 @@ function getCfHeaders() {
   };
 }
 
+const CF_ID_RE = /^[a-f0-9]{32}$/i;
+
+function assertValidCloudflareId(id: string, label: string): string {
+  const trimmed = String(id || '').trim();
+  if (!CF_ID_RE.test(trimmed)) {
+    throw new Error(`Invalid Cloudflare ${label}`);
+  }
+  return encodeURIComponent(trimmed);
+}
+
 export async function fetchZoneDnsRecords(zoneId: string, domainName: string): Promise<DnsRecord[]> {
   const cfHeaders = getCfHeaders();
   if (!cfHeaders || zoneId.startsWith('sim_zone_')) {
@@ -52,7 +62,8 @@ export async function fetchZoneDnsRecords(zoneId: string, domainName: string): P
     ];
   }
 
-  const res = await fetch(`${CF_BASE}/zones/${zoneId}/dns_records?per_page=100`, {
+  const safeZoneId = assertValidCloudflareId(zoneId, 'zone ID');
+  const res = await fetch(`${CF_BASE}/zones/${safeZoneId}/dns_records?per_page=100`, {
     headers: cfHeaders,
     cache: 'no-store',
   });
@@ -114,7 +125,8 @@ export async function createZoneDnsRecord(
     payload.priority = record.priority ?? 10;
   }
 
-  const res = await fetch(`${CF_BASE}/zones/${zoneId}/dns_records`, {
+  const safeZoneId = assertValidCloudflareId(zoneId, 'zone ID');
+  const res = await fetch(`${CF_BASE}/zones/${safeZoneId}/dns_records`, {
     method: 'POST',
     headers: cfHeaders,
     body: JSON.stringify(payload),
@@ -134,7 +146,9 @@ export async function deleteZoneDnsRecord(zoneId: string, recordId: string): Pro
     return true;
   }
 
-  const res = await fetch(`${CF_BASE}/zones/${zoneId}/dns_records/${recordId}`, {
+  const safeZoneId = assertValidCloudflareId(zoneId, 'zone ID');
+  const safeRecordId = assertValidCloudflareId(recordId, 'record ID');
+  const res = await fetch(`${CF_BASE}/zones/${safeZoneId}/dns_records/${safeRecordId}`, {
     method: 'DELETE',
     headers: cfHeaders,
   });

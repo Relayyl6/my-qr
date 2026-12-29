@@ -35,6 +35,15 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
     });
   }
 
+  if (auth.actor.environment === 'sandbox') {
+    return problemResponse({
+      code: 'sandbox_restricted',
+      title: 'Sandbox keys cannot create live Wi-Fi QR items',
+      status: 403,
+      detail: 'Use a live API key or session cookie to create persistent Wi-Fi QR codes.',
+    });
+  }
+
   const body = (await req.json().catch(() => null)) as {
     ssid?: string;
     password?: string;
@@ -46,7 +55,7 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
     size?: number;
   } | null;
 
-  const ssid = body?.ssid?.trim() || '';
+  const ssid = typeof body?.ssid === 'string' ? body.ssid.trim() : '';
   if (!ssid || ssid.length > 64) {
     return problemResponse({
       code: 'validation_error',
@@ -100,25 +109,17 @@ export const POST = withProblemHandler('v1/wifi POST', async (req: NextRequest) 
     scannability = checkedStyle.scanCheck;
   }
 
+  const safeTitle = typeof body?.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 80) : `${ssid} Guest Wi-Fi`;
   const renderOpts = toServerQrRenderOptions({
     value: wifiPayload,
     style,
     size: parseQrRenderSize(body?.size, 1024),
-    title: (body?.title || `${ssid} Guest Wi-Fi`).slice(0, 80),
+    title: safeTitle,
   });
   const svg = renderServerQrSvg(renderOpts);
   const pngDataUrl = body?.include_png
     ? `data:image/png;base64,${renderServerQrPngBuffer(renderOpts).toString('base64')}`
     : undefined;
-
-  if (auth.actor.environment === 'sandbox') {
-    return problemResponse({
-      code: 'sandbox_restricted',
-      title: 'Sandbox keys cannot create live Wi-Fi QR items',
-      status: 403,
-      detail: 'Use a live API key or session cookie to create persistent Wi-Fi QR codes.',
-    });
-  }
 
   const maxWifi = getPlanEntitlements(auth.actor.tier).microsaas.wifi;
   if (maxWifi !== null && maxWifi !== undefined) {

@@ -39,26 +39,32 @@ export async function GET(
   const folded = rawDecoded.toLowerCase();
 
   // 1. Find link: exact Base62 match first, then case-folded slugFold / case-insensitive match
-  const link = await prisma.qrLink.findFirst({
-    where: {
-      OR: [
-        { shortCode: rawDecoded },
-        { slugFold: folded },
-        { shortCode: { equals: folded, mode: 'insensitive' } },
-      ],
+  const linkInclude = {
+    user: {
+      select: { tier: true },
     },
-    include: {
-      user: {
-        select: { tier: true },
-      },
-      routingRules: {
-        orderBy: { priority: 'desc' },
-      },
-      landingPage: true,
-      customDomain: true,
-      anonymousOwner: { select: { blockedAt: true } },
+    routingRules: {
+      orderBy: { priority: 'desc' as const },
     },
+    landingPage: true,
+    customDomain: true,
+    anonymousOwner: { select: { blockedAt: true } },
+  };
+  let link = await prisma.qrLink.findUnique({
+    where: { shortCode: rawDecoded },
+    include: linkInclude,
   });
+  if (!link) {
+    link = await prisma.qrLink.findFirst({
+      where: {
+        OR: [
+          { slugFold: folded },
+          { shortCode: { equals: folded, mode: 'insensitive' } },
+        ],
+      },
+      include: linkInclude,
+    });
+  }
 
   if (!link) {
     return NextResponse.redirect(new URL('/not-found', request.url));
@@ -123,11 +129,11 @@ export async function GET(
   } else if (userTier === 'pro') {
     // Pro plan: max 3 rules, device & schedule conditions only (no geo/country or referrer routing)
     activeRoutingRules = link.routingRules
-      .slice(0, 3)
       .filter((r) => {
         const conds = Array.isArray(r.conditions) ? r.conditions : [];
         return !conds.some((c: any) => c.type === 'country' || c.type === 'referrer' || c.type === 'language');
-      });
+      })
+      .slice(0, 3);
   } else if (userTier === 'plus') {
     // Plus plan: up to 10 rules
     activeRoutingRules = link.routingRules.slice(0, 10);

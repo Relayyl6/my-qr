@@ -32,7 +32,6 @@ export const GET = withProblemHandler('v1/templates GET', async (req: NextReques
       id: t.id,
       name: t.name,
       category: t.category,
-      min_tier: t.minTier,
       default_look_id: t.defaultLookId,
       sections: t.sections,
     })),

@@ -28,7 +28,7 @@ export const POST = withProblemHandler<{ params: Promise<{ id: string }> }>(
     where: { id, workspaceId: perm.ctx.workspaceId },
     include: {
       rows: {
-        where: { targetId: { not: null } },
+        where: { targetId: { not: null }, targetTable: 'QrLink' },
         select: { targetId: true },
       },
     },

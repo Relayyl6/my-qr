@@ -47,11 +47,8 @@ export async function POST(req: Request) {
           return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
         }
       } else if (!ownerEmailMatch) {
-        // Guest pending orders can only be resumed by the matching signed-in email
-        const suppliedEmail = String(body.userEmail || '').trim().toLowerCase();
-        if (!suppliedEmail || suppliedEmail !== existing.userEmail.toLowerCase()) {
-          return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
-        }
+        // Guest pending orders can only be resumed by the matching signed-in account
+        return NextResponse.json({ error: 'Please sign in with the email used for this order to resume checkout.' }, { status: 403 });
       }
 
       const tld = (existing.domainName.split('.').pop() || 'com').toLowerCase();
@@ -187,23 +184,22 @@ export async function POST(req: Request) {
       const enableCatchAll = Boolean(body.enableCatchAll);
       const enableBioPage = body.enableBioPage !== undefined ? Boolean(body.enableBioPage) : true;
 
-      // Reuse existing PENDING_PAYMENT order for the same domain & customer if present
-      const existingPending = await prisma.domainOrder.findFirst({
-        where: {
-          domainName,
-          status: 'PENDING_PAYMENT',
-          OR: [
-            ...(user ? [{ userId: user.id }] : []),
-            { userEmail },
-          ],
-        },
-      });
+      // Only reuse a PENDING_PAYMENT order owned by the authenticated caller (never by unverified raw email)
+      const existingPending = user
+        ? await prisma.domainOrder.findFirst({
+            where: {
+              domainName,
+              status: 'PENDING_PAYMENT',
+              userId: user.id,
+            },
+          })
+        : null;
 
       if (existingPending) {
         order = await prisma.domainOrder.update({
           where: { id: existingPending.id },
           data: {
-            userId: user?.id || existingPending.userId,
+            userId: existingPending.userId || user?.id || null,
             userEmail,
             desiredAlias,
             registrationYears: periodYears,

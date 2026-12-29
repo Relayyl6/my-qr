@@ -37,12 +37,15 @@ export async function POST(
   const page = await prisma.page.findFirst({
     where: {
       id,
-      OR: [{ createdById: user.id }, { workspaceId: ws.workspaceId }],
+      workspaceId: ws.workspaceId,
     },
   });
 
   if (!page) {
     return NextResponse.json({ error: 'Page not found' }, { status: 404 });
+  }
+  if (page.publicationState === 'archived') {
+    return NextResponse.json({ error: 'Archived pages must be restored before publishing.' }, { status: 409 });
   }
 
   if (isPaid) {
@@ -50,7 +53,7 @@ export async function POST(
       where: {
         workspaceId: ws.workspaceId,
         id: { not: page.id },
-        publicationState: { in: ['live_paid', 'live_free'] },
+        publicationState: { in: ['live_paid', 'live_free', 'live_extension'] },
       },
     });
     const entCheck = checkEntitlement(
@@ -158,7 +161,7 @@ export async function POST(
 
   return NextResponse.json({
     page: updated,
-    mode: 'live_free',
-    freeEndsAt: freeEndsAt.toISOString(),
+    mode: updated.publicationState,
+    freeEndsAt: effectiveEnd.toISOString(),
   });
 }

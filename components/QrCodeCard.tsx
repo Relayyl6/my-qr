@@ -149,7 +149,7 @@ export default function QrCodeCard({
         </span>
 
         <span
-          className="text-[8.5px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200/50 px-1 py-0.5 rounded font-semibold tracking-tight"
+          className="text-[8.5px] font-mono text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/50 dark:border-emerald-700/50 px-1 py-0.5 rounded font-semibold tracking-tight"
           title="Level H Error Correction: 30% damage tolerance for physical print reliability"
         >
           300 DPI &middot; H
@@ -158,7 +158,10 @@ export default function QrCodeCard({
         {/* Export Dropdown Trigger */}
         <div className="relative" ref={menuRef}>
           <button
+            type="button"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
             className="rounded-full border border-[#11140F]/15 dark:border-white/15 px-2.5 py-0.5 text-[10px] font-medium text-[#11140F]/75 dark:text-white/80 hover:border-[#11140F]/30 dark:hover:border-white/30 hover:text-[#11140F] dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1 bg-white dark:bg-white/[0.06]"
             title="Download PNG, vector SVG, or print physical templates"
           >

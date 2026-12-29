@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, isPlatformAdminEmail } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
+import { ensureActiveWorkspace, requireWorkspacePermission } from '@/lib/rbac/workspace';
 import { checkEntitlement, normalizeActorTier } from '@/lib/entitlements';
 import { PAGE_TEMPLATE_OUTLINES } from '@/lib/pages/templates';
 import { LOOKS_CATALOG } from '@/lib/looks/catalog';
@@ -100,7 +100,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ws = await ensureActiveWorkspace(user.id);
+  const perm = await requireWorkspacePermission(user.id, 'pages:write');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: perm.status });
+  }
+  const ws = perm.ctx;
   const cleanSlug = parsed.data.slug.replace(/^-+|-+$/g, '');
   const slugFold = cleanSlug.toLowerCase();
 
@@ -177,8 +181,8 @@ export async function POST(req: NextRequest) {
     blocks: initialBlocks,
   };
 
-  const tier = normalizeActorTier(user.tier);
-  const isAdmin = isPlatformAdminEmail(user.email);
+  const tier = normalizeActorTier(ws.ownerTier);
+  const isAdmin = isPlatformAdminEmail(user.email) && ws.ownerId === user.id;
   const now = new Date();
   let publicationState: 'draft' | 'live_free' | 'live_paid' = 'draft';
   let firstPublishedAt: Date | null = null;
@@ -190,7 +194,7 @@ export async function POST(req: NextRequest) {
       const liveCount = await prisma.page.count({
         where: {
           workspaceId: ws.workspaceId,
-          publicationState: { in: ['live_paid', 'live_free'] },
+          publicationState: { in: ['live_paid', 'live_free', 'live_extension'] },
         },
       });
       const entCheck = checkEntitlement(
@@ -212,7 +216,7 @@ export async function POST(req: NextRequest) {
       publicationState = 'live_paid';
       firstPublishedAt = now;
     } else {
-      const existingTrial = await prisma.freePublishLedger.findUnique({ where: { userId: user.id } });
+      const existingTrial = await prisma.freePublishLedger.findUnique({ where: { userId: ws.ownerId } });
       if (!existingTrial) {
         publicationState = 'live_free';
         firstPublishedAt = now;
@@ -249,7 +253,7 @@ export async function POST(req: NextRequest) {
       if (publicationState === 'live_free' && freeEndsAt) {
         await tx.freePublishLedger.create({
           data: {
-            userId: user.id,
+            userId: ws.ownerId,
             trialItemId: created.id,
             trialItemKind: parsed.data.kind,
             firstPublishedAt: now,

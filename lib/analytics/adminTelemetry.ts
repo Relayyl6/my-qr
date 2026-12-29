@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { TIER_PRICING } from '@/lib/plans';
 import { getDomainPricingConfig } from '@/lib/domains/fxEngine';
 import { calculateDomainSalesProfit } from '@/lib/domains/profit';
 import { sanitizeDisplayLocation } from '@/lib/geo/verifyGeo';
@@ -625,7 +626,13 @@ export async function getAdminTelemetry(
       ? domainPricingConfig.manualOverrideRate
       : domainPricingConfig.bufferedRate;
   const domainProfit = calculateDomainSalesProfit(domainOrders, effectiveFxRate || 1440);
-  const subscriptionMrr = proUsersCount * 5 + plusUsersCount * 12 + ultraUsersCount * 20;
+  const subscriptionMrr =
+    Math.round(
+      (proUsersCount * TIER_PRICING.pro.monthlyUsd +
+        plusUsersCount * TIER_PRICING.plus.monthlyUsd +
+        ultraUsersCount * TIER_PRICING.ultra.monthlyUsd) *
+        100
+    ) / 100;
   const mrr = Math.round((subscriptionMrr + domainProfit.last30dProfitUsd) * 100) / 100;
   const arr = Math.round((subscriptionMrr * 12 + domainProfit.last365dProfitUsd) * 100) / 100;
   const arpu = paidUsersCount > 0 ? Math.round((subscriptionMrr / paidUsersCount) * 100) / 100 : 0;

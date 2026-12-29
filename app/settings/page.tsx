@@ -405,7 +405,7 @@ export default function SettingsPage() {
     setError(null);
     try {
       const trimmedName = (profile.name || '').trim();
-      if (!trimmedName) {
+      if (e && !trimmedName) {
         setError('Display name cannot be empty.');
         setSaving(false);
         return;

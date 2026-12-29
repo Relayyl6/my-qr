@@ -15,9 +15,9 @@ export async function GET(request: NextRequest) {
   const domain = searchParams.get("domain")?.trim().toLowerCase();
 
   const order = orderId
-    ? await prisma.domainOrder.findUnique({ where: { id: orderId } })
+    ? await prisma.domainOrder.findFirst({ where: { id: orderId, status: "ACTIVE" } })
     : domain
-    ? await prisma.domainOrder.findFirst({ where: { domainName: domain } })
+    ? await prisma.domainOrder.findFirst({ where: { domainName: domain, status: "ACTIVE" } })
     : null;
 
   if (!order) {

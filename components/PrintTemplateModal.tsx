@@ -927,7 +927,9 @@ export default function PrintTemplateModal({
         const qrX = width - exportQrSize - padX - Math.round(spec.qrPadding * scaleFactor) + scaledOffsetX;
         const qrY = (height - exportQrSize) / 2 + scaledOffsetY;
         ctx.drawImage(img, qrX, qrY, exportQrSize, exportQrSize);
-        drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
+        if (!customCenterPhoto) {
+          drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
+        }
       } else {
         ctx.textAlign = 'center';
         let currentY = Math.round(48 * scaleFactor);
@@ -954,7 +956,9 @@ export default function PrintTemplateModal({
         const qrX = (width - exportQrSize) / 2 + scaledOffsetX;
         const qrY = (height - exportQrSize) / 2 + Math.round(12 * scaleFactor) + scaledOffsetY;
         ctx.drawImage(img, qrX, qrY, exportQrSize, exportQrSize);
-        drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
+        if (!customCenterPhoto) {
+          drawCenterQrBadge(ctx, qrX + exportQrSize / 2, qrY + exportQrSize / 2, exportQrSize, activeIconDef);
+        }
 
         if (showShortCode) {
           ctx.fillStyle = accentColor;

@@ -301,7 +301,9 @@ export function buildLifecycleEmail(params: {
   </body>
 </html>`;
 
-  const text = `${params.itemTitle}\n\n${body.replace(/<[^>]+>/g, '')}\n\n${ctaLabel}: ${params.manageUrl}${secondaryUrl ? `\n${secondaryLabel}: ${secondaryUrl}` : ''}`;
+  const rawCtaUrl = params.noticeKey === 'trial_paused_paywall' ? params.manageUrl : params.upgradeUrl;
+  const rawSecondaryUrl = secondaryUrl ? (params.noticeKey === 'trial_paused_paywall' ? params.upgradeUrl : params.manageUrl) : null;
+  const text = `${params.itemTitle}\n\n${body.replace(/<[^>]+>/g, '')}\n\n${ctaLabel}: ${rawCtaUrl}${rawSecondaryUrl ? `\n${secondaryLabel}: ${rawSecondaryUrl}` : ''}`;
 
   return { subject, html, text };
 }

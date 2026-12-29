@@ -50,7 +50,8 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     });
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
+  const rawBody = await req.json().catch(() => null);
+  const body = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as {
     enabled?: boolean;
     events?: string[];
     description?: string | null;
@@ -81,18 +82,20 @@ export const PATCH = withProblemHandler<{ params: Promise<{ id: string }> }>(
     updateData.description = body.description ? String(body.description).trim().slice(0, 140) : null;
   }
   if (Array.isArray(body.events)) {
-    const clean = body.events
-      .map((e) => String(e).trim())
-      .filter((e) => e === '*' || (SUPPORTED_WEBHOOK_EVENTS as readonly string[]).includes(e));
-    if (clean.length === 0) {
+    const deduped = Array.from(new Set(body.events.map((e) => String(e).trim()).filter(Boolean)));
+    const invalid = deduped.filter((e) => e !== '*' && !(SUPPORTED_WEBHOOK_EVENTS as readonly string[]).includes(e));
+    if (deduped.length === 0 || invalid.length > 0) {
       return problemResponse({
         code: 'invalid_request',
         title: 'Invalid event list',
         status: 400,
-        detail: `Select at least one supported event: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`,
+        detail:
+          invalid.length > 0
+            ? `Unsupported event(s): ${invalid.join(', ')}. Supported: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`
+            : `Select at least one supported event: ${SUPPORTED_WEBHOOK_EVENTS.join(', ')}`,
       });
     }
-    updateData.events = clean;
+    updateData.events = deduped;
   }
   if (shouldRotateSecret) {
     newSecretPlaintext = `whsec_${crypto.randomBytes(24).toString('base64url')}`;

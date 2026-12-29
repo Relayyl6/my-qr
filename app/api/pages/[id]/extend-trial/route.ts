@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { EXTENSION_DAYS } from '@/lib/lifecycle/publication';
-import { ensureActiveWorkspace } from '@/lib/rbac/workspace';
+import { requireWorkspacePermission } from '@/lib/rbac/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,18 +20,22 @@ export async function POST(
   }
 
   const { id } = await params;
-  const ws = await ensureActiveWorkspace(user.id);
+  const perm = await requireWorkspacePermission(user.id, 'pages:write');
+  if (!perm.ok) {
+    return NextResponse.json({ error: perm.error }, { status: perm.status });
+  }
+  const ws = perm.ctx;
   const page = await prisma.page.findFirst({
     where: {
       id,
-      OR: [{ createdById: user.id }, { workspaceId: ws.workspaceId }],
+      workspaceId: ws.workspaceId,
     },
-    select: { id: true, createdById: true },
+    select: { id: true, workspaceId: true },
   });
   if (!page) {
     return NextResponse.json({ error: 'Page not found.' }, { status: 404 });
   }
-  const ledger = await prisma.freePublishLedger.findUnique({ where: { userId: page.createdById } });
+  const ledger = await prisma.freePublishLedger.findUnique({ where: { userId: ws.ownerId } });
   if (!ledger || ledger.trialItemId !== id) {
     return NextResponse.json({ error: 'No eligible free trial found for this page.' }, { status: 404 });
   }
@@ -43,26 +47,32 @@ export async function POST(
   const base = ledger.freeEndsAt.getTime() > now.getTime() ? ledger.freeEndsAt : now;
   const extensionEndsAt = new Date(base.getTime() + EXTENSION_DAYS * 86_400_000);
 
-  await prisma.$transaction([
-    prisma.freePublishLedger.update({
-      where: { id: ledger.id },
+  const applied = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.freePublishLedger.updateMany({
+      where: { id: ledger.id, extensionUsed: false },
       data: {
         extensionUsed: true,
         extensionGrantedAt: now,
         extensionSource: 'self_service',
         extensionEndsAt,
       },
-    }),
-    prisma.page.updateMany({
-      where: { id, createdById: page.createdById },
+    });
+    if (claimed.count !== 1) return false;
+    await tx.page.updateMany({
+      where: { id, workspaceId: ws.workspaceId },
       data: {
         publicationState: 'live_extension',
         pausedAt: null,
         extensionUsed: true,
         extensionEndsAt,
       },
-    }),
-  ]);
+    });
+    return true;
+  });
+
+  if (!applied) {
+    return NextResponse.json({ error: 'One-time 5-day trial extension has already been used.' }, { status: 409 });
+  }
 
   return NextResponse.json({
     extended: true,

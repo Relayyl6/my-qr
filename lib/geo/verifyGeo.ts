@@ -321,6 +321,12 @@ export function sanitizeDisplayLocation(
   let statePart: string | null = regionHint;
   let corrected = false;
 
+  if (country === 'NG') {
+    while (rawParts.length > 1 && /^(nigeria|ng)$/i.test(rawParts[rawParts.length - 1])) {
+      rawParts.pop();
+    }
+  }
+
   if (rawParts.length >= 3) {
     locality = normalizeCityLabel(rawParts[0]);
     cityPart = normalizeCityLabel(rawParts[1]);

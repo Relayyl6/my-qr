@@ -24,8 +24,16 @@ const DEFAULT_HOSTS = new Set([
 ]);
 
 const RESERVED_CUSTOM_DOMAIN_PREFIXES = [
-  '/id/',
-  '/page/',
+  '/id',
+  '/page',
+  '/p',
+  '/q',
+  '/bio',
+  '/preview-required',
+  '/not-found',
+  '/login',
+  '/dashboard',
+  '/builder',
   '/admin',
   '/pricing',
   '/billing',
@@ -69,7 +77,7 @@ export async function middleware(req: NextRequest) {
       return NextResponse.rewrite(new URL(`/bio/${encodeURIComponent(hostname)}`, req.url));
     }
 
-    if (!RESERVED_CUSTOM_DOMAIN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+    if (!RESERVED_CUSTOM_DOMAIN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
       const safePath = pathname
         .replace(/^\/+/, '')
         .split('/')

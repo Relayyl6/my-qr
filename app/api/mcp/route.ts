@@ -268,11 +268,25 @@ async function handleSingleMessage(
       return { status: 200, payload: toolSuccess(id, result) };
     }
     if (name === 'evaluate_qr_scannability') {
+      const hexRe = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+      const rawFg = args.fgHex === undefined ? '#11140F' : String(args.fgHex).trim();
+      const rawBg = args.bgHex === undefined ? '#FFFFFF' : String(args.bgHex).trim();
+      if (!hexRe.test(rawFg) || !hexRe.test(rawBg)) {
+        return { status: 200, payload: toolError(id, 'validation_error', 'fgHex and bgHex must be valid 3- or 6-digit hex colors.') };
+      }
+      const quietZoneModules = Number(args.quietZoneModules ?? 4);
+      const logoCoveragePct = Number(args.logoCoveragePct ?? 0);
+      if (!Number.isFinite(quietZoneModules) || quietZoneModules < 0 || quietZoneModules > 20) {
+        return { status: 200, payload: toolError(id, 'validation_error', 'quietZoneModules must be a number between 0 and 20.') };
+      }
+      if (!Number.isFinite(logoCoveragePct) || logoCoveragePct < 0 || logoCoveragePct > 100) {
+        return { status: 200, payload: toolError(id, 'validation_error', 'logoCoveragePct must be a number between 0 and 100.') };
+      }
       const result = evaluateQrScannability({
-        fgHex: String(args.fgHex || '#11140F'),
-        bgHex: String(args.bgHex || '#FFFFFF'),
-        quietZoneModules: Number(args.quietZoneModules ?? 4),
-        logoCoveragePct: Number(args.logoCoveragePct ?? 0),
+        fgHex: rawFg.startsWith('#') ? rawFg : `#${rawFg}`,
+        bgHex: rawBg.startsWith('#') ? rawBg : `#${rawBg}`,
+        quietZoneModules,
+        logoCoveragePct,
         errorCorrection: (['L', 'M', 'Q', 'H'].includes(String(args.errorCorrection))
           ? String(args.errorCorrection)
           : 'M') as 'L' | 'M' | 'Q' | 'H',
@@ -281,7 +295,9 @@ async function handleSingleMessage(
     }
     if (name === 'list_looks') {
       const target = args.target === 'storefront' || args.target === 'vcard' ? args.target : null;
-      const items = target ? LOOKS_CATALOG.filter((l) => l.target === target) : LOOKS_CATALOG;
+      const items = (target ? LOOKS_CATALOG.filter((l) => l.target === target) : LOOKS_CATALOG).map(
+        ({ minTier: _minTier, ...look }) => look
+      );
       return { status: 200, payload: toolSuccess(id, items) };
     }
 
@@ -570,14 +586,15 @@ async function handleSingleMessage(
         }
         data.label = args.title.trim().slice(0, 80);
       }
-      if ('qr_style' in args || typeof args.preset === 'string') {
-        if (args.qr_style === null && !args.preset) {
+      const nonEmptyPreset = typeof args.preset === 'string' && args.preset.trim().length > 0 ? args.preset.trim() : undefined;
+      if ('qr_style' in args || nonEmptyPreset) {
+        if (args.qr_style === null && !nonEmptyPreset) {
           data.qrStyle = null;
         } else {
           const parsedStyle = parseQrStyleInput(
             args.qr_style,
             existing.qrStyle,
-            typeof args.preset === 'string' ? args.preset : undefined
+            nonEmptyPreset
           );
           if (!parsedStyle.ok) {
             return { status: 200, payload: toolError(id, parsedStyle.code, parsedStyle.detail) };

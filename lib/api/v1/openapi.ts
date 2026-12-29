@@ -1273,7 +1273,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: {
           tags: ['Links & QR'],
           summary: 'Create a dynamic short link and QR code',
-          description: 'Creates a live or sandbox short link, assigns a short code (or validates your custom `back_half` on Pro+), evaluates default QR scannability, persists `Idempotency-Key` replays for 24h (`X-Idempotent-Replay: true`), and emits `link.created` webhooks in live mode. Note: `POST /links` returns the created link object at the top level rather than inside a `data` envelope.',
+          description: 'Creates a live or sandbox short link, assigns a short code (or validates your custom `back_half`), evaluates default QR scannability, persists `Idempotency-Key` replays for 24h (`X-Idempotent-Replay: true`), and emits `link.created` webhooks in live mode. Note: `POST /links` returns the created link object at the top level rather than inside a `data` envelope.',
           operationId: 'createLink',
           'x-required-scopes': ['links:write'],
           parameters: [IDEMPOTENCY_HEADER],
@@ -1285,7 +1285,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
               properties: {
                 destination: { type: 'string', format: 'uri', description: 'Valid `http://` or `https://` target URL.' },
                 title: { type: 'string', maxLength: 80, description: 'Optional human-readable label.' },
-                back_half: { type: 'string', description: 'Optional custom slug (requires Pro+).' },
+                back_half: { type: 'string', description: 'Optional custom slug.' },
                 qr_style: { $ref: '#/components/schemas/QrStyle', description: 'Optional QR color/gradient/shape/logo customization validated before link creation.' },
               },
             },
@@ -1709,7 +1709,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
               bg: '#FFFFFF',
               dot_shape: 'rounded',
               eye_frame: 'rounded',
-              eye_ball: 'dots',
+              eye_ball: 'dots-grid',
               ecc: 'M',
               margin_modules: 4,
               logo_size_pct: 0,
@@ -1737,7 +1737,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
               {
                 data: {
                   id: 'cm4x9a1b2c3d4e5f6g7h8i9j',
-                  qr_style: { fgColor: '#007A52', bgColor: '#FFFFFF', dotShape: 'rounded', eyeFrame: 'rounded', eyeBall: 'dots', ecc: 'M', marginModules: 4, logoSizePct: 0 },
+                  qr_style: { fgColor: '#007A52', bgColor: '#FFFFFF', dotShape: 'rounded', eyeFrame: 'rounded', eyeBall: 'dots-grid', ecc: 'M', marginModules: 4, logoSizePct: 0 },
                   scan_check: { score: 92, grade: 'excellent', contrastRatio: 5.4, issues: [] },
                   version: 3,
                 },
@@ -1779,7 +1779,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: {
           tags: ['Routing & Aliases'],
           summary: 'Attach an additional back-half alias',
-          description: 'Attaches a new custom back-half alias pointing to the link. Requires Pro+ and enforces `aliases_per_link` quotas.',
+          description: 'Attaches a new custom back-half alias pointing to the link. Enforces `aliases_per_link` quotas on request.',
           operationId: 'createLinkAlias',
           'x-required-scopes': ['links:write'],
           parameters: [ID_PARAM],
@@ -1851,7 +1851,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         put: {
           tags: ['Routing & Aliases'],
           summary: 'Replace ordered conditional routing rules',
-          description: 'Atomically replaces up to 25 priority-ordered routing rules on the link. Checks plan entitlements for time-slot limits, device/OS routing (Plus+), geo/country routing (Plus+), day-of-week scheduling (Pro+), and custom timezones (Plus+).',
+          description: 'Atomically replaces up to 25 priority-ordered routing rules on the link. Use canonical condition arrays (`[{ "type": "device", "value": "ios" }]`). Plan entitlements and rule quotas are evaluated on request.',
           operationId: 'replaceRoutingRules',
           'x-required-scopes': ['links:write'],
           parameters: [ID_PARAM],
@@ -2846,7 +2846,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         },
         post: {
           tags: ['Webhooks'],
-          summary: 'Create webhook endpoint (DQR-Signature, Plus/Ultra)',
+          summary: 'Create webhook endpoint (DQR-Signature)',
           description: 'Creates an SSRF-filtered, IP-pinned HTTPS webhook endpoint and returns its plaintext `signing_secret` **once**. Verify incoming requests using HMAC-SHA256 header `DQR-Signature: t=<unix>,v1=<hex>`.',
           operationId: 'createWebhook',
           'x-required-scopes': ['webhooks:manage'],

@@ -101,12 +101,14 @@ export const POST = withProblemHandler('v1/imports POST', async (req: NextReques
     });
   }
 
-  const normalizedInput = body.rows.map((r, i) => ({
-    rowNumber: r.rowNumber || i + 1,
-    destinationUrl: String(r.destinationUrl || ''),
-    label: r.label,
-    customBackHalf: r.customBackHalf,
-  }));
+  const normalizedInput = body.rows
+    .filter((r): r is NonNullable<typeof r> => Boolean(r && typeof r === 'object'))
+    .map((r, i) => ({
+      rowNumber: r.rowNumber || i + 1,
+      destinationUrl: String(r.destinationUrl || ''),
+      label: typeof r.label === 'string' ? r.label : undefined,
+      customBackHalf: typeof r.customBackHalf === 'string' ? r.customBackHalf : undefined,
+    }));
 
   const requestedSlugs = Array.from(
     new Set(

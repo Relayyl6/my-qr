@@ -166,7 +166,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
       workspaceId: auth.actor.workspaceId,
       key: idempotencyKey,
       method: 'POST',
-      path: '/api/v1/links',
+      path: `/api/v1/links:${auth.actor.environment}`,
       requestBodyHash,
     });
     if (lookup.hit === 'conflict') {
@@ -258,16 +258,17 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
   }
 
   let code = '';
-  if (body?.back_half?.trim()) {
+  const requestedBackHalf = typeof body?.back_half === 'string' ? body.back_half.trim() : '';
+  if (requestedBackHalf) {
     if (!ENTITLEMENTS[tier]?.custom_back_half) {
       return problemResponse({
         code: 'entitlement_required',
-        title: 'Custom back-half requires Pro or higher',
+        title: 'Custom back-half requires an account',
         status: 403,
-        detail: 'Upgrade to Pro, Plus, or Ultra to specify a custom short-link back-half.',
+        detail: 'Sign in with a Free, Pro, Plus, or Ultra plan to specify a custom short-link back-half.',
       });
     }
-    const bh = validateCustomBackHalf(body.back_half.trim());
+    const bh = validateCustomBackHalf(requestedBackHalf);
     if (!bh.ok) {
       return problemResponse({
         code: 'slug_unavailable',
@@ -391,7 +392,7 @@ export const POST = withProblemHandler('v1/links POST', async (req: NextRequest)
       workspaceId: auth.actor.workspaceId,
       key: idempotencyKey,
       method: 'POST',
-      path: '/api/v1/links',
+      path: `/api/v1/links:${auth.actor.environment}`,
       requestBodyHash,
       statusCode: 201,
       responseBody,

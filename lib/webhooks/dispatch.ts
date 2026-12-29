@@ -227,12 +227,12 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
   deadLettered: number;
 }> {
   const now = new Date();
-  const stalePendingCutoff = new Date(now.getTime() - 5 * 60_000);
+  const leaseUntil = new Date(now.getTime() + 5 * 60_000);
   const due = await prisma.webhookDelivery.findMany({
     where: {
       OR: [
         { status: 'retrying', nextRetryAt: { lte: now } },
-        { status: 'pending', createdAt: { lte: stalePendingCutoff } },
+        { status: 'pending', nextRetryAt: { lte: now } },
       ],
     },
     include: {
@@ -256,16 +256,16 @@ export async function retryPendingWebhookDeliveries(batchSize = 50): Promise<{
   let deadLettered = 0;
 
   for (const row of due) {
-    // Atomically claim the row so concurrent cron invocations never double-deliver
+    // Atomically lease the row so concurrent cron invocations never double-deliver
     const claim = await prisma.webhookDelivery.updateMany({
       where: {
         id: row.id,
         OR: [
-          { status: 'retrying' },
-          { status: 'pending', createdAt: { lte: stalePendingCutoff } },
+          { status: 'retrying', nextRetryAt: { lte: now } },
+          { status: 'pending', nextRetryAt: { lte: now } },
         ],
       },
-      data: { status: 'pending' },
+      data: { status: 'pending', nextRetryAt: leaseUntil },
     });
     if (claim.count !== 1) continue;
 

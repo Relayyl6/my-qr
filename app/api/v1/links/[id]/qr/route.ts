@@ -211,8 +211,20 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       .update(`${link.version}:${auth.actor.tier}:${link.label || ''}:${styleSig}:${format}:${canonicalQs}`)
       .digest('hex')
       .slice(0, 12);
+    const etag = `"qr-${etagHash}"`;
+    const ifNoneMatch = req.headers.get('if-none-match');
+    if (
+      ifNoneMatch &&
+      (ifNoneMatch.trim() === '*' ||
+        ifNoneMatch.split(',').some((t) => t.trim().replace(/^W\//i, '') === etag))
+    ) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: { ETag: etag, 'Cache-Control': 'private, max-age=60' },
+      });
+    }
     const commonHeaders = {
-      ETag: `"qr-${etagHash}"`,
+      ETag: etag,
       'X-DQR-Payload': payload,
       'X-DQR-Scan-Check': scanCheck.grade,
       'X-DQR-Scan-Grade': scanCheck.grade,

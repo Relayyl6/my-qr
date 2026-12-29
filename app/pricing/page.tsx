@@ -195,7 +195,7 @@ export default async function PricingPage({
                 <span className="text-[#11140F]/45 dark:text-white/45 group-open:rotate-45 transition-transform text-lg leading-none">+</span>
               </summary>
               <p className="text-[13px] text-[#11140F]/65 dark:text-white/70 leading-relaxed pt-2">
-                The QR matrix never changes because people scan your permanent short URL (`/id/shortcode`). Our edge router redirects scanners to your updated destination in under 10ms.
+                The QR matrix never changes because people scan your permanent short URL (<code className="font-mono text-[12px] px-1 py-0.5 rounded bg-[#11140F]/5 dark:bg-white/10">/id/shortcode</code>). Our edge router redirects scanners to your updated destination in under 10ms.
               </p>
             </details>
 

@@ -213,8 +213,8 @@ export const GET = withProblemHandler<{ params: Promise<{ file: string }> }>(
     let scanCheck = evaluateStoredQrScannability(style);
     const autoFix = sp.get('auto_fix') === '1' || sp.get('auto_fix') === 'true';
 
-    if (overrides) {
-      const parsed = parseQrStyleInput(overrides, link.qrStyle);
+    if (overrides || autoFix) {
+      const parsed = overrides ? parseQrStyleInput(overrides, link.qrStyle) : { ok: true as const, style };
       if (!parsed.ok) {
         return problemResponse({
           code: parsed.code,

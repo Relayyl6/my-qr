@@ -476,7 +476,7 @@ export default function QrArtStudio({
       gradientColors: nextIsGradient ? [nextStart, nextEnd] : [nextStart, nextStart],
       artisticStyle: 'Custom Brand Palette',
     }));
-    setScannability(calculateScannability(nextStart, transparentBg ? '#FFFFFF' : '#FFFFFF'));
+    setScannability(calculateScannability(nextStart, transparentBg ? '#FFFFFF' : styleSpec.bgColor));
   };
 
   const handleUploadCenterPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -730,7 +730,9 @@ export default function QrArtStudio({
         </div>
         {onClose && (
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close QR Art Studio"
             className="text-[#11140F]/40 dark:text-white/40 hover:text-[#11140F] dark:hover:text-white p-1.5 rounded-xl hover:bg-[#11140F]/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -1158,19 +1160,19 @@ export default function QrArtStudio({
               <div className="px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-[#11140F]/10 dark:border-white/10 space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[11.5px]">
                   <span className="flex items-center gap-1.5 font-semibold text-[#11140F]/85 dark:text-white/85">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <ShieldCheck className={`w-3.5 h-3.5 ${scannability.isAcceptable ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
                     <span>ISO Scannability</span>
                     <span className="font-mono font-normal text-[10.5px] text-[#11140F]/55 dark:text-white/55">
                       {scannability.contrastRatio}:1
                     </span>
                   </span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                  <span className={`font-bold font-mono ${scannability.isAcceptable ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                     {scannability.score}/100
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-[#11140F]/10 dark:bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-emerald-600 dark:bg-emerald-400 rounded-full transition-all duration-300"
+                    className={`h-full rounded-full transition-all duration-300 ${scannability.isAcceptable ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500 dark:bg-amber-400'}`}
                     style={{ width: `${scannability.score}%` }}
                   />
                 </div>
@@ -1203,9 +1205,10 @@ export default function QrArtStudio({
                     setStudioNotice(res.message || 'Could not publish QR link.');
                     return;
                   }
+                  setLocalPublished(true);
                   const ok = await handleSaveArtwork({ isPublished: true });
-                  if (ok) {
-                    setLocalPublished(true);
+                  if (!ok) {
+                    setStudioNotice('Link is live, but saving artwork failed. Click Publish Artwork to retry saving your design.');
                   }
                 } finally {
                   setPublishing(false);

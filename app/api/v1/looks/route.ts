@@ -31,7 +31,6 @@ export const GET = withProblemHandler('v1/looks GET', async (req: NextRequest) =
       name: l.name,
       target: l.target,
       applies_to: l.appliesTo,
-      min_tier: l.minTier,
       surface: l.surface,
       character: l.character,
       variants: l.variants,

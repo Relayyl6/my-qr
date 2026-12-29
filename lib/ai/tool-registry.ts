@@ -96,6 +96,7 @@ export function getAgentDescriptor(agentId: AgentId) {
 export function maskPiiForLlm(input: string): string {
   return input
     .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[email-redacted]')
-    .replace(/\b(dqr_(?:live|test)_[A-Za-z0-9_-]+|sk_[A-Za-z0-9_-]+|whsec_[A-Za-z0-9_-]+)\b/g, '[secret-redacted]')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [secret-redacted]')
+    .replace(/\b(dqr_(?:live|test|oat)_[A-Za-z0-9_-]+|sk_[A-Za-z0-9_-]+|whsec_[A-Za-z0-9_-]+)\b/g, '[secret-redacted]')
     .replace(/(?:\+?\d[\d\s\-()]{7,}\d)/g, '[phone-redacted]');
 }

@@ -324,7 +324,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
       {/* 2-Column: Entry Per Page Intelligence & Precision Location Triangulation */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Entry Per Page Intelligence */}
-        <div className="rounded-2xl border border-[#11140F]/10 bg-white p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-semibold text-[15px] text-[#11140F] flex items-center gap-2">
@@ -373,7 +373,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
         </div>
 
         {/* Precision Geolocation Triangulation Matrix */}
-        <div className="rounded-2xl border border-[#11140F]/10 bg-white p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-semibold text-[15px] text-[#11140F] flex items-center gap-2">
@@ -437,7 +437,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
       </div>
 
       {/* High-Value Technical Entry Metrics Grid */}
-      <div className="rounded-2xl border border-[#11140F]/10 bg-white p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-6 shadow-xs space-y-4">
         <div>
           <h3 className="font-semibold text-[15px] text-[#11140F] flex items-center gap-2">
             <Monitor className="w-4 h-4 text-purple-600" />
@@ -530,7 +530,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
       {/* Hardware & User-Agent Distribution */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Device Breakdown */}
-        <div className="rounded-2xl border border-[#11140F]/10 bg-white p-5 shadow-xs space-y-3">
+        <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-semibold text-[14px] text-[#11140F] flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-emerald-600" />
@@ -560,7 +560,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
         </div>
 
         {/* Operating Systems */}
-        <div className="rounded-2xl border border-[#11140F]/10 bg-white p-5 shadow-xs space-y-3">
+        <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-semibold text-[14px] text-[#11140F] flex items-center gap-2">
               <Layers className="w-4 h-4 text-blue-600" />
@@ -590,7 +590,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
         </div>
 
         {/* Browsers */}
-        <div className="rounded-2xl border border-[#11140F]/10 bg-white p-5 shadow-xs space-y-3">
+        <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-semibold text-[14px] text-[#11140F] flex items-center gap-2">
               <Compass className="w-4 h-4 text-purple-600" />
@@ -621,7 +621,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
       </div>
 
       {/* Referrers & Attribution */}
-      <div className="rounded-2xl border border-[#11140F]/10 bg-white p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-[15px] text-[#11140F] flex items-center gap-2">
             <ArrowUpRight className="w-4 h-4 text-amber-600" />
@@ -672,7 +672,7 @@ export default function AdminAnalyticsDashboard({ initialData }: Props) {
       </div>
 
       {/* Top 10 Scanned Dynamic QR Codes Across Platform */}
-      <div className="rounded-2xl border border-[#11140F]/10 bg-white p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-[#11140F]/10 dark:border-white/10 bg-white dark:bg-[#0E1017] p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-semibold text-[15px] text-[#11140F] flex items-center gap-2">
