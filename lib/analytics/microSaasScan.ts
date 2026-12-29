@@ -17,6 +17,14 @@ export interface MicroSaasScanEvent {
   lat?: number | null;
   lng?: number | null;
   locationSource?: LocationSource | null;
+  geoConfidence?: 'high' | 'moderate' | 'low' | null;
+  geoVerifiedVotes?: number | null;
+  geoTotalSources?: number | null;
+  geoSpreadKm?: number | null;
+  geoCarrierCgnat?: boolean | null;
+  geoRegionCorrected?: boolean | null;
+  geoAlternatives?: string[] | null;
+  geoConsensusNote?: string | null;
   ipHash?: string | null;
   referrer: string | null;
 }
@@ -119,6 +127,14 @@ export async function recordMicroSaasScanStatus(
     lat: ctx.lat,
     lng: ctx.lng,
     locationSource: ctx.locationSource,
+    geoConfidence: ctx.geoConfidence ?? null,
+    geoVerifiedVotes: ctx.geoVerifiedVotes ?? null,
+    geoTotalSources: ctx.geoTotalSources ?? null,
+    geoSpreadKm: ctx.geoSpreadKm ?? null,
+    geoCarrierCgnat: ctx.geoCarrierCgnat ?? null,
+    geoRegionCorrected: ctx.geoRegionCorrected ?? null,
+    geoAlternatives: ctx.geoAlternatives ?? null,
+    geoConsensusNote: ctx.geoConsensusNote ?? null,
     ipHash: ctx.ipHash,
     referrer,
   };

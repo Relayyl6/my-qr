@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { APP_URL } from '@/lib/config';
 import { parseUserAgent } from '@/lib/telemetry/trackVisit';
+import { isCarrierCgnatIsp, validateNigerianCityState } from '@/lib/geo/verifyGeo';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,14 @@ interface NormalizedScanEvent {
   isp: string | null;
   timezone: string | null;
   locationSource: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin' | null;
+  geoConfidence?: 'high' | 'moderate' | 'low' | null;
+  geoVerifiedVotes?: number | null;
+  geoTotalSources?: number | null;
+  geoSpreadKm?: number | null;
+  geoCarrierCgnat?: boolean | null;
+  geoRegionCorrected?: boolean | null;
+  geoAlternatives?: string[] | null;
+  geoConsensusNote?: string | null;
   ipHash: string | null;
   referrer: string | null;
   ruleLabel?: string | null;
@@ -150,20 +159,54 @@ export async function GET(req: NextRequest) {
           const dt = new Date(e.scannedAt);
           return !Number.isNaN(dt.getTime());
         })
-        .map((e) => ({
-          scannedAt: new Date(e.scannedAt).toISOString(),
-          device: e.device || 'unknown',
-          os: e.os || null,
-          browser: e.browser || null,
-          country: e.country || null,
-          region: e.region || null,
-          city: e.city || null,
-          isp: e.isp || null,
-          timezone: e.timezone || null,
-          locationSource: e.locationSource || null,
-          ipHash: e.ipHash || null,
-          referrer: e.referrer || null,
-        }))
+        .map((e) => {
+          const rawCityStr: string | null = e.city || null;
+          const rawCountryStr: string | null = e.country || null;
+          const rawRegionStr: string | null = e.region || null;
+          let normalizedCity = rawCityStr;
+          let normalizedRegion = rawRegionStr;
+          let regionCorrected = typeof e.geoRegionCorrected === 'boolean' ? e.geoRegionCorrected : null;
+          if ((rawCountryStr || '').toUpperCase() === 'NG' && rawCityStr) {
+            const parts = rawCityStr.split(',').map((p) => p.trim()).filter(Boolean);
+            const firstPart = parts[0] || '';
+            const stateHint = parts[1] || rawRegionStr;
+            const check = validateNigerianCityState(firstPart, stateHint, rawCountryStr);
+            if (check.corrected && check.region) {
+              normalizedRegion = check.region;
+              normalizedCity = parts.length >= 2 ? [firstPart, check.region, ...parts.slice(2)].join(', ') : firstPart;
+              regionCorrected = true;
+            }
+          }
+          const carrierFlag =
+            typeof e.geoCarrierCgnat === 'boolean' ? e.geoCarrierCgnat : isCarrierCgnatIsp(e.isp);
+          return {
+            scannedAt: new Date(e.scannedAt).toISOString(),
+            device: e.device || 'unknown',
+            os: e.os || null,
+            browser: e.browser || null,
+            country: rawCountryStr,
+            region: normalizedRegion,
+            city: normalizedCity,
+            isp: e.isp || null,
+            timezone: e.timezone || null,
+            locationSource: e.locationSource || null,
+            geoConfidence: e.geoConfidence || (carrierFlag ? 'low' : null),
+            geoVerifiedVotes: typeof e.geoVerifiedVotes === 'number' ? e.geoVerifiedVotes : null,
+            geoTotalSources: typeof e.geoTotalSources === 'number' ? e.geoTotalSources : null,
+            geoSpreadKm: typeof e.geoSpreadKm === 'number' ? e.geoSpreadKm : null,
+            geoCarrierCgnat: carrierFlag,
+            geoRegionCorrected: regionCorrected,
+            geoAlternatives: Array.isArray(e.geoAlternatives) ? e.geoAlternatives : null,
+            geoConsensusNote:
+              typeof e.geoConsensusNote === 'string'
+                ? e.geoConsensusNote
+                : carrierFlag
+                ? 'Mobile carrier CGNAT IP — city/state reflects carrier gateway pool, not guaranteed physical street.'
+                : null,
+            ipHash: e.ipHash || null,
+            referrer: e.referrer || null,
+          };
+        })
         .sort((a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime());
 
       itemMeta = {
@@ -315,6 +358,10 @@ export async function GET(req: NextRequest) {
       rangeEvents.find((e) => e.locationSource === 'manual_pin')?.locationSource ||
       rangeEvents.find((e) => e.locationSource)?.locationSource ||
       null;
+    const topEventWithMeta = rangeEvents.find((e) => e.geoConfidence || e.geoCarrierCgnat) || null;
+    const topGeoConfidence = topEventWithMeta?.geoConfidence || null;
+    const topGeoConsensusNote = topEventWithMeta?.geoConsensusNote || null;
+    const topCarrierCgnat = rangeEvents.some((e) => Boolean(e.geoCarrierCgnat));
 
     return NextResponse.json({
       item: itemMeta,
@@ -329,6 +376,9 @@ export async function GET(req: NextRequest) {
         topOsBrowser: osBreakdown[0]?.label || 'No data yet',
         topCountry: countryBreakdown[0]?.label || 'No data yet',
         topLocationSource,
+        topGeoConfidence,
+        topGeoConsensusNote,
+        topCarrierCgnat,
         topIsp: ispBreakdown[0]?.label || null,
         topTimezone: timezoneBreakdown[0]?.label || null,
         untrackedLegacyCount: Math.max(0, itemMeta.totalScans - events.length),

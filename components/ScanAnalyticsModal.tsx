@@ -38,6 +38,14 @@ interface ScanEventRow {
   isp?: string | null;
   timezone?: string | null;
   locationSource?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin' | null;
+  geoConfidence?: 'high' | 'moderate' | 'low' | null;
+  geoVerifiedVotes?: number | null;
+  geoTotalSources?: number | null;
+  geoSpreadKm?: number | null;
+  geoCarrierCgnat?: boolean | null;
+  geoRegionCorrected?: boolean | null;
+  geoAlternatives?: string[] | null;
+  geoConsensusNote?: string | null;
   referrer: string | null;
   ruleLabel?: string | null;
 }
@@ -66,6 +74,9 @@ interface AnalyticsPayload {
     topOsBrowser?: string;
     topCountry: string;
     topLocationSource?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin' | null;
+    topGeoConfidence?: 'high' | 'moderate' | 'low' | null;
+    topGeoConsensusNote?: string | null;
+    topCarrierCgnat?: boolean;
     topIsp?: string | null;
     topTimezone?: string | null;
     untrackedLegacyCount: number;
@@ -80,10 +91,19 @@ interface AnalyticsPayload {
   recentEvents: ScanEventRow[];
 }
 
-function formatLocationAccuracy(src?: string | null): { label: string; colorClass: string } | null {
+function formatLocationAccuracy(
+  src?: string | null,
+  meta?: {
+    confidence?: 'high' | 'moderate' | 'low' | null;
+    votes?: number | null;
+    total?: number | null;
+    spreadKm?: number | null;
+    carrierCgnat?: boolean | null;
+  }
+): { label: string; colorClass: string } | null {
   if (src === 'gps_wifi') {
     return {
-      label: 'GPS / Wi-Fi Exact',
+      label: 'Calibrated Area',
       colorClass: 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25',
     };
   }
@@ -94,8 +114,27 @@ function formatLocationAccuracy(src?: string | null): { label: string; colorClas
     };
   }
   if (src === 'ip_triangulated') {
+    const ratio = meta?.votes && meta?.total ? ` · ${meta.votes}/${meta.total}` : '';
+    if (meta?.confidence === 'high') {
+      return {
+        label: `Verified IP${ratio}`,
+        colorClass: 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25',
+      };
+    }
+    if (meta?.confidence === 'moderate') {
+      return {
+        label: `Approx. Area${ratio}`,
+        colorClass: 'text-sky-700 dark:text-sky-300 bg-sky-500/12 border-sky-500/25',
+      };
+    }
+    if (meta?.carrierCgnat) {
+      return {
+        label: `Carrier CGNAT${ratio}`,
+        colorClass: 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/25',
+      };
+    }
     return {
-      label: 'IP / Carrier Hub',
+      label: `IP / Carrier Hub${ratio}`,
       colorClass: 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/25',
     };
   }
@@ -403,7 +442,9 @@ export default function ScanAnalyticsModal({
                 data.summary.topLocationSource !== 'manual_pin' && (
                   <div className="px-3 py-2 rounded-xl border border-amber-500/25 bg-amber-500/8 text-[11px] text-amber-800 dark:text-amber-300 flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      Locations are resolved from anonymous edge IP headers — never browser GPS. Optional area pin overrides carrier IP hubs for local testing.
+                      {data.summary.topCarrierCgnat
+                        ? 'Mobile carrier CGNAT detected (e.g. Airtel/MTN/Glo). All 6 verification layers vote & cross-check coordinates, but mobile carriers dynamically rotate exit IPs across states — never browser GPS. Use Pin Test Area to override your own browser for testing.'
+                        : 'Locations are verified across 5 IP providers + edge headers with Haversine clustering — never browser GPS. Optional area pin overrides carrier IP hubs for local testing.'}
                     </span>
                   </div>
                 )}
@@ -528,9 +569,15 @@ export default function ScanAnalyticsModal({
                     {data.summary.topCountry}
                   </div>
                   {(() => {
-                    const acc = formatLocationAccuracy(data.summary.topLocationSource);
+                    const acc = formatLocationAccuracy(data.summary.topLocationSource, {
+                      confidence: data.summary.topGeoConfidence,
+                      carrierCgnat: data.summary.topCarrierCgnat,
+                    });
                     return acc ? (
-                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-mono mt-1 ${acc.colorClass}`}>
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-mono mt-1 ${acc.colorClass}`}
+                        title={data.summary.topGeoConsensusNote || undefined}
+                      >
                         {acc.label}
                       </span>
                     ) : data.summary.topIsp ? (
@@ -707,7 +754,13 @@ export default function ScanAnalyticsModal({
                       </thead>
                       <tbody className="divide-y divide-[#11140F]/5 dark:divide-white/5">
                         {data.recentEvents.slice(0, 20).map((ev, i) => {
-                          const acc = formatLocationAccuracy(ev.locationSource);
+                          const acc = formatLocationAccuracy(ev.locationSource, {
+                            confidence: ev.geoConfidence,
+                            votes: ev.geoVerifiedVotes,
+                            total: ev.geoTotalSources,
+                            spreadKm: ev.geoSpreadKm,
+                            carrierCgnat: ev.geoCarrierCgnat,
+                          });
                           const locationText = ev.city
                             ? ev.country
                               ? `${ev.city}, ${ev.country}`
@@ -734,10 +787,25 @@ export default function ScanAnalyticsModal({
                                 <div className="font-medium">{locationText}</div>
                                 {acc && (
                                   <span
+                                    title={ev.geoConsensusNote || undefined}
                                     className={`inline-block mt-0.5 px-1.5 py-0.2 rounded border text-[9px] font-mono ${acc.colorClass}`}
                                   >
                                     {acc.label}
                                   </span>
+                                )}
+                                {ev.geoRegionCorrected && (
+                                  <div className="text-[9px] font-mono text-emerald-700 dark:text-[#34D399] mt-0.5">
+                                    State auto-corrected
+                                  </div>
+                                )}
+                                {ev.geoAlternatives && ev.geoAlternatives.length > 0 && (
+                                  <div
+                                    className="text-[9px] font-mono text-[#11140F]/45 dark:text-white/45 mt-0.5 truncate max-w-[200px]"
+                                    title={`Conflicting providers reported: ${ev.geoAlternatives.join(' | ')}`}
+                                  >
+                                    Alt: {ev.geoAlternatives.join(' · ')}
+                                    {typeof ev.geoSpreadKm === 'number' && ev.geoSpreadKm > 0 ? ` (${ev.geoSpreadKm} km)` : ''}
+                                  </div>
                                 )}
                               </td>
                               <td className="py-2 px-3 max-w-[180px] text-[#11140F]/65 dark:text-white/65">

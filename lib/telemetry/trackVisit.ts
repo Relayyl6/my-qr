@@ -1,5 +1,12 @@
 import { prisma } from '@/lib/prisma';
 import { purgeOldVisitorSessions } from '@/lib/telemetry/sessionRetention';
+import {
+  getCachedVerifiedGeo,
+  setCachedVerifiedGeo,
+  verifyGeoConsensus,
+  type GeoCandidate,
+  type GeoConfidence,
+} from '@/lib/geo/verifyGeo';
 import crypto from 'crypto';
 
 export interface VisitPayload {
@@ -34,6 +41,14 @@ export interface GeoData {
   timezone: string | null;
   isp: string | null;
   source?: 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin';
+  confidence?: GeoConfidence;
+  verifiedVotes?: number;
+  totalSources?: number;
+  spreadKm?: number | null;
+  carrierCgnat?: boolean;
+  regionCorrected?: boolean;
+  alternatives?: string[];
+  consensusNote?: string;
 }
 
 export interface EdgeGeoHeaders {
@@ -180,9 +195,50 @@ export async function resolveGeo(
     return fallback;
   }
 
-  // 1. Concurrent multi-provider IP triangulation (5 providers in parallel)
-  // Avoids letting a single database's BGP telco hub (e.g. Lagos) overwrite regional PoP precision
-  const fetchIpApi = async (): Promise<GeoData | null> => {
+  // Return cached verified consensus for this IP (15-min TTL) so rapid scans never
+  // rate-limit free providers or flip-flop between conflicting carrier hubs.
+  const cached = getCachedVerifiedGeo(ip);
+  if (cached) {
+    return {
+      country: cached.country || edge.country || null,
+      region: cached.region || edge.region || null,
+      city: cached.city || edge.city || null,
+      locality: cached.locality,
+      lat: cached.lat ?? edge.lat ?? null,
+      lng: cached.lng ?? edge.lng ?? null,
+      timezone: cached.timezone || edge.timezone || null,
+      isp: cached.isp,
+      source: cached.totalSources > 1 ? 'ip_triangulated' : 'edge_header',
+      confidence: cached.confidence,
+      verifiedVotes: cached.verifiedVotes,
+      totalSources: cached.totalSources,
+      spreadKm: cached.spreadKm,
+      carrierCgnat: cached.carrierCgnat,
+      regionCorrected: cached.regionCorrected,
+      alternatives: cached.alternatives,
+      consensusNote: cached.consensusNote,
+    };
+  }
+
+  // Concurrent 6-source verification (5 IP providers + edge headers as an explicit voter).
+  // Uses weighted consensus, Haversine spatial clustering (60 km), CGNAT detection, and
+  // Nigerian town->state validation so a single stale outlier can never beat consensus.
+  const edgeCandidate: GeoCandidate | null =
+    edge.country || edge.region || edge.city
+      ? {
+          provider: 'edge',
+          country: edge.country || null,
+          region: edge.region || null,
+          city: edge.city || null,
+          locality: null,
+          lat: edge.lat ?? null,
+          lng: edge.lng ?? null,
+          timezone: edge.timezone || null,
+          isp: null,
+        }
+      : null;
+
+  const fetchIpApi = async (): Promise<GeoCandidate | null> => {
     try {
       const res = await fetch(
         `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode,regionName,city,district,lat,lon,timezone,isp,org`,
@@ -192,22 +248,22 @@ export async function resolveGeo(
       const d = await res.json();
       if (d?.status !== 'success' || (!d.city && !d.countryCode)) return null;
       return {
-        country: d.countryCode || edge.country || null,
-        region: d.regionName || edge.region || null,
-        city: d.city || edge.city || null,
+        provider: 'ip_api',
+        country: d.countryCode || null,
+        region: d.regionName || null,
+        city: d.city || null,
         locality: d.district?.trim() || null,
-        lat: typeof d.lat === 'number' ? d.lat : edge.lat ?? null,
-        lng: typeof d.lon === 'number' ? d.lon : edge.lng ?? null,
-        timezone: d.timezone || edge.timezone || null,
+        lat: typeof d.lat === 'number' ? d.lat : null,
+        lng: typeof d.lon === 'number' ? d.lon : null,
+        timezone: d.timezone || null,
         isp: d.isp || d.org || null,
-        source: 'ip_triangulated',
       };
     } catch {
       return null;
     }
   };
 
-  const fetchIpWho = async (): Promise<GeoData | null> => {
+  const fetchIpWho = async (): Promise<GeoCandidate | null> => {
     try {
       const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
         signal: AbortSignal.timeout(2000),
@@ -217,22 +273,23 @@ export async function resolveGeo(
       const d = await res.json();
       if (!d || d.success === false || (!d.city && !d.country_code)) return null;
       return {
-        country: d.country_code || edge.country || null,
-        region: d.region || edge.region || null,
-        city: d.city || edge.city || null,
+        provider: 'ipwho',
+        country: d.country_code || null,
+        region: d.region || null,
+        city: d.city || null,
         locality: null,
-        lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
-        lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
-        timezone: d.timezone?.id || edge.timezone || null,
+        lat: typeof d.latitude === 'number' ? d.latitude : null,
+        lng: typeof d.longitude === 'number' ? d.longitude : null,
+        timezone: d.timezone?.id || null,
         isp: d.connection?.isp || d.connection?.org || null,
-        source: 'ip_triangulated',
       };
     } catch {
       return null;
     }
   };
 
-  const fetchIpInfo = async (): Promise<GeoData | null> => {
+  const hasIpInfoToken = Boolean(process.env.IPINFO_TOKEN);
+  const fetchIpInfo = async (): Promise<GeoCandidate | null> => {
     try {
       const token = process.env.IPINFO_TOKEN;
       const url = token
@@ -254,22 +311,22 @@ export async function resolveGeo(
         lng = parseFloat(parts[1]) || null;
       }
       return {
-        country: data.country || edge.country || null,
-        region: data.region || edge.region || null,
-        city: data.city || edge.city || null,
+        provider: 'ipinfo',
+        country: data.country || null,
+        region: data.region || null,
+        city: data.city || null,
         locality: null,
-        lat: lat ?? edge.lat ?? null,
-        lng: lng ?? edge.lng ?? null,
-        timezone: data.timezone || edge.timezone || null,
+        lat,
+        lng,
+        timezone: data.timezone || null,
         isp: data.org || null,
-        source: 'ip_triangulated',
       };
     } catch {
       return null;
     }
   };
 
-  const fetchFreeIpApi = async (): Promise<GeoData | null> => {
+  const fetchFreeIpApi = async (): Promise<GeoCandidate | null> => {
     try {
       const res = await fetch(`https://freeipapi.com/api/json/${encodeURIComponent(ip)}`, {
         signal: AbortSignal.timeout(2000),
@@ -279,22 +336,22 @@ export async function resolveGeo(
       const d = await res.json();
       if (!d || (!d.cityName && !d.countryCode)) return null;
       return {
-        country: d.countryCode || edge.country || null,
-        region: d.regionName || edge.region || null,
-        city: d.cityName || edge.city || null,
+        provider: 'freeipapi',
+        country: d.countryCode || null,
+        region: d.regionName || null,
+        city: d.cityName || null,
         locality: null,
-        lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
-        lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
-        timezone: d.timeZone || edge.timezone || null,
+        lat: typeof d.latitude === 'number' ? d.latitude : null,
+        lng: typeof d.longitude === 'number' ? d.longitude : null,
+        timezone: d.timeZone || null,
         isp: null,
-        source: 'ip_triangulated',
       };
     } catch {
       return null;
     }
   };
 
-  const fetchIpApiCo = async (): Promise<GeoData | null> => {
+  const fetchIpApiCo = async (): Promise<GeoCandidate | null> => {
     try {
       const res = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
         signal: AbortSignal.timeout(2000),
@@ -304,73 +361,58 @@ export async function resolveGeo(
       const d = await res.json();
       if (d?.error || (!d?.city && !d?.country_code)) return null;
       return {
-        country: d.country_code || edge.country || null,
-        region: d.region || edge.region || null,
-        city: d.city || edge.city || null,
+        provider: 'ipapi_co',
+        country: d.country_code || null,
+        region: d.region || null,
+        city: d.city || null,
         locality: null,
-        lat: typeof d.latitude === 'number' ? d.latitude : edge.lat ?? null,
-        lng: typeof d.longitude === 'number' ? d.longitude : edge.lng ?? null,
-        timezone: d.timezone || edge.timezone || null,
+        lat: typeof d.latitude === 'number' ? d.latitude : null,
+        lng: typeof d.longitude === 'number' ? d.longitude : null,
+        timezone: d.timezone || null,
         isp: d.org || null,
-        source: 'ip_triangulated',
       };
     } catch {
       return null;
     }
   };
 
-  const candidates = (
-    await Promise.all([
-      fetchIpApi(),
-      fetchIpWho(),
-      fetchIpInfo(),
-      fetchFreeIpApi(),
-      fetchIpApiCo(),
-    ])
-  ).filter((c): c is GeoData => Boolean(c && (c.city || c.region || c.country)));
+  const providerResults = await Promise.all([
+    fetchIpApi(),
+    fetchIpWho(),
+    fetchIpInfo(),
+    fetchFreeIpApi(),
+    fetchIpApiCo(),
+  ]);
+
+  const candidates: GeoCandidate[] = [
+    ...(edgeCandidate ? [edgeCandidate] : []),
+    ...providerResults.filter((c): c is GeoCandidate => Boolean(c)),
+  ];
 
   if (candidates.length > 0) {
-    const isHubCity = (city?: string | null) =>
-      Boolean(city && /^(lagos|ikeja|abuja)$/i.test(city.trim()));
-
-    const nonHubCityCounts = new Map<string, number>();
-    for (const c of candidates) {
-      if (c.city && !isHubCity(c.city)) {
-        const key = c.city.trim().toLowerCase();
-        nonHubCityCounts.set(key, (nonHubCityCounts.get(key) || 0) + 1);
-      }
+    const verified = verifyGeoConsensus(candidates, { hasIpInfoToken });
+    if (providerResults.some(Boolean)) {
+      setCachedVerifiedGeo(ip, verified);
     }
 
-    const scoreCandidate = (g: GeoData) => {
-      let score = 0;
-      if (g.locality) score += 5;
-      if (g.city && !isHubCity(g.city)) {
-        score += 4;
-        const agreeCount = nonHubCityCounts.get(g.city.trim().toLowerCase()) || 1;
-        if (agreeCount >= 2) score += agreeCount * 2;
-      }
-      if (g.region && !isHubCity(g.region)) score += 2;
-      if (g.isp) score += 1;
-      return score;
-    };
-
-    const best = [...candidates].sort((a, b) => scoreCandidate(b) - scoreCandidate(a))[0];
-    // Preserve non-hub Vercel/Cloudflare edge city if every IP database collapsed to a telco BGP hub
-    const preferEdgeCity =
-      isHubCity(best.city) && edge.city && !isHubCity(edge.city);
-
     return {
-      country: best.country || edge.country || null,
-      region: preferEdgeCity
-        ? edge.region || best.region
-        : best.region || candidates.find((c) => c.region && !isHubCity(c.region))?.region || edge.region || null,
-      city: preferEdgeCity ? edge.city || best.city : best.city || edge.city || null,
-      locality: best.locality ?? candidates.find((c) => c.locality)?.locality ?? null,
-      lat: preferEdgeCity ? edge.lat ?? best.lat : best.lat ?? edge.lat ?? null,
-      lng: preferEdgeCity ? edge.lng ?? best.lng : best.lng ?? edge.lng ?? null,
-      timezone: best.timezone || candidates.find((c) => c.timezone)?.timezone || edge.timezone || null,
-      isp: best.isp || candidates.find((c) => c.isp)?.isp || null,
-      source: 'ip_triangulated',
+      country: verified.country || edge.country || null,
+      region: verified.region || edge.region || null,
+      city: verified.city || edge.city || null,
+      locality: verified.locality,
+      lat: verified.lat ?? edge.lat ?? null,
+      lng: verified.lng ?? edge.lng ?? null,
+      timezone: verified.timezone || edge.timezone || null,
+      isp: verified.isp,
+      source: providerResults.some(Boolean) ? 'ip_triangulated' : 'edge_header',
+      confidence: verified.confidence,
+      verifiedVotes: verified.verifiedVotes,
+      totalSources: verified.totalSources,
+      spreadKm: verified.spreadKm,
+      carrierCgnat: verified.carrierCgnat,
+      regionCorrected: verified.regionCorrected,
+      alternatives: verified.alternatives,
+      consensusNote: verified.consensusNote,
     };
   }
 

@@ -8,6 +8,7 @@ import {
   type EdgeGeoHeaders,
 } from '@/lib/telemetry/trackVisit';
 import { safeDecodeGeoLabel } from '@/lib/geo/countryCoords';
+import type { GeoConfidence } from '@/lib/geo/verifyGeo';
 
 export type LocationSource = 'gps_wifi' | 'ip_triangulated' | 'edge_header' | 'manual_pin';
 
@@ -32,6 +33,14 @@ export interface ResolvedScanContext {
   timezone: string | null;
   isp: string | null;
   locationSource: LocationSource;
+  geoConfidence?: GeoConfidence;
+  geoVerifiedVotes?: number;
+  geoTotalSources?: number;
+  geoSpreadKm?: number | null;
+  geoCarrierCgnat?: boolean;
+  geoRegionCorrected?: boolean;
+  geoAlternatives?: string[];
+  geoConsensusNote?: string;
 }
 
 interface PrecisionGeoCookie {
@@ -170,6 +179,14 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
   const timezone: string | null = ipGeo.timezone ?? edge.timezone ?? null;
   const isp: string | null = ipGeo.isp ?? null;
   let locationSource: LocationSource = ipGeo.source ?? 'edge_header';
+  let geoConfidence: GeoConfidence | undefined = ipGeo.confidence;
+  const geoVerifiedVotes = ipGeo.verifiedVotes;
+  const geoTotalSources = ipGeo.totalSources;
+  const geoSpreadKm = ipGeo.spreadKm ?? null;
+  const geoCarrierCgnat = ipGeo.carrierCgnat;
+  const geoRegionCorrected = ipGeo.regionCorrected;
+  const geoAlternatives = ipGeo.alternatives;
+  let geoConsensusNote = ipGeo.consensusNote;
 
   const isSessionGpsCalibrated = Boolean(
     sessionMatch &&
@@ -187,6 +204,11 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
     lat = typeof cookieGeo.lat === 'number' ? cookieGeo.lat : lat;
     lng = typeof cookieGeo.lng === 'number' ? cookieGeo.lng : lng;
     locationSource = cookieGeo.source === 'manual_pin' ? 'manual_pin' : 'gps_wifi';
+    geoConfidence = 'high';
+    geoConsensusNote =
+      locationSource === 'manual_pin'
+        ? 'Verified by explicit browser area pin.'
+        : 'Verified by calibrated session area.';
   } else if (sessionMatch && isSessionGpsCalibrated && (sessionMatch.city || sessionMatch.region)) {
     rawCity = sessionMatch.city ?? rawCity;
     region = sessionMatch.region ?? region;
@@ -194,6 +216,8 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
     lat = sessionMatch.lat ?? lat;
     lng = sessionMatch.lng ?? lng;
     locationSource = 'gps_wifi';
+    geoConfidence = 'high';
+    geoConsensusNote = 'Verified by calibrated session area.';
   }
 
   const city = formatPrecisionCity(rawCity, locality, region);
@@ -219,5 +243,13 @@ export async function resolveScanContext(headerList: HeaderReader): Promise<Reso
     timezone,
     isp,
     locationSource,
+    geoConfidence,
+    geoVerifiedVotes,
+    geoTotalSources,
+    geoSpreadKm,
+    geoCarrierCgnat,
+    geoRegionCorrected,
+    geoAlternatives,
+    geoConsensusNote,
   };
 }
