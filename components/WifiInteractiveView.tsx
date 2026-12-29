@@ -14,6 +14,8 @@ import {
   Download,
   Loader2,
   RefreshCw,
+  MapPin,
+  Clock,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { APP_URL } from '@/lib/config';
@@ -36,6 +38,26 @@ export interface WifiProps {
   expiresAt?: string | null;
 }
 
+function formatExpiry(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function formatAuthLabel(authType: string): string {
+  const upper = (authType || 'WPA').toUpperCase();
+  if (upper === 'NOPASS') return 'Open';
+  if (upper === 'WEP') return 'WEP';
+  return 'WPA2/WPA3';
+}
+
 export default function WifiInteractiveView({
   slug,
   ssid,
@@ -54,6 +76,7 @@ export default function WifiInteractiveView({
 }: WifiProps) {
   const [copied, setCopied] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showAccessCode, setShowAccessCode] = useState(false);
 
   // Sovereign / revocable live unlock state (credentials never embedded in SSR HTML)
   const [accessCodeInput, setAccessCodeInput] = useState('');
@@ -77,6 +100,18 @@ export default function WifiInteractiveView({
     : slug
     ? `/api/wifi/${encodeURIComponent(slug)}/profile`
     : '';
+
+  const isLockedGate = !blockedState && sovereignMode && !unlockedData;
+  const showCredentials = !blockedState && (!sovereignMode || Boolean(unlockedData));
+
+  // Avoid showing default "scan or copy password below" copy while the QR/password is locked
+  const isDefaultScanCopy = Boolean(
+    welcomeMessage && /scan or copy password below/i.test(welcomeMessage)
+  );
+  const displayWelcome =
+    welcomeMessage && !blockedState && !(isLockedGate && isDefaultScanCopy)
+      ? welcomeMessage
+      : null;
 
   const handleCopyPassword = () => {
     if (!activePassword) return;
@@ -124,15 +159,21 @@ export default function WifiInteractiveView({
     }
   };
 
-  const showCredentials = !blockedState && (!sovereignMode || Boolean(unlockedData));
-
   return (
-    <div className="min-h-screen bg-[#F0F2EB] text-[#11140F] flex flex-col justify-between items-center p-4 sm:p-6 selection:bg-[#2F6B4F] selection:text-white">
-      <div className="w-full max-w-md my-auto space-y-6">
+    <div
+      className="min-h-screen bg-[#F2F4EF] text-[#11140F] flex flex-col justify-between items-center px-4 py-8 sm:p-6 selection:bg-[#1F5E43] selection:text-white"
+      style={{
+        backgroundImage: blockedState
+          ? 'radial-gradient(600px circle at 50% 0%, rgba(225, 29, 72, 0.06), transparent 65%)'
+          : 'radial-gradient(680px circle at 50% 0%, rgba(31, 94, 67, 0.09), transparent 65%)',
+      }}
+    >
+      <div className="w-full max-w-[420px] my-auto space-y-5">
         {/* Main Wi-Fi Card */}
-        <div className="bg-white rounded-2xl border border-[#11140F]/10 p-6 sm:p-8 shadow-md space-y-6 relative overflow-hidden">
+        <div className="bg-white rounded-[28px] border border-[#11140F]/[0.08] shadow-[0_24px_56px_-28px_rgba(17,20,15,0.22)] overflow-hidden">
+          {/* Top Hero Zone */}
           {bannerUrl ? (
-            <div className="-mx-6 -mt-6 sm:-mx-8 sm:-mt-8 mb-4 h-36 w-[calc(100%+3rem)] sm:w-[calc(100%+4rem)] overflow-hidden relative bg-black/20">
+            <div className="h-36 w-full relative overflow-hidden bg-[#11140F]/10">
               <img
                 src={getOptimizedStorageUrl(bannerUrl)}
                 alt={ssid}
@@ -140,216 +181,294 @@ export default function WifiInteractiveView({
                 decoding="async"
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
             </div>
           ) : (
             <div
-              className={`absolute top-0 left-0 right-0 h-1.5 ${
-                blockedState ? 'bg-rose-600' : 'bg-[#2F6B4F]'
+              className={`h-20 w-full relative overflow-hidden ${
+                blockedState
+                  ? 'bg-gradient-to-b from-rose-500/[0.08] to-transparent'
+                  : 'bg-gradient-to-b from-[#1F5E43]/[0.09] to-transparent'
               }`}
-            />
-          )}
-
-          {/* Header */}
-          <div className="text-center space-y-2 pt-2">
-            {logoUrl ? (
-              <div className="w-14 h-14 mx-auto rounded-xl bg-white p-1.5 shadow-sm border border-[#11140F]/10 flex items-center justify-center">
-                <img
-                  src={getOptimizedStorageUrl(logoUrl)}
-                  alt={ssid}
-                  loading="eager"
-                  decoding="async"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-            ) : (
+            >
               <div
-                className={`w-12 h-12 mx-auto rounded-xl flex items-center justify-center shadow-xs ${
-                  blockedState
-                    ? 'bg-rose-500/15 text-rose-600 border border-rose-500/25'
-                    : 'bg-[#11140F] text-[#34D399]'
-                }`}
-              >
-                {blockedState ? <ShieldOff className="w-6 h-6" /> : <Wifi className="w-6 h-6" />}
-              </div>
-            )}
-
-            <div>
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider font-bold ${
-                  blockedState ? 'text-rose-600' : 'text-[#2F6B4F]'
-                }`}
-              >
-                {sovereignMode && !blockedState && <ShieldCheck className="w-3.5 h-3.5" />}
-                {blockedState
-                  ? 'Access Unavailable'
-                  : sovereignMode
-                  ? 'Protected Sovereign Wi-Fi'
-                  : 'Guest Wi-Fi Network'}
-              </span>
-              <h1 className="text-2xl font-black text-[#11140F] tracking-tight">{ssid}</h1>
-              {location && (
-                <p className="text-xs text-[#11140F]/50 font-medium mt-0.5">📍 {location}</p>
-              )}
-              {expiresAt && !blockedState && (
-                <p className="text-[11px] font-mono text-[#11140F]/45 mt-1">
-                  Valid until {new Date(expiresAt).toLocaleString()}
-                </p>
-              )}
-            </div>
-
-            {welcomeMessage && !blockedState && (
-              <p className="text-xs text-[#11140F]/70 leading-relaxed max-w-xs mx-auto">
-                {welcomeMessage}
-              </p>
-            )}
-          </div>
-
-          {/* 1. Revoked / Expired / Removed Credentials State */}
-          {blockedState && (
-            <div className="rounded-xl border border-rose-500/25 bg-rose-50 p-4 text-center space-y-2">
-              <p className="text-sm font-bold text-rose-800">{blockedState.message}</p>
-              <p className="text-xs text-rose-700/80">
-                The network owner controls this QR code live. Ask them to restore access or issue a new card.
-              </p>
-              {sovereignMode && slug && (
-                <button
-                  type="button"
-                  onClick={() => void handleUnlock()}
-                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100/50 cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Check again</span>
-                </button>
-              )}
+                className="absolute inset-0 opacity-[0.35]"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 1px 1px, rgba(17,20,15,0.08) 1px, transparent 0)',
+                  backgroundSize: '18px 18px',
+                }}
+              />
             </div>
           )}
 
-          {/* 2. Sovereign Gate (before credentials are released by server) */}
-          {!blockedState && sovereignMode && !unlockedData && (
-            <form onSubmit={handleUnlock} className="space-y-3 rounded-xl border border-[#11140F]/10 bg-[#F7F8F5] p-4">
-              <div className="flex items-start gap-2.5 text-xs text-[#11140F]/75">
-                <Lock className="w-4 h-4 text-[#2F6B4F] shrink-0 mt-0.5" />
-                <p>
-                  {requiresAccessCode
-                    ? 'Enter the guest access code to verify your permission and reveal the live Wi-Fi QR code.'
-                    : 'Tap below to verify live access with the owner and unlock the current Wi-Fi credentials.'}
-                </p>
-              </div>
-
-              {requiresAccessCode && (
-                <input
-                  type="password"
-                  value={accessCodeInput}
-                  onChange={(e) => setAccessCodeInput(e.target.value)}
-                  placeholder="Enter guest access code"
-                  required
-                  className="w-full h-11 px-3 rounded-xl border border-[#11140F]/15 bg-white text-sm text-center font-mono tracking-wider outline-none focus:ring-2 focus:ring-[#2F6B4F]"
-                />
-              )}
-
-              {unlockError && (
-                <p className="text-xs text-rose-600 font-medium text-center">{unlockError}</p>
-              )}
-
-              <button
-                type="submit"
-                disabled={unlocking}
-                className="w-full min-h-[44px] rounded-xl bg-[#11140F] text-white text-sm font-semibold hover:bg-[#2A2E25] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {unlocking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-[#34D399]" />}
-                <span>{unlocking ? 'Verifying live access...' : 'Unlock Wi-Fi Access'}</span>
-              </button>
-            </form>
-          )}
-
-          {/* 3. Unlocked Live QR + Password + iOS Profile */}
-          {showCredentials && (
-            <>
-              <div className="text-center space-y-2">
-                <div className="p-4 bg-gray-50 rounded-md inline-block border border-gray-100 shadow-inner">
-                  <QRCodeSVG value={activeQr} size={200} level="M" />
-                </div>
-                <p className="text-[11.5px] text-[#11140F]/50 font-mono">
-                  {activeAuth === 'nopass'
-                    ? 'Open network — scan to join'
-                    : 'Scan with your phone’s Camera app to auto-join'}
-                </p>
-              </div>
-
-              {activeProfileUrl && (
-                <a
-                  href={activeProfileUrl}
-                  className="w-full min-h-[42px] px-4 rounded-xl bg-[#2F6B4F] hover:bg-[#265841] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Install Wi-Fi Profile (iOS / macOS)</span>
-                </a>
-              )}
-
-              {activePassword && (
-                <div className="p-4 rounded-md bg-[#F7F8F5] border border-[#11140F]/8 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-[#11140F]/60">
-                    <span>Network Password:</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="text-[11px] text-[#2F6B4F] hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      {showPassword ? 'Hide' : 'Reveal'}
-                    </button>
+          {/* Card Body */}
+          <div className="px-6 sm:px-8 pb-7 sm:pb-8 space-y-6">
+            {/* Emblem + Title */}
+            <div className={`text-center space-y-3 ${bannerUrl ? '-mt-9' : '-mt-10'} relative z-10`}>
+              <div className="relative inline-flex">
+                {logoUrl ? (
+                  <div className="w-[72px] h-[72px] rounded-2xl bg-white ring-4 ring-white shadow-[0_10px_24px_-12px_rgba(17,20,15,0.28)] border border-[#11140F]/[0.08] overflow-hidden">
+                    <img
+                      src={getOptimizedStorageUrl(logoUrl)}
+                      alt={ssid}
+                      loading="eager"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm sm:text-base font-bold text-[#11140F] tracking-wider select-all">
-                      {showPassword ? activePassword : '••••••••••••'}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={handleCopyPassword}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#11140F] text-white text-xs font-semibold hover:bg-[#2A2E25] transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-[#34D399]" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copied ? 'Copied!' : 'Copy'}</span>
-                    </button>
+                ) : (
+                  <div
+                    className={`w-[64px] h-[64px] rounded-2xl ring-4 ring-white shadow-[0_10px_24px_-12px_rgba(17,20,15,0.25)] flex items-center justify-center ${
+                      blockedState
+                        ? 'bg-rose-50 text-rose-600 border border-rose-200/80'
+                        : 'bg-[#11140F] text-[#34D399]'
+                    }`}
+                  >
+                    {blockedState ? <ShieldOff className="w-7 h-7" /> : <Wifi className="w-7 h-7" />}
                   </div>
-                </div>
-              )}
+                )}
 
-              {sovereignMode && (
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#11140F]/55 bg-[#2F6B4F]/6 border border-[#2F6B4F]/15 rounded-lg px-3 py-1.5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#2F6B4F]" />
-                    <span>Live sovereign check verified</span>
+                {logoUrl && (
+                  <span
+                    className={`absolute -bottom-1 -right-1 w-6 h-6 rounded-full ring-2 ring-white flex items-center justify-center shadow-xs ${
+                      blockedState
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-[#11140F] text-[#34D399]'
+                    }`}
+                    title={blockedState ? 'Unavailable' : sovereignMode ? 'Protected Wi-Fi' : 'Guest Wi-Fi'}
+                  >
+                    {blockedState ? (
+                      <ShieldOff className="w-3 h-3" />
+                    ) : sovereignMode ? (
+                      <ShieldCheck className="w-3 h-3" />
+                    ) : (
+                      <Wifi className="w-3 h-3" />
+                    )}
                   </span>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-semibold tracking-[0.06em] uppercase ${
+                      blockedState
+                        ? 'bg-rose-50 text-rose-700 border border-rose-200/70'
+                        : sovereignMode
+                        ? 'bg-[#1F5E43]/[0.08] text-[#1B533B] border border-[#1F5E43]/15'
+                        : 'bg-[#11140F]/[0.04] text-[#11140F]/65 border border-[#11140F]/[0.08]'
+                    }`}
+                  >
+                    {sovereignMode && !blockedState && <ShieldCheck className="w-3 h-3" />}
+                    {blockedState
+                      ? 'Access Unavailable'
+                      : sovereignMode
+                      ? 'Protected Wi-Fi'
+                      : 'Guest Wi-Fi'}
+                  </span>
+                </div>
+
+                <h1 className="text-xl sm:text-[22px] font-bold text-[#11140F] tracking-[-0.025em] leading-snug break-words px-1">
+                  {ssid}
+                </h1>
+
+                {(location || (expiresAt && !blockedState) || activeAuth) && (
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1 text-[12px] text-[#11140F]/55">
+                    {location && (
+                      <span className="inline-flex items-center gap-1 font-medium text-[#11140F]/65">
+                        <MapPin className="w-3.5 h-3.5 text-[#1F5E43]/80 shrink-0" />
+                        <span>{location}</span>
+                      </span>
+                    )}
+                    {!blockedState && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#11140F]/50">
+                        <Lock className="w-3 h-3 shrink-0" />
+                        <span>{formatAuthLabel(activeAuth)}</span>
+                      </span>
+                    )}
+                    {expiresAt && !blockedState && (
+                      <span className="inline-flex items-center gap-1 text-[11.5px] text-[#11140F]/55">
+                        <Clock className="w-3.5 h-3.5 shrink-0 text-[#11140F]/40" />
+                        <span>Until {formatExpiry(expiresAt)}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {displayWelcome && (
+                <p className="text-[13px] text-[#11140F]/65 leading-relaxed max-w-[300px] mx-auto pt-0.5">
+                  {displayWelcome}
+                </p>
+              )}
+            </div>
+
+            {/* Subtle Divider */}
+            <div className="h-px w-full bg-[#11140F]/[0.07]" />
+
+            {/* 1. Revoked / Expired / Removed Credentials State */}
+            {blockedState && (
+              <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-4 text-center space-y-2.5">
+                <p className="text-[13.5px] font-semibold text-rose-900">{blockedState.message}</p>
+                <p className="text-xs text-rose-700/80 leading-relaxed">
+                  The owner manages this QR code live. Ask them to restore access or share a fresh pass.
+                </p>
+                {sovereignMode && slug && (
                   <button
                     type="button"
                     onClick={() => void handleUnlock()}
-                    className="text-[#2F6B4F] font-semibold hover:underline cursor-pointer"
+                    className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer"
                   >
-                    Refresh
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Check again</span>
                   </button>
-                </div>
-              )}
+                )}
+              </div>
+            )}
 
-              <div className="pt-2 border-t border-[#11140F]/8 space-y-2 text-xs text-[#11140F]/70">
-                <div className="flex items-start gap-2">
-                  <Smartphone className="w-4 h-4 text-[#2F6B4F] shrink-0 mt-0.5" />
-                  <div>
-                    <strong>iPhone (iOS):</strong> Tap <em>&quot;Install Wi-Fi Profile&quot;</em> or point your Camera at the QR code and tap <em>&quot;Join {ssid}&quot;</em>.
+            {/* 2. Sovereign Gate (clean, calm, zero double-box clutter) */}
+            {isLockedGate && (
+              <form onSubmit={handleUnlock} className="space-y-3.5">
+                <p className="text-[12.5px] text-[#11140F]/60 text-center leading-relaxed">
+                  {requiresAccessCode
+                    ? 'Enter the guest access code to unlock this network.'
+                    : 'Verify live access with the host to reveal Wi-Fi credentials.'}
+                </p>
+
+                {requiresAccessCode && (
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#11140F]/35 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showAccessCode ? 'text' : 'password'}
+                      value={accessCodeInput}
+                      onChange={(e) => {
+                        setAccessCodeInput(e.target.value);
+                        if (unlockError) setUnlockError(null);
+                      }}
+                      placeholder="Guest access code"
+                      autoComplete="off"
+                      required
+                      className="w-full h-12 pl-10 pr-11 rounded-xl border border-[#11140F]/15 bg-[#F8F9F6] text-[14px] text-[#11140F] font-mono tracking-[0.08em] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#11140F]/38 outline-none transition-all focus:bg-white focus:border-[#1F5E43] focus:ring-4 focus:ring-[#1F5E43]/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAccessCode((prev) => !prev)}
+                      aria-label={showAccessCode ? 'Hide access code' : 'Show access code'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[#11140F]/40 hover:text-[#11140F]/75 hover:bg-[#11140F]/[0.05] transition-colors cursor-pointer"
+                    >
+                      {showAccessCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
+                )}
+
+                {unlockError && (
+                  <p className="text-xs text-rose-600 font-medium text-center">{unlockError}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={unlocking}
+                  className="w-full h-12 rounded-xl bg-[#11140F] text-white text-[13.5px] font-semibold hover:bg-[#21271D] active:scale-[0.99] transition-all inline-flex items-center justify-center gap-2 shadow-[0_8px_20px_-10px_rgba(17,20,15,0.55)] cursor-pointer disabled:opacity-60"
+                >
+                  {unlocking ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4 text-[#34D399]" />
+                  )}
+                  <span>{unlocking ? 'Verifying…' : 'Unlock Wi-Fi Access'}</span>
+                </button>
+              </form>
+            )}
+
+            {/* 3. Unlocked Live QR + Password + iOS Profile */}
+            {showCredentials && (
+              <div className="space-y-4">
+                <div className="text-center space-y-2.5">
+                  <div className="p-4 bg-[#F8F9F6] rounded-2xl inline-block border border-[#11140F]/[0.06]">
+                    <QRCodeSVG value={activeQr} size={196} level="M" bgColor="#F8F9F6" />
+                  </div>
+                  <p className="text-[11.5px] text-[#11140F]/50">
+                    {activeAuth === 'nopass'
+                      ? 'Open network — scan to join'
+                      : 'Scan with your phone Camera to auto-join'}
+                  </p>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Smartphone className="w-4 h-4 text-[#2F6B4F] shrink-0 mt-0.5" />
-                  <div>
-                    <strong>Android:</strong> Point your Camera or Google Lens at the QR code and tap <em>&quot;Connect to Network&quot;</em>.
+
+                {activeProfileUrl && (
+                  <a
+                    href={activeProfileUrl}
+                    className="w-full h-11 px-4 rounded-xl bg-[#1F5E43] hover:bg-[#194C36] text-white text-[13px] font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Install Wi-Fi Profile (iOS / macOS)</span>
+                  </a>
+                )}
+
+                {activePassword && (
+                  <div className="p-3.5 rounded-xl bg-[#F8F9F6] border border-[#11140F]/[0.07] space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[#11140F]/50">
+                      <span>Password</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="text-[#1F5E43] hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {showPassword ? 'Hide' : 'Reveal'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-semibold text-[#11140F] tracking-wider select-all truncate">
+                        {showPassword ? activePassword : '••••••••••••'}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyPassword}
+                        className="px-3 py-1.5 rounded-lg bg-[#11140F] text-white text-xs font-semibold hover:bg-[#232820] transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {copied ? <Check className="w-3.5 h-3.5 text-[#34D399]" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copied ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {sovereignMode && (
+                  <div className="flex items-center justify-between text-[11px] text-[#1B533B] bg-[#1F5E43]/[0.06] border border-[#1F5E43]/15 rounded-xl px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Verified live access</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleUnlock()}
+                      className="font-semibold hover:underline cursor-pointer"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-[#11140F]/[0.07] space-y-2 text-[11.5px] text-[#11140F]/60">
+                  <div className="flex items-start gap-2">
+                    <Smartphone className="w-3.5 h-3.5 text-[#1F5E43] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-[#11140F]/85">iOS:</strong> Tap Install Profile or scan the QR in Camera.
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <Smartphone className="w-3.5 h-3.5 text-[#1F5E43] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-[#11140F]/85">Android:</strong> Scan with Camera or Google Lens to connect.
+                    </span>
                   </div>
                 </div>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Powered by DynamicQR Footer */}
@@ -359,11 +478,10 @@ export default function WifiInteractiveView({
               href={APP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/70 border border-[#11140F]/8 text-[11px] text-[#11140F]/60 hover:text-[#11140F] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] text-[#11140F]/45 hover:text-[#11140F]/75 transition-colors"
             >
               <span>Powered by</span>
-              <strong className="text-[#11140F] underline">Dynamic QR</strong>
-              <span>• Dynamic Wi-Fi Sharing</span>
+              <strong className="font-semibold text-[#11140F]/70">Dynamic QR</strong>
             </a>
           </div>
         )}
