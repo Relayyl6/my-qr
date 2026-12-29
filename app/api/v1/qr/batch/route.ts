@@ -11,7 +11,6 @@ import { checkEntitlement } from '@/lib/entitlements';
 import {
   buildQrImageUrls,
   evaluateStoredQrScannability,
-  getAllowedQrFormatsForTier,
   parseQrRenderSize,
   parseQrStyleInput,
   readStoredQrStyle,
@@ -184,8 +183,6 @@ export const POST = withProblemHandler('v1/qr/batch POST', async (req: NextReque
 
   return NextResponse.json({
     data: {
-      tier: auth.actor.tier,
-      allowed_formats: getAllowedQrFormatsForTier(auth.actor.tier),
       total_requested: rawIds.length,
       total_found: items.filter((i) => i.ok).length,
       items,

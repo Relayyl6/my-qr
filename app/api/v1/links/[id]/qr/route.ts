@@ -10,7 +10,6 @@ import {
   buildQrImageUrls,
   computeQrPrintSpec,
   evaluateStoredQrScannability,
-  getAllowedQrFormatsForTier,
   parsePrintOptionsFromQuery,
   parseQrRenderSize,
   parseQrStyleInput,
@@ -179,8 +178,6 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
           payload,
           ...urls,
           qr_style: serializeQrStyle(style),
-          tier: auth.actor.tier,
-          allowed_formats: getAllowedQrFormatsForTier(auth.actor.tier),
           scan_check: {
             decodes: scanCheck.grade !== 'risky',
             score: scanCheck.score,

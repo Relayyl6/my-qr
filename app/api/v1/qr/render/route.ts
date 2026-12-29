@@ -6,7 +6,6 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 import {
   computeQrPrintSpec,
-  getAllowedQrFormatsForTier,
   parsePrintOptions,
   parseQrRenderSize,
   parseQrStyleInput,
@@ -252,7 +251,6 @@ export const POST = withProblemHandler('v1/qr/render POST', async (req: NextRequ
         data_url: dataUrl,
         ...(format === 'data_url' ? {} : { svg }),
         qr_style: serializeQrStyle(checkedStyle.style),
-        allowed_formats: getAllowedQrFormatsForTier(auth.actor.tier),
         print_spec: printSpec,
         auto_fix_applied: checkedStyle.autoFixApplied,
         ...(checkedStyle.autoFix ? { auto_fix: checkedStyle.autoFix } : {}),

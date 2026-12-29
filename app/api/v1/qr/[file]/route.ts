@@ -12,7 +12,6 @@ import {
   buildQrImageUrls,
   computeQrPrintSpec,
   evaluateStoredQrScannability,
-  getAllowedQrFormatsForTier,
   parsePrintOptionsFromQuery,
   parseQrRenderSize,
   parseQrStyleInput,
@@ -316,7 +315,6 @@ export const GET = withProblemHandler<{ params: Promise<{ file: string }> }>(
             pdf_url: urls.pdf_url,
             eps_url: urls.eps_url,
             qr_style: safePublicStyle,
-            allowed_formats: getAllowedQrFormatsForTier(ownerTier),
             scan_check: {
               decodes: scanCheck.grade !== 'risky',
               score: scanCheck.score,

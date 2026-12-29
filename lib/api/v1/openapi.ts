@@ -501,12 +501,12 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         },
         QrStyle: {
           type: 'object',
-          description: 'Visual styling applied when rendering a QR code. Custom colors, gradients, and borders are available on Free+ (`qr_custom_color`); custom shapes, eye styles, center logos, and CTA frames require Pro+ (`qr_logo_shapes_frames`); print sheets require Pro+ (`qr_export_print_sheets`); SVG/PDF/EPS exports require Plus+ (`qr_export_svg_pdf`); bulk styled batch overrides require Ultra (`qr_export_bulk_styled`).',
+          description: 'Visual styling applied when rendering a QR code. Supports custom colors, gradients, borders, body/eye shapes, CTA frames, and center logos. Entitlement checks are enforced on request (`403 entitlement_required`).',
           properties: {
-            fg: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$', default: '#11140F', description: 'Foreground hex color (Free+).' },
-            bg: { type: 'string', default: '#FFFFFF', description: 'Background `#RRGGBB` hex color or `"transparent"` (Free+).' },
-            eye_frame_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'Optional finder eye outer frame color (Free+).' },
-            eye_ball_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'Optional finder eye inner ball color (Free+).' },
+            fg: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$', default: '#11140F', description: 'Foreground hex color.' },
+            bg: { type: 'string', default: '#FFFFFF', description: 'Background `#RRGGBB` hex color or `"transparent"`.' },
+            eye_frame_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'Optional finder eye outer frame color.' },
+            eye_ball_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'Optional finder eye inner ball color.' },
             gradient: {
               oneOf: [
                 { type: 'array', minItems: 2, maxItems: 2, items: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' } },
@@ -520,13 +520,13 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
                 },
                 { type: 'null' },
               ],
-              description: 'Optional 2-stop foreground gradient `["#HEX1", "#HEX2"]` or `{ from, to }` (Free+). Both stops are contrast-checked.',
+              description: 'Optional 2-stop foreground gradient `["#HEX1", "#HEX2"]` or `{ from, to }`. Both stops are contrast-checked.',
             },
             gradient_type: { type: 'string', enum: ['linear', 'radial'], default: 'linear', description: 'Gradient mode rendered identically in SVG and PNG.' },
             gradient_angle: { type: 'integer', minimum: 0, maximum: 359, default: 135, description: 'Linear gradient angle in degrees.' },
-            dot_shape: { type: 'string', default: 'square', description: 'Body module shape (Pro+), e.g. `square`, `rounded`, `dots`, `diamond`, `classy`, `mosaic`, `extra-rounded`, `fluid-wave`, `hex`, `cross`, `horizontal-bars`, `vertical-bars`.' },
-            eye_frame: { type: 'string', default: 'square', description: 'Finder eye outer frame shape (Pro+), e.g. `square`, `rounded`, `circle`, `leaf`, `dotted`, `bubble`.' },
-            eye_ball: { type: 'string', default: 'square', description: 'Finder eye center ball shape (Pro+), e.g. `square`, `rounded`, `circle`, `leaf`, `dots-grid`, `octagon`.' },
+            dot_shape: { type: 'string', default: 'square', description: 'Body module shape, e.g. `square`, `rounded`, `dots`, `diamond`, `classy`, `mosaic`, `extra-rounded`, `fluid-wave`, `hex`, `cross`, `horizontal-bars`, `vertical-bars`.' },
+            eye_frame: { type: 'string', default: 'square', description: 'Finder eye outer frame shape, e.g. `square`, `rounded`, `circle`, `leaf`, `dotted`, `bubble`.' },
+            eye_ball: { type: 'string', default: 'square', description: 'Finder eye center ball shape, e.g. `square`, `rounded`, `circle`, `leaf`, `dots-grid`, `octagon`.' },
             frame: {
               oneOf: [
                 { type: 'string', enum: ['none', 'bottom-label', 'top-label', 'card-badge', 'floating-pill'] },
@@ -542,17 +542,17 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
                 },
                 { type: 'null' },
               ],
-              description: 'Optional branded CTA frame rendered in SVG, PNG, and PDF (Pro+, `qr_logo_shapes_frames`).',
+              description: 'Optional branded CTA frame rendered in SVG, PNG, and PDF.',
             },
             ecc: { type: 'string', enum: ['L', 'M', 'Q', 'H'], default: 'M', description: 'Forced to `H` whenever `logo_size_pct > 0` or `logo_url` is set.' },
             margin_modules: { type: 'integer', minimum: 0, maximum: 12, default: 4, description: 'Quiet zone width in QR modules.' },
-            logo_size_pct: { type: 'integer', minimum: 0, maximum: 40, default: 0, description: 'Center logo coverage percentage (Pro+).' },
-            logo_url: { type: ['string', 'null'], description: 'Optional `https://` URL or PNG/JPEG/WebP/GIF data URI (max 250KB, Pro+).' },
-            logo_crop: { type: 'string', enum: ['square', 'rounded', 'circle'], default: 'square', description: 'Center logo mask and backing plate shape (Pro+).' },
+            logo_size_pct: { type: 'integer', minimum: 0, maximum: 40, default: 0, description: 'Center logo coverage percentage.' },
+            logo_url: { type: ['string', 'null'], description: 'Optional `https://` URL or PNG/JPEG/WebP/GIF data URI (max 250KB).' },
+            logo_crop: { type: 'string', enum: ['square', 'rounded', 'circle'], default: 'square', description: 'Center logo mask and backing plate shape.' },
             logo_padding_pct: { type: 'integer', minimum: 0, maximum: 25, default: 10, description: 'Padding inside the center logo backing plate.' },
             logo_bg_color: { type: 'string', default: '#FFFFFF', description: 'Center logo backing plate `#RRGGBB` color or `"transparent"`.' },
             corner_radius_pct: { type: 'integer', minimum: 0, maximum: 25, default: 0, description: 'Rounded outer corner mask percentage for sticker/card QR exports.' },
-            border_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'Optional decorative outer border color (Free+).' },
+            border_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: 'Optional decorative outer border color.' },
             border_width_pct: { type: 'number', minimum: 0, maximum: 6, default: 0, description: 'Decorative outer border stroke thickness percentage.' },
             show_short_url: { type: 'boolean', default: false, description: 'Print the human-readable short URL beneath the QR on PNG/SVG/PDF.' },
           },
@@ -1463,7 +1463,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         get: {
           tags: ['Links & QR'],
           summary: 'List QR studio presets, shapes, eyes, and frames (public)',
-          description: 'Returns all 10 curated QR studio presets, 22 body module shapes, 15 eye frames, 18 eye balls, 5 branded CTA frame styles, gradient modes, and tier rules.',
+          description: 'Returns all 10 curated QR studio presets, 22 body module shapes, 15 eye frames, 18 eye balls, 5 branded CTA frame styles, gradient modes, paper sizes, print layouts, and export formats.',
           operationId: 'listQrPresets',
           security: [],
           responses: {
@@ -1475,7 +1475,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: {
           tags: ['Links & QR'],
           summary: 'Render a styled QR code on demand (zero persistence)',
-          description: 'Renders any URL/Wi-Fi/vCard/text payload directly as 300/600-DPI PNG (`pHYs` chunk, Free+), base64 `data_url` (Free+), print-sheet PDF (Plus+, `qr_export_svg_pdf`; multi-up/crop marks/bleed require Pro+, `qr_export_print_sheets`), SVG/EPS vectors (Plus+, `qr_export_svg_pdf`), or JSON diagnostics + `allowed_formats` + `print_spec` without creating a database link.',
+          description: 'Renders any URL/Wi-Fi/vCard/text payload directly as SVG, 300/600-DPI PNG (`pHYs` chunk), commercial print-sheet PDF (A4/Letter/A5/A6/business-card, multi-up grids, table tent, sticker sheet, crop marks, bleed), pure-vector PostScript Level 3 EPS, base64 `data_url`, or JSON diagnostics + `print_spec` without creating a database link.',
           operationId: 'renderQrPreview',
           'x-required-scopes': ['links:read'],
           requestBody: jsonBody(
@@ -1514,7 +1514,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: {
           tags: ['Links & QR'],
           summary: 'Batch generate signed QR image URLs for up to 25 links',
-          description: 'Returns signed PNG/SVG/PDF/EPS embed URLs, scannability diagnostics, `allowed_formats`, and optional inline SVGs (Plus+, `qr_export_svg_pdf`) for up to 25 workspace links in one request. Applying a shared `preset` or `qr_style` override across batch exports requires Ultra (`qr_export_bulk_styled`).',
+          description: 'Returns signed PNG/SVG/PDF/EPS embed URLs, scannability diagnostics, and optional inline SVGs for up to 25 workspace links in one request with optional shared `preset`/`qr_style` override.',
           operationId: 'batchQrLinks',
           'x-required-scopes': ['links:read'],
           requestBody: jsonBody(
@@ -1543,7 +1543,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         get: {
           tags: ['Links & QR'],
           summary: 'Public signed QR image link (PNG, SVG, PDF, JSON)',
-          description: 'Directly embeddable QR image URL (no `Authorization` header required) issued via `qr.image_url`, `qr.svg_url`, `qr.png_url`, `qr.pdf_url`, and `qr.eps_url` for published live links. Enforces the link owner tenant tier (`qr_export_png_300dpi` Free+, `qr_custom_color` Free+, `qr_logo_shapes_frames` & `qr_export_print_sheets` Pro+, `qr_export_svg_pdf` for SVG/PDF/EPS Plus+). Supports `?preset=`, color/gradient/shape/frame overrides, `?download=1`, `?auto_fix=1`, `ETag`/`If-None-Match` 304 caching, and live `X-DQR-Scan-Score`/`X-DQR-Scan-Grade`/`X-DQR-Contrast-Ratio` headers.',
+          description: 'Directly embeddable QR image URL (no `Authorization` header required) issued via `qr.image_url`, `qr.svg_url`, `qr.png_url`, `qr.pdf_url`, and `qr.eps_url` for published live links. Supports `?preset=`, color/gradient/shape/frame/print overrides, `?download=1`, `?auto_fix=1`, `ETag`/`If-None-Match` 304 caching, and live `X-DQR-Scan-Score`/`X-DQR-Scan-Grade`/`X-DQR-Contrast-Ratio` headers.',
           operationId: 'getPublicSignedQrImage',
           security: [],
           parameters: [
@@ -1697,7 +1697,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         put: {
           tags: ['Links & QR'],
           summary: 'Update saved QR styling with scannability validation',
-          description: 'Persists custom colors/gradients/borders (Free+, `qr_custom_color`), eye colors, module/eye shapes, CTA frames & logos (Pro+, `qr_logo_shapes_frames`), and quiet zone after verifying contrast and scannability (minimum score 65). Automatically elevates ECC to `H` when a logo is configured.',
+          description: 'Persists custom colors/gradients/borders, eye colors, module/eye shapes, CTA frames & logos, and quiet zone after verifying contrast and scannability (minimum score 65). Automatically elevates ECC to `H` when a logo is configured.',
           operationId: 'updateLinkQrStyle',
           'x-required-scopes': ['links:write'],
           parameters: [ID_PARAM],
