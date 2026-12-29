@@ -7,14 +7,17 @@ import { formatShortUrl } from '@/lib/short-url';
 import { resolveV1Auth } from '@/lib/api/v1/auth';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
+import { checkEntitlement } from '@/lib/entitlements';
 import {
   buildQrImageUrls,
   evaluateStoredQrScannability,
+  getAllowedQrFormatsForTier,
   parseQrRenderSize,
   parseQrStyleInput,
   readStoredQrStyle,
   serializeQrStyle,
   toServerQrRenderOptions,
+  validateQrFormatForTier,
   validateQrStyleForTier,
 } from '@/lib/qr/apiStyle';
 import { renderServerQrSvg } from '@/lib/qr/serverRenderer';
@@ -60,6 +63,25 @@ export const POST = withProblemHandler('v1/qr/batch POST', async (req: NextReque
   }
 
   const hasSharedOverride = Boolean(body?.preset || body?.qr_style !== undefined);
+  if (hasSharedOverride && !checkEntitlement({ tier: auth.actor.tier }, 'qr_export_bulk_styled', 1).allowed) {
+    return problemResponse({
+      code: 'entitlement_required',
+      title: 'Bulk styled QR generation requires Ultra',
+      status: 403,
+      detail: 'Applying shared custom styles or presets across batch QR exports requires the Ultra plan (entitlement: qr_export_bulk_styled).',
+    });
+  }
+  if (body?.include_svg) {
+    const checkedSvg = validateQrFormatForTier({ format: 'svg', tier: auth.actor.tier });
+    if (!checkedSvg.ok) {
+      return problemResponse({
+        code: checkedSvg.code,
+        title: checkedSvg.title,
+        status: checkedSvg.status,
+        detail: checkedSvg.detail,
+      });
+    }
+  }
   let overrideStyle = null;
   if (hasSharedOverride) {
     const parsedOverride = parseQrStyleInput(body?.qr_style, undefined, body?.preset);
@@ -162,6 +184,8 @@ export const POST = withProblemHandler('v1/qr/batch POST', async (req: NextReque
 
   return NextResponse.json({
     data: {
+      tier: auth.actor.tier,
+      allowed_formats: getAllowedQrFormatsForTier(auth.actor.tier),
       total_requested: rawIds.length,
       total_found: items.filter((i) => i.ok).length,
       items,

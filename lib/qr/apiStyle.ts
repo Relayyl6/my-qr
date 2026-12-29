@@ -230,15 +230,15 @@ export const QR_STUDIO_PRESETS: QrStudioPreset[] = [
   {
     id: 'emerald-editorial',
     name: 'Emerald Editorial',
-    description: 'Signature deep emerald modules with clean dark finder eyes.',
-    requires_plan: 'free',
+    description: 'Signature deep emerald modules with clean dark finder eyes and SCAN ME frame.',
+    requires_plan: 'pro',
     style: { fg: '#006B47', bg: '#F8FAF8', eye_frame_color: '#11140F', eye_ball_color: '#006B47', margin_modules: 4, frame: { style: 'bottom-label', label: 'SCAN ME', color: '#006B47', text_color: '#FFFFFF', bg_color: '#FFFFFF' } },
   },
   {
     id: 'midnight-gold',
     name: 'Midnight & Amber',
-    description: 'Deep slate ink accented by warm amber finder centers.',
-    requires_plan: 'free',
+    description: 'Deep slate ink accented by warm amber finder centers and badge frame.',
+    requires_plan: 'pro',
     style: { fg: '#0F172A', bg: '#FFFFFF', eye_frame_color: '#0F172A', eye_ball_color: '#B45309', margin_modules: 4, frame: { style: 'card-badge', label: 'SCAN TO OPEN', color: '#0F172A', text_color: '#FFFFFF', bg_color: '#FAF8F5' } },
   },
   {
@@ -251,15 +251,15 @@ export const QR_STUDIO_PRESETS: QrStudioPreset[] = [
   {
     id: 'sunset-pop',
     name: 'Berry Pulse',
-    description: 'Vibrant crimson-to-violet radial gradient with strong scan contrast.',
-    requires_plan: 'free',
+    description: 'Vibrant crimson-to-violet radial gradient with floating pill CTA frame.',
+    requires_plan: 'pro',
     style: { fg: '#9D174D', bg: '#FFFFFF', gradient: ['#9D174D', '#4338CA'], gradient_type: 'radial', gradient_angle: 135, eye_frame_color: '#4C1D95', eye_ball_color: '#9D174D', margin_modules: 4, frame: { style: 'floating-pill', label: 'TAP OR SCAN', color: '#9D174D', text_color: '#FFFFFF', bg_color: '#FFFFFF' } },
   },
   {
     id: 'executive-navy',
     name: 'Executive Navy',
     description: 'Clean corporate navy card with top label frame for decks and signage.',
-    requires_plan: 'free',
+    requires_plan: 'pro',
     style: { fg: '#1E3A5F', bg: '#FFFFFF', eye_frame_color: '#0F172A', eye_ball_color: '#1E3A5F', margin_modules: 4, frame: { style: 'top-label', label: 'QUICK ACCESS', color: '#1E3A5F', text_color: '#FFFFFF', bg_color: '#FFFFFF' } },
   },
   {
@@ -1119,6 +1119,48 @@ export function parsePrintOptionsFromQuery(searchParams: URLSearchParams) {
   return { ...parsed, hasOverrides: true };
 }
 
+export function validateQrFormatForTier(input: {
+  format: string;
+  tier: ActorTier;
+  dpi?: number;
+}): { ok: true } | { ok: false; status: 403; code: 'entitlement_required'; title: string; detail: string } {
+  const fmt = input.format.toLowerCase();
+  if (fmt === 'svg' || fmt === 'pdf' || fmt === 'eps') {
+    if (!checkEntitlement({ tier: input.tier }, 'qr_export_svg_pdf', 1).allowed) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'entitlement_required',
+        title: `${fmt.toUpperCase()} export requires Plus or Ultra`,
+        detail: `Your current plan (${input.tier}) does not include vector/print ${fmt.toUpperCase()} exports (entitlement: qr_export_svg_pdf). Upgrade to Plus or Ultra, or use format=png.`,
+      };
+    }
+  }
+  if ((fmt === 'png' || fmt === 'data_url') && (input.dpi ?? 300) >= 150) {
+    if (!checkEntitlement({ tier: input.tier }, 'qr_export_png_300dpi', 1).allowed) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'entitlement_required',
+        title: 'High-DPI PNG export requires an account',
+        detail: 'Sign in with a Free, Pro, Plus, or Ultra account to export 300+ DPI PNG QR images.',
+      };
+    }
+  }
+  return { ok: true };
+}
+
+export function getAllowedQrFormatsForTier(tier: ActorTier): string[] {
+  const formats: string[] = ['json'];
+  if (checkEntitlement({ tier }, 'qr_export_png_300dpi', 1).allowed) {
+    formats.push('png', 'data_url');
+  }
+  if (checkEntitlement({ tier }, 'qr_export_svg_pdf', 1).allowed) {
+    formats.push('svg', 'pdf', 'eps');
+  }
+  return formats;
+}
+
 export function validatePrintOptionsForTier(input: {
   print: QrPrintOptions;
   tier: ActorTier;
@@ -1335,7 +1377,6 @@ export function validateQrStyleForTier(input: {
     Boolean(style.eyeFrameColor) ||
     Boolean(style.eyeBallColor) ||
     Boolean(style.gradientColors) ||
-    Boolean(style.frame) ||
     Boolean(style.borderColor);
 
   if (hasCustomColor && !checkEntitlement({ tier }, 'qr_custom_color', 1).allowed) {
@@ -1344,7 +1385,7 @@ export function validateQrStyleForTier(input: {
       status: 403,
       code: 'entitlement_required',
       title: 'Custom QR colors require an account',
-      detail: 'Sign in with a Free, Pro, Plus, or Ultra account to customize QR colors, gradients, borders, and frames.',
+      detail: 'Sign in with a Free, Pro, Plus, or Ultra account to customize QR colors, gradients, and borders.',
     };
   }
 
@@ -1354,15 +1395,16 @@ export function validateQrStyleForTier(input: {
     style.eyeBall !== 'square' ||
     style.logoSizePct > 0 ||
     Boolean(style.logoUrl) ||
-    style.logoCrop !== 'square';
+    style.logoCrop !== 'square' ||
+    Boolean(style.frame);
 
   if (hasCustomShapeOrLogo && !checkEntitlement({ tier }, 'qr_logo_shapes_frames', 1).allowed) {
     return {
       ok: false,
       status: 403,
       code: 'entitlement_required',
-      title: 'Custom QR shapes and logos require Pro or higher',
-      detail: 'Upgrade to Pro, Plus, or Ultra to customize QR dot/eye shapes or embed a center logo.',
+      title: 'Custom QR shapes, logos, and frames require Pro or higher',
+      detail: 'Your current plan does not include custom QR shapes, eye styles, center logos, or CTA frames (entitlement: qr_logo_shapes_frames). Upgrade to Pro, Plus, or Ultra.',
     };
   }
 

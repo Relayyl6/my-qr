@@ -6,12 +6,14 @@ import { problemResponse } from '@/lib/api/v1/problem';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 import {
   computeQrPrintSpec,
+  getAllowedQrFormatsForTier,
   parsePrintOptions,
   parseQrRenderSize,
   parseQrStyleInput,
   serializeQrStyle,
   toServerQrRenderOptions,
   validatePrintOptionsForTier,
+  validateQrFormatForTier,
   validateQrStyleForTier,
 } from '@/lib/qr/apiStyle';
 import {
@@ -108,6 +110,20 @@ export const POST = withProblemHandler('v1/qr/render POST', async (req: NextRequ
       title: checkedPrint.title,
       status: checkedPrint.status,
       detail: checkedPrint.detail,
+    });
+  }
+
+  const checkedFormat = validateQrFormatForTier({
+    format,
+    tier: auth.actor.tier,
+    dpi: parsedPrint.print.dpi,
+  });
+  if (!checkedFormat.ok) {
+    return problemResponse({
+      code: checkedFormat.code,
+      title: checkedFormat.title,
+      status: checkedFormat.status,
+      detail: checkedFormat.detail,
     });
   }
 
@@ -236,6 +252,7 @@ export const POST = withProblemHandler('v1/qr/render POST', async (req: NextRequ
         data_url: dataUrl,
         ...(format === 'data_url' ? {} : { svg }),
         qr_style: serializeQrStyle(checkedStyle.style),
+        allowed_formats: getAllowedQrFormatsForTier(auth.actor.tier),
         print_spec: printSpec,
         auto_fix_applied: checkedStyle.autoFixApplied,
         ...(checkedStyle.autoFix ? { auto_fix: checkedStyle.autoFix } : {}),

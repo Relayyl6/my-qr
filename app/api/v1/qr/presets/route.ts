@@ -41,8 +41,10 @@ export async function GET() {
         paper_sizes: QR_PAPER_SIZES.map((id) => ({ id, ...PAPER_DIMENSIONS_MM[id] })),
         print_layouts: QR_PRINT_LAYOUTS,
         tier_rules: {
-          colors_gradients_frames_borders_dpi: 'free_or_higher',
-          custom_shapes_logos_and_print_sheets: 'pro_or_higher',
+          colors_gradients_borders_dpi: 'free_or_higher',
+          custom_shapes_logos_frames_and_print_sheets: 'pro_or_higher',
+          vector_svg_pdf_eps: 'plus_or_higher',
+          bulk_styled_batch: 'ultra',
         },
       },
       request_id: `req_${crypto.randomBytes(4).toString('hex')}`,

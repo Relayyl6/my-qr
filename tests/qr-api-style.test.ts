@@ -4,6 +4,7 @@ import {
   buildQrImageUrls,
   computeQrAutoFix,
   computeQrPrintSpec,
+  getAllowedQrFormatsForTier,
   normalizeHexColor,
   parsePrintOptions,
   parseQrRenderSize,
@@ -14,6 +15,7 @@ import {
   signQrImageToken,
   toServerQrRenderOptions,
   validatePrintOptionsForTier,
+  validateQrFormatForTier,
   validateQrStyleForTier,
   verifyQrImageToken,
 } from '../lib/qr/apiStyle';
@@ -449,4 +451,70 @@ test('OpenAPI documents signed public QR image URLs and full qr_style customizat
   const wifiProps = (spec.paths['/wifi'].post as any).requestBody.content['application/json'].schema.properties;
   assert.ok(wifiProps.qr_style);
   assert.ok(wifiProps.include_png);
+});
+
+test('Tenant tier gating matches ENTITLEMENTS matrix across formats, CTA frames, presets, and bulk styled batch', () => {
+  // Format matrix: anonymous -> json only; free/pro -> + png/data_url; plus/ultra -> + svg/pdf/eps
+  assert.deepEqual(getAllowedQrFormatsForTier('anonymous'), ['json']);
+  assert.deepEqual(getAllowedQrFormatsForTier('free'), ['json', 'png', 'data_url']);
+  assert.deepEqual(getAllowedQrFormatsForTier('pro'), ['json', 'png', 'data_url']);
+  assert.deepEqual(getAllowedQrFormatsForTier('plus'), ['json', 'png', 'data_url', 'svg', 'pdf', 'eps']);
+  assert.deepEqual(getAllowedQrFormatsForTier('ultra'), ['json', 'png', 'data_url', 'svg', 'pdf', 'eps']);
+
+  // High-DPI PNG requires qr_export_png_300dpi (Free+)
+  const anonPng = validateQrFormatForTier({ format: 'png', tier: 'anonymous', dpi: 300 });
+  assert.equal(anonPng.ok, false);
+  if (!anonPng.ok) assert.equal(anonPng.status, 403);
+  assert.equal(validateQrFormatForTier({ format: 'png', tier: 'free', dpi: 300 }).ok, true);
+  assert.equal(validateQrFormatForTier({ format: 'data_url', tier: 'free', dpi: 300 }).ok, true);
+  assert.equal(validateQrFormatForTier({ format: 'json', tier: 'anonymous', dpi: 300 }).ok, true);
+
+  // SVG / PDF / EPS require qr_export_svg_pdf (Plus / Ultra)
+  for (const fmt of ['svg', 'pdf', 'eps'] as const) {
+    for (const blockedTier of ['anonymous', 'free', 'pro'] as const) {
+      const res = validateQrFormatForTier({ format: fmt, tier: blockedTier });
+      assert.equal(res.ok, false, `${fmt} must be blocked on ${blockedTier}`);
+      if (!res.ok) {
+        assert.equal(res.status, 403);
+        assert.equal(res.code, 'entitlement_required');
+      }
+    }
+    for (const allowedTier of ['plus', 'ultra'] as const) {
+      assert.equal(validateQrFormatForTier({ format: fmt, tier: allowedTier }).ok, true, `${fmt} must be allowed on ${allowedTier}`);
+    }
+  }
+
+  // CTA frames require qr_logo_shapes_frames (Pro+)
+  const framed = parseQrStyleInput({ frame: { style: 'bottom-label', label: 'SCAN ME' } });
+  assert.equal(framed.ok, true);
+  if (framed.ok) {
+    const freeFrame = validateQrStyleForTier({ style: framed.style, tier: 'free' });
+    assert.equal(freeFrame.ok, false);
+    if (!freeFrame.ok) {
+      assert.equal(freeFrame.status, 403);
+      assert.equal(freeFrame.code, 'entitlement_required');
+    }
+    assert.equal(validateQrStyleForTier({ style: framed.style, tier: 'pro' }).ok, true);
+  }
+
+  // Framed presets must be marked requires_plan: 'pro' and fail on 'free'
+  for (const id of ['emerald-editorial', 'midnight-gold', 'sunset-pop', 'executive-navy'] as const) {
+    const preset = QR_STUDIO_PRESETS.find((p) => p.id === id);
+    assert.ok(preset, `Preset ${id} should exist`);
+    assert.equal(preset.requires_plan, 'pro');
+    const parsed = parseQrStyleInput(undefined, undefined, id);
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) {
+      const freeCheck = validateQrStyleForTier({ style: parsed.style, tier: 'free' });
+      assert.equal(freeCheck.ok, false, `Preset ${id} must be blocked on free`);
+      assert.equal(validateQrStyleForTier({ style: parsed.style, tier: 'pro' }).ok, true);
+    }
+  }
+
+  // Unframed color/gradient presets remain Free+
+  for (const id of ['classic', 'ocean-gradient'] as const) {
+    const preset = QR_STUDIO_PRESETS.find((p) => p.id === id);
+    assert.ok(preset);
+    assert.equal(preset.requires_plan, 'free');
+  }
 });

@@ -501,7 +501,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         },
         QrStyle: {
           type: 'object',
-          description: 'Visual styling applied when rendering a QR code. Custom colors and gradients are available on Free+; custom shapes, eye styles, and center logos require Pro+.',
+          description: 'Visual styling applied when rendering a QR code. Custom colors, gradients, and borders are available on Free+ (`qr_custom_color`); custom shapes, eye styles, center logos, and CTA frames require Pro+ (`qr_logo_shapes_frames`); print sheets require Pro+ (`qr_export_print_sheets`); SVG/PDF/EPS exports require Plus+ (`qr_export_svg_pdf`); bulk styled batch overrides require Ultra (`qr_export_bulk_styled`).',
           properties: {
             fg: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$', default: '#11140F', description: 'Foreground hex color (Free+).' },
             bg: { type: 'string', default: '#FFFFFF', description: 'Background `#RRGGBB` hex color or `"transparent"` (Free+).' },
@@ -542,7 +542,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
                 },
                 { type: 'null' },
               ],
-              description: 'Optional branded CTA frame rendered in SVG, PNG, and PDF (Free+).',
+              description: 'Optional branded CTA frame rendered in SVG, PNG, and PDF (Pro+, `qr_logo_shapes_frames`).',
             },
             ecc: { type: 'string', enum: ['L', 'M', 'Q', 'H'], default: 'M', description: 'Forced to `H` whenever `logo_size_pct > 0` or `logo_url` is set.' },
             margin_modules: { type: 'integer', minimum: 0, maximum: 12, default: 4, description: 'Quiet zone width in QR modules.' },
@@ -1475,7 +1475,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: {
           tags: ['Links & QR'],
           summary: 'Render a styled QR code on demand (zero persistence)',
-          description: 'Renders any URL/Wi-Fi/vCard/text payload directly as SVG, 300/600-DPI PNG (`pHYs` chunk), commercial print-sheet PDF (A4/Letter/A5/A6/business-card, multi-up grids, table tent, sticker sheet, crop marks, bleed), pure-vector PostScript Level 3 EPS, base64 `data_url`, or full JSON diagnostics + `print_spec` without creating a database link.',
+          description: 'Renders any URL/Wi-Fi/vCard/text payload directly as 300/600-DPI PNG (`pHYs` chunk, Free+), base64 `data_url` (Free+), print-sheet PDF (Plus+, `qr_export_svg_pdf`; multi-up/crop marks/bleed require Pro+, `qr_export_print_sheets`), SVG/EPS vectors (Plus+, `qr_export_svg_pdf`), or JSON diagnostics + `allowed_formats` + `print_spec` without creating a database link.',
           operationId: 'renderQrPreview',
           'x-required-scopes': ['links:read'],
           requestBody: jsonBody(
@@ -1514,7 +1514,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         post: {
           tags: ['Links & QR'],
           summary: 'Batch generate signed QR image URLs for up to 25 links',
-          description: 'Returns signed PNG/SVG/PDF embed URLs, scannability diagnostics, and optional inline SVGs for up to 25 workspace links in one request with optional shared `preset`/`qr_style` override.',
+          description: 'Returns signed PNG/SVG/PDF/EPS embed URLs, scannability diagnostics, `allowed_formats`, and optional inline SVGs (Plus+, `qr_export_svg_pdf`) for up to 25 workspace links in one request. Applying a shared `preset` or `qr_style` override across batch exports requires Ultra (`qr_export_bulk_styled`).',
           operationId: 'batchQrLinks',
           'x-required-scopes': ['links:read'],
           requestBody: jsonBody(
@@ -1543,7 +1543,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         get: {
           tags: ['Links & QR'],
           summary: 'Public signed QR image link (PNG, SVG, PDF, JSON)',
-          description: 'Directly embeddable QR image URL (no `Authorization` header required) issued via `qr.image_url`, `qr.svg_url`, `qr.png_url`, and `qr.pdf_url` for published live links. Supports `?preset=`, color/gradient/shape/frame overrides, `?download=1`, `?auto_fix=1`, `ETag`/`If-None-Match` 304 caching, and live `X-DQR-Scan-Score`/`X-DQR-Scan-Grade`/`X-DQR-Contrast-Ratio` headers.',
+          description: 'Directly embeddable QR image URL (no `Authorization` header required) issued via `qr.image_url`, `qr.svg_url`, `qr.png_url`, `qr.pdf_url`, and `qr.eps_url` for published live links. Enforces the link owner tenant tier (`qr_export_png_300dpi` Free+, `qr_custom_color` Free+, `qr_logo_shapes_frames` & `qr_export_print_sheets` Pro+, `qr_export_svg_pdf` for SVG/PDF/EPS Plus+). Supports `?preset=`, color/gradient/shape/frame overrides, `?download=1`, `?auto_fix=1`, `ETag`/`If-None-Match` 304 caching, and live `X-DQR-Scan-Score`/`X-DQR-Scan-Grade`/`X-DQR-Contrast-Ratio` headers.',
           operationId: 'getPublicSignedQrImage',
           security: [],
           parameters: [
@@ -1697,7 +1697,7 @@ export function generateOpenApiSpec(baseUrl = 'https://my-qr-sandy.vercel.app') 
         put: {
           tags: ['Links & QR'],
           summary: 'Update saved QR styling with scannability validation',
-          description: 'Persists custom colors/gradients (Free+), eye colors, module/eye shapes & logos (Pro+), and quiet zone after verifying contrast and scannability (minimum score 65). Automatically elevates ECC to `H` when a logo is configured.',
+          description: 'Persists custom colors/gradients/borders (Free+, `qr_custom_color`), eye colors, module/eye shapes, CTA frames & logos (Pro+, `qr_logo_shapes_frames`), and quiet zone after verifying contrast and scannability (minimum score 65). Automatically elevates ECC to `H` when a logo is configured.',
           operationId: 'updateLinkQrStyle',
           'x-required-scopes': ['links:write'],
           parameters: [ID_PARAM],

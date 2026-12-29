@@ -31,11 +31,11 @@ ${base}
 - \`GET / PATCH / DELETE ${base}/api/v1/links/{id}\` — Inspect, update destination/metadata/\`qr_style\` without reprinting (\`If-Match\`), or archive
 - \`POST ${base}/api/v1/links/{id}/archive\` — Archive a link explicitly
 - \`GET ${base}/api/v1/qr/presets\` — Public catalog of 10 presets, 22 body shapes, 15 eye frames, 18 eye balls, 5 CTA frames, 6 paper sizes, and 6 print layouts
-- \`POST ${base}/api/v1/qr/render\` — Zero-persistence QR render & print studio (SVG, 300/600-DPI PNG, print-sheet PDF, vector EPS, data_url, JSON + \`print_spec\`)
-- \`POST ${base}/api/v1/qr/batch\` — Batch generate signed QR URLs (and optional inline SVGs) for up to 25 links
-- \`GET ${base}/api/v1/qr/{code}.png|.svg|.pdf|.eps|.json?sig=...\` — Directly embeddable signed QR image link (no auth header; supports style, frame, border, corner radius, short URL footer, \`dpi\`, \`print_width_mm\`, \`paper_size\`, \`print_layout\`, \`crop_marks\`, \`cut_lines\`, \`bleed_mm\`, \`download=1\`, \`auto_fix=1\`, and \`If-None-Match\` 304)
-- \`GET ${base}/api/v1/links/{id}/qr?format=svg|png|pdf|json\` — Render styled QR bytes (with query overrides) or JSON metadata + signed embed URLs
-- \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR colors/gradients (Free+), shapes/logos (Pro+) with scannability validation
+- \`POST ${base}/api/v1/qr/render\` — Zero-persistence QR render & print studio (300/600-DPI PNG Free+, print-sheet PDF/multi-up/crop marks Pro+ & Plus+, SVG/EPS Plus+, data_url, JSON + \`allowed_formats\` + \`print_spec\`)
+- \`POST ${base}/api/v1/qr/batch\` — Batch generate signed QR URLs (up to 25 links; inline SVG requires Plus+, shared style/preset override requires Ultra)
+- \`GET ${base}/api/v1/qr/{code}.png|.svg|.pdf|.eps|.json?sig=...\` — Directly embeddable signed QR image link (no auth header; enforces link owner's tenant tier across formats/styles/print sheets; supports style, frame, border, corner radius, short URL footer, \`dpi\`, \`print_width_mm\`, \`paper_size\`, \`print_layout\`, \`crop_marks\`, \`cut_lines\`, \`bleed_mm\`, \`download=1\`, \`auto_fix=1\`, and \`If-None-Match\` 304)
+- \`GET ${base}/api/v1/links/{id}/qr?format=svg|png|pdf|eps|json\` — Render styled QR bytes (SVG/PDF/EPS require Plus+, PNG 300+ DPI Free+) or JSON metadata + \`allowed_formats\` + signed embed URLs
+- \`PUT ${base}/api/v1/links/{id}/qr-style\` — Update saved QR colors/gradients/borders (Free+), shapes/logos/CTA frames (Pro+) with scannability validation
 - \`GET / POST ${base}/api/v1/links/{id}/aliases\` — Manage preserved back-half aliases
 - \`GET / PUT / POST ${base}/api/v1/links/{id}/rules\` — Manage conditional routing rules or simulate evaluation
 - \`GET ${base}/api/v1/links/{id}/metrics?days=30&limit=10\` — Link metrics overview (summary, daily series, countries, cities, devices)

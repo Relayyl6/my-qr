@@ -7,10 +7,12 @@ import { formatShortUrl } from '@/lib/short-url';
 import { problemResponse } from '@/lib/api/v1/problem';
 import { withProblemHandler } from '@/lib/api/withProblemHandler';
 import { normalizeActorTier } from '@/lib/entitlements';
+import { isPlatformAdminEmail } from '@/lib/auth';
 import {
   buildQrImageUrls,
   computeQrPrintSpec,
   evaluateStoredQrScannability,
+  getAllowedQrFormatsForTier,
   parsePrintOptionsFromQuery,
   parseQrRenderSize,
   parseQrStyleInput,
@@ -19,6 +21,7 @@ import {
   serializeQrStyle,
   toServerQrRenderOptions,
   validatePrintOptionsForTier,
+  validateQrFormatForTier,
   validateQrStyleForTier,
   verifyQrImageToken,
 } from '@/lib/qr/apiStyle';
@@ -145,7 +148,7 @@ export const GET = withProblemHandler<{ params: Promise<{ file: string }> }>(
         published: true,
       },
       include: {
-        user: { select: { tier: true } },
+        user: { select: { tier: true, email: true } },
       },
     });
 
@@ -158,7 +161,10 @@ export const GET = withProblemHandler<{ params: Promise<{ file: string }> }>(
       });
     }
 
-    const ownerTier = normalizeActorTier(link.user?.tier || 'free');
+    const ownerTier =
+      link.user?.email && isPlatformAdminEmail(link.user.email)
+        ? 'ultra'
+        : normalizeActorTier(link.user?.tier || 'free');
     const parsedPrint = parsePrintOptionsFromQuery(sp);
     if (!parsedPrint.ok) {
       return problemResponse({
@@ -167,6 +173,19 @@ export const GET = withProblemHandler<{ params: Promise<{ file: string }> }>(
         status: 400,
         detail: parsedPrint.detail,
         errors: [{ field: parsedPrint.field, message: parsedPrint.detail }],
+      });
+    }
+    const checkedFormat = validateQrFormatForTier({
+      format,
+      tier: ownerTier,
+      dpi: parsedPrint.print.dpi,
+    });
+    if (!checkedFormat.ok) {
+      return problemResponse({
+        code: checkedFormat.code,
+        title: checkedFormat.title,
+        status: checkedFormat.status,
+        detail: checkedFormat.detail,
       });
     }
     if (parsedPrint.hasOverrides) {
@@ -297,6 +316,7 @@ export const GET = withProblemHandler<{ params: Promise<{ file: string }> }>(
             pdf_url: urls.pdf_url,
             eps_url: urls.eps_url,
             qr_style: safePublicStyle,
+            allowed_formats: getAllowedQrFormatsForTier(ownerTier),
             scan_check: {
               decodes: scanCheck.grade !== 'risky',
               score: scanCheck.score,

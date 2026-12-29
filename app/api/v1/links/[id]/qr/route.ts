@@ -10,6 +10,7 @@ import {
   buildQrImageUrls,
   computeQrPrintSpec,
   evaluateStoredQrScannability,
+  getAllowedQrFormatsForTier,
   parsePrintOptionsFromQuery,
   parseQrRenderSize,
   parseQrStyleInput,
@@ -18,6 +19,7 @@ import {
   serializeQrStyle,
   toServerQrRenderOptions,
   validatePrintOptionsForTier,
+  validateQrFormatForTier,
   validateQrStyleForTier,
 } from '@/lib/qr/apiStyle';
 import {
@@ -103,6 +105,20 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       }
     }
 
+    const checkedFormat = validateQrFormatForTier({
+      format,
+      tier: auth.actor.tier,
+      dpi: parsedPrint.print.dpi,
+    });
+    if (!checkedFormat.ok) {
+      return problemResponse({
+        code: checkedFormat.code,
+        title: checkedFormat.title,
+        status: checkedFormat.status,
+        detail: checkedFormat.detail,
+      });
+    }
+
     let style = readStoredQrStyle(link.qrStyle);
     let scanCheck = evaluateStoredQrScannability(style);
 
@@ -163,6 +179,8 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
           payload,
           ...urls,
           qr_style: serializeQrStyle(style),
+          tier: auth.actor.tier,
+          allowed_formats: getAllowedQrFormatsForTier(auth.actor.tier),
           scan_check: {
             decodes: scanCheck.grade !== 'risky',
             score: scanCheck.score,
@@ -190,9 +208,10 @@ export const GET = withProblemHandler<{ params: Promise<{ id: string }> }>(
       .sort(([a, av], [b, bv]) => a.localeCompare(b) || av.localeCompare(bv))
       .map(([k, v]) => `${k}=${v}`)
       .join('&');
+    const styleSig = JSON.stringify(link.qrStyle || null);
     const etagHash = crypto
       .createHash('sha1')
-      .update(`${link.version}:${format}:${canonicalQs}`)
+      .update(`${link.version}:${auth.actor.tier}:${link.label || ''}:${styleSig}:${format}:${canonicalQs}`)
       .digest('hex')
       .slice(0, 12);
     const commonHeaders = {
